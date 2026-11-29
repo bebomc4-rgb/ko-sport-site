@@ -235,7 +235,8 @@ body.lock{overflow:hidden}
   const INF = {}, OPEN = new Set(), DR = {};
   const SIL = `<svg viewBox="0 0 64 64" width="70%" height="70%" aria-hidden="true"><defs><linearGradient id="kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d58a"/><stop offset="1" stop-color="#b8893a"/></linearGradient></defs><circle cx="32" cy="17" r="10" fill="url(#kg)"/><path d="M14 58c0-12 6-21 18-21s18 9 18 21z" fill="url(#kg)"/><path d="M6 34c3-4 8-5 11-2l-3 7c-3 1-6 0-8-5zM58 34c-3-4-8-5-11-2l3 7c3 1 6 0 8-5z" fill="url(#kg)" opacity=".9"/></svg>`;
   function side(m, s) {
-    const img = m[s + "i"], person = m.sport === "ufc" || m.sport === "boxing", flag = m[s + "f"], rec = m[s + "r"];
+    const img0 = m[s + "i"], person = m.sport === "ufc" || m.sport === "boxing", flag = m[s + "f"], rec = m[s + "r"];
+    const img = img0 && /^https:\/\//.test(img0) ? "/pimg?w=" + (person ? 208 : 116) + "&u=" + encodeURIComponent(img0) : img0; // مصغّرة من عنا (أسرع بكتير)
     const ini = esc(String(m[s] || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase());
     // صاحب المتجر (17 تشرين التاني 2026): المقاتل يلي ما إلو صورة بيطلع ظل مقاتل ذهبي بدل الأحرف
     const av = `<span class="av sil">${SIL}</span>`, avEsc = av.replace(/"/g, "&quot;");

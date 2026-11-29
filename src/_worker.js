@@ -1963,13 +1963,18 @@ async function predTick(env) {
   if (Date.now() - last > 20 * 60e3) await predSync(env).catch(() => {});
 }
 // صور الملاكمين من Box.live بتمرق من عنّا (بعض الأجهزة/الشبكات ما بتفتحها مباشرة)، ومنخزّنها أسبوع
+// صور التوقعات (29/11/2026 صاحب المتجر: «فتح الصور كتير بطيء»): الصور الأصلية كبيرة (لحد 1200 بكسل PNG) وبتنعرض 68–104 بكسل.
+// منجيبها من عنا مصغّرة (WebP بعرض w) ومخزّنة بالكاش أسبوع؛ إذا التصغير ما زبط منرجّع الأصلية.
+const PIMG_HOSTS = ["box.live", "espncdn.com", "wikimedia.org", "wikipedia.org", "thesportsdb.com", "pinkyellow.network", "gigcasters.com", "onefc.com", "ufc.com", "cloudfront.net", "pflmma.com", "website-files.com", "imgix.net"];
 async function predImg(request, url, ctx) {
-  const u = url.searchParams.get("u") || "";
+  const u = url.searchParams.get("u") || "", w = Math.min(400, Math.max(40, +url.searchParams.get("w") || 0)) || 0;
   let t; try { t = new URL(u); } catch { return new Response("bad", { status: 400 }); }
-  if (t.protocol !== "https:" || !["box.live", "www.box.live", "a.espncdn.com"].includes(t.hostname) || !/\.(png|jpe?g|webp)$/i.test(t.pathname)) return new Response("no", { status: 403 });
-  const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request("https://ko-sport.online/pimg?u=" + encodeURIComponent(t.href));
+  if (t.protocol !== "https:" || !PIMG_HOSTS.some((h) => t.hostname === h || t.hostname.endsWith("." + h))) return new Response("no", { status: 403 });
+  const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request("https://ko-sport.online/pimg?w=" + w + "&u=" + encodeURIComponent(t.href));
   if (cache) { const hit = await cache.match(ck); if (hit) return hit; }
-  const r = await fetch(t.href, { headers: { "user-agent": BX_HDR["user-agent"], accept: "image/*" }, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 604800, "300-599": 0 } } }).catch(() => null);
+  const H = { "user-agent": BX_HDR["user-agent"], accept: "image/*" };
+  let r = w ? await fetch(t.href, { headers: H, cf: { image: { width: w, height: w, fit: "cover", gravity: "top", format: "webp", quality: 78 }, cacheEverything: true, cacheTtlByStatus: { "200-299": 604800, "300-599": 0 } } }).catch(() => null) : null;
+  if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) r = await fetch(t.href, { headers: H, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 604800, "300-599": 0 } } }).catch(() => null);
   if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) return new Response("not found", { status: 404 });
   const out = new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "public, max-age=604800, immutable" } });
   if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(ck, out.clone()).catch(() => {}));
