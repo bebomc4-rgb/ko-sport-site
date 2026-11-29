@@ -1688,7 +1688,7 @@ async function predPics(env, budget) {
     const kind = (g) => (g.sport === "football" || g.sport === "basketball" ? "team" : g.sport === "ufc" || g.sport === "boxing" ? "fighter" : "");
     const tok = (x) => predNk(x).split(" ").filter((w) => w.length > 1), same = (a, b) => { const A = tok(a), B2 = tok(b); return A.length > 0 && A.every((w) => B2.includes(w)) && B2.length - A.length <= 2; };
     // صورة «TBA» (خيال رمادي) من موقع BKFC مو صورة المقاتل: منشيلها
-    const PH = /\/TBA[-_]|placeholder|silhouette|generic/i; // generic: صورة GLORY العامة (نفسها لكل المقاتلين) let fixd = 0; for (const key in P2) if (P2[key] && P2[key].u && PH.test(P2[key].u)) { P2[key] = { u: "", t: now, v: 5 }; fixd++; }
+    const PH = /\/TBA[-_]|placeholder|silhouette|generic/i; let fixd = 0; for (const key in P2) if (P2[key] && P2[key].u && PH.test(P2[key].u)) { P2[key] = { u: "", t: now, v: 5 }; fixd++; }
     for (const g of got) { if (PH.test(g.ai || "")) { g.ai = ""; fixd++; } if (PH.test(g.bi || "")) { g.bi = ""; fixd++; } }
     const miss = []; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && g.a) miss.push([k, g.a]); if (!g.bi && g.b) miss.push([k, g.b]); }
     const need = [...new Map(miss.map((x) => [x[0] + "|" + predNk(x[1]), x])).values()].filter(([k, n]) => { const x = P2[k + "|" + predNk(n)]; return !x || (!x.u && (x.t < now - 3 * 864e5 || ((k === "fighter" && (x.v || 0) < 6) || (k === "team" && (x.v || 0) < 3)))); }).slice(0, 60);
