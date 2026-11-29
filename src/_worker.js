@@ -1966,18 +1966,38 @@ async function predTick(env) {
 // صور التوقعات (29/11/2026 صاحب المتجر: «فتح الصور كتير بطيء»): الصور الأصلية كبيرة (لحد 1200 بكسل PNG) وبتنعرض 68–104 بكسل.
 // منجيبها من عنا مصغّرة (WebP بعرض w) ومخزّنة بالكاش أسبوع؛ إذا التصغير ما زبط منرجّع الأصلية.
 const PIMG_HOSTS = ["box.live", "espncdn.com", "wikimedia.org", "wikipedia.org", "thesportsdb.com", "pinkyellow.network", "gigcasters.com", "onefc.com", "ufc.com", "cloudfront.net", "pflmma.com", "website-files.com", "imgix.net"];
-async function predImg(request, url, ctx) {
+// «من أول مرة تكون سريعة»: الصورة المصغّرة بتنحفظ بـ KV (pimg:<w>:<hash>)، وبتتجهّز سلف من تِك البوت (predPimgWarm) أول ما تنضاف
+const pimgHash = async (u) => [...new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(u)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const pimgFetch = async (href, w) => {
+  const H = { "user-agent": BX_HDR["user-agent"], accept: "image/*" };
+  let r = await fetch(href, { headers: H, cf: { image: { width: w, height: w, fit: "cover", gravity: "top", format: "webp", quality: 78 } }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) return null;
+  const b = new Uint8Array(await r.arrayBuffer()); return b.length > 200 ? { b, type: r.headers.get("content-type") } : null;
+};
+async function predPimgWarm(env, budget) {
+  const t0 = Date.now(), L = await predMatches(env), done = new Set((await env.STORE.get("pimg:idx", "json").catch(() => null)) || []);
+  const want = []; for (const m of L) { const person = m.sport === "ufc" || m.sport === "boxing"; for (const u of [m.ai, m.bi]) if (u && /^https:\/\//.test(u)) want.push([person ? 208 : 116, u]); }
+  const todo = []; for (const [w, u] of want) { const k = w + ":" + (await pimgHash(u)); if (!done.has(k) && !todo.some((x) => x[2] === k)) todo.push([w, u, k]); }
+  let made = 0;
+  for (let i = 0; i < todo.length && Date.now() - t0 < budget; i += 10) await Promise.all(todo.slice(i, i + 10).map(async ([w, u, k]) => { const x = await pimgFetch(u, w); if (x) { await env.STORE.put("pimg:" + k, x.b, { metadata: { type: x.type }, expirationTtl: 60 * 86400 }); done.add(k); made++; } }));
+  if (made) await env.STORE.put("pimg:idx", JSON.stringify([...done].slice(-5000)));
+  return { made, left: todo.length - made };
+}
+async function predImg(request, url, ctx, env) {
   const u = url.searchParams.get("u") || "", w = Math.min(400, Math.max(40, +url.searchParams.get("w") || 0)) || 0;
   let t; try { t = new URL(u); } catch { return new Response("bad", { status: 400 }); }
   if (t.protocol !== "https:" || !PIMG_HOSTS.some((h) => t.hostname === h || t.hostname.endsWith("." + h))) return new Response("no", { status: 403 });
   const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request("https://ko-sport.online/pimg?w=" + w + "&u=" + encodeURIComponent(t.href));
   if (cache) { const hit = await cache.match(ck); if (hit) return hit; }
+  const kk = w && env && env.STORE ? "pimg:" + w + ":" + (await pimgHash(t.href)) : "";
+  if (kk) { const v = await env.STORE.getWithMetadata(kk, "arrayBuffer").catch(() => null); if (v && v.value) { const out = new Response(v.value, { headers: { "content-type": (v.metadata && v.metadata.type) || "image/webp", "cache-control": "public, max-age=604800, immutable" } }); if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(ck, out.clone()).catch(() => {})); return out; } }
   const H = { "user-agent": BX_HDR["user-agent"], accept: "image/*" };
   let r = w ? await fetch(t.href, { headers: H, cf: { image: { width: w, height: w, fit: "cover", gravity: "top", format: "webp", quality: 78 }, cacheEverything: true, cacheTtlByStatus: { "200-299": 604800, "300-599": 0 } } }).catch(() => null) : null;
   if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) r = await fetch(t.href, { headers: H, cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 604800, "300-599": 0 } } }).catch(() => null);
   if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) return new Response("not found", { status: 404 });
   const out = new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "public, max-age=604800, immutable" } });
   if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(ck, out.clone()).catch(() => {}));
+  if (kk && ctx && ctx.waitUntil && /webp/.test(r.headers.get("content-type") || "")) { const c2 = out.clone(); ctx.waitUntil(c2.arrayBuffer().then((b) => env.STORE.put(kk, b, { metadata: { type: "image/webp" }, expirationTtl: 60 * 86400 })).catch(() => {})); }
   return out;
 }
 async function predPage(request, env) {
@@ -6063,6 +6083,7 @@ async function studiesApi(request, env, ctx) {
     if (Date.now() - at < 15000) return json({ busy: 1 }, 200, { "cache-control": "no-store" });
     let r; try { r = await studiesTick(env, 24000, u.searchParams.get("first")); } catch (e) { r = { error: String((e && e.message) || e).slice(0, 200) }; }
     // صور التوقعات الناقصة: كل 5 دقايق من نفس التِك (البوت بيستنى، مو waitUntil)
+    try { r.pimg = await predPimgWarm(env, 8000); } catch (e) { r.pimg = { err: String((e && e.message) || e).slice(0, 80) }; } // الصور المصغّرة جاهزة سلف
     if (+((await env.STORE.get("pred:pics:at")) || 0) < Date.now() - 5 * 60e3) { await env.STORE.put("pred:pics:at", String(Date.now())); try { r.pics = await predPics(env, 12000); } catch (e) { r.pics = { err: String((e && e.message) || e).slice(0, 120) }; } }
     // صاحب المتجر (25/11/2026): «بس تخلص بعتلي عالواتس» → لما تخلص كل الدراسات والكتابة الجديدة والصور، رسالة وحدة عالواتس
     if (r && r.done && r.img == null && ctx && ctx.waitUntil) ctx.waitUntil((async () => {
@@ -6425,7 +6446,7 @@ const koMain = {
       if (path === "/api/diag/purge" && m === "GET") { await purgeEdge("settings"); await purgeEdge("products"); return json({ ok: true, purged: ["settings", "products"], note: "هاد بيمسح الكاش بهي المنطقة بس" }); }
       if (path === "/reset" && m === "GET") return resetPage();
       if (path === "/predict" && m === "GET" && env.STORE) return predPage(request, env); // /ar/predict = صفحة المتجر نفسها (#/predict) جوّا الموقع والتطبيق
-      if (path === "/pimg" && m === "GET") return predImg(request, url, ctx);
+      if (path === "/pimg" && m === "GET") return predImg(request, url, ctx, env);
       // short links to print on bags / send on WhatsApp: ko-sport.online/review and ko-sport.online/map
       // أيقونات لوحة التحكم كمان (المتصفح، الشاشة الرئيسية، تطبيق اللوحة): التنين الأصفر بدل الـ KO الأحمر
       // اللوغو الرسمي (صورة صاحب المتجر 1280 بكسل، مقصوصة دائرية) بكل الأحجام: محفوظة جوّا الموقع بـ /assets/brand/
