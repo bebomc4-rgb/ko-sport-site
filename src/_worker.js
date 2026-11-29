@@ -1719,13 +1719,13 @@ async function predPics(env, budget) {
     };
     // BKFC أول: لكل مقاتل بنزال BKFC ناقصتو صورة، صفحتو بموقعهن مباشرة (أسرع من المرور على كل المصادر)
     // GLORY: صفحة المقاتل فيها صورتو (assets/<كنيتو>…png)، والـ og:image صورة عامة وحدة لكل المقاتلين (كانت طالعة لـ 41 مقاتل)
-    { const asc = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
-      const gl = [...new Set(got.filter((g) => /glory/i.test((g.org || "") + " " + (g.league || ""))).flatMap((g) => [!g.ai && g.a, !g.bi && g.b]).filter(Boolean))].filter((n) => { const x = P2["gl|" + predNk(n)]; return !x || (!x.u && x.t < now - 864e5); }).slice(0, 40);
+    const glSt = []; { const asc = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+      const gl = [...new Set(got.filter((g) => /glory/i.test((g.org || "") + " " + (g.league || ""))).flatMap((g) => [!g.ai && g.a, !g.bi && g.b]).filter(Boolean))].filter((n) => { const x = P2["gl2|" + predNk(n)]; return !x || (!x.u && x.t < now - 864e5); }).slice(0, 40);
       await Promise.all(gl.map(async (n) => { const a = asc(n), slug = a.replace(/ /g, "-"), last = a.split(" ").pop(); let u = "";
         try { const r = await fetch(`https://glorykickboxing.com/fighters/${slug}`, { signal: AbortSignal.timeout(8000), headers: { ...UA, accept: "text/html" } });
-          if (r.ok) { const h = await r.text(); const all = [...new Set([...h.matchAll(/https:\/\/glory\.pinkyellow\.network\/assets\/[^"'\s)]+\.(?:png|jpe?g|webp)/gi)].map((x) => x[0]))].filter((x) => { const f = x.split("/").pop().toLowerCase(); return last.length > 2 && f.includes(last) && !/flag|stats|passport|bg|logo|banner/.test(f); });
-            u = all.find((x) => /white|1004|cutout|full/i.test(x)) || all[0] || ""; } } catch {}
-        P2["gl|" + predNk(n)] = { u, t: now }; if (u) P2["fighter|" + predNk(n)] = { u, t: now, v: 6 }; })); }
+          glSt.push(r.status); if (r.ok) { const h = await r.text(); const all = [...new Set([...h.matchAll(/https:\/\/glory\.pinkyellow\.network\/assets\/[^"'\s)]+\.(?:png|jpe?g|webp)/gi)].map((x) => x[0]))].filter((x) => { const f = x.split("/").pop().toLowerCase(); return last.length > 2 && f.includes(last) && !/flag|stats|passport|bg|logo|banner/.test(f); });
+            u = all.find((x) => /white|1004|cutout|full/i.test(x)) || all[0] || ""; glSt.push(u ? "img" : "no:" + last + ":" + h.length); } } catch (e) { glSt.push("e:" + String(e && e.name)); }
+        P2["gl2|" + predNk(n)] = { u, t: now }; if (u) P2["fighter|" + predNk(n)] = { u, t: now, v: 6 }; })); }
     const bkSt = []; { const bk = [...new Set(got.filter((g) => /bkfc|bare knuckle/i.test((g.org || "") + " " + (g.league || ""))).flatMap((g) => [!g.ai && g.a, !g.bi && g.b]).filter(Boolean))].filter((n) => { const x = P2["bk3|" + predNk(n)]; return !x || (!x.u && x.t < now - 864e5); }).slice(0, 40);
       await Promise.all(bk.map(async (n) => { const slug = predNk(n).replace(/ /g, "-"); let u = "";
         try { const r = await fetch(`https://www.bkfc.com/fighters/${slug}`, { signal: AbortSignal.timeout(8000), headers: { ...UA, accept: "text/html" } }); bkSt.push(r.status); if (r.ok) { const h = await r.text(); const all = [...h.matchAll(/https:\/\/bkfc-cdn[^"'\s)]+/g)].map((x) => x[0]).filter((x) => /\.(webp|png|jpe?g)/i.test(x) && !/logo|crowd|hero|banner|sponsor|tba|placeholder|default|silhouette/i.test(x)), nm = (x) => x.toLowerCase().replace(/[_\s%20]+/g, "-");
@@ -1736,7 +1736,7 @@ async function predPics(env, budget) {
     let ch = 0; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && (P2[k + "|" + predNk(g.a)] || {}).u) { g.ai = P2[k + "|" + predNk(g.a)].u; ch++; } if (!g.bi && (P2[k + "|" + predNk(g.b)] || {}).u) { g.bi = P2[k + "|" + predNk(g.b)].u; ch++; } }
     if (ch || fixd) { const cur = await predMatches(env), m2 = new Map(got.map((x) => [x.id, x])); for (const x of cur) { if (PH.test(x.ai || "")) x.ai = ""; if (PH.test(x.bi || "")) x.bi = ""; const y = m2.get(x.id); if (y) { if (!x.ai && y.ai) x.ai = y.ai; if (!x.bi && y.bi) x.bi = y.bi; } } await env.STORE.put("pred:matches", JSON.stringify(cur)); }
     if (fixd && !need.length) await env.STORE.put("pred:pic2", JSON.stringify(P2)).catch(() => {});
-    return { need: need.length, found: need.filter(([k, n]) => (P2[k + "|" + predNk(n)] || {}).u).length, set: ch, bk: bkSt.join(",").slice(0, 200) }; }
+    return { need: need.length, found: need.filter(([k, n]) => (P2[k + "|" + predNk(n)] || {}).u).length, set: ch, bk: bkSt.join(",").slice(0, 200), gl: glSt.join(",").slice(0, 400) }; }
 }
 async function predSync(env, force) {
   const now = Date.now(), last = +(await env.STORE.get("pred:sync").catch(() => 0)) || 0;
