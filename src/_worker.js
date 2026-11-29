@@ -1688,7 +1688,7 @@ async function predPics(env, budget) {
     const kind = (g) => (g.sport === "football" || g.sport === "basketball" ? "team" : g.sport === "ufc" || g.sport === "boxing" ? "fighter" : "");
     const tok = (x) => predNk(x).split(" ").filter((w) => w.length > 1), same = (a, b) => { const A = tok(a), B2 = tok(b); return A.length > 0 && A.every((w) => B2.includes(w)) && B2.length - A.length <= 2; };
     // صورة «TBA» (خيال رمادي) من موقع BKFC مو صورة المقاتل: منشيلها
-    const PH = /\/TBA[-_]|placeholder|silhouette/i; let fixd = 0; for (const key in P2) if (P2[key] && P2[key].u && PH.test(P2[key].u)) { P2[key] = { u: "", t: now, v: 5 }; fixd++; }
+    const PH = /\/TBA[-_]|placeholder|silhouette|generic/i; // generic: صورة GLORY العامة (نفسها لكل المقاتلين) let fixd = 0; for (const key in P2) if (P2[key] && P2[key].u && PH.test(P2[key].u)) { P2[key] = { u: "", t: now, v: 5 }; fixd++; }
     for (const g of got) { if (PH.test(g.ai || "")) { g.ai = ""; fixd++; } if (PH.test(g.bi || "")) { g.bi = ""; fixd++; } }
     const miss = []; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && g.a) miss.push([k, g.a]); if (!g.bi && g.b) miss.push([k, g.b]); }
     const need = [...new Map(miss.map((x) => [x[0] + "|" + predNk(x[1]), x])).values()].filter(([k, n]) => { const x = P2[k + "|" + predNk(n)]; return !x || (!x.u && (x.t < now - 3 * 864e5 || ((k === "fighter" && (x.v || 0) < 6) || (k === "team" && (x.v || 0) < 3)))); }).slice(0, 60);
@@ -1712,12 +1712,20 @@ async function predPics(env, budget) {
         for (const u of [`https://www.ufc.com/athlete/${slug}`, `https://pflmma.com/fighter/${slug}`, `https://www.pflmma.com/fighter/${slug}`, `https://www.bkfc.com/fighters/${slug}`, `https://www.onefc.com/athletes/${slug}/`, `https://glorykickboxing.com/fighters/${slug}`, `https://www.glorykickboxing.com/fighters/${slug}`]) {
           try { const r = await fetch(u, { signal: AbortSignal.timeout(6000), headers: { ...UA, accept: "text/html" }, redirect: "follow" }); if (!r.ok) continue;
             const h = (await r.text()).slice(0, 200000), t = (h.match(/<title>([^<]*)/i) || [])[1] || "", im = (h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i) || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i) || [])[1] || ([...h.matchAll(/<img[^>]+src="(https:[^"]+)"/g)].map((x) => x[1]).find((x) => x.toLowerCase().includes(slug) && /\.(webp|png|jpe?g)/i.test(x)) || ""); // BKFC ما عندو og:image: صورة المقاتل اسمها فيها اسمو
-            if (im && /^https:\/\//.test(im) && tok(n).every((w) => predNk(t).includes(w)) && !/default|placeholder|logo|share-image|og-image|silhouette|no-?image|tba/i.test(im)) return im; } catch {}
+            if (im && /^https:\/\//.test(im) && tok(n).every((w) => predNk(t).includes(w)) && !/default|placeholder|logo|share-image|og-image|silhouette|no-?image|tba|generic/i.test(im)) return im; } catch {}
         }
       }
       return "";
     };
     // BKFC أول: لكل مقاتل بنزال BKFC ناقصتو صورة، صفحتو بموقعهن مباشرة (أسرع من المرور على كل المصادر)
+    // GLORY: صفحة المقاتل فيها صورتو (assets/<كنيتو>…png)، والـ og:image صورة عامة وحدة لكل المقاتلين (كانت طالعة لـ 41 مقاتل)
+    { const asc = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim().replace(/\s+/g, " ");
+      const gl = [...new Set(got.filter((g) => /glory/i.test((g.org || "") + " " + (g.league || ""))).flatMap((g) => [!g.ai && g.a, !g.bi && g.b]).filter(Boolean))].filter((n) => { const x = P2["gl|" + predNk(n)]; return !x || (!x.u && x.t < now - 864e5); }).slice(0, 40);
+      await Promise.all(gl.map(async (n) => { const a = asc(n), slug = a.replace(/ /g, "-"), last = a.split(" ").pop(); let u = "";
+        try { const r = await fetch(`https://glorykickboxing.com/fighters/${slug}`, { signal: AbortSignal.timeout(8000), headers: { ...UA, accept: "text/html" } });
+          if (r.ok) { const h = await r.text(); const all = [...new Set([...h.matchAll(/https:\/\/glory\.pinkyellow\.network\/assets\/[^"'\s)]+\.(?:png|jpe?g|webp)/gi)].map((x) => x[0]))].filter((x) => { const f = x.split("/").pop().toLowerCase(); return last.length > 2 && f.includes(last) && !/flag|stats|passport|bg|logo|banner/.test(f); });
+            u = all.find((x) => /white|1004|cutout|full/i.test(x)) || all[0] || ""; } } catch {}
+        P2["gl|" + predNk(n)] = { u, t: now }; if (u) P2["fighter|" + predNk(n)] = { u, t: now, v: 6 }; })); }
     const bkSt = []; { const bk = [...new Set(got.filter((g) => /bkfc|bare knuckle/i.test((g.org || "") + " " + (g.league || ""))).flatMap((g) => [!g.ai && g.a, !g.bi && g.b]).filter(Boolean))].filter((n) => { const x = P2["bk3|" + predNk(n)]; return !x || (!x.u && x.t < now - 864e5); }).slice(0, 40);
       await Promise.all(bk.map(async (n) => { const slug = predNk(n).replace(/ /g, "-"); let u = "";
         try { const r = await fetch(`https://www.bkfc.com/fighters/${slug}`, { signal: AbortSignal.timeout(8000), headers: { ...UA, accept: "text/html" } }); bkSt.push(r.status); if (r.ok) { const h = await r.text(); const all = [...h.matchAll(/https:\/\/bkfc-cdn[^"'\s)]+/g)].map((x) => x[0]).filter((x) => /\.(webp|png|jpe?g)/i.test(x) && !/logo|crowd|hero|banner|sponsor|tba|placeholder|default|silhouette/i.test(x)), nm = (x) => x.toLowerCase().replace(/[_\s%20]+/g, "-");
