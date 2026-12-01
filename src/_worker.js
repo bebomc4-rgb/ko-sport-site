@@ -1121,10 +1121,13 @@ async function sendOtp(env, phone, code) {
   const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${phone}|${code}|${ts}|${nonce}`)));
   try {
-    const r = await botPost("/api/otp/ko", JSON.stringify({ phone, code, ts, nonce, sig }), 6000);
+    const r = await botPost("/api/otp/ko", JSON.stringify({ phone, code, ts, nonce, sig }), 9000);
+    if (r && r.status === 404) return "nowa"; // (1/12/2026) البوت فحص: هالرقم ما عليه واتساب
     return !!(r && r.ok);
   } catch { return false; }
 }
+// صاحب المتجر (1/12/2026): «ضع نفس رقم الواتساب»: الحساب لازم يكون على رقم عليه واتساب
+const NOWA = { error: "هالرقم ما عليه واتساب. اكتب رقم الواتساب تبعك (الرقم يلي بتستعملو بالواتساب)", field: "phone", nowa: true };
 const otpHash = async (env, phone, code) => hmac(env, "otp|" + phone + "|" + code);
 // رسالة واتساب موقّعة لصاحب المتجر (طلب جديد): K FAST AI بيتأكد من التوقيع وبيبعتها من رقم المجيب
 async function botSign(env, kind, to, text) {
@@ -2535,6 +2538,7 @@ async function acctApi(request, env, path, m, ctx) {
     const pend = { name, governorate: b.governorate, salt, hash: await passHash(pw, salt), tries: 0 };
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const sent = await sendOtp(env, phone, code);
+    if (sent === "nowa") return json(NOWA, 400);
     // WhatsApp can't be reached (the bot's device is off): don't lose the customer, make the account without the code
     if (!sent) return makeAcct(pend, false);
     pend.code = await otpHash(env, phone, code);
@@ -2564,7 +2568,7 @@ async function acctApi(request, env, path, m, ctx) {
     const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-    if (!(await sendOtp(env, phone, code))) return json({ error: "ما قدرنا نبعت الكود هلق، ادخل بكلمة السر أو جرّب بعد شوي" }, 503);
+    { const sent = await sendOtp(env, phone, code); if (sent === "nowa") return json(NOWA, 400); if (!sent) return json({ error: "ما قدرنا نبعت الكود هلق، ادخل بكلمة السر أو جرّب بعد شوي" }, 503); }
     await env.STORE.put("acct:lpend:" + phone, JSON.stringify({ code: await otpHash(env, phone, code), tries: 0 }), { expirationTtl: 600 });
     await env.STORE.put("acct:otpwait:" + phone, "1", { expirationTtl: 60 });
     await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
