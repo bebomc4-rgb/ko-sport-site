@@ -4221,7 +4221,8 @@ async function orderThumb(request, env) {
 // ---------- /api/ai/image-edit: edit a product photo with words (Google Gemini «Nano Banana»; needs GEMINI_API_KEY) ----------
 async function aiImageEdit(request, env) {
   if (!isAdmin(request, env)) return denied();
-  const key = String(env.GEMINI_API_KEY || "").trim();
+  // (2/12/2026) كل مفاتيح Gemini (GEMINI_API_KEY و 2..9) بالدور: إذا مفتاح على الطبقة المجانية (حد الصور صفر) منجرّب يلي بعدو (المدفوع)
+  const keys = gemKeys(env), key = keys[0] || "";
   if (!key) return json({ error: "تعديل الصور بالكلام بيحتاج مفتاح Gemini: Settings ← Variables and Secrets ← Add ← النوع Secret، الاسم GEMINI_API_KEY، والقيمة المفتاح من aistudio.google.com — وبعدين ارفع الموقع من جديد", need: "gemini" }, 400);
   const b = await request.json().catch(() => ({}));
   const data = String(b.image || ""), mime = /^image\/(png|jpeg|webp)$/.test(b.mime || "") ? b.mime : "image/png";
@@ -4236,10 +4237,10 @@ async function aiImageEdit(request, env) {
   const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo. When the request mentions the shop's logo, copy THIS logo exactly as it is (same shape and colours); never redraw, translate or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
   let r, j, d = null, used = "", why = "";
   const quota = [];
-  for (const model of MODELS) {
+  for (const model of MODELS) for (let ki = 0; ki < keys.length && !d; ki++) {
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST", signal: AbortSignal.timeout(90000), headers: { "content-type": "application/json", "x-goog-api-key": key },
+        method: "POST", signal: AbortSignal.timeout(90000), headers: { "content-type": "application/json", "x-goog-api-key": keys[ki] },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt + extra }, { inline_data: { mime_type: mime, data } }, ...(logo ? [{ inline_data: { mime_type: "image/png", data: logo } }] : [])] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: "1:1" } } }),
       });
       j = await r.json().catch(() => ({}));
@@ -4247,8 +4248,8 @@ async function aiImageEdit(request, env) {
     if (!r.ok) {
       const msg = String((j.error && j.error.message) || r.status);
       why = model + ": " + clip(msg, 220);
-      if (r.status === 404 || /not found|not supported|is not available|deprecat|shut ?down/i.test(msg)) continue; // الموديل مو موجود: منجرّب يلي بعدو
-      if (r.status === 429) { quota.push(model + ": " + clip((msg.match(/Quota exceeded for metric:[^\n]*/) || [msg])[0], 260)); continue; } // (2/12/2026) الحد لكل موديل لحال: منجرّب يلي بعدو
+      if (r.status === 404 || /not found|not supported|is not available|deprecat|shut ?down/i.test(msg)) break; // الموديل مو موجود: منجرّب يلي بعدو
+      if (r.status === 429 || r.status === 401 || r.status === 403) { if (r.status !== 429) { why = model + ` (مفتاح ${ki + 1}): ` + clip(msg, 200); continue; } quota.push(model + ` (مفتاح ${ki + 1}): ` + clip((msg.match(/Quota exceeded for metric:[^\n]*/) || [msg])[0], 260)); continue; } // (2/12/2026) الحد لكل موديل لحال: منجرّب يلي بعدو
       return json({ error: "Gemini رفض: " + clip(msg, 300) }, 424); // (2/12/2026) مو 502: Cloudflare بيبدّل الـ 502 بصفحتو على ko-sport.online، فكانت رسالة الخطأ الحقيقية تضيع // مفتاح، رصيد، أو صورة مرفوضة: نفس الشي مع أي موديل
     }
     const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
@@ -4256,7 +4257,8 @@ async function aiImageEdit(request, env) {
     if (!im) { why = model + ": ما رجّع صورة" + (parts[0] && parts[0].text ? " (" + clip(parts[0].text, 160) + ")" : ""); continue; }
     d = im.inlineData || im.inline_data; used = model; break;
   }
-  if (!d && quota.length) return json({ error: "خلص رصيد/حد Gemini لتعديل الصور. افتح aistudio.google.com ← Billing وتأكد إنو الدفع مفعّل وفي رصيد. التفاصيل: " + quota.join(" | ") }, 424);
+  // (الحلقة برّا بتوقف لحالها: الشرط !d)
+  if (!d && quota.length) return json({ error: `كل مفاتيح Gemini (${keys.length}) على الطبقة المجانية أو خلص رصيدها، وتعديل الصور بدو مفتاح من مشروع مدفوع (Tier 1). التفاصيل: ` + quota.join(" | ") }, 424);
   if (!d) return json({ error: "ما قدرنا نعدّل الصورة هلق — " + why }, 424);
   return json({ image: d.data, mime: d.mimeType || d.mime_type || "image/png", model: used });
 }
