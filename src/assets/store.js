@@ -1885,16 +1885,18 @@
         }
         if (!reg) { // الدخول: كود عالواتساب
           try {
-            const r = await fetch("/api/acct/login-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph }) }), j = await r.json().catch(() => ({}));
+            const w = waNonce();
+            const r = await fetch("/api/acct/login-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph, w }) }), j = await r.json().catch(() => ({}));
             btn.disabled = false; btn.textContent = lbl;
-            if (r.ok) return loginCode(ph);
+            if (r.ok) return loginCode(ph, w);
             if (j.missing) { tab = "reg"; draw(); const ff = app.querySelector("[data-auth]"); if (ff && ff.phone) ff.phone.value = ph; toast("ما في حساب على هالرقم، سجّل حساب جديد"); return; }
             if (j.field === "phone") show("phone", esc(j.error)); else toast(esc(j.error || "صار خطأ، جرّب كمان مرة"));
           } catch { btn.disabled = false; btn.textContent = lbl; toast("ما في اتصال، جرّب كمان مرة"); }
           return;
         }
         try {
-          const r = await fetch(reg ? "/api/acct/register" : "/api/acct/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v.name, phone: ph, governorate: v.governorate, password: v.password }) });
+          const w = waNonce(); // (v490) سر صفحة الانتظار: إذا الزبون كبس رابط التأكيد بالواتساب، هالصفحة بتكمّل لحالها
+          const r = await fetch(reg ? "/api/acct/register" : "/api/acct/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v.name, phone: ph, governorate: v.governorate, password: v.password, w }) });
           const j = await r.json().catch(() => ({}));
           if (!r.ok) {
             btn.disabled = false; btn.textContent = lbl;
@@ -1903,7 +1905,7 @@
             if (j.field && f[j.field]) show(j.field, esc(j.error)); else toast(esc(j.error || "صار خطأ، جرّب كمان مرة"));
             return;
           }
-          if (j.otp) { codeStep(ph, { name: v.name, phone: ph, governorate: v.governorate, password: v.password }); return; }
+          if (j.otp) { codeStep(ph, { name: v.name, phone: ph, governorate: v.governorate, password: v.password, w }); return; }
           done(j);
         } catch (err) { btn.disabled = false; btn.textContent = lbl; toast("ما في اتصال، جرّب كمان مرة"); }
       });
@@ -2012,16 +2014,32 @@
       timer = setTimeout(poll, 300);
     };
     // step 2 of sign-up: the 6-digit code that arrived on WhatsApp
+    // (v490) الصفحة الناطرة للكود بتسأل كل 3 ثواني (ولما يرجع الزبون عليها) إذا انكبس رابط التأكيد من الواتساب
+    const linkWait = (ph, w, holder) => {
+      if (!w) return;
+      let busy = false;
+      const ask = async () => {
+        if (busy || !app.contains(holder) || document.visibilityState !== "visible") return;
+        busy = true;
+        try { const r = await fetch("/api/acct/link-wait", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph, w }) }); const j = await r.json().catch(() => ({})); if (r.ok && j.token && app.contains(holder)) { stop(); toast("✅ تأكّد من الرابط"); done(j); } } catch {}
+        busy = false;
+      };
+      const t = setInterval(() => { if (!app.contains(holder)) return stop(); ask(); }, 3000);
+      const vis = () => ask();
+      const stop = () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+      document.addEventListener("visibilitychange", vis);
+    };
     const codeStep = (ph, reg) => {
       let left = 60, timer = 0;
       app.innerHTML = `<div class="auth"><h1 class="page-title">تأكيد الرقم</h1>
-        <p class="auth-why">بعتنالك كود من 6 أرقام على <b>الواتساب</b> على الرقم <b dir="ltr">${esc(ph)}</b> من رقم المتجر. اكتبو هون:</p>
+        <p class="auth-why">بعتنالك كود من 6 أرقام على <b>الواتساب</b> على الرقم <b dir="ltr">${esc(ph)}</b> من رقم المتجر. <b>اكبس الرابط يلي بالرسالة</b> وبيتأكّد حسابك لحالو، أو اكتب الكود هون:</p>
         <form class="form auth-form" data-code novalidate>
           <div class="field"><label for="a-code">كود التأكيد</label><input id="a-code" name="code" class="otp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••" required><div class="msg"></div></div>
           <button class="btn btn-red" data-code-go>تأكيد وكمّل</button>
           <small class="auth-note"><button type="button" class="link-btn" data-resend disabled>إعادة الإرسال (60)</button> · <button type="button" class="link-btn" data-edit>تعديل الرقم</button></small>
         </form></div>`;
       const f = app.querySelector("[data-code]"), rs = app.querySelector("[data-resend]");
+      linkWait(ph, reg && reg.w, f);
       const tick = () => { left--; if (!app.contains(rs)) return clearInterval(timer); rs.disabled = left > 0; rs.textContent = left > 0 ? `إعادة الإرسال (${left})` : "إعادة الإرسال"; if (left <= 0) clearInterval(timer); };
       timer = setInterval(tick, 1000);
       f.code.focus();
@@ -2054,16 +2072,17 @@
       });
     };
     // الدخول بكود: بيكتب الكود يلي وصلو عالواتساب
-    const loginCode = (ph) => {
+    const loginCode = (ph, w) => {
       let left = 60, timer = 0;
       app.innerHTML = `<div class="auth"><h1 class="page-title">الدخول بكود</h1>
-        <p class="auth-why">بعتنالك كود من 6 أرقام على <b>الواتساب</b> على الرقم <b dir="ltr">${esc(ph)}</b> من رقم المتجر. افتحو من أي جهاز واكتبو هون:</p>
+        <p class="auth-why">بعتنالك كود من 6 أرقام على <b>الواتساب</b> على الرقم <b dir="ltr">${esc(ph)}</b> من رقم المتجر. <b>اكبس الرابط يلي بالرسالة</b> وبتدخل لحالك، أو اكتب الكود هون:</p>
         <form class="form auth-form" data-lcode novalidate>
           <div class="field"><label for="l-code">الكود</label><input id="l-code" name="code" class="otp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••" required><div class="msg"></div></div>
           <button class="btn btn-red" data-lcode-go>دخول</button>
           <small class="auth-note"><button type="button" class="link-btn" data-lresend disabled>إعادة الإرسال (60)</button> · <button type="button" class="link-btn" data-lback>رجوع</button></small>
         </form></div>`;
       const f = app.querySelector("[data-lcode]"), rs = app.querySelector("[data-lresend]");
+      linkWait(ph, w, f);
       const tick = () => { left--; if (!app.contains(rs)) return clearInterval(timer); rs.disabled = left > 0; rs.textContent = left > 0 ? `إعادة الإرسال (${left})` : "إعادة الإرسال"; if (left <= 0) clearInterval(timer); };
       timer = setInterval(tick, 1000);
       f.code.focus();
@@ -2072,7 +2091,7 @@
         if (e.target.closest("[data-lback]")) { clearInterval(timer); tab = "login"; draw(); app.querySelector("[data-auth]").phone.value = ph; return; }
         if (e.target.closest("[data-lresend]") && !rs.disabled) {
           rs.disabled = true;
-          const r = await fetch("/api/acct/login-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph }) }).catch(() => null);
+          const r = await fetch("/api/acct/login-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph, w }) }).catch(() => null);
           const j = r ? await r.json().catch(() => ({})) : {};
           toast(r && r.ok ? "✓ بعتنالك كود جديد" : esc(j.error || "ما قدرنا نبعت، جرّب كمان شوي"));
           left = 60; clearInterval(timer); timer = setInterval(tick, 1000);
@@ -4659,6 +4678,20 @@ ${trustH()}
     setTimeout(res, 5000);
   });
   const fresh = fetchFresh(); fresh.catch(() => {}); // the data keeps loading meanwhile
+  // (1/12/2026 v490) رابط التأكيد من رسالة الكود عالواتساب: /?v=<رقم>-<كود> ← بيأكّد الحساب أو الدخول بكبسة وحدة، وبيفتح «حسابي»
+  (() => {
+    let v = ""; try { v = new URLSearchParams(location.search).get("v") || ""; } catch {}
+    if (!v) return;
+    try { const u = new URL(location.href); u.searchParams.delete("v"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch {}
+    const m = /^(\+?\d{9,15})-(\d{6})$/.exec(v.trim()); if (!m) return;
+    fetch("/api/acct/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: m[1], code: m[2] }) })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.token) { acctSet(j); try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        toast(esc(j.error || "الرابط انتهى، اطلب كود جديد"));
+      })
+      .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
+  })();
   cssReady.then(() => {
   if (snapSettings && snapSettings.store && snapStr && !snapStale) {
     try { setData(snapSettings, JSON.parse(snapStr)); chrome(); renderCount(); route(); booted = true; } catch {}

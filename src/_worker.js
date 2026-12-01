@@ -2539,7 +2539,7 @@ async function acctApi(request, env, path, m, ctx) {
     const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
     const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const pend = { name, governorate: b.governorate, salt, hash: await passHash(pwUse, salt), tries: 0 };
+    const pend = { name, governorate: b.governorate, salt, hash: await passHash(pwUse, salt), tries: 0, wh: await waNh(b.w) }; // wh: سر صفحة الانتظار (v490، رابط التأكيد)
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const sent = await sendOtp(env, phone, code);
     if (sent === "nowa") return json(NOWA, 400);
@@ -2551,6 +2551,36 @@ async function acctApi(request, env, path, m, ctx) {
     await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
     await env.STORE.put(`acct:otpip:${ip}:${hr}`, String(nIp + 1), { expirationTtl: 3700 });
     return json({ ok: true, otp: true, phone });
+  }
+  // (1/12/2026 v490) رابط التأكيد برسالة الكود عالواتساب (?v=<رقم>-<كود>): زر «نسخ الكود» صار واتساب ما يعرضو (حصري لـ WhatsApp Business Platform، وسوريا ممنوعة منها)،
+  // فبدالو رابط بكبسة وحدة بيأكّد الحساب أو الدخول. الصفحة يلي كانت ناطرة الكود (حتى لو بمتصفح تاني) بتعرف عن طريق /api/acct/link-wait بسرّها (w)
+  if (path === "/api/acct/link") {
+    const code = String(b.code || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "");
+    if (!/^\d{6}$/.test(code)) return json({ error: "الرابط ناقص، اكتب الكود بالموقع" }, 400);
+    for (const [k, reg] of [["acct:pend:", true], ["acct:lpend:", false]]) {
+      const pend = await env.STORE.get(k + phone, "json"); if (!pend) continue;
+      if (pend.tries >= 5) { await env.STORE.delete(k + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
+      if ((await otpHash(env, phone, code)) !== pend.code) { pend.tries++; await env.STORE.put(k + phone, JSON.stringify(pend), { expirationTtl: 600 }); continue; }
+      await env.STORE.delete(k + phone);
+      if (pend.wh) await env.STORE.put("acct:linkok:" + phone, JSON.stringify({ wh: pend.wh }), { expirationTtl: 600 });
+      if (reg) { if (await env.STORE.get("acct:" + phone)) return json({ error: "هالرقم عندو حساب، سجّل دخول", exists: true }, 409); stat(env, ctx, "link:reg"); return makeAcct(pend, true); }
+      const a = await env.STORE.get("acct:" + phone, "json");
+      if (!a) return json({ error: "ما في حساب على هالرقم", missing: true }, 404);
+      if (a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+      await acctTouch(env, request, a); stat(env, ctx, "link:login");
+      return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
+    }
+    return json({ error: "الرابط انتهى أو انستعمل، اطلب كود جديد", expired: true }, 410);
+  }
+  // الصفحة الناطرة: إذا الزبون كبس الرابط (من أي متصفح)، بتاخد الدخول بسرّها (w) مرة وحدة
+  if (path === "/api/acct/link-wait") {
+    const rec = await env.STORE.get("acct:linkok:" + phone, "json"), wh = await waNh(b.w);
+    if (!rec || !wh || rec.wh !== wh) return json({ wait: true });
+    await env.STORE.delete("acct:linkok:" + phone);
+    const a = await env.STORE.get("acct:" + phone, "json");
+    if (!a || a.blocked) return json({ wait: true });
+    await acctTouch(env, request, a);
+    return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   }
   if (path === "/api/acct/verify") {
     const pend = await env.STORE.get("acct:pend:" + phone, "json");
@@ -2573,7 +2603,7 @@ async function acctApi(request, env, path, m, ctx) {
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     { const sent = await sendOtp(env, phone, code); if (sent === "nowa") return json(NOWA, 400); if (!sent) return json({ error: "ما قدرنا نبعت الكود هلق، جرّب بعد شوي" }, 503); }
-    await env.STORE.put("acct:lpend:" + phone, JSON.stringify({ code: await otpHash(env, phone, code), tries: 0 }), { expirationTtl: 600 });
+    await env.STORE.put("acct:lpend:" + phone, JSON.stringify({ code: await otpHash(env, phone, code), tries: 0, wh: await waNh(b.w) }), { expirationTtl: 600 });
     await env.STORE.put("acct:otpwait:" + phone, "1", { expirationTtl: 60 });
     await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
     await env.STORE.put(`acct:otpip:${ip}:${hr}`, String(nIp + 1), { expirationTtl: 3700 });
