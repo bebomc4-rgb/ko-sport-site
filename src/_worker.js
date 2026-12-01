@@ -4235,6 +4235,7 @@ async function aiImageEdit(request, env) {
   const only = clip(String(b.only || "").replace(/\s+/g, " ").trim(), 600);
   const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo. When the request mentions the shop's logo, copy THIS logo exactly as it is (same shape and colours); never redraw, translate or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
   let r, j, d = null, used = "", why = "";
+  const quota = [];
   for (const model of MODELS) {
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -4247,6 +4248,7 @@ async function aiImageEdit(request, env) {
       const msg = String((j.error && j.error.message) || r.status);
       why = model + ": " + clip(msg, 220);
       if (r.status === 404 || /not found|not supported|is not available|deprecat|shut ?down/i.test(msg)) continue; // الموديل مو موجود: منجرّب يلي بعدو
+      if (r.status === 429) { quota.push(model + ": " + clip((msg.match(/Quota exceeded for metric:[^\n]*/) || [msg])[0], 260)); continue; } // (2/12/2026) الحد لكل موديل لحال: منجرّب يلي بعدو
       return json({ error: "Gemini رفض: " + clip(msg, 300) }, 424); // (2/12/2026) مو 502: Cloudflare بيبدّل الـ 502 بصفحتو على ko-sport.online، فكانت رسالة الخطأ الحقيقية تضيع // مفتاح، رصيد، أو صورة مرفوضة: نفس الشي مع أي موديل
     }
     const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
@@ -4254,6 +4256,7 @@ async function aiImageEdit(request, env) {
     if (!im) { why = model + ": ما رجّع صورة" + (parts[0] && parts[0].text ? " (" + clip(parts[0].text, 160) + ")" : ""); continue; }
     d = im.inlineData || im.inline_data; used = model; break;
   }
+  if (!d && quota.length) return json({ error: "خلص رصيد/حد Gemini لتعديل الصور. افتح aistudio.google.com ← Billing وتأكد إنو الدفع مفعّل وفي رصيد. التفاصيل: " + quota.join(" | ") }, 424);
   if (!d) return json({ error: "ما قدرنا نعدّل الصورة هلق — " + why }, 424);
   return json({ image: d.data, mime: d.mimeType || d.mime_type || "image/png", model: used });
 }
