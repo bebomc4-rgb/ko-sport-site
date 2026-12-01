@@ -2498,7 +2498,7 @@ video{pointer-events:none}
 .wsx-card b{font-size:.95rem;line-height:1.35}.wsx-card small{color:var(--muted,#777)}
 .wsx-im{display:block;position:relative;overflow:hidden;border-radius:10px;background:#f1efea}
 .wsx-im>img{display:block;width:100%;height:auto}
-.wsx-card .wsx-im{aspect-ratio:1}.wsx-card .wsx-im>img{height:100%;object-fit:cover}
+.wsx-card .wsx-im{aspect-ratio:1;background:#fff}.wsx-card .wsx-im>img{height:100%;object-fit:contain}
 .wsx-crop>img{position:absolute;inset-inline-start:0;top:0;max-width:none;height:auto;direction:ltr;left:0}
 .wsx-crop{direction:ltr}
 .wsx-pr{font-weight:800;color:var(--gold-d,#8a6d1f)}
