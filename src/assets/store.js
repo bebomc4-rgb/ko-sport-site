@@ -3045,6 +3045,7 @@
   function wsCropHtml(x, c, w) { // صورة المنتج، وإذا في لون مختار: منقصّ مكان هاللون من الصورة
     const src = w ? imgW(x.img, w) : x.img;
     const im = `<img src="${esc(src)}" alt="${esc(x.name || "")}" loading="lazy" decoding="async">`;
+    if (c && c.img) return `<span class="wsx-im"><img src="${esc(w ? imgW(c.img, w) : c.img)}" alt="${esc((x.name || "") + " " + (c.name || ""))}" decoding="async"></span>`; // (v484) صورة معدّلة لهاللون لحالو
     if (!c || !Array.isArray(c.box) || c.box.length !== 4) return `<span class="wsx-im">${im}</span>`;
     const [y0, x0, y1, x1] = c.box.map((v) => Math.max(0, Math.min(1000, +v || 0)));
     const bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);

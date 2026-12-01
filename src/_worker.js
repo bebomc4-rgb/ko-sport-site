@@ -2727,7 +2727,7 @@ async function wholesaleApi(request, env, path, m) {
       price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
-      colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null })),
+      colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
@@ -4126,16 +4126,20 @@ async function aiImageEdit(request, env) {
   const b = await request.json().catch(() => ({}));
   const data = String(b.image || ""), mime = /^image\/(png|jpeg|webp)$/.test(b.mime || "") ? b.mime : "image/png";
   if (!data || data.length > 9e6) return json({ error: "الصورة كبيرة أو ناقصة" }, 400);
-  const prompt = "You are editing a product photo for an online sports shop. Keep the product itself exactly the same: shape, colours, logos, printed text and proportions. Only do what is asked. Return one square, clean, realistic e-commerce photo.\nRequest (may be Arabic): " + clip(b.prompt, 600);
+  const prompt = "You are editing a product photo for an online sports shop. Keep the product itself exactly the same: shape, colours, logos, printed text and proportions. Only do what is asked. Return one square, clean, realistic e-commerce photo.\nRequest (may be Arabic): " + clip(b.prompt, 2500);
   // (1/12/2026 v483) gemini-2.5-flash-image انسكّر من Google (2/10/2026)، فكان كل تعديل يرجع 502. هلق منجرّب الموديلات الحالية بالترتيب:
   // gemini-3.1-flash-image (أحسن جودة، حوالي 6.7 سنت للصورة 1K)، وإذا مو متاح gemini-3.1-flash-lite-image (حوالي 3.4 سنت)، وآخر شي القديم
   const MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"];
+  // (v484) شعار المتجر كصورة تانية (لحتى يطلع متل ما هو بالزبط، مو مرسوم من الذاكرة)، وتعليمة لون واحد إذا الصورة فيها نفس المنتج بكذا لون
+  const logo = /^[A-Za-z0-9+/=]{100,400000}$/.test(String(b.logo || "")) ? String(b.logo) : "";
+  const only = clip(String(b.only || "").replace(/\s+/g, " ").trim(), 600);
+  const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo. When the request mentions the shop's logo, copy THIS logo exactly as it is (same shape and colours); never redraw, translate or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
   let r, j, d = null, used = "", why = "";
   for (const model of MODELS) {
     try {
       r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", signal: AbortSignal.timeout(90000), headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt + extra }, { inline_data: { mime_type: mime, data } }, ...(logo ? [{ inline_data: { mime_type: "image/png", data: logo } }] : [])] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: "1:1" } } }),
       });
       j = await r.json().catch(() => ({}));
     } catch (e) { why = model + ": " + String((e && e.message) || e).slice(0, 120); continue; }

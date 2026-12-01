@@ -240,28 +240,51 @@
   // ---------- الجملة (1/12/2026) ----------
   let WS = null, wsDirty = false;
   // سكربت تعديل الصور (صاحب المتجر 1/12/2026: «حط بقسم الجملة سكربت لاكتبو وهوي يعدّل جميع الصور المرفوعة تلقائياً»)
-  const WS_P0 = "حط المنتج على خلفية بيضاء نقية وناعمة متل صور الاستوديو، مع إضاءة سينمائية ناعمة ولمعة خفيفة وظل طبيعي خفيف تحت المنتج. ارفع جودة الصورة: تفاصيل أوضح وحادة، ألوان حقيقية، بلا تشويش ولا بقع. خلّي المنتج بنص الصورة وواضح.";
+  const WS_P_OLD = "حط المنتج على خلفية بيضاء نقية وناعمة متل صور الاستوديو، مع إضاءة سينمائية ناعمة ولمعة خفيفة وظل طبيعي خفيف تحت المنتج. ارفع جودة الصورة: تفاصيل أوضح وحادة، ألوان حقيقية، بلا تشويش ولا بقع. خلّي المنتج بنص الصورة وواضح.";
+  // سكربت صاحب المتجر (1/12/2026، بالحرف)
+  const WS_P0 = "اتخيل انك مصور منتجات ب استديو ابيض ولديك جميع انواع الاضائة والكاميرات والعدسات لتصور منتج ليبدو بدقة عالية و فخم و غني وزاوية تصوير احترافية سنمائية واقعية, اظهر تفاصيل الرسمات في المنتج, اريد صورة واحدة, ضع شعار المنتج اسفل يسار الصورة بشكل صغير , مع وضع اللوغو الخاص بالمتجر اسفل يسار الصورة بشكل صغير وضع خط طولي بين شعاري و شعار المنتج وضعهم جانب بعض اريد شعاري على اليسار ثم الخط ثم شعار المنتج, ,الصورة تستخدم معايير التصميمات العالمية, لاتظهر معدات التصوير و الاضائة في الصورة, صور المنتج من عدة زوايا و اظهر التفاصيل الدقيقية والعامة , لاتضيف اي شيئ على المنتج الاصلي , اجعل المنتج 3d واقعي, اريد خلفية احترافية تليق بالمنتج واريد فقط صورة المنتج قطعة واحدة , الخلفية تكون مثل الهوية البصرية للمنتج و جذابة تخلي الزبون يطلبها فورا, ابعاد الصورة 1:1 , ضع المنتج منتصف الصورة مثل صور امازون وعلي بابا , الخلفية بيضاء ناعمة";
   let WSCFG = { prompt: WS_P0, auto: true };
   const wsHash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
   const wsPrompt = () => String(WSCFG.prompt || "").trim() || WS_P0;
   async function wsLoad() {
     if (WS) return wsRender();
-    try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: j.cfg.prompt || WS_P0, auto: j.cfg.auto !== false }; } catch { WS = []; }
+    try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: !j.cfg.prompt || j.cfg.prompt.trim() === WS_P_OLD ? WS_P0 : j.cfg.prompt, auto: j.cfg.auto !== false }; } catch { WS = []; }
     const ta = $("[data-ws-prompt]"), au = $("[data-ws-auto]"); if (ta) ta.value = WSCFG.prompt; if (au) au.checked = WSCFG.auto;
     wsRender();
   }
   const wsPending = (all) => WS.filter((x) => x.img && (all || !x.ed || x.edp !== wsHash(wsPrompt())));
+  const wsCols = (x) => (Array.isArray(x.colors) ? x.colors : []).filter((c) => c && c.name);
+  const wsCost = (L) => L.reduce((n, x) => n + Math.max(1, wsCols(x).length > 1 ? wsCols(x).length : 1), 0); // عدد الصور يلي رح تطلع
+  let wsLogo = null; // شعار المتجر (base64) بينبعت مع كل صورة لحتى يطلع متل ما هو
+  async function wsLogoB64() {
+    if (wsLogo !== null) return wsLogo;
+    try { const bl = await fetch("/brand/icon-512.png", { cache: "force-cache" }).then((r) => r.ok ? r.blob() : null); wsLogo = bl ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => ok(""); r.readAsDataURL(bl); }) : ""; } catch { wsLogo = ""; }
+    return wsLogo;
+  }
   function wsPinfo() { const el = $("[data-ws-pinfo]"); if (!el || !WS) return; const n = wsPending(false).length; el.textContent = WS.length ? (n ? `في ${n} صورة ما انعدّلت بهالسكربت لسا.` : "✅ كل الصور معدّلة بهالسكربت.") : ""; }
   // تعديل صورة وحدة: دايماً من الأصلية (x.orig)، فإذا غيّرت السكربت ما منعدّل فوق تعديل
   async function wsEnhance(x) {
     const from = x.orig || x.img;
     const src = await fetch(from, { credentials: "same-origin", cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("ما قدرنا نجيب الصورة"); return r.blob(); });
     const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(src); });
-    const j = await api("/api/ai/image-edit", { method: "POST", body: JSON.stringify({ image: b64, mime: /^image\/(png|jpeg|webp)$/.test(src.type) ? src.type : "image/jpeg", prompt: wsPrompt() }) });
-    const bin = atob(j.image), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
-    const url = await uploadBlob(new Blob([u], { type: j.mime || "image/png" }));
-    x.orig = from; x.img = url; x.ed = 1; x.edp = wsHash(wsPrompt()); wsDirty = true;
+    const mime = /^image\/(png|jpeg|webp)$/.test(src.type) ? src.type : "image/jpeg", logo = await wsLogoB64();
+    const one = async (only) => {
+      const j = await api("/api/ai/image-edit", { method: "POST", body: JSON.stringify({ image: b64, mime, prompt: wsPrompt(), logo, only }) });
+      const bin = atob(j.image), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      return uploadBlob(new Blob([u], { type: j.mime || "image/png" }));
+    };
+    // صاحب المتجر: «إذا بالصورة نفس المنتج بس غير لون، اعمل كل صورة لحال»
+    const cs = wsCols(x);
+    if (cs.length > 1) {
+      for (const c of cs) {
+        const where = Array.isArray(c.box) && c.box.length === 4 ? ` It is around this area of the photo [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}].` : "";
+        c.img = await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one (colour ${c.hex || ""}).${where} Show that single piece alone; do not show the other colours.`);
+      }
+      x.img = cs[0].img;
+    } else x.img = await one("");
+    x.orig = from; x.ed = 1; x.edp = wsHash(wsPrompt()); wsDirty = true;
   }
+
   function wsRender() {
     const el = $("[data-ws-list]"); if (!el) return; wsPinfo();
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
@@ -339,7 +362,7 @@
     if (!todo.length) return toast("كل الصور معدّلة بهالسكربت ✅");
     if (!t.dataset.sure) { // كبسة أولى = سؤال، كبسة تانية خلال 8 ثواني = تأكيد
       const was = t.textContent; t.dataset.sure = "1"; t.dataset.was = was; t.classList.add("ws-sure");
-      t.textContent = `أكّد: ${todo.length} صورة ≈ $${(todo.length * 0.07).toFixed(2)} — اكبس كمان مرة`;
+      t.textContent = `أكّد: ${todo.length} منتج = ${wsCost(todo)} صورة ≈ $${(wsCost(todo) * 0.07).toFixed(2)} — اكبس كمان مرة`;
       setTimeout(() => { if (t.dataset.sure) { delete t.dataset.sure; t.textContent = t.dataset.was; t.classList.remove("ws-sure"); } }, 8000);
       return;
     }
