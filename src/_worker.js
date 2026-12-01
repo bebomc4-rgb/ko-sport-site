@@ -4222,7 +4222,8 @@ async function orderThumb(request, env) {
 async function aiImageEdit(request, env) {
   if (!isAdmin(request, env)) return denied();
   // (2/12/2026) كل مفاتيح Gemini (GEMINI_API_KEY و 2..9) بالدور: إذا مفتاح على الطبقة المجانية (حد الصور صفر) منجرّب يلي بعدو (المدفوع)
-  const keys = gemKeys(env), key = keys[0] || "";
+  // GEMINI_IMAGE_KEY = مفتاح المشروع المدفوع لتعديل الصور بس (أول واحد)، لحتى الترجمة والدراسات ما تصرف من رصيدو
+  const keys = [String(env.GEMINI_IMAGE_KEY || "").trim(), ...gemKeys(env)].filter((k, i, A) => k && A.indexOf(k) === i), key = keys[0] || "";
   if (!key) return json({ error: "تعديل الصور بالكلام بيحتاج مفتاح Gemini: Settings ← Variables and Secrets ← Add ← النوع Secret، الاسم GEMINI_API_KEY، والقيمة المفتاح من aistudio.google.com — وبعدين ارفع الموقع من جديد", need: "gemini" }, 400);
   const b = await request.json().catch(() => ({}));
   const data = String(b.image || ""), mime = /^image\/(png|jpeg|webp)$/.test(b.mime || "") ? b.mime : "image/png";
