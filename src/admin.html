@@ -16,10 +16,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Changa:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/store.css?v=476">
-<link rel="stylesheet" href="/assets/admin.css?v=476">
-<link rel="stylesheet" href="/assets/promo.css?v=476">
-<link rel="stylesheet" href="/assets/pwabar.css?v=476">
+<link rel="stylesheet" href="/assets/store.css?v=477">
+<link rel="stylesheet" href="/assets/admin.css?v=477">
+<link rel="stylesheet" href="/assets/promo.css?v=477">
+<link rel="stylesheet" href="/assets/pwabar.css?v=477">
 </head>
 <body class="admin wuilt">
 <aside class="w-side" data-side>
@@ -32,6 +32,7 @@
     <button data-tab="dash"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>الرئيسية</span></button>
     <button data-tab="orders" class="on"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>الطلبات</span><span data-newcount class="pill" hidden></span></button>
     <button data-tab="products"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12 12 20 3 11V3h8zM7.5 7.5h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>المنتجات</span></button>
+    <button data-tab="wholesale"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 7h18v13H3zM3 7l3-4h12l3 4M9 11h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>الجملة</span></button>
     <button data-tab="collections"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3M9 12h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>المجموعات</span></button>
     <button data-tab="customers"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>العملاء</span></button>
     <button data-tab="bot"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM9 10h.01M12 10h.01M15 10h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>المجيب K FAST</span></button>
@@ -102,6 +103,12 @@
     <button class="more" data-more-orders hidden>طلبات أقدم</button>
   </section>
 
+  <section data-view="wholesale" hidden>
+    <div class="w-page-head w-head-row"><div><h1>الجملة</h1><p>ارفع صور المنتجات، والذكاء الاصطناعي بيقرا منها الاسم ورقم الموديل والسعر والألوان والقياسات. بتطلع بصفحة «الجملة» بالموقع لـ <b data-ws-phones>0938986875</b> بس.</p></div>
+      <div class="w-head-acts"><label class="w-btn sm">⇪ رفع صور<input type="file" accept="image/*" multiple data-ws-up hidden></label><button type="button" class="w-btn ghost sm" data-ws-save>💾 حفظ</button><a class="w-btn ghost sm" href="/#/wholesale" target="_blank" rel="noopener">👁 شوف الصفحة</a></div></div>
+    <div class="w-card" data-ws-prog hidden></div>
+    <div data-ws-list></div>
+  </section>
   <section data-view="products" hidden>
     <div class="w-page-head"><h1>المنتجات</h1><p>أضف منتجاتك وعدّل أسعارها وصورها.</p></div>
     <div class="adm-bar">
@@ -1020,12 +1027,12 @@
 <datalist id="cat-list"></datalist>
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
-<script src="/assets/media.js?v=476"></script>
-<script src="/assets/pwa.js?v=476"></script>
-<script src="/assets/promo.js?v=476"></script>
-<script src="/assets/imgstudio.js?v=476"></script>
-<script src="/assets/themes.js?v=476"></script>
-<script src="/assets/packs.js?v=476"></script>
-<script src="/assets/admin.js?v=476"></script>
+<script src="/assets/media.js?v=477"></script>
+<script src="/assets/pwa.js?v=477"></script>
+<script src="/assets/promo.js?v=477"></script>
+<script src="/assets/imgstudio.js?v=477"></script>
+<script src="/assets/themes.js?v=477"></script>
+<script src="/assets/packs.js?v=477"></script>
+<script src="/assets/admin.js?v=477"></script>
 </body>
 </html>

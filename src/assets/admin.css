@@ -1112,3 +1112,19 @@ body.m-dragging{cursor:grabbing;user-select:none}
 .exl-cfg h2{font-size:16px;margin:0 0 4px}
 .exl-cfg input[type=range]{width:100%}
 .exl-pick{margin:10px 0}.exl-pick small{color:var(--muted,#777)}.exl-chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+
+/* الجملة */
+.ws-it{display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:start}
+.ws-it.ws-nomodel{border:2px solid #e2a0a0}
+.ws-img img{width:100%;border-radius:10px;display:block;background:#f1efea}
+.ws-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ws-red{color:#b42318;font-weight:700}
+.ws-tag{color:#8a6d1f}
+.ws-warn{background:#fdecec;color:#8a1c1c;font-weight:700}
+.ws-cols{display:flex;flex-wrap:wrap;gap:8px}
+.ws-col{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:999px;padding:3px 8px}
+.ws-col i{width:16px;height:16px;border-radius:50%;border:1px solid #0002}
+.ws-col input{border:0;width:90px;padding:2px;background:transparent}
+.ws-col button{border:0;background:none;cursor:pointer;color:#999}
+.ws-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+@media (max-width:640px){.ws-it{grid-template-columns:1fr}.ws-row{grid-template-columns:1fr}}

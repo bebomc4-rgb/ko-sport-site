@@ -70,7 +70,7 @@
     fetch("/api/settings").then((r) => r.json()).then((st) => { const n = $("[data-store-name]"); if (n && st.store && st.store.name) n.textContent = st.store.name; }).catch(() => {});
     setInterval(() => { if (!$("[data-view=orders]").hidden) loadOrders(true).catch(() => {}); }, 60000);
   }
-  const TAB_TITLES = { pred: "التوقعات", exlib: "التمارين", bot: "المجيب K FAST", colledit: "المجموعة", domain: "النطاق", legal: "الصفحات القانونية", apps: "التطبيقات", general: "الإعدادات العامة", tax: "الضريبة", staff: "الموظفون", dev: "أدوات المطورين", carts: "السلّات المتروكة", discounts: "الخصومات", pages: "الصفحات", dash: "الرئيسية", orders: "الطلبات", products: "المنتجات", collections: "المجموعات", customers: "العملاء", delivery: "الشحن", payments: "الدفع", reviews: "التقييمات", push: "الإشعارات", promos: "الإعلانات الترويجية", themes: "قوالب التصميم", appearance: "المظهر", reports: "التقارير", images: "الصور" };
+  const TAB_TITLES = { pred: "التوقعات", exlib: "التمارين", bot: "المجيب K FAST", colledit: "المجموعة", domain: "النطاق", legal: "الصفحات القانونية", apps: "التطبيقات", general: "الإعدادات العامة", tax: "الضريبة", staff: "الموظفون", dev: "أدوات المطورين", carts: "السلّات المتروكة", discounts: "الخصومات", pages: "الصفحات", dash: "الرئيسية", orders: "الطلبات", products: "المنتجات", wholesale: "الجملة", collections: "المجموعات", customers: "العملاء", delivery: "الشحن", payments: "الدفع", reviews: "التقييمات", push: "الإشعارات", promos: "الإعلانات الترويجية", themes: "قوالب التصميم", appearance: "المظهر", reports: "التقارير", images: "الصور" };
   // every dashboard page is a step in the browser history, so the mouse «back» button / phone back gesture goes to the previous page
   window.addEventListener("popstate", (e) => { const t = e.state && e.state.koTab; if (t && started && !(e.state && e.state.koAp)) show(t, true); });
   function show(tab, fromHistory) {
@@ -100,6 +100,7 @@
     if (tab === "pred") { const fr = $("[data-pred-fr]"); if (fr && !fr.src) { fr.src = "/predict?manage"; addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.koPredH) fr.style.height = Math.max(500, +e.data.koPredH) + "px"; }); } }
     if (tab === "discounts") loadUsed();
     if (tab === "customers") loadCustomers();
+    if (tab === "wholesale") wsLoad();
     if (tab === "staff") { loadStaff(); loadStatus(); }
     if (tab === "apps") { loadStatus(); renderBotLinks(); }
     if (tab === "bot") kbotLoad(false);
@@ -235,6 +236,62 @@
       c.acct = a;
     }
     return [...m.values()].sort((a, b) => String(b.last || "").localeCompare(String(a.last || "")));
+  }
+  // ---------- الجملة (1/12/2026) ----------
+  let WS = null, wsDirty = false;
+  async function wsLoad() { if (WS) return wsRender(); try { const j = await api("/api/wholesale"); WS = j.items || []; } catch { WS = []; } wsRender(); }
+  function wsRender() {
+    const el = $("[data-ws-list]"); if (!el) return;
+    if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
+    const miss = WS.filter((x) => !x.model).length;
+    el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
+      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy"></div>
+      <div class="ws-f">
+        <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
+        <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
+        <div class="field"><label>السعر ($)${x.cur && x.cur !== "USD" ? ` <small class="ws-red">بالصورة مكتوب بـ ${esc(x.cur)}</small>` : ""}</label><input data-wf="price" type="number" step="0.01" dir="ltr" value="${x.price == null ? "" : esc(x.price)}"></div></div>
+        <div class="field"><label>القياسات (افصل بفاصلة)</label><input data-wf="sizes" dir="ltr" value="${esc((x.sizes || []).join(", "))}"></div>
+        <div class="field"><label>الألوان</label><div class="ws-cols">${(x.colors || []).map((c, j) => `<span class="ws-col"><i style="background:${esc(c.hex)}"></i><input data-wc="${j}" value="${esc(c.name)}"><button type="button" data-wcx="${j}" title="احذف اللون">✕</button></span>`).join("") || "<small>لون واحد</small>"}</div></div>
+        <div class="ws-acts"><button type="button" class="w-btn ghost sm" data-ws-re="${i}">↻ اقرا الصورة من جديد</button><button type="button" class="w-btn ghost sm danger" data-ws-del="${i}">🗑 حذف</button></div>
+      </div></div>`).join("");
+  }
+  async function wsExtract(x) {
+    try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.img }) }); const o = j.x || {};
+      x.name = o.name || x.name || ""; x.named = !!o.named; x.model = String(o.model || "").trim(); x.cur = String(o.currency || "USD").toUpperCase();
+      x.price = o.price == null || o.price === "" ? null : +o.price; x.sizes = Array.isArray(o.sizes) ? o.sizes.map(String) : [];
+      x.colors = Array.isArray(o.colors) && o.colors.length > 1 ? o.colors.map((c) => ({ name: String(c.name || ""), hex: String(c.hex || "#888888"), box: Array.isArray(c.box) ? c.box : null })) : [];
+      x.err = "";
+    } catch (e) { x.err = String((e && e.message) || e); }
+  }
+  document.addEventListener("change", async (e) => {
+    const up = e.target.closest && e.target.closest("[data-ws-up]"); if (!up) return;
+    const files = [...up.files]; up.value = ""; if (!files.length) return;
+    if (!WS) WS = [];
+    const pr = $("[data-ws-prog]"); pr.hidden = false;
+    for (let i = 0; i < files.length; i++) {
+      pr.textContent = `⏳ عم ارفع وإقرا الصورة ${i + 1} من ${files.length}…`;
+      try { const img = await uploadBlob(await shrink(files[i], 1600)); const x = { id: Math.random().toString(36).slice(2, 12), img, name: "", model: "", price: null, sizes: [], colors: [] };
+        await wsExtract(x); WS.unshift(x); wsDirty = true; wsRender(); } catch (er) { toast("ما زبط رفع صورة: " + ((er && er.message) || er)); }
+    }
+    pr.textContent = "✅ خلصت. راجع المعلومات وصحّح يلي بدّو تصحيح، وبعدين اكبس «حفظ»."; await wsSave(true);
+  });
+  document.addEventListener("input", (e) => {
+    const it = e.target.closest && e.target.closest("[data-ws-i]"); if (!it || !WS) return; const x = WS[+it.dataset.wsI];
+    const f = e.target.dataset.wf, c = e.target.dataset.wc;
+    if (f === "sizes") x.sizes = e.target.value.split(/[,،]/).map((z) => z.trim()).filter(Boolean); else if (f === "price") x.price = e.target.value === "" ? null : +e.target.value; else if (f) x[f] = e.target.value;
+    if (c != null && x.colors[+c]) x.colors[+c].name = e.target.value;
+    wsDirty = true;
+  });
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest && e.target.closest("[data-ws-save],[data-ws-del],[data-ws-re],[data-wcx]"); if (!t || !WS) return;
+    if (t.dataset.wsSave != null) return wsSave();
+    const it = t.closest("[data-ws-i]"), x = it && WS[+it.dataset.wsI];
+    if (t.dataset.wsDel != null) { if (!confirm("أكيد بدك تحذف هالمنتج من الجملة؟")) return; WS.splice(+t.dataset.wsDel, 1); wsDirty = true; wsRender(); return wsSave(true); }
+    if (t.dataset.wcx != null && x) { x.colors.splice(+t.dataset.wcx, 1); wsDirty = true; return wsRender(); }
+    if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); }
+  });
+  async function wsSave(quiet) {
+    try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x) }) }); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); } catch (er) { toast("ما انحفظ: " + ((er && er.message) || er)); }
   }
   async function loadCustomers() {
     const box = $("[data-cust-list]"); if (box && !box.innerHTML) box.innerHTML = `<p class="hint" style="padding:16px">جاري تحميل العملاء…</p>`;

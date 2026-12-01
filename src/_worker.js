@@ -2336,7 +2336,7 @@ async function acctApi(request, env, path, m, ctx) {
       a.idSeen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {});
       later(ctx, ownerNotify(env, request, `👀 زبون اسمو وهمي فتح موقع KO SPORT\n\nالرقم: ${a.phone}\nالاسم يلي كاتبو: «${a.name}»\n\nطلعتلو بطاقة «تأكيد الاسم»: ما منقبل أسماء وهمية، يكتب اسمو الحقيقي ويرفع صورة الهوية. بخبّرك شو بيعمل.`));
     }
-    if (m === "GET") { await acctTouch(env, request, a); const _pc = await predCfg(env); const _pt = (!OWNER_ONLY_EXTRAS && _pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(_pc.testers) ? _pc.testers : [])].includes(a.phone); return json({ ok: true, account: { ...acctOut(a), predOpen: _pt }, token: await acctToken(env, a) }); } // predOpen: يشوف قسم التوقعات (live أو تستر)
+    if (m === "GET") { await acctTouch(env, request, a); const _pc = await predCfg(env); const _pt = (!OWNER_ONLY_EXTRAS && _pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(_pc.testers) ? _pc.testers : [])].includes(a.phone); return json({ ok: true, account: { ...acctOut(a), predOpen: _pt, ws: (await wsPhones(env)).includes(a.phone) }, token: await acctToken(env, a) }); } // predOpen: يشوف قسم التوقعات (live أو تستر)
     if (m === "PUT") {
       const b = await request.json().catch(() => ({}));
       if (b.governorate) { if (!ACCT_GOVS.includes(b.governorate)) return json({ error: "اختار المحافظة" }, 400); a.governorate = b.governorate; }
@@ -2691,6 +2691,65 @@ async function orderDelete(request, env, id) {
 
 // ---------- /api/images ----------
 const MAX_IMG = 3 * 1024 * 1024;
+// ---------- الجملة (1/12/2026، صاحب المتجر: «صفحة خاصة للجملة… هلق ما بدي ياها تظهر غير لرقم 0938986875») ----------
+// المنتجات: KV wholesale:items = [{id, img, name, model, price (دولار), sizes[], colors:[{name, hex, box:[y0,x0,y1,x1] من 1000}], at}]
+// مين بيشوفها: wholesale:phones (افتراضياً رقم صاحب المتجر)، وصاحب اللوحة. السيرفر بيتأكّد، مو بس الواجهة.
+const WS_PHONES0 = ["0938986875"];
+const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
+async function wsAllowed(request, env) {
+  if (isAdmin(request, env)) return true;
+  const a = await acctFromReq(request, env).catch(() => null);
+  return !!(a && a.phone && (await wsPhones(env)).includes(a.phone));
+}
+const WS_SYS = `You read a wholesale product photo from a supplier (sports equipment / clothing). The photo usually has text on it with the price and a model number, sometimes a name.
+Return ONLY JSON:
+{"name":"<the product name written on the photo, in Arabic; if none is written, invent a short clear Arabic product name from what you see, e.g. «قفازات ملاكمة جلد»>",
+ "named": true|false (true only if a name is actually written on the photo),
+ "model":"<model / article / code number exactly as written, or empty string if there is none>",
+ "price": <number exactly as written, or null>,
+ "currency":"<USD | SYP | EUR | TRY | other — as written; $ = USD>",
+ "sizes":["<every size written or clearly shown, e.g. S, M, L, XL, 40, 41, 10oz, 12oz>"],
+ "colors":[{"name":"<Arabic colour name, e.g. أسود، أحمر، أزرق كحلي>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
+Rules: colors = only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale. Read numbers carefully. Never guess a model number.`;
+async function wholesaleApi(request, env, path, m) {
+  if (path === "/api/wholesale" && m === "GET") {
+    if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
+    const items = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    return json({ items }, 200, { "cache-control": "private, no-store" });
+  }
+  if (!isAdmin(request, env)) return denied();
+  if (path === "/api/wholesale" && m === "PUT") {
+    const b = await request.json().catch(() => null); if (!b || !Array.isArray(b.items)) return json({ error: "بيانات غلط" }, 400);
+    const clean = b.items.slice(0, 2000).map((x) => ({
+      id: String(x.id || "").slice(0, 40) || newKey(), img: String(x.img || "").slice(0, 200), name: String(x.name || "").slice(0, 120), model: String(x.model || "").slice(0, 60),
+      price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
+      sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
+      colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null })),
+      at: x.at || new Date().toISOString() })).filter((x) => x.img);
+    await env.STORE.put("wholesale:items", JSON.stringify(clean));
+    if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));
+    return json({ ok: true, n: clean.length });
+  }
+  if (path === "/api/wholesale/extract" && m === "POST") { // قراءة المعلومات من الصورة بـ Gemini
+    const b = await request.json().catch(() => ({})), key = String(b.img || "").replace(/^\/img\//, "");
+    if (!/^[\w-]{4,80}$/.test(key)) return json({ error: "صورة غلط" }, 400);
+    const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer").catch(() => null); if (!v || !v.value) return json({ error: "الصورة مو موجودة" }, 404);
+    const bytes = new Uint8Array(v.value), mime = (v.metadata && v.metadata.type) || imgType(bytes), data = b64Of(bytes);
+    let err = "";
+    for (const model of ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) for (const k of gemKeys(env)) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(25000), headers: { "content-type": "application/json", "x-goog-api-key": k },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 1200, responseMimeType: "application/json" } }) });
+        const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403) continue; break; }
+        const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
+        if (o && typeof o === "object" && o.name) return json({ ok: true, x: o, model });
+        err = model + ": bad json";
+      } catch (e) { err = model + ": " + String((e && e.message) || e).slice(0, 60); }
+    }
+    return json({ error: "ما قدرت إقرا الصورة هلق (" + err + ")" }, 503);
+  }
+  return json({ error: "مو موجود" }, 404);
+}
 async function imageUpload(request, env, ctx) {
   if (!isAdmin(request, env)) return denied();
   const type = request.headers.get("content-type") || "";
@@ -6568,6 +6627,8 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract") {
+        return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
         if (m === "PATCH") return imageMigrate(request, env);

@@ -2142,12 +2142,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=476"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=477"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=476"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=477"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3032,6 +3032,42 @@
     top.forEach((x, i) => (x.rank = i + 1));
     return { scope, of: 1284, top: top.slice(0, 30), me: top[mi], demo: true };
   }
+  // ---------- الجملة (1/12/2026) ----------
+  function wsCropHtml(x, c) { // صورة المنتج، وإذا في لون مختار: منقصّ مكان هاللون من الصورة
+    const im = `<img src="${esc(x.img)}" alt="${esc(x.name || "")}" loading="lazy" decoding="async">`;
+    if (!c || !Array.isArray(c.box)) return `<span class="wsx-im">${im}</span>`;
+    const [y0, x0, y1, x1] = c.box, bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);
+    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.img)}" alt="${esc(x.name || "")}" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
+  }
+  async function wholesalePage() {
+    document.title = "الجملة | " + ((S && S.store && S.store.name) || "KO SPORT");
+    app.innerHTML = `<section class="wsx"><h1>📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار.</p><div class="wsx-grid" data-wsx>⏳</div></section>`;
+    let items = [];
+    try { const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} }); if (r.status === 403) { location.replace("#/account"); return; } items = (await r.json()).items || []; } catch {}
+    const g = app.querySelector("[data-wsx]"); if (!g) return;
+    if (!items.length) { g.innerHTML = `<p>لسا ما في منتجات.</p>`; return; }
+    g.innerHTML = items.map((x, i) => `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">$${esc(x.price)}</span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`).join("");
+    g.onclick = (e) => { const b = e.target.closest("[data-wsx-i]"); if (b) wsxOpen(items[+b.dataset.wsxI]); };
+  }
+  function wsxOpen(x) {
+    let ci = -1, si = -1;
+    const w = document.createElement("div"); w.className = "wsx-sheet"; document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
+    const close = () => { w.remove(); document.documentElement.classList.remove("sheet-lock"); };
+    const draw = () => {
+      const c = ci >= 0 ? x.colors[ci] : null, cs = x.colors || [], sz = x.sizes || [];
+      const msg = `طلب جملة: ${x.name || ""}${x.model ? " | موديل " + x.model : ""}${c ? " | اللون " + c.name : ""}${si >= 0 ? " | القياس " + sz[si] : ""}${x.price != null ? " | السعر $" + x.price : ""}`;
+      w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true"><button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>
+        <div class="wsx-big">${wsCropHtml(x, c)}</div>
+        <h2 dir="auto">${esc(x.name || "")}</h2>
+        <div class="wsx-meta">${x.model ? `<span>رقم الموديل: <b dir="ltr">${esc(x.model)}</b></span>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">$${esc(x.price)}</span>` : ""}</div>
+        ${cs.length ? `<div class="wsx-lb">اللون${c ? `: <b>${esc(c.name)}</b>` : ""}</div><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === ci ? " on" : ""}" data-c="${j}" title="${esc(k.name)}"><i style="background:${esc(k.hex)}"></i>${esc(k.name)}</button>`).join("")}</div>` : ""}
+        ${sz.length ? `<div class="wsx-lb">القياس</div><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === si ? " on" : ""}" data-s="${j}" dir="ltr">${esc(k)}</button>`).join("")}</div>` : ""}
+        ${C.whatsapp ? `<a class="btn btn-wa wsx-go" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">💬 اطلب عالواتساب</a>` : ""}
+      </div>`;
+    };
+    draw();
+    w.onclick = (e) => { if (e.target === w || e.target.closest("[data-x]")) return close(); const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"); if (c) { ci = +c.dataset.c === ci ? -1 : +c.dataset.c; draw(); } if (s2) { si = +s2.dataset.s; draw(); } };
+  }
   async function rankPage(scope) {
     const demo = /^demo/.test(scope || ""); scope = /month/.test(scope || "") ? "month" : "all";
     document.title = "التصنيف العالمي | " + (C.name || "");
@@ -3116,6 +3152,7 @@
         <span class="qd-note"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10.5v6M12 7.4v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>لازم يكون التلغرام على نفس الرقم المسجّل على الوصل</span>
         <span class="qd-cta"><span>افتح البوت</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
+${koOwn() || (acct() && acct().account && acct().account.ws) ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
@@ -3892,6 +3929,7 @@ ${trustH()}
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
     else if (["predict", "me", "rank", "u", "exlib"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (a === "wholesale") { if (!(koOwn() || (acct() && acct().account && acct().account.ws))) { location.replace("#/account"); return; } wholesalePage(); } // الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
