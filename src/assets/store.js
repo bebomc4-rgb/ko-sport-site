@@ -153,6 +153,7 @@
     { const p0 = byId.get(id); if (p0) pixel("AddToCart", { value: p0.price * qty, currency: "USD", content_ids: [id] }); }
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
     if (line) line.qty += qty; else cart.push({ id, opt: opt || "", qty });
+    setCartMode(/^ws:/.test(id) ? "w" : "r");
     saveCart();
     if (window.KOMedia) KOMedia.sfx("pop");
     const p = byId.get(id);
@@ -181,8 +182,16 @@
   }
   // (v486) سطر جملة بالسلة (id = "ws:…") بيحمل نسخة من بيانات المنتج (wsp)، لأنو منتجات الجملة مو من كتالوج المتجر. السيرفر بيرجع يحسب السعر من عندو
   const wsProd = (l) => (l.wsp ? { ...l.wsp, id: l.id, inStock: true, category: "الجملة", options: [], also: [], ws: 1 } : null);
+  // (2/12/2026 v493) صاحب المتجر: «ليش عم تطلع سلة المفرق مع سلة الجملة؟ كلشي لحال»: سلتين منفصلتين بنفس التخزين.
+  // cartMode = السلة المفتوحة ("r" مفرق، "w" جملة). كل سلة إلها عرضها ومجموعها وطلبها، ولما ينبعت طلب بتفضى هي بس
+  const isWsL = (l) => /^ws:/.test(l.id);
+  let cartMode = store.get("ko_cmode", "r") === "w" ? "w" : "r";
+  const setCartMode = (m) => { cartMode = m === "w" ? "w" : "r"; store.set("ko_cmode", cartMode); };
   function cartLines() {
-    return cart.map((l) => ({ ...l, p: byId.get(l.id) || wsProd(l) })).filter((l) => l.p);
+    const all = cart.map((l, i) => ({ ...l, i, p: byId.get(l.id) || wsProd(l) })).filter((l) => l.p);
+    const w = all.filter(isWsL), r = all.filter((l) => !isWsL(l));
+    if (!w.length || !r.length) return all; // نوع واحد بس: منعرضو متل ما هو
+    return cartMode === "w" ? w : r;
   }
   const cartTotal = () => cartLines().reduce((s, l) => s + l.p.price * l.qty, 0);
   function renderCount() {
@@ -3105,6 +3114,7 @@
     const wsp = { name: x.name || "", model: model || "", price: price == null ? 0 : price, image: (c0 && c0.img) || x.img };
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
     if (line) { line.qty = Math.min(100000, line.qty + qty); line.wsp = wsp; } else cart.push({ id, opt, qty, wsp, ws: { c: c0 ? c0.name : "", s: size || "" } });
+    setCartMode("w");
     saveCart(); wsCartRender();
   }
   function wsMigrate() { // سلة الجملة القديمة (v480–v485، ko_wscart) بتنتقل لسلة الموقع مرة وحدة
@@ -3342,27 +3352,31 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   function cartView() {
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
-    app.innerHTML = `<div class="cart-head"><h1 class="page-title">السلة</h1><button type="button" class="clear-cart" data-clear-cart>🗑 حذف كامل السلة</button></div><div class="cart-wrap">
-      <div class="lines">${lines.map((l, i) => `<div class="line">
+    const nW = cart.filter(isWsL).length, nR = cart.length - nW, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
+    const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
+    app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
+      <div class="lines">${lines.map((l) => { const i = l.i; return `<div class="line">
         <img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" decoding="async">
         <div><a class="nm" href="${l.p.ws ? "#/wholesale" : "#/p/" + encodeURIComponent(l.p.id)}">${l.p.ws ? "📦 جملة: " : ""}${esc(l.p.name)}${l.p.ws && l.p.model ? ` <small dir="ltr">#${esc(l.p.model)}</small>` : ""}</a>${l.opt ? `<div class="op">${esc(l.opt)}</div>` : ""}
           ${l.p.inStock ? "" : `<div class="op" style="color:var(--red)">صار خالص — شيله من السلة</div>`}
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
-        <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`).join("")}</div>
+        <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`; }).join("")}</div>
       <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
         ${(() => { const d = autoDiscount(lines.filter((l) => l.p.inStock)), amt = d && !d.freeShip ? d.amount : 0;
           return (amt ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div><div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b>−${money(amt)}</b></div>` : "") +
             `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
         <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
-        <a class="btn btn-red" href="#/checkout">إتمام الطلب</a>
+        <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
 ${trustH()}
       </div></div>${upsellH(lines)}`;
     app.onclick = (e) => {
+      const cm = e.target.closest("[data-cmode]");
+      if (cm) { setCartMode(cm.dataset.cmode); cartView(); return; }
       const q = e.target.closest("[data-lq]");
       if (q) { const l = cart[q.dataset.lq]; l.qty = Math.max(1, Math.min(/^ws:/.test(l.id) ? 100000 : 99, l.qty + Number(q.dataset.d))); saveCart(); cartView(); }
       const r = e.target.closest("[data-rm]");
       if (r) { const l = cart[Number(r.dataset.rm)], p = l && (byId.get(l.id) || wsProd(l)); askConfirm(`بدك تحذف «${p ? p.name : "المنتج"}» من السلة؟`).then((y) => { if (y) { cart.splice(Number(r.dataset.rm), 1); saveCart(); cartView(); } }); return; }
-      if (e.target.closest("[data-clear-cart]")) { askConfirm("بدك تفضّي السلة كلها؟ رح تنحذف كل المنتجات.", "نعم، فضّي السلة").then((y) => { if (y) { cart = []; saveCart(); cartView(); } }); return; }
+      if (e.target.closest("[data-clear-cart]")) { askConfirm(both ? `بدك تفضّي ${isW ? "سلة الجملة" : "سلة المفرق"}؟ السلة التانية بتضل متل ما هي.` : "بدك تفضّي السلة كلها؟ رح تنحذف كل المنتجات.", "نعم، فضّي السلة").then((y) => { if (y) { if (both) cart = cart.filter((l) => isWsL(l) !== isW); else cart = []; saveCart(); cartView(); } }); return; }
       const up = e.target.closest("[data-up]");
       if (up) { addToCart(up.dataset.up, "", 1, true); cartView(); }
     };
@@ -3403,7 +3417,7 @@ ${trustH()}
     let govs = govList();
     if (!govs.length) govs = govList();
     const fullName = String(saved.name || "").trim();
-    app.innerHTML = `<h1 class="page-title">إتمام الطلب</h1><div class="cart-wrap">
+    app.innerHTML = `<h1 class="page-title">${lines.some(isWsL) ? "إتمام طلب الجملة" : "إتمام الطلب"}</h1><div class="cart-wrap">
       <form class="form" data-checkout novalidate>
         <h3><span class="step">1</span> معلوماتك</h3>
         <div class="field"><label for="f-name">الاسم الثلاثي (كما في الهوية)</label><input id="f-name" name="fullname" autocomplete="name" value="${esc(fullName)}" readonly placeholder="مثلاً: أحمد محمد الحسن" required><small>من حسابك · لتغيّر الحساب روح على «حسابي»</small><div class="msg"></div></div>
@@ -3704,7 +3718,9 @@ ${trustH()}
         const j = await r.json().catch(() => ({}));
         if (r.status === 401 && j.needLogin) { if (j.logout || !acct()) acctOut(); authView(() => checkout(), "انتهت جلستك، ادخل على حسابك من جديد لتكمّل الطلب.", "login"); return; }
         if (!r.ok) throw new Error(j.error || "صار خطأ");
-        cart = []; saveCart(); store.set("ko_sid", "");
+        { const sentK = new Set(lines.map((l) => cartKey(l.id, l.opt))); cart = cart.filter((l) => !sentK.has(cartKey(l.id, l.opt))); } // بس السلة يلي انطلبت
+        if (cart.length) setCartMode(cart.some(isWsL) ? "w" : "r");
+        saveCart(); store.set("ko_sid", "");
         store.set("ko_last_order", j.order);
         if (j.shot) cartShot(j.order, j.shot).catch(() => {});
         pixel("Purchase", { value: j.order.total, currency: "USD" });

@@ -4247,14 +4247,14 @@ async function aiImageEdit(request, env) {
       const msg = String((j.error && j.error.message) || r.status);
       why = model + ": " + clip(msg, 220);
       if (r.status === 404 || /not found|not supported|is not available|deprecat|shut ?down/i.test(msg)) continue; // الموديل مو موجود: منجرّب يلي بعدو
-      return json({ error: "Gemini رفض: " + clip(msg, 300) }, 502); // مفتاح، رصيد، أو صورة مرفوضة: نفس الشي مع أي موديل
+      return json({ error: "Gemini رفض: " + clip(msg, 300) }, 424); // (2/12/2026) مو 502: Cloudflare بيبدّل الـ 502 بصفحتو على ko-sport.online، فكانت رسالة الخطأ الحقيقية تضيع // مفتاح، رصيد، أو صورة مرفوضة: نفس الشي مع أي موديل
     }
     const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
     const im = parts.find((p) => p.inlineData || p.inline_data);
     if (!im) { why = model + ": ما رجّع صورة" + (parts[0] && parts[0].text ? " (" + clip(parts[0].text, 160) + ")" : ""); continue; }
     d = im.inlineData || im.inline_data; used = model; break;
   }
-  if (!d) return json({ error: "ما قدرنا نعدّل الصورة هلق — " + why }, 502);
+  if (!d) return json({ error: "ما قدرنا نعدّل الصورة هلق — " + why }, 424);
   return json({ image: d.data, mime: d.mimeType || d.mime_type || "image/png", model: used });
 }
 // ---------- router ----------

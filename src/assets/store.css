@@ -1350,6 +1350,11 @@ html[data-skin=pop] .top{border-bottom:4px solid #ffb703}
 
 /* cart: delete with confirmation */
 .cart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cart-tabs{display:flex;gap:8px;margin:4px 0 6px;flex-wrap:wrap}
+.cart-tabs button{flex:1;min-width:140px;border:1.5px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;cursor:pointer}
+.cart-tabs button small{display:inline-block;min-width:20px;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);font-size:12px}
+.cart-tabs button.on{border-color:var(--red,#d92d20);background:color-mix(in srgb,var(--red,#d92d20) 10%,transparent)}
+.cart-sep{display:block;margin-bottom:8px}
 .clear-cart{border:1px solid color-mix(in srgb,#d92d20 40%,transparent);background:transparent;color:#d92d20;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .line .rm{color:#d92d20;font-weight:600}
 dialog.ko-confirm{border:0;border-radius:18px;padding:22px 20px 16px;max-width:min(92vw,380px);background:var(--c-card-bg,#fff);color:var(--c-card-fg,#111);box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:center}
