@@ -4127,20 +4127,31 @@ async function aiImageEdit(request, env) {
   const data = String(b.image || ""), mime = /^image\/(png|jpeg|webp)$/.test(b.mime || "") ? b.mime : "image/png";
   if (!data || data.length > 9e6) return json({ error: "الصورة كبيرة أو ناقصة" }, 400);
   const prompt = "You are editing a product photo for an online sports shop. Keep the product itself exactly the same: shape, colours, logos, printed text and proportions. Only do what is asked. Return one square, clean, realistic e-commerce photo.\nRequest (may be Arabic): " + clip(b.prompt, 600);
-  let r, j;
-  try {
-    r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent", {
-      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }),
-    });
-    j = await r.json().catch(() => ({}));
-  } catch (e) { return json({ error: "ما قدرنا نوصل لـ Gemini: " + String(e && e.message || e).slice(0, 160) }, 502); }
-  if (!r.ok) return json({ error: "Gemini رفض: " + clip((j.error && j.error.message) || r.status, 300) }, 502);
-  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-  const im = parts.find((p) => p.inlineData || p.inline_data);
-  if (!im) return json({ error: "Gemini ما رجّع صورة" + (parts[0] && parts[0].text ? ": " + clip(parts[0].text, 200) : "") }, 502);
-  const d = im.inlineData || im.inline_data;
-  return json({ image: d.data, mime: d.mimeType || d.mime_type || "image/png" });
+  // (1/12/2026 v483) gemini-2.5-flash-image انسكّر من Google (2/10/2026)، فكان كل تعديل يرجع 502. هلق منجرّب الموديلات الحالية بالترتيب:
+  // gemini-3.1-flash-image (أحسن جودة، حوالي 6.7 سنت للصورة 1K)، وإذا مو متاح gemini-3.1-flash-lite-image (حوالي 3.4 سنت)، وآخر شي القديم
+  const MODELS = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"];
+  let r, j, d = null, used = "", why = "";
+  for (const model of MODELS) {
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST", signal: AbortSignal.timeout(90000), headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data } }] }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } }),
+      });
+      j = await r.json().catch(() => ({}));
+    } catch (e) { why = model + ": " + String((e && e.message) || e).slice(0, 120); continue; }
+    if (!r.ok) {
+      const msg = String((j.error && j.error.message) || r.status);
+      why = model + ": " + clip(msg, 220);
+      if (r.status === 404 || /not found|not supported|is not available|deprecat|shut ?down/i.test(msg)) continue; // الموديل مو موجود: منجرّب يلي بعدو
+      return json({ error: "Gemini رفض: " + clip(msg, 300) }, 502); // مفتاح، رصيد، أو صورة مرفوضة: نفس الشي مع أي موديل
+    }
+    const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+    const im = parts.find((p) => p.inlineData || p.inline_data);
+    if (!im) { why = model + ": ما رجّع صورة" + (parts[0] && parts[0].text ? " (" + clip(parts[0].text, 160) + ")" : ""); continue; }
+    d = im.inlineData || im.inline_data; used = model; break;
+  }
+  if (!d) return json({ error: "ما قدرنا نعدّل الصورة هلق — " + why }, 502);
+  return json({ image: d.data, mime: d.mimeType || d.mime_type || "image/png", model: used });
 }
 // ---------- router ----------
 // ---------- catalogue for the WhatsApp bot (and any other app): products with real photos, prices and links ----------

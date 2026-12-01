@@ -339,7 +339,7 @@
     if (!todo.length) return toast("كل الصور معدّلة بهالسكربت ✅");
     if (!t.dataset.sure) { // كبسة أولى = سؤال، كبسة تانية خلال 8 ثواني = تأكيد
       const was = t.textContent; t.dataset.sure = "1"; t.dataset.was = was; t.classList.add("ws-sure");
-      t.textContent = `أكّد: ${todo.length} صورة ≈ $${(todo.length * 0.04).toFixed(2)} — اكبس كمان مرة`;
+      t.textContent = `أكّد: ${todo.length} صورة ≈ $${(todo.length * 0.07).toFixed(2)} — اكبس كمان مرة`;
       setTimeout(() => { if (t.dataset.sure) { delete t.dataset.sure; t.textContent = t.dataset.was; t.classList.remove("ws-sure"); } }, 8000);
       return;
     }
