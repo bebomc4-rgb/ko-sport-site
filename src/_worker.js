@@ -2727,6 +2727,7 @@ async function wholesaleApi(request, env, path, m) {
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null })),
+      ...(x.ed ? { ed: 1 } : {}), // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean));
     if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));

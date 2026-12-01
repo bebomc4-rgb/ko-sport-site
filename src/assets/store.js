@@ -3033,28 +3033,46 @@
     return { scope, of: 1284, top: top.slice(0, 30), me: top[mi], demo: true };
   }
   // ---------- الجملة (1/12/2026) ----------
-  function wsCropHtml(x, c) { // صورة المنتج، وإذا في لون مختار: منقصّ مكان هاللون من الصورة
-    const im = `<img src="${esc(x.img)}" alt="${esc(x.name || "")}" loading="lazy" decoding="async">`;
-    if (!c || !Array.isArray(c.box)) return `<span class="wsx-im">${im}</span>`;
-    const [y0, x0, y1, x1] = c.box, bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);
-    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.img)}" alt="${esc(x.name || "")}" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
+  // ---------- الجملة (أعيد بناؤها 1/12/2026 v481) ----------
+  // صاحب المتجر: «عم اكبس لافتح البطاقة ما عم تفتح». السبب كان متغيّر ما انعرّف (qCustom) فالبطاقة كانت توقع قبل ما ترسم وتضل الصفحة مقفولة.
+  // هلق: كل حالة البطاقة بمتغيّرات معرّفة، وأي خطأ بالرسم بيسكّر البطاقة ويفك قفل الصفحة بدل ما تعلق.
+  const wsNum = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
+  const wsSame = (a, b) => String(a == null ? "" : a).trim().toLowerCase() === String(b == null ? "" : b).trim().toLowerCase();
+  const wsVar = (x, size) => (size ? (x.vars || []).find((v) => wsSame(v.s, size)) : null) || null;
+  const wsMinPrice = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return L.length ? Math.min(...L) : null; };
+  const wsFrom = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return new Set(L).size > 1; };
+  const wsMoney = (p) => "$" + (+(+p).toFixed(2));
+  function wsCropHtml(x, c, w) { // صورة المنتج، وإذا في لون مختار: منقصّ مكان هاللون من الصورة
+    const src = w ? imgW(x.img, w) : x.img;
+    const im = `<img src="${esc(src)}" alt="${esc(x.name || "")}" loading="lazy" decoding="async">`;
+    if (!c || !Array.isArray(c.box) || c.box.length !== 4) return `<span class="wsx-im">${im}</span>`;
+    const [y0, x0, y1, x1] = c.box.map((v) => Math.max(0, Math.min(1000, +v || 0)));
+    const bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);
+    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.img)}" alt="${esc(x.name || "")}" decoding="async" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
   }
   async function wholesalePage() {
-    document.title = "الجملة | " + ((S && S.store && S.store.name) || "KO SPORT");
-    app.innerHTML = `<section class="wsx"><h1>📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار.</p><div class="wsx-cart" data-wsx-cart hidden></div><div class="wsx-grid" data-wsx>⏳</div></section>`;
+    document.title = "الجملة | " + (C.name || "KO SPORT");
+    app.onclick = null; app.onchange = null;
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتختار اللون والقياس والعدد.</p><div class="wsx-cart" data-wsx-cart hidden></div><div class="wsx-grid" data-wsx><div class="loading">جاري التحميل…</div></div></section>`;
     wsCartRender();
-    let items = [];
-    try { const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} }); if (r.status === 403) { location.replace("#/account"); return; } items = (await r.json()).items || []; } catch {}
-    const g = app.querySelector("[data-wsx]"); if (!g) return;
-    if (!items.length) { g.innerHTML = `<p>لسا ما في منتجات.</p>`; return; }
-    g.innerHTML = items.map((x, i) => `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">${(x.vars || []).some((v) => v.price != null) ? "من " : ""}$${esc(Math.min(x.price, ...(x.vars || []).filter((v) => v.price != null).map((v) => v.price)))}</span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`).join("");
-    g.onclick = (e) => { const b = e.target.closest("[data-wsx-i]"); if (b) wsxOpen(items[+b.dataset.wsxI]); };
+    let items = null;
+    try {
+      const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
+      if (r.status === 403 || r.status === 401) { location.replace("#/account"); return; }
+      if (!r.ok) throw new Error(String(r.status));
+      items = (await r.json()).items || [];
+    } catch (e) { items = null; }
+    const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
+    if (items === null) { g.innerHTML = `<div class="empty"><b>ما قدرنا نجيب منتجات الجملة</b>تأكّد من النت وجرّب كمان مرة.<a href="#/wholesale" data-wsx-retry>جرّب كمان مرة</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
+    if (!items.length) { g.innerHTML = `<div class="empty"><b>لسا ما في منتجات جملة</b>بتنضاف من لوحة التحكم ← الجملة.</div>`; return; }
+    g.innerHTML = items.map((x, i) => { const mp = wsMinPrice(x); return `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x, null, 400)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${mp != null ? `<span class="wsx-pr">${wsFrom(x) ? "من " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi></span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`; }).join("");
+    g.onclick = (e) => { const b = e.target.closest("[data-wsx-i]"); if (!b) return; const x = items[+b.dataset.wsxI]; if (x) wsxOpen(x); };
   }
-  // سلة الجملة: منفصلة عن سلة المتجر (منتجات الجملة ما إلها صفحة منتج)، والطلب بيروح كله عالواتساب
-  const WSC = () => store.get("ko_wscart", []);
+  // سلة الجملة: منفصلة عن سلة المتجر (منتجات الجملة ما إلها صفحة منتج)، والطلب بيروح كله عالواتساب مرة وحدة
+  const WSC = () => { const L = store.get("ko_wscart", []); return Array.isArray(L) ? L.filter((l) => l && l.qty > 0) : []; };
   function wsCartAdd(line, qty) {
     const L = WSC(), k = [line.id, line.color || "", line.size || ""].join("|");
-    const o = L.find((l) => l.k === k); if (o) o.qty += qty; else L.push({ ...line, k, qty });
+    const o = L.find((l) => l.k === k); if (o) { o.qty += qty; o.price = line.price; o.model = line.model; } else L.push({ ...line, k, qty });
     store.set("ko_wscart", L); wsCartRender();
   }
   function wsCartRender() {
@@ -3062,57 +3080,67 @@
     const L = WSC(); if (!L.length) { el.hidden = true; el.innerHTML = ""; el.onclick = null; return; }
     el.hidden = false;
     const n = L.reduce((s, l) => s + l.qty, 0), hasP = L.every((l) => l.price != null), tot = L.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
-    const lineTxt = (l) => `${l.name || ""}${l.model ? " | موديل " + l.model : ""}${l.color ? " | اللون " + l.color : ""}${l.size ? " | القياس " + l.size : ""} | الكمية ${l.qty}${l.price != null ? " | $" + l.price : ""}`;
-    const msg = "طلب جملة:\n" + L.map((l) => "- " + lineTxt(l)).join("\n") + (hasP ? `\nالمجموع: $${+tot.toFixed(2)}` : "");
-    el.innerHTML = `<div class="wsx-cart-h"><b>🛒 سلة الجملة</b><span>${n} قطعة</span></div>` + L.map((l, i) => `<div class="wsx-cl"><span class="wsx-cl-n" dir="auto">${esc(l.name || "")}${l.color ? " · " + esc(l.color) : ""}${l.size ? " · " + esc(l.size) : ""}</span><span dir="ltr">× ${l.qty}</span>${l.price != null ? `<span dir="ltr">$${esc(+(l.price * l.qty).toFixed(2))}</span>` : ""}<button type="button" data-wscl="${i}" aria-label="احذف">✕</button></div>`).join("") + (hasP ? `<div class="wsx-ct" dir="ltr">المجموع: $${esc(+tot.toFixed(2))}</div>` : "") + (C.whatsapp ? `<a class="btn btn-wa wsx-go" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">💬 اطلب الكل عالواتساب</a>` : "");
-    el.onclick = (e) => { const b = e.target.closest("[data-wscl]"); if (!b) return; const L2 = WSC(); L2.splice(+b.dataset.wscl, 1); store.set("ko_wscart", L2); wsCartRender(); };
+    const lineTxt = (l) => `${l.name || ""}${l.model ? " | موديل " + l.model : ""}${l.color ? " | اللون " + l.color : ""}${l.size ? " | القياس " + l.size : ""} | الكمية ${l.qty}${l.price != null ? " | " + wsMoney(l.price) + " للقطعة" : ""}`;
+    const msg = "طلب جملة:\n" + L.map((l) => "- " + lineTxt(l)).join("\n") + (hasP ? `\nالمجموع: ${wsMoney(tot)}` : "");
+    el.innerHTML = `<div class="wsx-cart-h"><b>🛒 سلة الجملة</b><span>${n} قطعة</span></div>` + L.map((l, i) => `<div class="wsx-cl"><span class="wsx-cl-n" dir="auto">${esc(l.name || "")}${l.color ? " · " + esc(l.color) : ""}${l.size ? " · " + esc(l.size) : ""}</span><span dir="ltr">× ${l.qty}</span>${l.price != null ? `<span dir="ltr">${esc(wsMoney(l.price * l.qty))}</span>` : ""}<button type="button" data-wscl="${i}" aria-label="احذف">✕</button></div>`).join("") + (hasP ? `<div class="wsx-ct">المجموع: <bdi dir="ltr">${esc(wsMoney(tot))}</bdi></div>` : "") + (C.whatsapp ? `<a class="btn btn-wa wsx-go" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">💬 اطلب الكل عالواتساب</a>` : "") + `<button type="button" class="link-btn wsx-clear" data-wsclear>فضّي السلة</button>`;
+    el.onclick = (e) => {
+      if (e.target.closest("[data-wsclear]")) { if (confirm("أكيد بدك تفضّي سلة الجملة؟")) { store.set("ko_wscart", []); wsCartRender(); } return; }
+      const b = e.target.closest("[data-wscl]"); if (!b) return; const L2 = WSC(); L2.splice(+b.dataset.wscl, 1); store.set("ko_wscart", L2); wsCartRender();
+    };
   }
   function wsxOpen(x) {
-    let ci = -1, si = -1, q = 5;
+    const st = { ci: -1, si: -1, q: 5, custom: false }; // كل حالة البطاقة هون
+    const cs = Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : [], sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [];
+    if (cs.length === 1) st.ci = 0; if (sz.length === 1) st.si = 0; // خيار واحد = مختار لحالو
+    document.querySelectorAll(".wsx-sheet").forEach((n) => n.remove()); // بطاقة قديمة علقت؟ منشيلها
     const w = document.createElement("div"); w.className = "wsx-sheet"; document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
-    // زر الرجوع بيسكّر البطاقة بس (مثل باقي النوافذ)، ما بيطلّعك من الموقع
-    const unlock = () => { w.remove(); document.documentElement.classList.remove("sheet-lock"); };
-    ovOpen("wsx", unlock);
+    let open = true;
+    // زر الرجوع بيسكّر البطاقة بس (متل باقي النوافذ)، ما بيطلّعك من الموقع
+    const unlock = () => { if (!open) return; open = false; w.remove(); if (!document.querySelector(".wsx-sheet")) document.documentElement.classList.remove("sheet-lock"); document.removeEventListener("keydown", esc_); };
     const close = () => { ovShut("wsx"); unlock(); };
+    const esc_ = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", esc_);
+    ovOpen("wsx", unlock);
+    const cur = () => { const c = st.ci >= 0 ? cs[st.ci] : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
     const draw = () => {
-      const c = ci >= 0 ? x.colors[ci] : null, cs = x.colors || [], sz = x.sizes || [];
-      const vr = si >= 0 ? (x.vars || []).find((v) => String(v.s).toLowerCase() === String(sz[si]).toLowerCase()) : null;
-      const pr = vr && vr.price != null ? vr.price : x.price, md = vr && vr.model ? vr.model : x.model;
-      const msg = `طلب جملة: ${x.name || ""}${md ? " | موديل " + md : ""}${c ? " | اللون " + c.name : ""}${si >= 0 ? " | القياس " + sz[si] : ""}${pr != null ? " | السعر $" + pr : ""}`;
-      w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true"><button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>
+      const { c, pr, md } = cur(), mp = wsMinPrice(x);
+      w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true" aria-label="${esc(x.name || "منتج جملة")}"><button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>
         <div class="wsx-big">${wsCropHtml(x, c)}</div>
         <h2 dir="auto">${esc(x.name || "")}</h2>
-        <div class="wsx-meta">${md ? `<span>رقم الموديل: <b dir="ltr">${esc(md)}</b></span>` : ""}${pr != null ? `<span class="wsx-pr" dir="ltr">$${esc(pr)}</span>` : ""}${(x.vars || []).length && si < 0 ? `<small>السعر بيتغيّر حسب القياس</small>` : ""}</div>
-        ${cs.length ? `<div class="wsx-lb">اللون${c ? `: <b>${esc(c.name)}</b>` : ""}</div><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === ci ? " on" : ""}" data-c="${j}" title="${esc(k.name)}"><i style="background:${esc(k.hex)}"></i>${esc(k.name)}</button>`).join("")}</div>` : ""}
-        ${sz.length ? `<div class="wsx-lb">القياس</div><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === si ? " on" : ""}" data-s="${j}" dir="ltr">${esc(k)}</button>`).join("")}</div>` : ""}
+        <div class="wsx-meta">${md ? `<span>رقم الموديل: <b dir="ltr">${esc(md)}</b></span>` : ""}${st.si >= 0 || !wsFrom(x) ? (pr != null ? `<span class="wsx-pr"><bdi dir="ltr">${esc(wsMoney(pr))}</bdi> للقطعة</span>` : "") : mp != null ? `<span class="wsx-pr">من <bdi dir="ltr">${esc(wsMoney(mp))}</bdi></span><small>السعر بيتغيّر حسب القياس</small>` : ""}</div>
+        ${cs.length ? `<div class="wsx-lb">اللون${c ? `: <b>${esc(c.name)}</b>` : ""}</div><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div>` : ""}
+        ${sz.length ? `<div class="wsx-lb">القياس</div><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr">${esc(k)}</button>`).join("")}</div>` : ""}
         <div class="wsx-lb">العدد</div>
-        <div class="wsx-chips">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!qCustom && q === n ? " on" : ""}" data-qn="${n}">${n}</button>`).join("")}<input class="wsx-qi${qCustom ? " on" : ""}" type="number" min="1" inputmode="numeric" dir="ltr" data-qi value="${qCustom ? q : ""}" placeholder="مخصص"></div>
-        <button type="button" class="btn btn-red wsx-go" data-wsadd>🛒 أضف للسلة (<span data-qlbl>${q}</span> قطعة)</button>
+        <div class="wsx-chips">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني"></div>
+        ${pr != null ? `<div class="wsx-sum">المجموع: <bdi dir="ltr">${esc(wsMoney(pr * st.q))}</bdi></div>` : ""}
+        <button type="button" class="btn btn-red wsx-go" data-wsadd>🛒 أضف للسلة (<span data-qlbl>${st.q}</span> قطعة)</button>
       </div>`;
     };
-    draw();
+    try { draw(); } catch (er) { close(); toast("ما قدرنا نفتح المنتج، جرّب كمان مرة"); return; }
     w.oninput = (e) => {
       const qi = e.target.closest("[data-qi]"); if (!qi) return;
-      q = Math.max(1, Math.floor(+qi.value || 1)); qCustom = true;
+      const n = Math.floor(+qi.value); if (!(n >= 1)) return;
+      st.q = Math.min(100000, n); st.custom = true;
       w.querySelectorAll(".wsx-q").forEach((b) => b.classList.remove("on")); qi.classList.add("on");
-      const lb = w.querySelector("[data-qlbl]"); if (lb) lb.textContent = q;
+      const lb = w.querySelector("[data-qlbl]"); if (lb) lb.textContent = st.q;
+      const sm = w.querySelector(".wsx-sum bdi"), { pr } = cur(); if (sm && pr != null) sm.textContent = wsMoney(pr * st.q);
     };
     w.onclick = (e) => {
       if (e.target === w || e.target.closest("[data-x]")) return close();
       const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]"), add = e.target.closest("[data-wsadd]");
-      if (c) { ci = +c.dataset.c === ci ? -1 : +c.dataset.c; draw(); }
-      if (s2) { si = +s2.dataset.s; draw(); }
-      if (qn) { q = +qn.dataset.qn; qCustom = false; draw(); }
+      try {
+        if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; draw(); return; }
+        if (s2) { st.si = +s2.dataset.s; draw(); return; }
+        if (qn) { st.q = +qn.dataset.qn; st.custom = false; draw(); return; }
+      } catch (er) { close(); toast("صار خطأ، جرّب كمان مرة"); return; }
       if (add) {
-        const sz = x.sizes || [], cs = x.colors || [];
-        if (cs.length && ci < 0) return toast("اختار اللون أول");
-        if (sz.length && si < 0) return toast("اختار القياس أول");
-        const c0 = ci >= 0 ? cs[ci] : null, sn = si >= 0 ? sz[si] : "";
-        const vr = si >= 0 ? (x.vars || []).find((v) => String(v.s).toLowerCase() === String(sn).toLowerCase()) : null;
-        const pr = vr && vr.price != null ? vr.price : x.price, md = vr && vr.model ? vr.model : x.model;
-        wsCartAdd({ id: x.id || x.model || x.name || "item", name: x.name || "", model: md || "", color: c0 ? c0.name : "", size: sn, price: pr == null ? null : pr, img: x.img }, q);
-        toast(`انضافت ${q} قطعة للسلة <a href="#/wholesale">عرض السلة</a>`);
+        if (cs.length && st.ci < 0) return toast("اختار اللون أول");
+        if (sz.length && st.si < 0) return toast("اختار القياس أول");
+        const { c: c0, s, pr, md } = cur();
+        wsCartAdd({ id: x.id || x.model || x.name || "item", name: x.name || "", model: md, color: c0 ? c0.name : "", size: s, price: pr, img: x.img }, st.q);
         close();
+        toast(`انضافت ${st.q} قطعة لسلة الجملة 🛒`);
+        const cart = app.querySelector("[data-wsx-cart]"); if (cart && !cart.hidden) cart.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     };
   }

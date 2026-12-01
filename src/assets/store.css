@@ -2527,3 +2527,8 @@ video{pointer-events:none}
 .wsx-cl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsx-cl button{border:0;background:none;cursor:pointer;color:var(--muted,#777);font:inherit;padding:2px 4px}
 .wsx-ct{text-align:start;font-weight:700;margin-top:6px}
+.wsx-sum{margin-top:12px;font-weight:700}.wsx-sum bdi{color:var(--c-price-card,inherit)}
+.wsx-clear{display:block;margin:8px auto 0;font-size:.85rem;color:var(--muted)}
+.wsx-card:focus-visible,.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+html[data-theme=dark] .wsx-im,html[data-theme=dark] .wsx-card .wsx-im{background:#fff}
+html[data-theme=dark] .wsx-pr{color:#f4d98b}
