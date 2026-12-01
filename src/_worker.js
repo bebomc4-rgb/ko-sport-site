@@ -633,7 +633,31 @@ async function ordersPost(request, env, ctx) {
   const byId = new Map(products.map((p) => [p.id, p]));
   for (const p of products) for (const a of p.aliases || []) if (!byId.has(a)) byId.set(a, p);
   const items = [];
+  // (v486) منتجات الجملة بتنطلب من نفس السلة ونفس صفحة إتمام الطلب (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»).
+  // id = "ws:<id>"، والسعر والاسم والصورة منجيبهن من wholesale:items (مو من المتصفح)، وبس للأرقام المسموح إلها بالجملة
+  const isWs = (id) => /^ws:/.test(String(id || ""));
+  let WSI = null;
+  if (body.items.some((it) => isWs(it.id))) {
+    if (!(await wsPhones(env)).includes(acct.phone)) return json({ error: "منتجات الجملة متاحة لحسابات معيّنة بس، شيلها من السلة" }, 403);
+    WSI = new Map(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false).map((x) => [x.id, x]));
+  }
   for (const it of body.items) {
+    if (isWs(it.id)) {
+      const x = WSI.get(String(it.id).slice(3));
+      if (!x) return json({ error: "في منتج جملة بالسلة ما عاد موجود، شيله من السلة" }, 409);
+      const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+      const col = clip(it.c, 30), size = clip(it.s, 20);
+      const cs = (x.colors || []).filter((c) => c && c.name), sz = x.sizes || [];
+      if (cs.length && !cs.some((c) => same(c.name, col))) return json({ error: `اختار اللون لـ «${x.name}»` }, 400);
+      if (sz.length && !sz.some((z) => same(z, size))) return json({ error: `اختار القياس لـ «${x.name}»` }, 400);
+      const v = size ? (x.vars || []).find((q) => same(q.s, size)) : null;
+      const price = v && v.price != null ? v.price : x.price;
+      if (price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
+      const c0 = cs.find((c) => same(c.name, col));
+      const md = (v && v.model) || x.model || "";
+      items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [c0 ? c0.name : "", size].filter(Boolean).join(" · "), qty: Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), price, image: (c0 && c0.img) || x.img, ws: 1 });
+      continue;
+    }
     const p = byId.get(it.id);
     if (!p || p.hidden) return json({ error: "في منتج بالسلة ما عاد موجود، حدّث الصفحة" }, 409);
     if (!p.inStock) return json({ error: `«${p.name}» صار خالص، شيله من السلة` }, 409);
@@ -648,12 +672,14 @@ async function ordersPost(request, env, ctx) {
   const ck = custKey(customer.phone, customer.email);
   if (ck && custs[ck] && custs[ck].blocked) return json({ error: "ما فينا نستقبل طلبات من هالحساب حالياً، تواصل معنا على واتساب" }, 403);
   const used = (await env.STORE.get("disc_used", "json").catch(() => null)) || {};
-  const full = items.map((i) => ({ ...i, category: byId.get(i.id).category, also: byId.get(i.id).also || [] }));
-  const pd = pickDiscount([...(settings.discounts || []), ...(await predCpList(env, body.coupon, customer.phone))], full, subtotal, body.coupon, used);
+  // الخصومات والكوبونات على منتجات المتجر بس، مو على الجملة
+  const full = items.filter((i) => !i.ws).map((i) => ({ ...i, category: byId.get(i.id).category, also: byId.get(i.id).also || [] }));
+  const retailSub = round(full.reduce((s, i) => s + i.price * i.qty, 0));
+  const pd = pickDiscount([...(settings.discounts || []), ...(await predCpList(env, body.coupon, customer.phone))], full, retailSub, body.coupon, used);
   if (pd.wanted && !pd.coupon) return json({ error: "كود الخصم مو صالح أو انتهى" }, 400);
   const disc = pd.best;
   const free = (settings.delivery.freeOver > 0 && subtotal >= settings.delivery.freeOver) || (disc && disc.freeShip);
-  const heavy = items.some((i) => isHeavy(byId.get(i.id), (settings.shipping || {}).heavy));
+  const heavy = items.some((i) => i.ws || isHeavy(byId.get(i.id), (settings.shipping || {}).heavy)); // الجملة: أجرة الشحن بتتحدد بالتأكيد (كميات كبيرة)
   const fee = heavy ? null : free ? 0 : zone.fee; // null = يُحدد لاحقاً (heavy things always)
   const afterDisc = Math.max(0, subtotal - (disc ? disc.amount : 0));
   const T = settings.tax || {};
@@ -687,7 +713,7 @@ async function ordersPost(request, env, ctx) {
   // best-sellers counter
   ctx.waitUntil((async () => {
     const sales = (await env.STORE.get("sales", "json")) || {};
-    for (const i of items) sales[i.id] = (sales[i.id] || 0) + i.qty;
+    for (const i of items) if (!i.ws) sales[i.id] = (sales[i.id] || 0) + i.qty;
     await env.STORE.put("sales", JSON.stringify(sales));
     await purgeEdge("products");
   })().catch(() => {}));

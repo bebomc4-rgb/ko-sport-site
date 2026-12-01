@@ -85,6 +85,7 @@
     return { id: d.id, name: d.name || "", code: "", amount, freeShip: d.kind === "freeship" };
   }
   function autoDiscount(lines) {
+    lines = lines.filter((l) => !(l.p && l.p.ws)); // الخصومات على منتجات المتجر بس (متل السيرفر)
     const items = lines.map((l) => ({ id: l.p.id, price: l.p.price, qty: l.qty, category: l.p.category, also: l.p.also || [] }));
     const sub = items.reduce((a, i) => a + i.price * i.qty, 0);
     let best = null;
@@ -178,8 +179,10 @@
       an.onfinish = an.oncancel = () => { f.remove(); to.classList.remove("bump"); void to.offsetWidth; to.classList.add("bump"); setTimeout(() => to.classList.remove("bump"), 600); };
     } catch {}
   }
+  // (v486) سطر جملة بالسلة (id = "ws:…") بيحمل نسخة من بيانات المنتج (wsp)، لأنو منتجات الجملة مو من كتالوج المتجر. السيرفر بيرجع يحسب السعر من عندو
+  const wsProd = (l) => (l.wsp ? { ...l.wsp, id: l.id, inStock: true, category: "الجملة", options: [], also: [], ws: 1 } : null);
   function cartLines() {
-    return cart.map((l) => ({ ...l, p: byId.get(l.id) })).filter((l) => l.p);
+    return cart.map((l) => ({ ...l, p: byId.get(l.id) || wsProd(l) })).filter((l) => l.p);
   }
   const cartTotal = () => cartLines().reduce((s, l) => s + l.p.price * l.qty, 0);
   function renderCount() {
@@ -535,7 +538,7 @@
     // a product that got a cleaner address: carts and «seen lately» made before still find it
     const alias = new Map(); for (const p of products) for (const a of p.aliases || []) if (!byId.has(a)) alias.set(a, p.id);
     if (alias.size) { cart = cart.map((l) => (alias.has(l.id) ? { ...l, id: alias.get(l.id) } : l)); try { const r = store.get("ko_recent", []); if (r.some((i) => alias.has(i))) store.set("ko_recent", [...new Set(r.map((i) => alias.get(i) || i))]); } catch {} }
-    cart = cart.filter((l) => byId.has(l.id));
+    cart = cart.filter((l) => byId.has(l.id) || (/^ws:/.test(l.id) && l.wsp));
     saveCart();
   }
 
@@ -3055,8 +3058,8 @@
   async function wholesalePage() {
     document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتختار اللون والقياس والعدد.</p><div class="wsx-cart" data-wsx-cart hidden></div><div class="wsx-grid" data-wsx><div class="loading">جاري التحميل…</div></div></section>`;
-    wsCartRender();
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-grid" data-wsx><div class="loading">جاري التحميل…</div></div></section>`;
+    wsMigrate(); wsCartRender();
     let items = null;
     try {
       const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
@@ -3070,25 +3073,24 @@
     g.innerHTML = items.map((x, i) => { const mp = wsMinPrice(x); return `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x, null, 400)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${mp != null ? `<span class="wsx-pr">${wsFrom(x) ? "من " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi></span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`; }).join("");
     g.onclick = (e) => { const b = e.target.closest("[data-wsx-i]"); if (!b) return; const x = items[+b.dataset.wsxI]; if (x) wsxOpen(x); };
   }
-  // سلة الجملة: منفصلة عن سلة المتجر (منتجات الجملة ما إلها صفحة منتج)، والطلب بيروح كله عالواتساب مرة وحدة
-  const WSC = () => { const L = store.get("ko_wscart", []); return Array.isArray(L) ? L.filter((l) => l && l.qty > 0) : []; };
-  function wsCartAdd(line, qty) {
-    const L = WSC(), k = [line.id, line.color || "", line.size || ""].join("|");
-    const o = L.find((l) => l.k === k); if (o) { o.qty += qty; o.price = line.price; o.model = line.model; } else L.push({ ...line, k, qty });
-    store.set("ko_wscart", L); wsCartRender();
+  // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
+  const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty, 0);
+  function wsCartAdd(x, c0, size, price, model, qty) {
+    const id = "ws:" + x.id, opt = [c0 ? c0.name : "", size].filter(Boolean).join(" · ");
+    const wsp = { name: x.name || "", model: model || "", price: price == null ? 0 : price, image: (c0 && c0.img) || x.img };
+    const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
+    if (line) { line.qty = Math.min(100000, line.qty + qty); line.wsp = wsp; } else cart.push({ id, opt, qty, wsp, ws: { c: c0 ? c0.name : "", s: size || "" } });
+    saveCart(); wsCartRender();
+  }
+  function wsMigrate() { // سلة الجملة القديمة (v480–v485، ko_wscart) بتنتقل لسلة الموقع مرة وحدة
+    const old = store.get("ko_wscart", null); if (!Array.isArray(old) || !old.length) return;
+    for (const l of old) if (l && l.qty > 0 && l.id) { const id = "ws:" + l.id, opt = [l.color, l.size].filter(Boolean).join(" · "); if (!cart.some((c) => cartKey(c.id, c.opt) === cartKey(id, opt))) cart.push({ id, opt, qty: l.qty, wsp: { name: l.name || "", model: l.model || "", price: l.price == null ? 0 : l.price, image: l.img || "" }, ws: { c: l.color || "", s: l.size || "" } }); }
+    store.set("ko_wscart", []); saveCart();
   }
   function wsCartRender() {
     const el = app.querySelector("[data-wsx-cart]"); if (!el) return;
-    const L = WSC(); if (!L.length) { el.hidden = true; el.innerHTML = ""; el.onclick = null; return; }
-    el.hidden = false;
-    const n = L.reduce((s, l) => s + l.qty, 0), hasP = L.every((l) => l.price != null), tot = L.reduce((s, l) => s + (l.price || 0) * l.qty, 0);
-    const lineTxt = (l) => `${l.name || ""}${l.model ? " | موديل " + l.model : ""}${l.color ? " | اللون " + l.color : ""}${l.size ? " | القياس " + l.size : ""} | الكمية ${l.qty}${l.price != null ? " | " + wsMoney(l.price) + " للقطعة" : ""}`;
-    const msg = "طلب جملة:\n" + L.map((l) => "- " + lineTxt(l)).join("\n") + (hasP ? `\nالمجموع: ${wsMoney(tot)}` : "");
-    el.innerHTML = `<div class="wsx-cart-h"><b>🛒 سلة الجملة</b><span>${n} قطعة</span></div>` + L.map((l, i) => `<div class="wsx-cl"><span class="wsx-cl-n" dir="auto">${esc(l.name || "")}${l.color ? " · " + esc(l.color) : ""}${l.size ? " · " + esc(l.size) : ""}</span><span dir="ltr">× ${l.qty}</span>${l.price != null ? `<span dir="ltr">${esc(wsMoney(l.price * l.qty))}</span>` : ""}<button type="button" data-wscl="${i}" aria-label="احذف">✕</button></div>`).join("") + (hasP ? `<div class="wsx-ct">المجموع: <bdi dir="ltr">${esc(wsMoney(tot))}</bdi></div>` : "") + (C.whatsapp ? `<a class="btn btn-wa wsx-go" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">💬 اطلب الكل عالواتساب</a>` : "") + `<button type="button" class="link-btn wsx-clear" data-wsclear>فضّي السلة</button>`;
-    el.onclick = (e) => {
-      if (e.target.closest("[data-wsclear]")) { if (confirm("أكيد بدك تفضّي سلة الجملة؟")) { store.set("ko_wscart", []); wsCartRender(); } return; }
-      const b = e.target.closest("[data-wscl]"); if (!b) return; const L2 = WSC(); L2.splice(+b.dataset.wscl, 1); store.set("ko_wscart", L2); wsCartRender();
-    };
+    const n = wsInCart(); el.hidden = !n;
+    el.innerHTML = n ? `<span>🛒 بالسلة <b>${n}</b> قطعة جملة</span><a class="btn btn-red" href="#/cart">كمّل الطلب ←</a>` : "";
   }
   function wsxOpen(x) {
     const st = { ci: -1, si: -1, q: 5, custom: false, added: "" }; // كل حالة البطاقة هون (added = رسالة «انضافت» جوّا البطاقة)
@@ -3105,17 +3107,19 @@
     ovOpen("wsx", unlock);
     const cur = () => { const c = st.ci >= 0 ? cs[st.ci] : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
     const draw = () => {
-      const { c, pr, md } = cur(), mp = wsMinPrice(x);
-      w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true" aria-label="${esc(x.name || "منتج جملة")}"><button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>
-        <div class="wsx-big">${wsCropHtml(x, c)}</div>
-        <h2 dir="auto">${esc(x.name || "")}</h2>
-        <div class="wsx-meta">${md ? `<span>رقم الموديل: <b dir="ltr">${esc(md)}</b></span>` : ""}${st.si >= 0 || !wsFrom(x) ? (pr != null ? `<span class="wsx-pr"><bdi dir="ltr">${esc(wsMoney(pr))}</bdi> للقطعة</span>` : "") : mp != null ? `<span class="wsx-pr">من <bdi dir="ltr">${esc(wsMoney(mp))}</bdi></span><small>السعر بيتغيّر حسب القياس</small>` : ""}</div>
-        ${cs.length ? `<div class="wsx-lb">اللون${c ? `: <b>${esc(c.name)}</b>` : ""}</div><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div>` : ""}
-        ${sz.length ? `<div class="wsx-lb">القياس</div><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr">${esc(k)}</button>`).join("")}</div>` : ""}
-        <div class="wsx-lb">العدد</div>
-        <div class="wsx-chips">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني"></div>
-        ${pr != null ? `<div class="wsx-sum">المجموع: <bdi dir="ltr">${esc(wsMoney(pr * st.q))}</bdi></div>` : ""}
-        <div class="wsx-foot">${st.added ? `<div class="wsx-added" role="status">${esc(st.added)} <button type="button" class="link-btn" data-wsgo>🛒 شوف السلة</button></div>` : ""}<button type="button" class="btn btn-red wsx-go" data-wsadd>🛒 أضف للسلة (<span data-qlbl>${st.q}</span> قطعة)</button></div>
+      const { c, pr, md } = cur(), mp = wsMinPrice(x), showP = st.si >= 0 || !wsFrom(x) ? pr : mp;
+      // (v486) تصميم جديد بلا سكرول (صاحب المتجر: «شكل البطاقة بدائي، وبدي لما افتحها كلشي واضح بدون سكرول»):
+      // الصورة بتاخد المساحة الباقية بس، والخيارات كل وحدة بسطر واحد، والمجموع وزر الإضافة لازقين تحت
+      w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true" aria-label="${esc(x.name || "منتج جملة")}">
+        <div class="wsx-big">${wsCropHtml(x, c)}<button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>${md ? `<span class="wsx-mdb" dir="ltr">#${esc(md)}</span>` : ""}</div>
+        <div class="wsx-body">
+          <div class="wsx-head"><h2 dir="auto">${esc(x.name || "")}</h2>${showP != null ? `<div class="wsx-price">${showP === mp && st.si < 0 && wsFrom(x) ? "<small>من</small>" : ""}<b dir="ltr">${esc(wsMoney(showP))}</b><small>للقطعة</small></div>` : `<div class="wsx-price"><small>السعر بيتأكّد</small></div>`}</div>
+          ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
+          ${sz.length ? `<div class="wsx-row"><span class="wsx-lb">القياس</span><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr" aria-pressed="${j === st.si}">${esc(k)}</button>`).join("")}</div></div>` : ""}
+          <div class="wsx-row"><span class="wsx-lb">العدد</span><div class="wsx-chips">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}" aria-pressed="${!st.custom && st.q === n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني" aria-label="عدد تاني"></div></div>
+        </div>
+        <div class="wsx-foot">${st.added ? `<div class="wsx-added" role="status"><span>${esc(st.added)}</span><a href="#/cart" data-wsgo>كمّل الطلب ←</a></div>` : ""}
+          <div class="wsx-foot-r"><div class="wsx-tot"><small>المجموع (<span data-qlbl>${st.q}</span> قطعة)</small><b dir="ltr" data-tot>${pr != null ? esc(wsMoney(pr * st.q)) : "—"}</b></div><button type="button" class="wsx-add" data-wsadd>🛒 أضف للسلة</button></div></div>
       </div>`;
     };
     try { draw(); } catch (er) { close(); toast("ما قدرنا نفتح المنتج، جرّب كمان مرة"); return; }
@@ -3125,7 +3129,7 @@
       st.q = Math.min(100000, n); st.custom = true;
       w.querySelectorAll(".wsx-q").forEach((b) => b.classList.remove("on")); qi.classList.add("on");
       const lb = w.querySelector("[data-qlbl]"); if (lb) lb.textContent = st.q;
-      const sm = w.querySelector(".wsx-sum bdi"), { pr } = cur(); if (sm && pr != null) sm.textContent = wsMoney(pr * st.q);
+      const sm = w.querySelector("[data-tot]"), { pr } = cur(); if (sm && pr != null) sm.textContent = wsMoney(pr * st.q);
     };
     w.onclick = (e) => {
       if (e.target === w || e.target.closest("[data-x]")) return close();
@@ -3140,17 +3144,20 @@
         if (cs.length && st.ci < 0) return toast("اختار اللون أول");
         if (sz.length && st.si < 0) return toast("اختار القياس أول");
         const { c: c0, s, pr, md } = cur();
-        wsCartAdd({ id: x.id || x.model || x.name || "item", name: x.name || "", model: md, color: c0 ? c0.name : "", size: s, price: pr, img: (c0 && c0.img) || x.img }, st.q);
+        if (!x.id) return toast("صار خطأ بهالمنتج، حدّث الصفحة");
+        if (pr == null) return toast("سعر هالمنتج مو محدد لسا، اسألنا عالواتساب"); // السيرفر كمان بيرفض طلب بلا سعر
+        wsCartAdd(x, c0, s, pr, md, st.q);
         soundCart(); try { navigator.vibrate && navigator.vibrate(25); } catch {}
         // صاحب المتجر: «لما عم حط أضف للسلة عم يطلع برا البطاقة، لا تطلع»: منضل بالبطاقة، فيه يختار لون أو قياس تاني ويضيف كمان
-        const tot = WSC().reduce((n, l) => n + l.qty, 0);
+        const tot = wsInCart();
         st.added = `✅ انضافت ${st.q} قطعة${c0 ? " " + c0.name : ""}${s ? " قياس " + s : ""} · بالسلة ${tot} قطعة`;
         const sc = w.querySelector(".wsx-box") ? w.querySelector(".wsx-box").scrollTop : 0;
         draw(); const bx = w.querySelector(".wsx-box"); if (bx) bx.scrollTop = sc;
         const btn = w.querySelector("[data-wsadd]"); if (btn) { btn.classList.add("wsx-pop"); setTimeout(() => btn.classList.remove("wsx-pop"), 400); }
+        renderCount();
         return;
       }
-      if (e.target.closest("[data-wsgo]")) { close(); const cart = app.querySelector("[data-wsx-cart]"); if (cart && !cart.hidden) setTimeout(() => cart.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
+      if (e.target.closest("[data-wsgo]")) { e.preventDefault(); unlock(); navTo("#/cart"); } // navTo بياخد خانة البطاقة بالسجل: الرجوع من السلة بيرجع لصفحة الجملة
     };
   }
   async function rankPage(scope) {
@@ -3313,7 +3320,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">السلة</h1><button type="button" class="clear-cart" data-clear-cart>🗑 حذف كامل السلة</button></div><div class="cart-wrap">
       <div class="lines">${lines.map((l, i) => `<div class="line">
         <img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" decoding="async">
-        <div><a class="nm" href="#/p/${encodeURIComponent(l.p.id)}">${esc(l.p.name)}</a>${l.opt ? `<div class="op">${esc(l.opt)}</div>` : ""}
+        <div><a class="nm" href="${l.p.ws ? "#/wholesale" : "#/p/" + encodeURIComponent(l.p.id)}">${l.p.ws ? "📦 جملة: " : ""}${esc(l.p.name)}${l.p.ws && l.p.model ? ` <small dir="ltr">#${esc(l.p.model)}</small>` : ""}</a>${l.opt ? `<div class="op">${esc(l.opt)}</div>` : ""}
           ${l.p.inStock ? "" : `<div class="op" style="color:var(--red)">صار خالص — شيله من السلة</div>`}
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
         <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`).join("")}</div>
@@ -3327,9 +3334,9 @@ ${trustH()}
       </div></div>${upsellH(lines)}`;
     app.onclick = (e) => {
       const q = e.target.closest("[data-lq]");
-      if (q) { const l = cart[q.dataset.lq]; l.qty = Math.max(1, Math.min(99, l.qty + Number(q.dataset.d))); saveCart(); cartView(); }
+      if (q) { const l = cart[q.dataset.lq]; l.qty = Math.max(1, Math.min(/^ws:/.test(l.id) ? 100000 : 99, l.qty + Number(q.dataset.d))); saveCart(); cartView(); }
       const r = e.target.closest("[data-rm]");
-      if (r) { const l = cart[Number(r.dataset.rm)], p = l && byId.get(l.id); askConfirm(`بدك تحذف «${p ? p.name : "المنتج"}» من السلة؟`).then((y) => { if (y) { cart.splice(Number(r.dataset.rm), 1); saveCart(); cartView(); } }); return; }
+      if (r) { const l = cart[Number(r.dataset.rm)], p = l && (byId.get(l.id) || wsProd(l)); askConfirm(`بدك تحذف «${p ? p.name : "المنتج"}» من السلة؟`).then((y) => { if (y) { cart.splice(Number(r.dataset.rm), 1); saveCart(); cartView(); } }); return; }
       if (e.target.closest("[data-clear-cart]")) { askConfirm("بدك تفضّي السلة كلها؟ رح تنحذف كل المنتجات.", "نعم، فضّي السلة").then((y) => { if (y) { cart = []; saveCart(); cartView(); } }); return; }
       const up = e.target.closest("[data-up]");
       if (up) { addToCart(up.dataset.up, "", 1, true); cartView(); }
@@ -3340,7 +3347,7 @@ ${trustH()}
   // heavy things (weights, punching bags…): shipping is priced on confirmation (same rule as the server)
   const HEAVY_DEF = { on: true, cats: ["أوزان"], words: ["دامبل", "دمبل", "دنبل", "طارة", "طارات", "حديد", "كيس ملاكمة", "دبل باغ", "سترة", "سترة اوزان", "سترة أوزان", "بار", "كيتل", "عقلة", "بنش", "أوزان حديد"] };
   const normWords = (t) => " " + String(t || "").replace(/[\-–—_,،.()\[\]/|+:]+/g, " ").replace(/\s+/g, " ").trim() + " ";
-  const isHeavy = (p) => { const H = (S.shipping && S.shipping.heavy) || HEAVY_DEF; if (!p || H.on === false) return false; if ((H.cats || []).includes(p.category)) return true; const n = normWords(p.name); return (H.words || []).some((w) => w && n.includes(normWords(w))); };
+  const isHeavy = (p) => { const H = (S.shipping && S.shipping.heavy) || HEAVY_DEF; if (p && p.ws) return true; /* الجملة: الشحن بيتحدد بالتأكيد */ if (!p || H.on === false) return false; if ((H.cats || []).includes(p.category)) return true; const n = normWords(p.name); return (H.words || []).some((w) => w && n.includes(normWords(w))); };
   const flatOf = (c) => (!c || c.flatFee === "" || c.flatFee == null || isNaN(+c.flatFee) ? null : +c.flatFee);
   // how many of Syria's 14 governorates we deliver to (cities like Manbij or Al-Bab are places, not governorates)
   const SY_GOVS = ["دمشق", "ريف دمشق", "حلب", "حمص", "حماة", "اللاذقية", "طرطوس", "إدلب", "درعا", "السويداء", "القنيطرة", "دير الزور", "الرقة", "الحسكة"];
@@ -3665,7 +3672,7 @@ ${trustH()}
         customer: { name: v.name.trim(), phone: (v.phone || "").trim(), email: em, altPhone: (v.altPhone || "").trim(), postal: (v.postal || "").trim(), governorate: v.governorate, address: door ? (v.address || "").trim() : "", center: door ? "" : (v.center || "").trim(), notes: (v.notes || "").trim() },
         carrier: v.carrier || "", branch: v.branch || "", payment: v.payment, sid, yg: ygOn() && ygQ ? (ygQ.gps ? { lat: ygQ.lat, lng: ygQ.lng } : { area: ygQ.area, at: ygQ.at }) : undefined, cur: FXR > 0 ? curMode() : "usd",
         coupon: coupon && curDisc() === coupon.discount ? coupon.code : "",
-        items: lines.map((l) => ({ id: l.id, opt: l.opt, qty: l.qty }))
+        items: lines.map((l) => ({ id: l.id, opt: l.opt, qty: l.qty, ...(l.ws ? { c: l.ws.c, s: l.ws.s } : {}) }))
       };
       try {
         const r = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });

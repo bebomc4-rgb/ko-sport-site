@@ -344,6 +344,8 @@
     if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); }
   });
   async function wsSave(quiet) {
+    // (v486) كل منتج جملة إلو رقم ثابت من أول حفظ: الطلبات والسلة عم تعتمد عليه (قبل كان السيرفر يعطيه رقم جديد مع كل حفظ لحد ما تتحدّث اللوحة)
+    for (const x of WS) if (!x.id) x.id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x), cfg: WSCFG }) }); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); } catch (er) { toast("ما انحفظ: " + ((er && er.message) || er)); }
   }
   // سكربت التعديل: حفظ، تشغيل تلقائي، وتطبيق على كل الصور. التأكيد جوّا الزر نفسو (بلا نافذة confirm)

@@ -2503,49 +2503,57 @@ video{pointer-events:none}
 .wsx-crop{direction:ltr}
 .wsx-pr{font-weight:800;color:var(--gold-d,#8a6d1f)}
 .wsx-dots{display:flex;gap:4px}.wsx-dots i{width:12px;height:12px;border-radius:50%;border:1px solid #0002}
-.wsx-sheet{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-.wsx-box{position:relative;background:var(--paper,#f5f3ef);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px 22px}
-@media (min-width:700px){.wsx-sheet{align-items:center}.wsx-box{border-radius:18px}}
-.wsx-x{position:absolute;top:10px;inset-inline-end:10px;z-index:2;border:0;background:#0006;color:#fff;width:34px;height:34px;border-radius:50%;cursor:pointer}
-.wsx-big .wsx-im{max-height:60vh}
-.wsx-box h2{margin:12px 0 6px;font-size:1.15rem}
-.wsx-meta{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.wsx-lb{margin:10px 0 6px;font-weight:700}
-.wsx-chips{display:flex;flex-wrap:wrap;gap:8px}
-.wsx-c,.wsx-s{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line,#ddd);background:var(--card,#fff);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit}
-.wsx-c i{width:16px;height:16px;border-radius:50%;border:1px solid #0002}
-.wsx-c.on,.wsx-s.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
-.wsx-go{display:flex;justify-content:center;margin-top:16px}
-.wsx-q{min-width:48px;border:1.5px solid var(--line,#ddd);background:var(--card,#fff);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit}
-.wsx-q.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
-.wsx-qi{width:96px;border:1.5px solid var(--line,#ddd);border-radius:999px;padding:6px 12px;font:inherit;background:var(--card,#fff);color:inherit;text-align:center}
-.wsx-qi.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
-.wsx-cart{background:var(--card,#fff);border:1px solid var(--gold,#c9a45c);border-radius:14px;padding:12px 14px;margin:0 0 16px}
-.wsx-cart-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
-.wsx-cart-h span,.wsx-cl>span:last-of-type{color:var(--muted,#777);font-size:.9rem}
-.wsx-cl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#eee);font-size:.92rem}
-.wsx-cl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wsx-cl button{border:0;background:none;cursor:pointer;color:var(--muted,#777);font:inherit;padding:2px 4px}
-.wsx-ct{text-align:start;font-weight:700;margin-top:6px}
-.wsx-sum{margin-top:12px;font-weight:700}.wsx-sum bdi{color:var(--c-price-card,inherit)}
-.wsx-clear{display:block;margin:8px auto 0;font-size:.85rem;color:var(--muted)}
-.wsx-card:focus-visible,.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.wsx-card:focus-visible,.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible,.wsx-add:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 html[data-theme=dark] .wsx-im,html[data-theme=dark] .wsx-card .wsx-im{background:#fff}
 html[data-theme=dark] .wsx-pr{color:#f4d98b}
-
-/* بطاقة الجملة: الأبعاد (v485، صاحب المتجر: «زبّط أبعاد البطاقة لما تنفتح») — الصورة ما بتاخد أكتر من 44% من طول الشاشة، وزر «أضف للسلة» دايماً مبيّن تحت */
-.wsx-box{max-height:92vh;max-height:92dvh;padding-bottom:0;overscroll-behavior:contain}
-.wsx-big{display:flex;justify-content:center}
-.wsx-big .wsx-im{max-height:none;margin-inline:auto}
-.wsx-big .wsx-im:not(.wsx-crop){aspect-ratio:1;width:min(100%,44vh);width:min(100%,44dvh);background:#fff}
+/* شريط السلة بصفحة الجملة (v486: الطلب من سلة الموقع نفسها) */
+.wsx-cartbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--yellow);border-radius:var(--radius);padding:10px 14px;margin:0 0 16px;box-shadow:var(--shadow)}
+.wsx-cartbar .btn{padding:8px 16px}
+/* بطاقة منتج الجملة (v486): تصميم جديد وكلشي مبيّن بلا سكرول — الصورة بتصغر لحالها لتساع الخيارات */
+.wsx-sheet{position:fixed;inset:0;z-index:9000;background:rgba(12,12,12,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center;animation:wsxFade .18s ease}
+.wsx-box{position:relative;display:flex;flex-direction:column;width:min(520px,100%);max-height:96vh;max-height:96dvh;overflow:hidden;background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.28);animation:wsxUp .24s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:700px){.wsx-sheet{align-items:center;padding:20px}.wsx-box{border-radius:24px;max-height:92vh;max-height:92dvh}}
+.wsx-big{position:relative;flex:0 1 auto;height:min(100vw,520px);height:min(100vw,520px,58dvh);min-height:120px;display:flex;align-items:center;justify-content:center;background:#fff;padding:14px 14px 6px;overflow:hidden}
+.wsx-big .wsx-im{height:100%;max-width:100%;border-radius:12px;background:#fff;margin:0}
+.wsx-big .wsx-im:not(.wsx-crop){aspect-ratio:1;width:auto}
 .wsx-big .wsx-im:not(.wsx-crop)>img{width:100%;height:100%;object-fit:contain}
-.wsx-big .wsx-crop{width:100%;max-width:calc(44dvh * var(--wsx-r,1))}
-.wsx-foot{position:sticky;bottom:0;z-index:2;margin:14px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper,#f5f3ef);box-shadow:0 -6px 14px -10px rgba(0,0,0,.35)}
-.wsx-foot .wsx-go{margin-top:0}
-.wsx-added{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:#e7f6ec;color:#14532d;font-weight:700;font-size:.9rem}
+.wsx-big .wsx-crop{width:auto;aspect-ratio:var(--wsx-r,1)}
+.wsx-x{position:absolute;top:12px;inset-inline-end:12px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#121212;font-size:16px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.wsx-mdb{position:absolute;bottom:10px;inset-inline-start:12px;z-index:2;background:#121212;color:#fff;font:700 .78rem var(--head);padding:3px 10px;border-radius:999px;letter-spacing:.3px}
+.wsx-box::before{content:"";position:absolute;top:7px;left:50%;width:42px;height:4px;margin-left:-21px;border-radius:4px;background:rgba(0,0,0,.18);z-index:4}
+@media (min-width:700px){.wsx-box::before{display:none}}
+.wsx-body{flex:0 0 auto;display:grid;gap:10px;padding:12px 16px 10px}
+.wsx-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.wsx-head h2{margin:0;font-family:var(--head);font-size:1.12rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wsx-price{flex:0 0 auto;text-align:end;line-height:1.1}
+.wsx-price b{font-family:var(--head);font-size:1.5rem;color:var(--red)}
+.wsx-price small{display:block;font-size:.72rem;color:var(--muted)}
+.wsx-row{display:flex;align-items:center;gap:10px;min-width:0}
+.wsx-lb{flex:0 0 46px;font-size:.82rem;font-weight:700;color:var(--muted)}
+.wsx-chips{display:flex;flex:1;min-width:0;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px;-webkit-overflow-scrolling:touch}
+.wsx-chips::-webkit-scrollbar{display:none}
+.wsx-c,.wsx-s,.wsx-q{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;min-width:44px;padding:0 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:600 .92rem var(--body);white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.wsx-c i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.15);flex:0 0 auto}
+.wsx-c.on,.wsx-s.on,.wsx-q.on{border-color:var(--ink);background:var(--ink);color:#fff;box-shadow:none}
+.wsx-c.on i{border-color:#fff}
+.wsx-qi{flex:0 0 auto;width:92px;height:38px;padding:0 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:600 .92rem var(--body);text-align:center}
+.wsx-qi.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.wsx-foot{flex:0 0 auto;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+.wsx-foot-r{display:flex;align-items:center;gap:12px}
+.wsx-tot{flex:0 0 auto;line-height:1.15}.wsx-tot small{display:block;font-size:.72rem;color:var(--muted)}.wsx-tot b{font-family:var(--head);font-size:1.25rem}
+.wsx-add{flex:1;height:50px;border:0;border-radius:14px;background:var(--red);color:#fff;font:700 1.02rem var(--head);cursor:pointer;box-shadow:0 6px 16px -6px rgba(217,35,45,.6);transition:transform .12s,background .15s}
+.wsx-add:hover{background:var(--red-dark)}.wsx-add:active{transform:scale(.98)}
+.wsx-added{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:7px 12px;border-radius:12px;background:#e7f6ec;color:#14532d;font-weight:700;font-size:.85rem}
+.wsx-added a{color:var(--red);white-space:nowrap;font-weight:800;text-decoration:none}
 html[data-theme=dark] .wsx-added{background:#163322;color:#bbf7d0}
-html[data-theme=dark] .wsx-foot{background:var(--paper,#1c1b19)}
+html[data-theme=dark] .wsx-c.on,html[data-theme=dark] .wsx-s.on,html[data-theme=dark] .wsx-q.on{background:var(--yellow);border-color:var(--yellow);color:#121212}
 .wsx-pop{animation:wsxPop .35s ease}
-@keyframes wsxPop{40%{transform:scale(1.05)}}
-@media (prefers-reduced-motion:reduce){.wsx-pop{animation:none}}
-@media (min-width:700px){.wsx-box{max-height:88vh;max-height:88dvh}}
+@keyframes wsxPop{40%{transform:scale(1.04)}}
+@keyframes wsxUp{from{transform:translateY(40px);opacity:.4}}
+@keyframes wsxFade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.wsx-pop,.wsx-box,.wsx-sheet{animation:none}}
+/* شاشات قصيرة كتير: منصغّر المسافات */
+@media (max-height:640px){.wsx-body{gap:7px;padding:8px 14px 6px}.wsx-c,.wsx-s,.wsx-q,.wsx-qi{height:34px}.wsx-add{height:44px}.wsx-price b{font-size:1.3rem}}
+html[data-theme=dark] .wsx-box,html[data-theme=dark] .wsx-c,html[data-theme=dark] .wsx-s,html[data-theme=dark] .wsx-q,html[data-theme=dark] .wsx-qi{color:#eceaf0}
+html[data-theme=dark] .wsx-qi.on{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow) inset}
+html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
