@@ -2532,3 +2532,20 @@ video{pointer-events:none}
 .wsx-card:focus-visible,.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 html[data-theme=dark] .wsx-im,html[data-theme=dark] .wsx-card .wsx-im{background:#fff}
 html[data-theme=dark] .wsx-pr{color:#f4d98b}
+
+/* بطاقة الجملة: الأبعاد (v485، صاحب المتجر: «زبّط أبعاد البطاقة لما تنفتح») — الصورة ما بتاخد أكتر من 44% من طول الشاشة، وزر «أضف للسلة» دايماً مبيّن تحت */
+.wsx-box{max-height:92vh;max-height:92dvh;padding-bottom:0;overscroll-behavior:contain}
+.wsx-big{display:flex;justify-content:center}
+.wsx-big .wsx-im{max-height:none;margin-inline:auto}
+.wsx-big .wsx-im:not(.wsx-crop){aspect-ratio:1;width:min(100%,44vh);width:min(100%,44dvh);background:#fff}
+.wsx-big .wsx-im:not(.wsx-crop)>img{width:100%;height:100%;object-fit:contain}
+.wsx-big .wsx-crop{width:100%;max-width:calc(44dvh * var(--wsx-r,1))}
+.wsx-foot{position:sticky;bottom:0;z-index:2;margin:14px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--paper,#f5f3ef);box-shadow:0 -6px 14px -10px rgba(0,0,0,.35)}
+.wsx-foot .wsx-go{margin-top:0}
+.wsx-added{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:8px 10px;border-radius:10px;background:#e7f6ec;color:#14532d;font-weight:700;font-size:.9rem}
+html[data-theme=dark] .wsx-added{background:#163322;color:#bbf7d0}
+html[data-theme=dark] .wsx-foot{background:var(--paper,#1c1b19)}
+.wsx-pop{animation:wsxPop .35s ease}
+@keyframes wsxPop{40%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){.wsx-pop{animation:none}}
+@media (min-width:700px){.wsx-box{max-height:88vh;max-height:88dvh}}

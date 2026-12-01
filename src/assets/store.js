@@ -3050,7 +3050,7 @@
     const [y0, x0, y1, x1] = c.box.map((v) => Math.max(0, Math.min(1000, +v || 0)));
     const bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);
     // مكان اللون محسوب عالصورة الأصلية، فالقص منها (المعدّلة بالذكاء ممكن يتغيّر فيها التأطير)
-    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.orig || x.img)}" alt="${esc(x.name || "")}" decoding="async" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
+    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.orig || x.img)}" alt="${esc(x.name || "")}" decoding="async" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode,r=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight);p.style.aspectRatio=r;p.style.setProperty('--wsx-r',r)"></span>`;
   }
   async function wholesalePage() {
     document.title = "الجملة | " + (C.name || "KO SPORT");
@@ -3091,7 +3091,7 @@
     };
   }
   function wsxOpen(x) {
-    const st = { ci: -1, si: -1, q: 5, custom: false }; // كل حالة البطاقة هون
+    const st = { ci: -1, si: -1, q: 5, custom: false, added: "" }; // كل حالة البطاقة هون (added = رسالة «انضافت» جوّا البطاقة)
     const cs = Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : [], sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [];
     if (cs.length === 1) st.ci = 0; if (sz.length === 1) st.si = 0; // خيار واحد = مختار لحالو
     document.querySelectorAll(".wsx-sheet").forEach((n) => n.remove()); // بطاقة قديمة علقت؟ منشيلها
@@ -3115,7 +3115,7 @@
         <div class="wsx-lb">العدد</div>
         <div class="wsx-chips">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني"></div>
         ${pr != null ? `<div class="wsx-sum">المجموع: <bdi dir="ltr">${esc(wsMoney(pr * st.q))}</bdi></div>` : ""}
-        <button type="button" class="btn btn-red wsx-go" data-wsadd>🛒 أضف للسلة (<span data-qlbl>${st.q}</span> قطعة)</button>
+        <div class="wsx-foot">${st.added ? `<div class="wsx-added" role="status">${esc(st.added)} <button type="button" class="link-btn" data-wsgo>🛒 شوف السلة</button></div>` : ""}<button type="button" class="btn btn-red wsx-go" data-wsadd>🛒 أضف للسلة (<span data-qlbl>${st.q}</span> قطعة)</button></div>
       </div>`;
     };
     try { draw(); } catch (er) { close(); toast("ما قدرنا نفتح المنتج، جرّب كمان مرة"); return; }
@@ -3131,19 +3131,26 @@
       if (e.target === w || e.target.closest("[data-x]")) return close();
       const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]"), add = e.target.closest("[data-wsadd]");
       try {
-        if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; draw(); return; }
-        if (s2) { st.si = +s2.dataset.s; draw(); return; }
-        if (qn) { st.q = +qn.dataset.qn; st.custom = false; draw(); return; }
+        const keep = () => { const bx = w.querySelector(".wsx-box"), y = bx ? bx.scrollTop : 0; st.added = ""; draw(); const b2 = w.querySelector(".wsx-box"); if (b2) b2.scrollTop = y; };
+        if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; keep(); return; }
+        if (s2) { st.si = +s2.dataset.s; keep(); return; }
+        if (qn) { st.q = +qn.dataset.qn; st.custom = false; keep(); return; }
       } catch (er) { close(); toast("صار خطأ، جرّب كمان مرة"); return; }
       if (add) {
         if (cs.length && st.ci < 0) return toast("اختار اللون أول");
         if (sz.length && st.si < 0) return toast("اختار القياس أول");
         const { c: c0, s, pr, md } = cur();
-        wsCartAdd({ id: x.id || x.model || x.name || "item", name: x.name || "", model: md, color: c0 ? c0.name : "", size: s, price: pr, img: x.img }, st.q);
-        close();
-        toast(`انضافت ${st.q} قطعة لسلة الجملة 🛒`);
-        const cart = app.querySelector("[data-wsx-cart]"); if (cart && !cart.hidden) cart.scrollIntoView({ behavior: "smooth", block: "start" });
+        wsCartAdd({ id: x.id || x.model || x.name || "item", name: x.name || "", model: md, color: c0 ? c0.name : "", size: s, price: pr, img: (c0 && c0.img) || x.img }, st.q);
+        soundCart(); try { navigator.vibrate && navigator.vibrate(25); } catch {}
+        // صاحب المتجر: «لما عم حط أضف للسلة عم يطلع برا البطاقة، لا تطلع»: منضل بالبطاقة، فيه يختار لون أو قياس تاني ويضيف كمان
+        const tot = WSC().reduce((n, l) => n + l.qty, 0);
+        st.added = `✅ انضافت ${st.q} قطعة${c0 ? " " + c0.name : ""}${s ? " قياس " + s : ""} · بالسلة ${tot} قطعة`;
+        const sc = w.querySelector(".wsx-box") ? w.querySelector(".wsx-box").scrollTop : 0;
+        draw(); const bx = w.querySelector(".wsx-box"); if (bx) bx.scrollTop = sc;
+        const btn = w.querySelector("[data-wsadd]"); if (btn) { btn.classList.add("wsx-pop"); setTimeout(() => btn.classList.remove("wsx-pop"), 400); }
+        return;
       }
+      if (e.target.closest("[data-wsgo]")) { close(); const cart = app.querySelector("[data-wsx-cart]"); if (cart && !cart.hidden) setTimeout(() => cart.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
     };
   }
   async function rankPage(scope) {
@@ -3942,6 +3949,22 @@ ${trustH()}
   }
   function soundWarn() { const n = Date.now(); if (n - warnAt < 700) return; warnAt = n; koTone([392, 294], 0.17, 0.09); }
   function soundOk() { koTone([660, 880, 1175], 0.16, 0.08); }
+  // صوت «أضف للسلة» بالجملة (صاحب المتجر 1/12/2026: «زر الإضافة للسلة صوت مختلف»): «بوب» طالع وبعدو رنّة نقود قصيرة، مختلف عن نغمة التسجيل
+  function soundCart() {
+    const ac = koAudio(); if (!ac) return;
+    try {
+      const t = ac.currentTime + 0.01;
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = "triangle";
+      o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.14);
+      [[1319, 0.11], [1976, 0.17]].forEach(([fq, at]) => {
+        const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = "triangle"; o2.frequency.value = fq;
+        g2.gain.setValueAtTime(0.0001, t + at); g2.gain.exponentialRampToValueAtTime(0.09, t + at + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22);
+        o2.connect(g2); g2.connect(ac.destination); o2.start(t + at); o2.stop(t + at + 0.24);
+      });
+    } catch {}
+  }
   // صاحب المتجر (16 تشرين التاني 2026): منعدّ كم مرة الزباين فتحو كل منتج وكل قسم (بيطلع بالتقارير بلوحة التحكم)
   const hitSeen = new Map();
   function koHit(t, id) {
