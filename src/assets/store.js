@@ -1791,21 +1791,19 @@
         ${why ? `<p class="auth-why">${esc(why)}</p>` : ""}
         <div class="auth-tabs"><button type="button" data-tab="reg" class="${reg ? "on" : ""}">حساب جديد</button><button type="button" data-tab="login" class="${reg ? "" : "on"}">عندي حساب</button></div>
         <form class="form auth-form" data-auth novalidate>
-          ${vr ? `<p class="auth-ok">✅ رقمك تأكّد بالواتساب: <b dir="ltr">${esc(vreg.phone)}</b><br>كمّل اسمك والمحافظة وكلمة السر، وبينعمل حسابك فوراً بلا ما تبعت شي تاني.</p>` : ""}
+          ${vr ? `<p class="auth-ok">✅ رقمك تأكّد بالواتساب: <b dir="ltr">${esc(vreg.phone)}</b><br>كمّل اسمك والمحافظة، وبينعمل حسابك فوراً بلا ما تبعت شي تاني.</p>` : ""}
           ${reg ? `<div class="field"><label for="a-name">الاسم الثلاثي بالعربي (متل الهوية)</label><input id="a-name" name="name" autocomplete="name" placeholder="مثلاً: أحمد محمد الحسن" required><div class="msg"></div></div>` : ""}
           ${wa || reg ? "" : `<div class="field"><label for="a-phone">رقم الواتساب</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel" required><div class="msg"></div></div>`}
           ${reg ? `<div class="field"><label for="a-gov">المحافظة</label><select id="a-gov" name="governorate" required><option value="">اختار المحافظة</option>${ACCT_GOVS.map((g) => `<option>${esc(g)}</option>`).join("")}</select><div class="msg"></div></div>` : ""}
-          <div class="field"><label for="a-pw">كلمة السر</label><input id="a-pw" name="password" type="password" autocomplete="${reg ? "new-password" : "current-password"}" ${reg ? 'placeholder="6 أحرف أو أكتر"' : ""} required><div class="msg"></div></div>
-          ${reg ? `<div class="field"><label for="a-pw2">أعد كلمة السر</label><input id="a-pw2" name="password2" type="password" autocomplete="new-password" required><div class="msg"></div></div>` : ""}
+          <!-- (1/12/2026 v489) صاحب المتجر: «شيل كلمة السر، ما إلها داعي لأنو التسجيل برقم الواتساب»: لا تسجيل ولا دخول بكلمة سر، الكود عالواتساب بس -->
           ${reg && !wa && !vr ? `<div class="field ph-code"><label for="a-phone">📲 اكتب <b>رقم الواتساب</b> تبعك هون، ومنبعتلك عليه كود التأكيد</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel" required><div class="msg"></div></div>` : ""}
           ${wa ? `<a class="btn btn-wa-go" href="#" target="_blank" rel="noopener" data-wa-go>${WA_ICON}<span>أكّد رقمي بالواتساب وكمّل</span></a>
                   <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، بس اكبس إرسال وارجع لهون. رقمك بينأخد من الواتساب لحالو.</small>
                   <button type="button" class="btn btn-ghost" data-via="phone">💬 ابعتلي كود عالواتساب</button>
                   <small class="auth-note">الواتساب مو على هالجهاز؟ اكتب رقمك ومنبعتلك كود عالواتساب بأي جهاز تاني.</small>`
-              : `<button class="btn btn-red" data-auth-go>${vr ? "اعمل حسابي وكمّل ✓" : reg ? "ابعتلي كود عالواتساب وكمّل" : "دخول"}</button>
+              : `<button class="btn btn-red" data-auth-go>${vr ? "اعمل حسابي وكمّل ✓" : "ابعتلي كود عالواتساب وكمّل"}</button>
                  ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبينعمل حسابك.</small>`
-                       : `<button type="button" class="btn btn-ghost" data-code-login>💬 نسيت كلمة السر؟ ابعتلي كود عالواتساب</button>
-                          <small class="auth-note">اكتب رقم الواتساب تبعك واكبس الزر، بيوصلك كود عالواتساب.</small>`}`}
+                       : `<small class="auth-note">اكتب رقم الواتساب يلي سجّلت فيه، وبيوصلك كود من 6 أرقام عالواتساب.</small>`}`}
         </form></div>`;
       app.onchange = null;
       const f = app.querySelector("[data-auth]");
@@ -1818,8 +1816,6 @@
         if (nm.split(" ").filter((w) => w.length > 1).length < 3 || /[0-9٠-٩]/.test(nm)) errs.name = "اكتب الاسم الثلاثي متل الهوية";
         else if (!/^[\u0600-\u06FF\s]+$/.test(nm)) errs.name = "اكتب اسمك بالعربي (متل الهوية)";
         if (!v.governorate) errs.governorate = "اختار المحافظة";
-        if (String(v.password || "").length < 6) errs.password = "كلمة السر لازم تكون 6 أحرف أو أكتر";
-        else if (v.password !== v.password2) errs.password2 = "كلمتين السر مو متطابقين";
         return errs;
       };
       const showErrs = (errs) => { for (const [k, m] of Object.entries(errs)) show(k, esc(m)); const first = f.querySelector(".field.err input, .field.err select"); if (first) first.focus(); };
@@ -1874,7 +1870,6 @@
         e.preventDefault(); clear();
         const v = Object.fromEntries(new FormData(f)), ph = fixPh(v.phone), errs = reg ? regErrs(v) : {};
         if (!vr && !okPh(ph)) errs.phone = PH_ERR;
-        if (!reg && !v.password) errs.password = "اكتب كلمة السر";
         if (Object.keys(errs).length) { showErrs(errs); return; }
         const btn = f.querySelector("[data-auth-go]"), lbl = btn.textContent; btn.disabled = true; btn.textContent = "لحظة…";
         if (vr) { // الرقم تأكّد بالواتساب: الحساب بينعمل هلق
@@ -1888,12 +1883,22 @@
           } catch { btn.disabled = false; btn.textContent = lbl; toast("ما في اتصال، جرّب كمان مرة"); }
           return;
         }
+        if (!reg) { // الدخول: كود عالواتساب
+          try {
+            const r = await fetch("/api/acct/login-code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: ph }) }), j = await r.json().catch(() => ({}));
+            btn.disabled = false; btn.textContent = lbl;
+            if (r.ok) return loginCode(ph);
+            if (j.missing) { tab = "reg"; draw(); const ff = app.querySelector("[data-auth]"); if (ff && ff.phone) ff.phone.value = ph; toast("ما في حساب على هالرقم، سجّل حساب جديد"); return; }
+            if (j.field === "phone") show("phone", esc(j.error)); else toast(esc(j.error || "صار خطأ، جرّب كمان مرة"));
+          } catch { btn.disabled = false; btn.textContent = lbl; toast("ما في اتصال، جرّب كمان مرة"); }
+          return;
+        }
         try {
           const r = await fetch(reg ? "/api/acct/register" : "/api/acct/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: v.name, phone: ph, governorate: v.governorate, password: v.password }) });
           const j = await r.json().catch(() => ({}));
           if (!r.ok) {
             btn.disabled = false; btn.textContent = lbl;
-            if (j.exists) { tab = "login"; via = "phone"; draw(); const ff = app.querySelector("[data-auth]"); ff.phone.value = ph; const fl = ff.phone.closest(".field"); fl.classList.add("err"); fl.querySelector(".msg").textContent = "هالرقم عندو حساب، اكتب كلمة السر وادخل"; ff.password.focus(); return; }
+            if (j.exists) { tab = "login"; via = "phone"; draw(); const ff = app.querySelector("[data-auth]"); ff.phone.value = ph; const fl = ff.phone.closest(".field"); fl.classList.add("err"); fl.querySelector(".msg").textContent = "هالرقم عندو حساب، اكبس «ابعتلي كود» وادخل"; return; }
             if (j.missing) { show("phone", `ما في حساب على هالرقم. <a href="#" data-to-reg>سجّل حساب جديد</a>`); const a = f.querySelector("[data-to-reg]"); if (a) a.onclick = (ev) => { ev.preventDefault(); tab = "reg"; via = "wa"; draw(); }; return; }
             if (j.field && f[j.field]) show(j.field, esc(j.error)); else toast(esc(j.error || "صار خطأ، جرّب كمان مرة"));
             return;
@@ -1932,7 +1937,7 @@
           if (r.ok && j.token) return done(j);
           if (r.ok && j.otp) return codeStep(ph, { ...payload, phone: ph });
           btn.disabled = false; btn.textContent = "حسابي جاهز، كمّل ✓";
-          if (j.exists) { tab = "login"; via = "phone"; draw(); app.querySelector("[data-auth]").phone.value = ph; toast("هالرقم عندو حساب، ادخل بكلمة السر"); return; }
+          if (j.exists) { tab = "login"; via = "phone"; draw(); app.querySelector("[data-auth]").phone.value = ph; toast("هالرقم عندو حساب، ادخل بالكود"); return; }
           fl.classList.add("err"); msg.textContent = j.error || "صار خطأ، جرّب كمان مرة";
         } catch { btn.disabled = false; btn.textContent = "حسابي جاهز، كمّل ✓"; toast("ما في اتصال، جرّب كمان مرة"); }
       });
@@ -1986,7 +1991,7 @@
             if (j.missing) { // دخل بالواتساب وما عندو حساب: رقمو تأكّد، فبيكمّل اسمو وكلمة السر بس
               end();
               if (j.verified && j.phone && n) { vreg = { t: code, n, phone: j.phone }; store.set("ko_wa_pending", { t: code, login, at: Date.now(), n, miss: j.phone }); } else forget();
-              tab = "reg"; via = "wa"; draw(); toast(vreg ? "✅ رقمك تأكّد. كمّل اسمك وكلمة السر وبينعمل حسابك" : "ما في حساب على رقمك لهلق، سجّل حساب جديد بكبسة"); return;
+              tab = "reg"; via = "wa"; draw(); toast(vreg ? "✅ رقمك تأكّد. كمّل اسمك والمحافظة وبينعمل حسابك" : "ما في حساب على رقمك لهلق، سجّل حساب جديد بكبسة"); return;
             }
             if (!chk && !r.ok) { end(); forget(); if (j.off && !login) return quickPhone(payload); if (j.off) { via = "phone"; } draw(); toast(esc(j.error || "صار خطأ، جرّب كمان مرة")); return; }
             if (chk) {

@@ -2316,9 +2316,9 @@ async function waRegFields(b) {
   if (!/^[\u0600-\u06FF\s]+$/.test(name)) return bad("اكتب اسمك بالعربي (متل الهوية)", "name");
   if (isFakeName(name)) return bad("ما منقبل أسماء وهمية، اكتب اسمك الحقيقي متل الهوية", "name");
   if (!ACCT_GOVS.includes(b.governorate)) return bad("اختار المحافظة", "governorate");
-  if (pw.length < 6 || pw.length > 64) return bad("كلمة السر لازم تكون 6 أحرف أو أكتر", "password");
+  if (pw && (pw.length < 6 || pw.length > 64)) return bad("كلمة السر لازم تكون 6 أحرف أو أكتر", "password");
   const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
-  return { pend: { name, governorate: b.governorate, salt, hash: await passHash(pw, salt) } };
+  return { pend: { name, governorate: b.governorate, salt, hash: await passHash(pw || b64u(crypto.getRandomValues(new Uint8Array(24))), salt) } };
 }
 // الرقم تأكّد بالواتساب: منعمل الحساب (أو منلاقي الموجود)، ومنحفظ النتيجة مع الرمز لتلاقيها الصفحة حتى لو انسكّرت وانفتحت
 async function waFinish(env, request, ctx, t, pend, phone, push) {
@@ -2528,7 +2528,9 @@ async function acctApi(request, env, path, m, ctx) {
     if (!/^[\u0600-\u06FF\s]+$/.test(name)) return json({ error: "اكتب اسمك بالعربي (متل الهوية)", field: "name" }, 400);
     if (isFakeName(name)) return json({ error: "ما منقبل أسماء وهمية، اكتب اسمك الحقيقي متل الهوية", field: "name" }, 400);
     if (!ACCT_GOVS.includes(b.governorate)) return json({ error: "اختار المحافظة", field: "governorate" }, 400);
-    if (pw.length < 6 || pw.length > 64) return json({ error: "كلمة السر لازم تكون 6 أحرف أو أكتر", field: "password" }, 400);
+    // (1/12/2026 v489) صاحب المتجر: «شيل كلمة السر، ما إلها داعي»: الحساب بالرقم والكود بس. إذا ما في كلمة سر منعمل وحدة عشوائية (ما حدا بيعرفها)، والدخول بعدين بالكود
+    if (pw && (pw.length < 6 || pw.length > 64)) return json({ error: "كلمة السر لازم تكون 6 أحرف أو أكتر", field: "password" }, 400);
+    const pwUse = pw || b64u(crypto.getRandomValues(new Uint8Array(24)));
     if (await env.STORE.get("acct:" + phone)) return json({ error: "هالرقم عندو حساب، سجّل دخول", field: "phone", exists: true }, 409);
     // one code a minute per number, 5 an hour per number, 15 an hour per visitor
     const ip = request.headers.get("cf-connecting-ip") || "x", hr = Math.floor(Date.now() / 3600e3);
@@ -2537,7 +2539,7 @@ async function acctApi(request, env, path, m, ctx) {
     const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
     const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const pend = { name, governorate: b.governorate, salt, hash: await passHash(pw, salt), tries: 0 };
+    const pend = { name, governorate: b.governorate, salt, hash: await passHash(pwUse, salt), tries: 0 };
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const sent = await sendOtp(env, phone, code);
     if (sent === "nowa") return json(NOWA, 400);
@@ -2570,7 +2572,7 @@ async function acctApi(request, env, path, m, ctx) {
     const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
-    { const sent = await sendOtp(env, phone, code); if (sent === "nowa") return json(NOWA, 400); if (!sent) return json({ error: "ما قدرنا نبعت الكود هلق، ادخل بكلمة السر أو جرّب بعد شوي" }, 503); }
+    { const sent = await sendOtp(env, phone, code); if (sent === "nowa") return json(NOWA, 400); if (!sent) return json({ error: "ما قدرنا نبعت الكود هلق، جرّب بعد شوي" }, 503); }
     await env.STORE.put("acct:lpend:" + phone, JSON.stringify({ code: await otpHash(env, phone, code), tries: 0 }), { expirationTtl: 600 });
     await env.STORE.put("acct:otpwait:" + phone, "1", { expirationTtl: 60 });
     await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
