@@ -239,13 +239,35 @@
   }
   // ---------- الجملة (1/12/2026) ----------
   let WS = null, wsDirty = false;
-  async function wsLoad() { if (WS) return wsRender(); try { const j = await api("/api/wholesale"); WS = j.items || []; } catch { WS = []; } wsRender(); }
+  // سكربت تعديل الصور (صاحب المتجر 1/12/2026: «حط بقسم الجملة سكربت لاكتبو وهوي يعدّل جميع الصور المرفوعة تلقائياً»)
+  const WS_P0 = "حط المنتج على خلفية بيضاء نقية وناعمة متل صور الاستوديو، مع إضاءة سينمائية ناعمة ولمعة خفيفة وظل طبيعي خفيف تحت المنتج. ارفع جودة الصورة: تفاصيل أوضح وحادة، ألوان حقيقية، بلا تشويش ولا بقع. خلّي المنتج بنص الصورة وواضح.";
+  let WSCFG = { prompt: WS_P0, auto: true };
+  const wsHash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+  const wsPrompt = () => String(WSCFG.prompt || "").trim() || WS_P0;
+  async function wsLoad() {
+    if (WS) return wsRender();
+    try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: j.cfg.prompt || WS_P0, auto: j.cfg.auto !== false }; } catch { WS = []; }
+    const ta = $("[data-ws-prompt]"), au = $("[data-ws-auto]"); if (ta) ta.value = WSCFG.prompt; if (au) au.checked = WSCFG.auto;
+    wsRender();
+  }
+  const wsPending = (all) => WS.filter((x) => x.img && (all || !x.ed || x.edp !== wsHash(wsPrompt())));
+  function wsPinfo() { const el = $("[data-ws-pinfo]"); if (!el || !WS) return; const n = wsPending(false).length; el.textContent = WS.length ? (n ? `في ${n} صورة ما انعدّلت بهالسكربت لسا.` : "✅ كل الصور معدّلة بهالسكربت.") : ""; }
+  // تعديل صورة وحدة: دايماً من الأصلية (x.orig)، فإذا غيّرت السكربت ما منعدّل فوق تعديل
+  async function wsEnhance(x) {
+    const from = x.orig || x.img;
+    const src = await fetch(from, { credentials: "same-origin", cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("ما قدرنا نجيب الصورة"); return r.blob(); });
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(src); });
+    const j = await api("/api/ai/image-edit", { method: "POST", body: JSON.stringify({ image: b64, mime: /^image\/(png|jpeg|webp)$/.test(src.type) ? src.type : "image/jpeg", prompt: wsPrompt() }) });
+    const bin = atob(j.image), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+    const url = await uploadBlob(new Blob([u], { type: j.mime || "image/png" }));
+    x.orig = from; x.img = url; x.ed = 1; x.edp = wsHash(wsPrompt()); wsDirty = true;
+  }
   function wsRender() {
-    const el = $("[data-ws-list]"); if (!el) return;
+    const el = $("[data-ws-list]"); if (!el) return; wsPinfo();
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
     const miss = WS.filter((x) => !x.model).length;
     el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
-      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy"></div>
+      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : ""}</div>
       <div class="ws-f">
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
         <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
@@ -257,7 +279,7 @@
       </div></div>`).join("");
   }
   async function wsExtract(x) {
-    try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.img }) }); const o = j.x || {};
+    try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.orig || x.img }) }); // القراءة من الأصلية: المعدّلة ممكن تكون انشال منها السعر المكتوب const o = j.x || {};
       x.name = o.name || x.name || ""; x.named = !!o.named; x.model = String(o.model || "").trim(); x.cur = String(o.currency || "USD").toUpperCase();
       x.price = o.price == null || o.price === "" ? null : +o.price; x.sizes = Array.isArray(o.sizes) ? o.sizes.map(String) : [];
       x.vars = Array.isArray(o.vars) ? o.vars.map((v) => ({ s: String(v.size || v.s || "").trim(), price: v.price == null || v.price === "" || !isFinite(+v.price) ? null : +v.price, model: String(v.model || "").trim() })).filter((v) => v.s && (v.price != null || v.model)) : [];
@@ -269,11 +291,17 @@
     const up = e.target.closest && e.target.closest("[data-ws-up]"); if (!up) return;
     const files = [...up.files]; up.value = ""; if (!files.length) return;
     if (!WS) WS = [];
-    const pr = $("[data-ws-prog]"); pr.hidden = false;
+    const pr = $("[data-ws-prog]"); pr.hidden = false; let autoOff = false;
     for (let i = 0; i < files.length; i++) {
       pr.textContent = `⏳ عم ارفع وإقرا الصورة ${i + 1} من ${files.length}…`;
       try { const img = await uploadBlob(await shrink(files[i], 1600)); const x = { id: Math.random().toString(36).slice(2, 12), img, name: "", model: "", price: null, sizes: [], colors: [] };
-        await wsExtract(x); WS.unshift(x); wsDirty = true; wsRender(); } catch (er) { toast("ما زبط رفع صورة: " + ((er && er.message) || er)); }
+        await wsExtract(x); WS.unshift(x); wsDirty = true; wsRender();
+        if (WSCFG.auto && !autoOff) { // السكربت بيشتغل لحالو عالصورة الجديدة (بعد ما الذكاء قرا المعلومات من الأصلية)
+          pr.textContent = `🪄 عم عدّل الصورة ${i + 1} من ${files.length} بالسكربت…`;
+          try { await wsEnhance(x); wsRender(); } catch (er) { autoOff = true; toast("ما انعدّلت الصورة تلقائياً: " + ((er && er.message) || er) + " — الصور الباقية بترتفع بلا تعديل"); }
+        }
+        await wsSave(true);
+      } catch (er) { toast("ما زبط رفع صورة: " + ((er && er.message) || er)); }
     }
     pr.textContent = "✅ خلصت. راجع المعلومات وصحّح يلي بدّو تصحيح، وبعدين اكبس «حفظ»."; await wsSave(true);
   });
@@ -293,33 +321,41 @@
     if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); }
   });
   async function wsSave(quiet) {
-    try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x) }) }); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); } catch (er) { toast("ما انحفظ: " + ((er && er.message) || er)); }
+    try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x), cfg: WSCFG }) }); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); } catch (er) { toast("ما انحفظ: " + ((er && er.message) || er)); }
   }
-  // تعديل كل صور الجملة بالذكاء (Gemini، بمفتاحك): خلفية بيضا + إضاءة سينمائية + جودة. كل صورة بتنعدّل مرة وحدة (x.ed)
-  const WS_AI_PROMPT = "Place this product on a pure, clean white seamless studio background. Add soft cinematic studio lighting with a gentle highlight and a subtle natural shadow beneath the product. Enhance the photo quality: sharper details, true colours, no noise or artifacts. The product itself must stay exactly the same: shape, colours, logos, printed text and proportions.";
+  // سكربت التعديل: حفظ، تشغيل تلقائي، وتطبيق على كل الصور. التأكيد جوّا الزر نفسو (بلا نافذة confirm)
+  document.addEventListener("input", (e) => {
+    if (e.target.closest && e.target.closest("[data-ws-prompt]")) { WSCFG.prompt = e.target.value; wsPinfo(); }
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target.closest && e.target.closest("[data-ws-auto]")) { WSCFG.auto = e.target.checked; if (WS) wsSave(true); toast(WSCFG.auto ? "✅ كل صورة جديدة رح تنعدّل لحالها" : "التعديل التلقائي انطفى"); }
+  });
+  let wsBusy = false;
   document.addEventListener("click", async (e) => {
-    const b = e.target.closest && e.target.closest("[data-ws-ai]"); if (!b || !WS) return;
-    const todo = WS.filter((x) => !x.ed && x.img);
-    if (!todo.length) return toast("كل الصور انعدّلت قبل ✅");
-    if (!confirm(`بعدّل ${todo.length} صورة (خلفية بيضا + إضاءة سينمائية + جودة أعلى). كل صورة بتكلّف تقريباً 4 سنت من Google. تكمّل؟`)) return;
-    const pr = $("[data-ws-prog]"); pr.hidden = false; b.disabled = true;
-    let ok = 0;
+    const t = e.target.closest && e.target.closest("[data-ws-psave],[data-ws-ai],[data-ws-redo]"); if (!t || !WS) return;
+    if (t.dataset.wsPsave != null) { await wsSave(true); wsPinfo(); return toast("✅ انحفظ السكربت"); }
+    if (wsBusy) return toast("في تعديل شغّال هلق، استنّى يخلص");
+    const all = t.dataset.wsRedo != null, todo = wsPending(all);
+    if (!todo.length) return toast("كل الصور معدّلة بهالسكربت ✅");
+    if (!t.dataset.sure) { // كبسة أولى = سؤال، كبسة تانية خلال 8 ثواني = تأكيد
+      const was = t.textContent; t.dataset.sure = "1"; t.dataset.was = was; t.classList.add("ws-sure");
+      t.textContent = `أكّد: ${todo.length} صورة ≈ $${(todo.length * 0.04).toFixed(2)} — اكبس كمان مرة`;
+      setTimeout(() => { if (t.dataset.sure) { delete t.dataset.sure; t.textContent = t.dataset.was; t.classList.remove("ws-sure"); } }, 8000);
+      return;
+    }
+    delete t.dataset.sure; t.textContent = t.dataset.was; t.classList.remove("ws-sure");
+    wsBusy = true; await wsSave(true);
+    const pr = $("[data-ws-prog]"); pr.hidden = false; let ok = 0;
     for (let i = 0; i < todo.length; i++) {
       const x = todo[i];
       pr.textContent = `🪄 عم عدّل الصورة ${i + 1} من ${todo.length}… (ما تسكّر الصفحة)`;
-      try {
-        const src = await fetch(x.img, { credentials: "same-origin", cache: "no-store" }).then((r) => r.blob());
-        const b64 = await new Promise((ok2, no) => { const r = new FileReader(); r.onload = () => ok2(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(src); });
-        const j = await api("/api/ai/image-edit", { method: "POST", body: JSON.stringify({ image: b64, mime: /^image\/(png|jpeg|webp)$/.test(src.type) ? src.type : "image/jpeg", prompt: WS_AI_PROMPT }) });
-        const bin = atob(j.image), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
-        x.img = await uploadBlob(new Blob([u], { type: j.mime || "image/png" }));
-        x.ed = 1; ok++; wsDirty = true; wsRender(); await wsSave(true);
-      } catch (er) {
+      try { await wsEnhance(x); ok++; wsRender(); await wsSave(true); }
+      catch (er) {
         const m = String((er && er.message) || er); toast(`ما انعدّلت صورة «${x.name || i + 1}»: ${m}`);
-        if (/مفتاح Gemini|Gemini|ما قدرنا/.test(m)) break; // مشكلة بالمفتاح أو الاتصال: ما في داعي نكمّل
+        if (/مفتاح|Gemini|ما قدرنا نوصل/.test(m)) break; // مشكلة بالمفتاح أو الاتصال: ما في داعي نكمّل
       }
     }
-    b.disabled = false; pr.textContent = `✅ انعدّل ${ok} من ${todo.length} صورة.`;
+    wsBusy = false; pr.textContent = `✅ انعدّل ${ok} من ${todo.length} صورة.`; wsPinfo();
   });
   async function loadCustomers() {
     const box = $("[data-cust-list]"); if (box && !box.innerHTML) box.innerHTML = `<p class="hint" style="padding:16px">جاري تحميل العملاء…</p>`;

@@ -2716,7 +2716,8 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     const items = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    return json({ items }, 200, { "cache-control": "private, no-store" });
+    const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
+    return json({ items, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   if (!isAdmin(request, env)) return denied();
   if (path === "/api/wholesale" && m === "PUT") {
@@ -2727,9 +2728,11 @@ async function wholesaleApi(request, env, path, m) {
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null })),
-      ...(x.ed ? { ed: 1 } : {}), // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
+      ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
+      ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean));
+    if (b.cfg && typeof b.cfg === "object") await env.STORE.put("wholesale:cfg", JSON.stringify({ prompt: String(b.cfg.prompt || "").trim().slice(0, 2000), auto: b.cfg.auto !== false, at: new Date().toISOString() }));
     if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));
     return json({ ok: true, n: clean.length });
   }

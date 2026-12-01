@@ -3048,7 +3048,8 @@
     if (!c || !Array.isArray(c.box) || c.box.length !== 4) return `<span class="wsx-im">${im}</span>`;
     const [y0, x0, y1, x1] = c.box.map((v) => Math.max(0, Math.min(1000, +v || 0)));
     const bw = Math.max(0.08, (x1 - x0) / 1000), bh = Math.max(0.08, (y1 - y0) / 1000);
-    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.img)}" alt="${esc(x.name || "")}" decoding="async" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
+    // مكان اللون محسوب عالصورة الأصلية، فالقص منها (المعدّلة بالذكاء ممكن يتغيّر فيها التأطير)
+    return `<span class="wsx-im wsx-crop" data-bw="${bw}" data-bh="${bh}"><img src="${esc(x.orig || x.img)}" alt="${esc(x.name || "")}" decoding="async" style="width:${(100 / bw).toFixed(3)}%;transform:translate(-${(x0 / 10).toFixed(2)}%,-${(y0 / 10).toFixed(2)}%)" onload="var p=this.parentNode;p.style.aspectRatio=(p.dataset.bw*this.naturalWidth)/(p.dataset.bh*this.naturalHeight)"></span>`;
   }
   async function wholesalePage() {
     document.title = "الجملة | " + (C.name || "KO SPORT");
