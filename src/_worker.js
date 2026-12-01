@@ -2510,6 +2510,20 @@ async function acctApi(request, env, path, m, ctx) {
     const d = await waFinish(env, request, ctx, t, pend, phone, push);
     return push ? json({ ok: true, ...waFlags(d) }) : waLogin(env, request, ctx, d);
   }
+  // (1/12/2026 v492) صاحب المتجر: «خلّي بس زر أكّد الحساب بالواتس، وهوي بيبعت رسالة الواتس والبوت بيرد عليه إنو تأكّد حسابك، فيك ترجع أو تفوت من هالرابط»:
+  // رد البوت فيه /?w=<الرمز>. الرابط بيفوّت على الحساب بس بعد ما الرقم يتأكّد بالواتساب (pend.done)، مرة وحدة، ومع حد محاولات لكل IP
+  if (path === "/api/acct/wa-link") {
+    if (await throttle(request, "walink", 20, 3600)) return json({ error: "محاولات كتير، جرّب بعد شوي" }, 429);
+    const t = String(b.t || "").toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(t)) return json({ error: "الرابط ناقص" }, 400);
+    const pend = await env.STORE.get("acct:wapend:" + t, "json");
+    if (!pend || !pend.done || pend.done.missing) return json({ error: "الرابط انتهى، ارجع للموقع وادخل بالواتساب", expired: true }, 410);
+    if (pend.linkUsed) return json({ error: "الرابط انستعمل، ارجع للموقع وادخل بالواتساب", expired: true }, 410);
+    pend.linkUsed = Date.now();
+    await env.STORE.put("acct:wapend:" + t, JSON.stringify(pend), { expirationTtl: 3600 });
+    stat(env, ctx, "wa:link");
+    return waLogin(env, request, ctx, pend.done);
+  }
   // كبس «دخول بالواتساب» وما عندو حساب: رقمو تأكّد، فبيكمّل اسمو ومحافظتو وكلمة السر هون وبينعمل حسابو فوراً، بلا رسالة تانية
   if (path === "/api/acct/wa-reg") {
     const t = String(b.t || "").toUpperCase(), pend = /^[A-Z0-9]{6}$/.test(t) ? await env.STORE.get("acct:wapend:" + t, "json") : null;

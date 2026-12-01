@@ -1778,7 +1778,8 @@
   // sign up / log in, then carry on with what the customer was doing (checkout, account…)
   function authView(next, why, startTab) {
     // (1/12/2026 v488) صاحب المتجر: «شيل تبع تأكيد حسابي وهوي يبعت، خلّيه يتم إرسال كود عالواتس وبس»: التسجيل والدخول بالكود (أو كلمة السر) بس
-    let tab = startTab || "reg", via = "phone";
+    // (1/12/2026 v492) صاحب المتجر: «خلّي بس زر أكّد الحساب بالواتس»: الزبون بيبعت رسالة، والبوت بيرد «تأكّد حسابك» مع رابط بيفوّتو على حسابو
+    let tab = startTab || "reg", via = "wa";
     let keep = {}; // صاحب المتجر (16 تشرين التاني 2026): يلي كتبو الزبون ما بينمسح لما يبدّل بين «بالواتساب» و«ابعتلي كود»
     let vreg = null; // { t, n, phone }: كبس «دخول بالواتساب» وما عندو حساب. رقمو تأكّد، فبيكمّل اسمو وكلمة السر وبينعمل حسابو فوراً بلا رسالة تانية
     const WA_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>`;
@@ -1793,14 +1794,14 @@
         <form class="form auth-form" data-auth novalidate>
           ${vr ? `<p class="auth-ok">✅ رقمك تأكّد بالواتساب: <b dir="ltr">${esc(vreg.phone)}</b><br>كمّل اسمك والمحافظة، وبينعمل حسابك فوراً بلا ما تبعت شي تاني.</p>` : ""}
           ${reg ? `<div class="field"><label for="a-name">الاسم الثلاثي بالعربي (متل الهوية)</label><input id="a-name" name="name" autocomplete="name" placeholder="مثلاً: أحمد محمد الحسن" required><div class="msg"></div></div>` : ""}
-          ${wa || reg ? "" : `<div class="field"><label for="a-phone">رقم الواتساب</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel" required><div class="msg"></div></div>`}
+          ${wa || reg || true ? "" : `<div class="field"><label for="a-phone">رقم الواتساب</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel" required><div class="msg"></div></div>`}
           ${reg ? `<div class="field"><label for="a-gov">المحافظة</label><select id="a-gov" name="governorate" required><option value="">اختار المحافظة</option>${ACCT_GOVS.map((g) => `<option>${esc(g)}</option>`).join("")}</select><div class="msg"></div></div>` : ""}
           <!-- (1/12/2026 v489) صاحب المتجر: «شيل كلمة السر، ما إلها داعي لأنو التسجيل برقم الواتساب»: لا تسجيل ولا دخول بكلمة سر، الكود عالواتساب بس -->
           ${reg && !wa && !vr ? `<div class="field ph-code"><label for="a-phone">📲 اكتب <b>رقم الواتساب</b> تبعك هون، ومنبعتلك عليه كود التأكيد</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel" required><div class="msg"></div></div>` : ""}
           ${wa ? `<a class="btn btn-wa-go" href="#" target="_blank" rel="noopener" data-wa-go>${WA_ICON}<span>أكّد رقمي بالواتساب وكمّل</span></a>
-                  <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، بس اكبس إرسال وارجع لهون. رقمك بينأخد من الواتساب لحالو.</small>
-                  <button type="button" class="btn btn-ghost" data-via="phone">💬 ابعتلي كود عالواتساب</button>
-                  <small class="auth-note">الواتساب مو على هالجهاز؟ اكتب رقمك ومنبعتلك كود عالواتساب بأي جهاز تاني.</small>`
+                  <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، اكبس <b>إرسال</b> بس. البوت بيردّ عليك «تأكّد حسابك» مع رابط بيفوّتك على حسابك، أو ارجع لهون وبتلاقي حسابك جاهز.</small>`
+              : !reg ? `<a class="btn btn-wa-go" href="#" target="_blank" rel="noopener" data-wa-login>${WA_ICON}<span>ادخل على حسابي بالواتساب</span></a>
+                 <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، اكبس <b>إرسال</b> بس. البوت بيردّ عليك برابط بيفوّتك على حسابك، أو ارجع لهون وبتلاقي حالك داخل.</small>`
               : `<button class="btn btn-red" data-auth-go>${vr ? "اعمل حسابي وكمّل ✓" : "ابعتلي كود عالواتساب وكمّل"}</button>
                  ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبينعمل حسابك.</small>`
                        : `<small class="auth-note">اكتب رقم الواتساب يلي سجّلت فيه، وبيوصلك كود من 6 أرقام عالواتساب.</small>`}`}
@@ -4678,6 +4679,21 @@ ${trustH()}
     setTimeout(res, 5000);
   });
   const fresh = fetchFresh(); fresh.catch(() => {}); // the data keeps loading meanwhile
+  // (1/12/2026 v492) رابط رد البوت بعد «أكّد حسابي بالواتساب»: /?w=<الرمز> ← بيفوّت على الحساب (مرة وحدة) وبيفتح «حسابي»
+  (() => {
+    let t = ""; try { t = new URLSearchParams(location.search).get("w") || ""; } catch {}
+    if (!t) return;
+    try { const u = new URL(location.href); u.searchParams.delete("w"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch {}
+    if (!/^[A-Za-z0-9]{6}$/.test(t)) return;
+    if (acct()) { toast("✅ إنت داخل على حسابك"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+    fetch("/api/acct/wa-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t }) })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.token) { acctSet(j); try { localStorage.removeItem("ko_wa_pending"); } catch {} try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        toast(esc(j.error || "الرابط انتهى، ارجع للموقع وادخل بالواتساب"));
+      })
+      .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
+  })();
   // (1/12/2026 v490) رابط التأكيد من رسالة الكود عالواتساب: /?v=<رقم>-<كود> ← بيأكّد الحساب أو الدخول بكبسة وحدة، وبيفتح «حسابي»
   (() => {
     let v = ""; try { v = new URLSearchParams(location.search).get("v") || ""; } catch {}
