@@ -1128,6 +1128,17 @@ async function sendOtp(env, phone, code) {
 }
 // صاحب المتجر (1/12/2026): «ضع نفس رقم الواتساب»: الحساب لازم يكون على رقم عليه واتساب
 const NOWA = { error: "هالرقم ما عليه واتساب. اكتب رقم الواتساب تبعك (الرقم يلي بتستعملو بالواتساب)", field: "phone", nowa: true };
+// (v491) البوت: رسالة الكود لهالرقم وصلت لموبايلو؟ بيرجّع وقت التوصيل أو 0
+async function botDelivered(env, phone) {
+  try {
+    const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12))), n = String(phone).replace(/\D/g, "").replace(/^0/, "963");
+    const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`delivered|${n}|${ts}|${nonce}`)));
+    const r = await botPost("/api/otp/ko-delivered", JSON.stringify({ phone: n, ts, nonce, sig }), 4000);
+    if (!r || !r.ok) return 0;
+    return +((await r.json().catch(() => ({}))).delivered || 0);
+  } catch { return 0; }
+}
 const otpHash = async (env, phone, code) => hmac(env, "otp|" + phone + "|" + code);
 // رسالة واتساب موقّعة لصاحب المتجر (طلب جديد): K FAST AI بيتأكد من التوقيع وبيبعتها من رقم المجيب
 async function botSign(env, kind, to, text) {
@@ -2575,7 +2586,18 @@ async function acctApi(request, env, path, m, ctx) {
   // الصفحة الناطرة: إذا الزبون كبس الرابط (من أي متصفح)، بتاخد الدخول بسرّها (w) مرة وحدة
   if (path === "/api/acct/link-wait") {
     const rec = await env.STORE.get("acct:linkok:" + phone, "json"), wh = await waNh(b.w);
-    if (!rec || !wh || rec.wh !== wh) return json({ wait: true });
+    if (!rec || !wh || rec.wh !== wh) {
+      // (1/12/2026 v491) صاحب المتجر: «بمجرد وصول الرسالة عالواتس بيتأكّد»: تسجيل جديد بس (مو دخول لحساب موجود)،
+      // ومن نفس الصفحة يلي طلبت الكود (سرّها w): إذا البوت شاف إيصال التوصيل لرسالة الكود من موبايل هالرقم، الحساب بينعمل
+      const pend = wh ? await env.STORE.get("acct:pend:" + phone, "json") : null;
+      if (pend && pend.wh === wh && (await botDelivered(env, phone)) > 0) {
+        await env.STORE.delete("acct:pend:" + phone);
+        if (await env.STORE.get("acct:" + phone)) return json({ wait: true });
+        stat(env, ctx, "deliv:reg");
+        return makeAcct(pend, true);
+      }
+      return json({ wait: true });
+    }
     await env.STORE.delete("acct:linkok:" + phone);
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a || a.blocked) return json({ wait: true });
