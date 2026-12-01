@@ -1777,7 +1777,8 @@
   const ACCT_GOVS = ["دمشق", "ريف دمشق", "حلب", "حمص", "حماة", "اللاذقية", "طرطوس", "إدلب", "درعا", "السويداء", "القنيطرة", "دير الزور", "الرقة", "الحسكة"];
   // sign up / log in, then carry on with what the customer was doing (checkout, account…)
   function authView(next, why, startTab) {
-    let tab = startTab || "reg", via = "wa";
+    // (1/12/2026 v488) صاحب المتجر: «شيل تبع تأكيد حسابي وهوي يبعت، خلّيه يتم إرسال كود عالواتس وبس»: التسجيل والدخول بالكود (أو كلمة السر) بس
+    let tab = startTab || "reg", via = "phone";
     let keep = {}; // صاحب المتجر (16 تشرين التاني 2026): يلي كتبو الزبون ما بينمسح لما يبدّل بين «بالواتساب» و«ابعتلي كود»
     let vreg = null; // { t, n, phone }: كبس «دخول بالواتساب» وما عندو حساب. رقمو تأكّد، فبيكمّل اسمو وكلمة السر وبينعمل حسابو فوراً بلا رسالة تانية
     const WA_ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.3.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>`;
@@ -1802,10 +1803,9 @@
                   <button type="button" class="btn btn-ghost" data-via="phone">💬 ابعتلي كود عالواتساب</button>
                   <small class="auth-note">الواتساب مو على هالجهاز؟ اكتب رقمك ومنبعتلك كود عالواتساب بأي جهاز تاني.</small>`
               : `<button class="btn btn-red" data-auth-go>${vr ? "اعمل حسابي وكمّل ✓" : reg ? "ابعتلي كود عالواتساب وكمّل" : "دخول"}</button>
-                 ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note"><button type="button" class="link-btn" data-via="wa">سجّل بالواتساب (أسهل)</button></small>`
-                       : `<a class="btn btn-wa-go ghost" href="#" target="_blank" rel="noopener" data-wa-login>${WA_ICON}<span>ادخل بالواتساب (بلا كلمة سر)</span></a>
-                          <button type="button" class="btn btn-ghost" data-code-login>💬 ابعتلي كود عالواتساب</button>
-                          <small class="auth-note">نسيت كلمة السر؟ ادخل بالواتساب. والواتساب مو على هالجهاز؟ اكتب رقمك واطلب كود، بيوصلك عالواتساب بأي جهاز تاني.</small>`}`}
+                 ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبينعمل حسابك.</small>`
+                       : `<button type="button" class="btn btn-ghost" data-code-login>💬 نسيت كلمة السر؟ ابعتلي كود عالواتساب</button>
+                          <small class="auth-note">اكتب رقم الواتساب تبعك واكبس الزر، بيوصلك كود عالواتساب.</small>`}`}
         </form></div>`;
       app.onchange = null;
       const f = app.querySelector("[data-auth]");

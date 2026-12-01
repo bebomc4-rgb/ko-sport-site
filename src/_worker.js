@@ -2517,6 +2517,8 @@ async function acctApi(request, env, path, m, ctx) {
     const a = { name: pend.name, phone, governorate: pend.governorate, salt: pend.salt, hash: pend.hash, verified, at: new Date().toISOString(), dev: devOf(request), dev0: devOf(request), seen: new Date().toISOString() };
     await env.STORE.put("acct:" + phone, JSON.stringify(a));
     try { const all = (await env.STORE.get("customers", "json")) || {}, k = custKey(phone); all[k] = { ...cleanCust({ name: a.name, phone, gov: a.governorate, tags: ["حساب بالموقع"] }), ...(all[k] || {}), name: a.name, phone, gov: a.governorate, account: true }; await env.STORE.put("customers", JSON.stringify(all)); } catch {}
+    // (1/12/2026 v488) صاحب المتجر: «لما يسجّل ينبعت على رقمو الواتس رسالة التأكيد»: بس إذا الرقم تأكّد بالكود (يعني عليه واتساب وهوي صاحبو)
+    if (verified) ctx.waitUntil(botSign(env, "welcome", phone, `✅ أهلاً ${a.name.split(" ")[0]}، تأكّد حسابك بمتجر KO SPORT 🎉\n\nصار فيك تطلب وتتابع طلباتك من حسابك:\n${new URL(request.url).origin}/#/account\n\nلأي سؤال راسلنا هون عالواتساب 👋`).catch(() => {}));
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   };
   if (path === "/api/acct/register") {
