@@ -251,6 +251,7 @@
         <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
         <div class="field"><label>السعر ($)${x.cur && x.cur !== "USD" ? ` <small class="ws-red">بالصورة مكتوب بـ ${esc(x.cur)}</small>` : ""}</label><input data-wf="price" type="number" step="0.01" dir="ltr" value="${x.price == null ? "" : esc(x.price)}"></div></div>
         <div class="field"><label>القياسات (افصل بفاصلة)</label><input data-wf="sizes" dir="ltr" value="${esc((x.sizes || []).join(", "))}"></div>
+        <div class="field"><label>سعر وموديل كل قياس <small>(إذا بيختلفوا؛ كل سطر: القياس | السعر | الموديل)</small></label><textarea data-wf="vars" dir="ltr" rows="${Math.max(2, (x.vars || []).length)}" placeholder="M | 12 | AB-100">${esc((x.vars || []).map((v) => [v.s, v.price == null ? "" : v.price, v.model || ""].join(" | ")).join("\n"))}</textarea></div>
         <div class="field"><label>الألوان</label><div class="ws-cols">${(x.colors || []).map((c, j) => `<span class="ws-col"><i style="background:${esc(c.hex)}"></i><input data-wc="${j}" value="${esc(c.name)}"><button type="button" data-wcx="${j}" title="احذف اللون">✕</button></span>`).join("") || "<small>لون واحد</small>"}</div></div>
         <div class="ws-acts"><button type="button" class="w-btn ghost sm" data-ws-re="${i}">↻ اقرا الصورة من جديد</button><button type="button" class="w-btn ghost sm danger" data-ws-del="${i}">🗑 حذف</button></div>
       </div></div>`).join("");
@@ -259,6 +260,7 @@
     try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.img }) }); const o = j.x || {};
       x.name = o.name || x.name || ""; x.named = !!o.named; x.model = String(o.model || "").trim(); x.cur = String(o.currency || "USD").toUpperCase();
       x.price = o.price == null || o.price === "" ? null : +o.price; x.sizes = Array.isArray(o.sizes) ? o.sizes.map(String) : [];
+      x.vars = Array.isArray(o.vars) ? o.vars.map((v) => ({ s: String(v.size || v.s || "").trim(), price: v.price == null || v.price === "" || !isFinite(+v.price) ? null : +v.price, model: String(v.model || "").trim() })).filter((v) => v.s && (v.price != null || v.model)) : [];
       x.colors = Array.isArray(o.colors) && o.colors.length > 1 ? o.colors.map((c) => ({ name: String(c.name || ""), hex: String(c.hex || "#888888"), box: Array.isArray(c.box) ? c.box : null })) : [];
       x.err = "";
     } catch (e) { x.err = String((e && e.message) || e); }
@@ -278,7 +280,7 @@
   document.addEventListener("input", (e) => {
     const it = e.target.closest && e.target.closest("[data-ws-i]"); if (!it || !WS) return; const x = WS[+it.dataset.wsI];
     const f = e.target.dataset.wf, c = e.target.dataset.wc;
-    if (f === "sizes") x.sizes = e.target.value.split(/[,،]/).map((z) => z.trim()).filter(Boolean); else if (f === "price") x.price = e.target.value === "" ? null : +e.target.value; else if (f) x[f] = e.target.value;
+    if (f === "vars") x.vars = e.target.value.split("\n").map((l) => l.split("|").map((z) => z.trim())).filter((a) => a[0]).map((a) => ({ s: a[0], price: a[1] === "" || a[1] == null || !isFinite(+a[1]) ? null : +a[1], model: a[2] || "" })); else if (f === "sizes") x.sizes = e.target.value.split(/[,،]/).map((z) => z.trim()).filter(Boolean); else if (f === "price") x.price = e.target.value === "" ? null : +e.target.value; else if (f) x[f] = e.target.value;
     if (c != null && x.colors[+c]) x.colors[+c].name = e.target.value;
     wsDirty = true;
   });

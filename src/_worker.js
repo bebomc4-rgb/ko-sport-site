@@ -2709,8 +2709,9 @@ Return ONLY JSON:
  "price": <number exactly as written, or null>,
  "currency":"<USD | SYP | EUR | TRY | other — as written; $ = USD>",
  "sizes":["<every size written or clearly shown, e.g. S, M, L, XL, 40, 41, 10oz, 12oz>"],
+ "vars":[{"size":"<size>","price":<number or null>,"model":"<model or empty>"}],
  "colors":[{"name":"<Arabic colour name, e.g. أسود، أحمر، أزرق كحلي>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
-Rules: colors = only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale. Read numbers carefully. Never guess a model number.`;
+Rules: colors = only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale. Read numbers carefully. Never guess a model number. vars = only when the photo shows a DIFFERENT price and/or model number for each size (one entry per size, size written exactly as in "sizes"); otherwise []. If vars exist, "price"/"model" = those of the first/smallest size.`;
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
@@ -2724,6 +2725,7 @@ async function wholesaleApi(request, env, path, m) {
       id: String(x.id || "").slice(0, 40) || newKey(), img: String(x.img || "").slice(0, 200), name: String(x.name || "").slice(0, 120), model: String(x.model || "").slice(0, 60),
       price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
+      vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null })),
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean));
@@ -2739,7 +2741,7 @@ async function wholesaleApi(request, env, path, m) {
     for (const model of ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) for (const k of gemKeys(env)) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(25000), headers: { "content-type": "application/json", "x-goog-api-key": k },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 1200, responseMimeType: "application/json" } }) });
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 2000, responseMimeType: "application/json" } }) });
         const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403) continue; break; }
         const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
         if (o && typeof o === "object" && o.name) return json({ ok: true, x: o, model });

@@ -2142,12 +2142,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=478"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=479"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=478"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=479"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3046,7 +3046,7 @@
     try { const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} }); if (r.status === 403) { location.replace("#/account"); return; } items = (await r.json()).items || []; } catch {}
     const g = app.querySelector("[data-wsx]"); if (!g) return;
     if (!items.length) { g.innerHTML = `<p>لسا ما في منتجات.</p>`; return; }
-    g.innerHTML = items.map((x, i) => `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">$${esc(x.price)}</span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`).join("");
+    g.innerHTML = items.map((x, i) => `<button type="button" class="wsx-card" data-wsx-i="${i}">${wsCropHtml(x)}<b dir="auto">${esc(x.name || "")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">${(x.vars || []).some((v) => v.price != null) ? "من " : ""}$${esc(Math.min(x.price, ...(x.vars || []).filter((v) => v.price != null).map((v) => v.price)))}</span>` : ""}${(x.colors || []).length ? `<span class="wsx-dots">${x.colors.map((c) => `<i style="background:${esc(c.hex)}"></i>`).join("")}</span>` : ""}</button>`).join("");
     g.onclick = (e) => { const b = e.target.closest("[data-wsx-i]"); if (b) wsxOpen(items[+b.dataset.wsxI]); };
   }
   function wsxOpen(x) {
@@ -3055,11 +3055,13 @@
     const close = () => { w.remove(); document.documentElement.classList.remove("sheet-lock"); };
     const draw = () => {
       const c = ci >= 0 ? x.colors[ci] : null, cs = x.colors || [], sz = x.sizes || [];
-      const msg = `طلب جملة: ${x.name || ""}${x.model ? " | موديل " + x.model : ""}${c ? " | اللون " + c.name : ""}${si >= 0 ? " | القياس " + sz[si] : ""}${x.price != null ? " | السعر $" + x.price : ""}`;
+      const vr = si >= 0 ? (x.vars || []).find((v) => String(v.s).toLowerCase() === String(sz[si]).toLowerCase()) : null;
+      const pr = vr && vr.price != null ? vr.price : x.price, md = vr && vr.model ? vr.model : x.model;
+      const msg = `طلب جملة: ${x.name || ""}${md ? " | موديل " + md : ""}${c ? " | اللون " + c.name : ""}${si >= 0 ? " | القياس " + sz[si] : ""}${pr != null ? " | السعر $" + pr : ""}`;
       w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true"><button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>
         <div class="wsx-big">${wsCropHtml(x, c)}</div>
         <h2 dir="auto">${esc(x.name || "")}</h2>
-        <div class="wsx-meta">${x.model ? `<span>رقم الموديل: <b dir="ltr">${esc(x.model)}</b></span>` : ""}${x.price != null ? `<span class="wsx-pr" dir="ltr">$${esc(x.price)}</span>` : ""}</div>
+        <div class="wsx-meta">${md ? `<span>رقم الموديل: <b dir="ltr">${esc(md)}</b></span>` : ""}${pr != null ? `<span class="wsx-pr" dir="ltr">$${esc(pr)}</span>` : ""}${(x.vars || []).length && si < 0 ? `<small>السعر بيتغيّر حسب القياس</small>` : ""}</div>
         ${cs.length ? `<div class="wsx-lb">اللون${c ? `: <b>${esc(c.name)}</b>` : ""}</div><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === ci ? " on" : ""}" data-c="${j}" title="${esc(k.name)}"><i style="background:${esc(k.hex)}"></i>${esc(k.name)}</button>`).join("")}</div>` : ""}
         ${sz.length ? `<div class="wsx-lb">القياس</div><div class="wsx-chips">${sz.map((k, j) => `<button type="button" class="wsx-s${j === si ? " on" : ""}" data-s="${j}" dir="ltr">${esc(k)}</button>`).join("")}</div>` : ""}
         ${C.whatsapp ? `<a class="btn btn-wa wsx-go" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">💬 اطلب عالواتساب</a>` : ""}
