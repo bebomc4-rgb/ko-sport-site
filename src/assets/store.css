@@ -2516,3 +2516,14 @@ video{pointer-events:none}
 .wsx-c i{width:16px;height:16px;border-radius:50%;border:1px solid #0002}
 .wsx-c.on,.wsx-s.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
 .wsx-go{display:flex;justify-content:center;margin-top:16px}
+.wsx-q{min-width:48px;border:1.5px solid var(--line,#ddd);background:var(--card,#fff);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;color:inherit}
+.wsx-q.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
+.wsx-qi{width:96px;border:1.5px solid var(--line,#ddd);border-radius:999px;padding:6px 12px;font:inherit;background:var(--card,#fff);color:inherit;text-align:center}
+.wsx-qi.on{border-color:var(--gold,#c9a45c);box-shadow:0 0 0 2px var(--gold,#c9a45c) inset}
+.wsx-cart{background:var(--card,#fff);border:1px solid var(--gold,#c9a45c);border-radius:14px;padding:12px 14px;margin:0 0 16px}
+.wsx-cart-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.wsx-cart-h span,.wsx-cl>span:last-of-type{color:var(--muted,#777);font-size:.9rem}
+.wsx-cl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line,#eee);font-size:.92rem}
+.wsx-cl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsx-cl button{border:0;background:none;cursor:pointer;color:var(--muted,#777);font:inherit;padding:2px 4px}
+.wsx-ct{text-align:start;font-weight:700;margin-top:6px}
