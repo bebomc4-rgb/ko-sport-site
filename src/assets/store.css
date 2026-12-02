@@ -2498,20 +2498,46 @@ video{pointer-events:none}
 /* الجملة (1/12/2026) */
 .wsx{max-width:1100px;margin:0 auto;padding:18px 14px 40px}
 .wsx h1{margin:0 0 4px}.wsx-sub{color:var(--muted,#777);margin:0 0 16px}
-.wsx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
-.wsx-card{display:flex;flex-direction:column;gap:4px;text-align:start;background:var(--card,#fff);border:1px solid var(--line,#e7e3da);border-radius:14px;padding:8px;cursor:pointer;font:inherit;color:inherit}
-.wsx-card b{font-size:.95rem;line-height:1.35}.wsx-card small{color:var(--muted,#777)}
 .wsx-im{display:block;position:relative;overflow:hidden;border-radius:10px;background:#f1efea}
 .wsx-im>img{display:block;width:100%;height:auto}
-.wsx-card .wsx-im{aspect-ratio:1;background:#fff}.wsx-card .wsx-im>img{height:100%;object-fit:contain}
 .wsx-crop>img{position:absolute;inset-inline-start:0;top:0;max-width:none;height:auto;direction:ltr;left:0}
 .wsx-crop{direction:ltr}
 .wsx-pr{font-weight:800;color:var(--gold-d,#8a6d1f)}
 .wsx-dots{display:flex;gap:4px}.wsx-dots i{width:12px;height:12px;border-radius:50%;border:1px solid #0002}
-.wsx-card:focus-visible,.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible,.wsx-add:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
-html[data-theme=dark] .wsx-im,html[data-theme=dark] .wsx-card .wsx-im{background:#fff}
+.wsx-c:focus-visible,.wsx-s:focus-visible,.wsx-q:focus-visible,.wsx-add:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+html[data-theme=dark] .wsx-im{background:#fff}
 html[data-theme=dark] .wsx-pr{color:#f4d98b}
 /* شريط السلة بصفحة الجملة (v486: الطلب من سلة الموقع نفسها) */
+/* (v508) الجملة متل المفرق: الشبكة ببطاقات .card، وكل منتج إلو صفحة (.pdp.wsp) فيها معرض بيتقلّب بالسحب والأسهم والمصغّرات */
+.wsx-card .pic{position:relative}
+.wsx-card .pic img{background:#fff}
+.wsx-n{position:absolute;top:8px;inset-inline-start:8px;z-index:2;background:rgba(0,0,0,.62);color:#fff;font:600 .72rem var(--body);padding:2px 9px;border-radius:999px}
+.wsx-card .wsx-mdb{bottom:8px;inset-inline-start:8px;font-size:.7rem;padding:2px 8px}
+.wsx-card .wsx-dots{margin:2px 0 4px}
+.wsx-card .price small,.wsp-price .price small{font-size:.7em;font-weight:600;color:var(--muted)}
+.wsp .gal-wrap{position:relative}
+.wsp-gal{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;aspect-ratio:1;background:#fff;border:1px solid var(--line);border-radius:20px}
+.wsp-gal::-webkit-scrollbar{display:none}
+.wsp-sl{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;padding:8px;cursor:zoom-in}
+.wsp-sl>img{width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.wsp-sl .wsx-im{height:100%;max-width:100%;margin:0;background:#fff;border-radius:12px}
+.wsp-sl .wsx-crop{width:auto;aspect-ratio:var(--wsx-r,1)}
+.wsp-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);color:#222;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.wsp-arrow.next{left:10px}.wsp-arrow.prev{right:10px}.wsp-arrow.prev svg{transform:scaleX(-1)}
+.wsp-arrow:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.wsp .wsx-mdb{bottom:12px}
+.wsp-thumbs button i{display:block;width:100%;height:100%;border-radius:8px}
+.wsp-info h1{margin:0 0 6px;font-family:var(--head);font-size:1.5rem;line-height:1.3}
+.wsp-md{color:var(--muted);margin-bottom:6px}
+.wsp-price{display:flex;align-items:baseline;gap:8px;margin:2px 0 16px}.wsp-price .price{font-size:1.8rem}.wsp-price>small{color:var(--muted)}
+.wsp-info .wsx-row{align-items:flex-start;margin-bottom:12px}
+.wsp-info .wsx-lb{padding-top:10px}
+.wsp-wrap{flex-wrap:wrap;overflow:visible}
+.wsp-buy{margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.wsp-buy .wsx-add{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+@media (max-width:640px){.wsp-info h1{font-size:1.25rem}.wsp-price .price{font-size:1.5rem}.wsp-arrow{width:36px;height:36px}}
+html[data-theme=dark] .wsp-gal,html[data-theme=dark] .wsp-sl .wsx-im{background:#fff}
+html[data-theme=dark] .wsp-info,html[data-theme=dark] .wsp-buy .wsx-tot{color:#eceaf0}
 .wsx-cartbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--yellow);border-radius:var(--radius);padding:10px 14px;margin:0 0 16px;box-shadow:var(--shadow)}
 .wsx-cartbar .btn{padding:8px 16px}
 /* بطاقة منتج الجملة (v486): تصميم جديد وكلشي مبيّن بلا سكرول — الصورة بتصغر لحالها لتساع الخيارات */
