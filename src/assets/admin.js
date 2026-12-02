@@ -291,7 +291,7 @@
     const miss = WS.filter((x) => !x.model).length;
     el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
       <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : ""}</div>
-      <div class="ws-f">
+      <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
         <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
         <div class="field"><label>السعر ($)${x.cur && x.cur !== "USD" ? ` <small class="ws-red">بالصورة مكتوب بـ ${esc(x.cur)}</small>` : ""}</label><input data-wf="price" type="number" step="0.01" dir="ltr" value="${x.price == null ? "" : esc(x.price)}"></div></div>
@@ -310,23 +310,66 @@
       x.err = "";
     } catch (e) { x.err = String((e && e.message) || e); }
   }
+  // (2/12/2026 v494) صاحب المتجر: «بدي ارفع مجلد كامل… زر حتى من الهاتف ارفع كل الصور دفعة وحدة، والمكرر ينبهني عليه، بأعلى دقة وأسرع وقت»
+  // بصمة الصورة (dHash 64 بت): صورتين بنفس المنتج حتى لو اختلف الحجم أو الضغط بيطلعو قراب (فرق ≤ 6 بتات)
+  async function wsHashOf(blob) {
+    const bmp = await decode(blob), c = document.createElement("canvas"); c.width = 9; c.height = 8;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 9, 8); try { bmp.close && bmp.close(); } catch {}
+    const d = g.getImageData(0, 0, 9, 8).data, L = (k) => d[k] * 0.299 + d[k + 1] * 0.587 + d[k + 2] * 0.114; let h = "";
+    for (let y = 0; y < 8; y++) { let n = 0; for (let x = 0; x < 8; x++) n = (n << 1) | (L((y * 9 + x) * 4) > L((y * 9 + x + 1) * 4) ? 1 : 0); h += (n & 255).toString(16).padStart(2, "0"); }
+    return h;
+  }
+  const wsHam = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+  const wsLabel = (x) => (x.name || "منتج") + (x.model ? " #" + x.model : "");
+  let wsSaveQ = Promise.resolve(); const wsSaveSoon = () => (wsSaveQ = wsSaveQ.then(() => wsSave(true)).catch(() => {}));
   document.addEventListener("change", async (e) => {
     const up = e.target.closest && e.target.closest("[data-ws-up]"); if (!up) return;
-    const files = [...up.files]; up.value = ""; if (!files.length) return;
+    let files = [...up.files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name)); up.value = "";
+    if (!files.length) return toast("ما لقيت صور بهالاختيار");
+    files.sort((a, b) => String(a.webkitRelativePath || a.name).localeCompare(String(b.webkitRelativePath || b.name), "ar", { numeric: true }));
     if (!WS) WS = [];
-    const pr = $("[data-ws-prog]"); pr.hidden = false; let autoOff = false;
-    for (let i = 0; i < files.length; i++) {
-      pr.textContent = `⏳ عم ارفع وإقرا الصورة ${i + 1} من ${files.length}…`;
-      try { const img = await uploadBlob(await shrink(files[i], 1600)); const x = { id: Math.random().toString(36).slice(2, 12), img, name: "", model: "", price: null, sizes: [], colors: [] };
-        await wsExtract(x); WS.unshift(x); wsDirty = true; wsRender();
-        if (WSCFG.auto && !autoOff) { // السكربت بيشتغل لحالو عالصورة الجديدة (بعد ما الذكاء قرا المعلومات من الأصلية)
-          pr.textContent = `🪄 عم عدّل الصورة ${i + 1} من ${files.length} بالسكربت…`;
-          try { await wsEnhance(x); wsRender(); } catch (er) { autoOff = true; toast("ما انعدّلت الصورة تلقائياً: " + ((er && er.message) || er) + " — الصور الباقية بترتفع بلا تعديل"); }
-        }
-        await wsSave(true);
-      } catch (er) { toast("ما زبط رفع صورة: " + ((er && er.message) || er)); }
+    const pr = $("[data-ws-prog]"); pr.hidden = false;
+    // 1) المكرر: منحسب بصمة كل صورة جديدة ومنقارنها بالموجود وببعضها، قبل أي رفع (ما بيكلّف شي)
+    pr.textContent = `🔎 عم دوّر عالمكرر بين ${files.length} صورة…`;
+    for (const x of WS) if (!x.ph && (x.orig || x.img)) { try { x.ph = await wsHashOf(await fetch(x.orig || x.img).then((r) => r.blob())); wsDirty = true; } catch {} }
+    const seen = WS.filter((x) => x.ph).map((x) => ({ ph: x.ph, what: "موجود من قبل: " + wsLabel(x) })), fresh = [], dups = [];
+    for (const f of files) {
+      let ph = ""; try { ph = await wsHashOf(f); } catch {}
+      const hit = ph && seen.find((s) => wsHam(s.ph, ph) <= 6);
+      if (hit) dups.push({ f, why: hit.what }); else { fresh.push({ f, ph }); if (ph) seen.push({ ph, what: "نفس صورة «" + f.name + "» بهالدفعة" }); }
     }
-    pr.textContent = "✅ خلصت. راجع المعلومات وصحّح يلي بدّو تصحيح، وبعدين اكبس «حفظ»."; await wsSave(true);
+    let todo = fresh;
+    if (dups.length) {
+      const list = dups.slice(0, 12).map((d) => `• ${d.f.name} ← ${d.why}`).join("\n") + (dups.length > 12 ? `\n… و${dups.length - 12} غيرن` : "");
+      const also = confirm(`⚠️ لقيت ${dups.length} صورة مكررة:\n\n${list}\n\nOK = ارفعهن كمان\nCancel = تخطّاهن (منصوح)`);
+      if (also) todo = [...fresh, ...dups.map((d) => ({ f: d.f, ph: "", dupWhy: d.why }))];
+      toast(also ? `رح ترتفع ${todo.length} صورة، والمكرر معلّم بالأحمر` : `تخطّيت ${dups.length} صورة مكررة`);
+    }
+    if (!todo.length) { pr.textContent = "✅ ما في صور جديدة، كلها مكررة."; return; }
+    // 2) الرفع والقراءة والتعديل: 3 صور سوا (أسرع بـ 3 مرات تقريباً)، والحفظ بالدور
+    let done = 0, bad = 0, autoOff = !WSCFG.auto, next = 0; const total = todo.length, t0 = Date.now();
+    const tick = () => { const el = (Date.now() - t0) / 1000, left = done ? Math.round((el / done) * (total - done)) : 0; pr.textContent = `⏳ ${done} من ${total} خلصو${bad ? ` (${bad} ما زبطو)` : ""}${left ? ` — باقي تقريباً ${left > 90 ? Math.round(left / 60) + " دقيقة" : left + " ثانية"}` : ""}…`; };
+    tick();
+    const work = async () => {
+      while (next < todo.length) {
+        const it = todo[next++];
+        try {
+          const img = await uploadBlob(await compress(it.f, 2048, 700)); // أعلى دقة: 2048 بكسل وضغط خفيف، لحتى الكتابة الصغيرة تنقرا
+          const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img, name: "", model: "", price: null, sizes: [], colors: [], ...(it.ph ? { ph: it.ph } : {}) };
+          await wsExtract(x);
+          const same = x.model && WS.find((o) => o !== x && o.model && o.model.replace(/\s+/g, "").toLowerCase() === x.model.replace(/\s+/g, "").toLowerCase());
+          if (it.dupWhy || same) x.dup = it.dupWhy ? "صورة مكررة — " + it.dupWhy : "نفس رقم الموديل تبع: " + wsLabel(same) + " — تأكّد إنو مو مكرر";
+          WS.unshift(x); wsDirty = true; wsRender();
+          if (!autoOff) { try { await wsEnhance(x); wsRender(); } catch (er) { autoOff = true; toast("ما انعدّلت الصورة تلقائياً: " + ((er && er.message) || er) + " — الصور الباقية بترتفع بلا تعديل"); } }
+          wsSaveSoon();
+        } catch (er) { bad++; toast("ما زبط رفع «" + it.f.name + "»: " + ((er && er.message) || er)); }
+        done++; tick();
+      }
+    };
+    await Promise.all([work(), work(), work()]);
+    await wsSaveSoon();
+    const nd = WS.filter((x) => x.dup).length;
+    pr.textContent = `✅ خلصت ${total - bad} صورة${bad ? `، و${bad} ما زبطو` : ""}${nd ? ` — في ${nd} معلّمين ⚠️ مكرر، راجعهن` : ""}. راجع المعلومات وصحّح يلي بدّو تصحيح.`;
   });
   document.addEventListener("input", (e) => {
     const it = e.target.closest && e.target.closest("[data-ws-i]"); if (!it || !WS) return; const x = WS[+it.dataset.wsI];

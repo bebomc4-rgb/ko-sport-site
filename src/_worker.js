@@ -2801,17 +2801,33 @@ async function wsAllowed(request, env) {
   const a = await acctFromReq(request, env).catch(() => null);
   return !!(a && a.phone && (await wsPhones(env)).includes(a.phone));
 }
-const WS_SYS = `You read a wholesale product photo from a supplier (sports equipment / clothing). The photo usually has text on it with the price and a model number, sometimes a name.
+// (2/12/2026 v494) صاحب المتجر: «بدي يعرف يقرا اسم المنتج صح من جوّا الصورة، أحياناً مكتوب بالعربي (متل «جهاز التنفس») وما عم يقراه، حتى رقم الموديل
+// (دولاب السباحة)… وإذا ما في اسم، حلّل الصورة واكتب انت». هلق: أول شي بيكتب كل النص يلي بالصورة حرف حرف (text)، وبعدين بيعبّي الحقول منو
+const WS_SYS = `You are an expert at reading supplier product photos (sports equipment, fitness, swimming, clothing) for a shop in Syria.
+STEP 1 — read: transcribe EVERY piece of text visible anywhere in the photo, exactly as written, in its original script (Arabic stays Arabic, Latin stays Latin, Chinese stays Chinese). Include small, rotated, curved, handwritten, watermark-like and sticker text, labels on the box/packaging, and text printed on the product itself. Zoom in mentally on every corner.
+STEP 2 — fill the fields ONLY from what you read in step 1 plus what you see.
 Return ONLY JSON:
-{"name":"<the product name written on the photo, in Arabic; if none is written, invent a short clear Arabic product name from what you see, e.g. «قفازات ملاكمة جلد»>",
- "named": true|false (true only if a name is actually written on the photo),
- "model":"<model / article / code number exactly as written, or empty string if there is none>",
- "price": <number exactly as written, or null>,
- "currency":"<USD | SYP | EUR | TRY | other — as written; $ = USD>",
- "sizes":["<every size written or clearly shown, e.g. S, M, L, XL, 40, 41, 10oz, 12oz>"],
+{"text":"<everything you read in step 1, lines separated by \\n>",
+ "name":"<Arabic product name>",
+ "named": true|false,
+ "model":"<model / article / item code>",
+ "price": <number or null>,
+ "currency":"<USD | SYP | EUR | TRY | CNY | other>",
+ "sizes":["<size>"],
  "vars":[{"size":"<size>","price":<number or null>,"model":"<model or empty>"}],
- "colors":[{"name":"<Arabic colour name, e.g. أسود، أحمر، أزرق كحلي>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
-Rules: colors = only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale. Read numbers carefully. Never guess a model number. vars = only when the photo shows a DIFFERENT price and/or model number for each size (one entry per size, size written exactly as in "sizes"); otherwise []. If vars exist, "price"/"model" = those of the first/smallest size.`;
+ "colors":[{"name":"<Arabic colour name>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
+NAME rules:
+- If a product name is written in Arabic (e.g. «جهاز التنفس», «دولاب سباحة»), copy it EXACTLY as written, letter by letter, and set named=true. Do not rephrase, shorten or correct it.
+- If the name is written only in English/another language, give its natural Syrian-Arabic product name (e.g. "Swim Ring" → «دولاب سباحة», "Breathing Trainer" → «جهاز تمارين التنفس») and set named=true.
+- If NO name is written (only a model number, price, or nothing), look carefully at the product and write a short, specific Arabic name of what it actually is, with its key feature (e.g. «دولاب سباحة للأطفال بمقبض», «قفازات ملاكمة جلد 12 أونصة»), and set named=false. Never return an empty name, and never use a model number as the name.
+MODEL rules:
+- The model is the code printed near words like Model, Mod., Art, Art.No, Item, No., NO:, #, Code, Ref, SKU, 型号, 货号, موديل, رقم, or a standalone code such as YG-2301, 8806A, BT-15, 39012.
+- Copy it EXACTLY, every character, keep letters, digits, dashes, dots and slashes. Check look-alike characters twice: 0/O, 1/I/l, 5/S, 8/B, 2/Z, 6/G.
+- Never take the price, a size, a phone number, a date, a barcode or a quantity as the model. If there is truly no code, return "".
+PRICE rules: read the number exactly; "$" = USD; "ل.س"/"SYP"/"ليرة" = SYP. A per-dozen/per-piece note does not change the number.
+SIZES: every size written or clearly shown (S, M, L, XL, 40, 41, 10oz, 12oz, 3-6 years…).
+VARS: only when the photo shows a DIFFERENT price and/or model for each size (one entry per size, size written exactly as in "sizes"); otherwise []. If vars exist, "price"/"model" = those of the first/smallest size.
+COLORS: only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale.`;
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
@@ -2829,6 +2845,7 @@ async function wholesaleApi(request, env, path, m) {
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
+      ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean));
@@ -2842,13 +2859,15 @@ async function wholesaleApi(request, env, path, m) {
     const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer").catch(() => null); if (!v || !v.value) return json({ error: "الصورة مو موجودة" }, 404);
     const bytes = new Uint8Array(v.value), mime = (v.metadata && v.metadata.type) || imgType(bytes), data = b64Of(bytes);
     let err = "";
-    for (const model of ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) for (const k of gemKeys(env)) {
+    // (v494) المفتاح المدفوع (GEMINI_IMAGE_KEY) أول شي لهالقراءة: أسرع وما في 429، وكلفتها أقل من عُشر سنت للصورة. وبعدو المجانيين
+    const rk = [String(env.GEMINI_IMAGE_KEY || "").trim(), ...gemKeys(env)].filter((k, i, A) => k && A.indexOf(k) === i);
+    for (const model of ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) for (const k of rk) {
       try {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(25000), headers: { "content-type": "application/json", "x-goog-api-key": k },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 2000, responseMimeType: "application/json" } }) });
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(40000), headers: { "content-type": "application/json", "x-goog-api-key": k },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo: first every text on it, then the fields." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH" } }) }); // HIGH = الكتابة الصغيرة بتنقرا
         const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403) continue; break; }
         const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
-        if (o && typeof o === "object" && o.name) return json({ ok: true, x: o, model });
+        if (o && typeof o === "object" && o.name && !(o.model && String(o.name).trim() === String(o.model).trim())) return json({ ok: true, x: o, model });
         err = model + ": bad json";
       } catch (e) { err = model + ": " + String((e && e.message) || e).slice(0, 60); }
     }
