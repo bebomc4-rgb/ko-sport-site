@@ -88,7 +88,16 @@ async function geminiEdit(images, prompt, u, k = 0) {
   const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && fn(v)) return v; await sleep(300); } return null; };
   const s0 = await until((v) => v.editor, 30000); if (!s0) return { err: "ما لقيت خانة الكتابة بـ Gemini (يمكن مو مسجّل دخول)" };
   const before = s0.resp, p0 = s0.previews;
-  await ask({ t: "attach", images });
+  // (1.9.2) «Gemini ما قبل الصور»: اللزق من عالم الإضافة المعزول بيوصل للصفحة بلا الصور (clipboardData بيضيع بين العالمين).
+  // هلق منلزق من جوّا الصفحة نفسها (world: MAIN)، متل ما جرّبناه وزبط
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
+      const dt = new DataTransfer();
+      for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
+      const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); ed.focus();
+      ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    } });
+  } catch (e) { await ask({ t: "attach", images }); }
   if (!(await until((v) => v.previews >= p0 + images.length, 20000))) return { err: "Gemini ما قبل الصور (ما طلعت معاينة)" };
   // (1.6) منستنى الرفع يخلص فعلاً (النت البطيء): لحد 3 دقايق
   if (!(await until((v) => v.previews >= p0 + images.length && !v.uploading, 180000))) return { err: "رفع الصور لـ Gemini طوّل أكتر من 3 دقايق (النت بطيء)" };

@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "KO SPORT — تعديل صور الجملة ببلاش",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "بتاخد صور الجملة من موقع KO SPORT، بتعدّلها بـ Gemini (حسابك المجاني بالمتصفح) حسب السكربت، وبترجّعها لمكانها. كل لون بصورة، والأساسية جماعية.",
   "permissions": [
     "storage",
     "tabs",
-    "alarms"
+    "alarms",
+    "scripting"
   ],
   "host_permissions": [
     "https://gemini.google.com/*",
