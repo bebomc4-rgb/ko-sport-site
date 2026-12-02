@@ -276,7 +276,7 @@
   let wsLogo = null; // شعار المتجر (base64) بينبعت مع كل صورة لحتى يطلع متل ما هو
   async function wsLogoB64() {
     if (wsLogo !== null) return wsLogo;
-    try { const bl = await fetch("/brand/icon-512.png", { cache: "force-cache" }).then((r) => r.ok ? r.blob() : null); wsLogo = bl ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => ok(""); r.readAsDataURL(bl); }) : ""; } catch { wsLogo = ""; }
+    try { const bl = await fetch("/brand/ws-logo.png?v=1", { cache: "force-cache" }).then((r) => r.ok ? r.blob() : null); wsLogo = bl ? await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => ok(""); r.readAsDataURL(bl); }) : ""; } catch { wsLogo = ""; }
     return wsLogo;
   }
   function wsPinfo() { const el = $("[data-ws-pinfo]"); if (!el || !WS) return; const n = wsPending(false).length; el.textContent = WS.length ? (n ? `في ${n} صورة ما انعدّلت بهالسكربت لسا.` : "✅ كل الصور معدّلة بهالسكربت.") : ""; }

@@ -3005,7 +3005,7 @@ async function wsWorkOne(env, request) {
       const from = x.orig || x.img, key = from.replace(/^\/img\//, "");
       const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer");
       const bytes = new Uint8Array(v.value), mime = (v.metadata && v.metadata.type) || imgType(bytes), data = b64Of(bytes);
-      let logo = ""; try { const lr = await fetch(new URL("/brand/icon-512.png", request.url)); if (lr.ok) logo = b64Of(new Uint8Array(await lr.arrayBuffer())); } catch {}
+      let logo = ""; try { const lr = await fetch(new URL("/brand/ws-logo.png?v=1", request.url)); if (lr.ok) logo = b64Of(new Uint8Array(await lr.arrayBuffer())); } catch {}
       const one = async (only) => {
         const r = await aiEditCore(env, { image: data, mime: /^image\/(png|jpeg|webp)$/.test(mime) ? mime : "image/jpeg", prompt, logo, only });
         if (r.error) throw new Error(r.error);
@@ -4427,7 +4427,7 @@ async function aiEditCore(env, b) {
   // (v484) شعار المتجر كصورة تانية (لحتى يطلع متل ما هو بالزبط، مو مرسوم من الذاكرة)، وتعليمة لون واحد إذا الصورة فيها نفس المنتج بكذا لون
   const logo = /^[A-Za-z0-9+/=]{100,400000}$/.test(String(b.logo || "")) ? String(b.logo) : "";
   const only = clip(String(b.only || "").replace(/\s+/g, " ").trim(), 600);
-  const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo. When the request mentions the shop's logo, copy THIS logo exactly as it is (same shape and colours); never redraw, translate or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
+  const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo (KO SPORT). Put THIS logo small in the BOTTOM-LEFT corner of the photo, copied exactly as it is (same letters, shape and colours); never redraw, translate, replace it with a dragon, or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
   let r, j, d = null, used = "", why = "";
   const quota = [];
   for (const model of MODELS) for (let ki = 0; ki < keys.length && !d; ki++) {

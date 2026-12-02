@@ -127,7 +127,7 @@ async function run() {
   const keep = setInterval(() => chrome.storage.session.set({ lockAt: Date.now() }), 20000);
   try {
     const S = site || "https://ko-sport.online";
-    const logo = await shrink(await asDataUrl(S + "/brand/icon-512.png").catch(() => ""), 256, 0.9).catch(() => "");
+    const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
     const { fails = {} } = await chrome.storage.local.get("fails");
     const { par = 3 } = await chrome.storage.local.get("par");
     let items = [], base = "", listAt = 0, stop = false;
@@ -141,7 +141,7 @@ async function run() {
     const { doHard = false } = await chrome.storage.local.get("doHard");
     const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !mine.has(x.id) && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
     const deferred = () => items.filter((x) => !x.ed && multi(x)).length;
-    const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
+    const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. Return exactly ONE square image (1:1), no text answer.";
     let doneNow = 0;
     const worker = async (k) => {
       while (!stop) {
