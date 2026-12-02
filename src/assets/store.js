@@ -3159,7 +3159,7 @@
     let items = WSI;
     if (!items || !items.some((o) => o.id === id)) { app.innerHTML = `<div class="loading">جاري التحميل…</div>`; items = await wsFetch(true); }
     if (items === false) { location.replace("#/account"); return; }
-    if (!/^#\/wholesale\//.test(location.hash)) return; // الزبون راح لصفحة تانية
+    if (curRoute() !== "/wholesale/" + id) return; // الزبون راح لصفحة تانية (الموقع بيستعمل روابط /ar/… مو #)
     const x = (items || []).find((o) => o.id === id);
     if (!x) { app.innerHTML = `<div class="empty"><b>${items === null ? "ما قدرنا نجيب المنتج" : "هالمنتج مو موجود"}</b>${items === null ? "تأكّد من النت وجرّب كمان مرة." : "يمكن انشال من الجملة."}<a href="#/wholesale">رجوع للجملة</a></div>`; return; }
     document.title = (x.name || "منتج جملة") + " | الجملة";
