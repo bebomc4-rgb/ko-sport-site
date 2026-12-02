@@ -26,6 +26,27 @@ function limitText() {
   }
   return "";
 }
+// (2.9) صفحة gemini.google.com/u/N/usage: الاستخدام الحالي (٪ + «سيتجدّد عند الساعة 3:22 ص») والسقف الأسبوعي (٪ + «سيتجدّد في 8 ديسمبر عند الساعة 5:22 ص»)
+// بترجّع الأوقات كـ ms بتوقيت الكمبيوتر. انجرّبت على الصفحة الحقيقية (3/12/2026)
+function readUsage() {
+  const T = (document.querySelector("main") || document.body).innerText.replace(/[\u200e\u200f\u202a-\u202e]/g, "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s+/g, " ");
+  const MON = { "يناير": 0, "كانون الثاني": 0, "فبراير": 1, "شباط": 1, "مارس": 2, "آذار": 2, "أبريل": 3, "نيسان": 3, "مايو": 4, "أيار": 4, "يونيو": 5, "حزيران": 5, "يوليو": 6, "تموز": 6, "أغسطس": 7, "آب": 7, "سبتمبر": 8, "أيلول": 8, "أكتوبر": 9, "تشرين الأول": 9, "نوفمبر": 10, "تشرين الثاني": 10, "ديسمبر": 11, "كانون الأول": 11, jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  const hm = (h, m, ap) => { h = +h; m = +m; ap = (ap || "").toLowerCase(); if (/م|pm|p\.m/.test(ap) && h < 12) h += 12; if (/ص|am|a\.m/.test(ap) && h === 12) h = 0; return [h, m]; };
+  const now = new Date(), wk = T.search(/السقف الأسبوعي|weekly/i);
+  const cur = wk > 0 ? T.slice(0, wk) : T, week = wk > 0 ? T.slice(wk) : "", out = {};
+  const PCT = /(?:تم استخدام|used)\s*%?\s*(\d{1,3})\s*%?|(\d{1,3})\s*%\s*(?:used|مستخدم)/i;
+  let m = cur.match(PCT); if (m) out.pct = +(m[1] || m[2]);
+  m = cur.match(/(?:سيتجدّد|سيتجدد|resets?)[^0-9]{0,30}?(\d{1,2}):(\d{2})\s*(ص|م|AM|PM)?/i);
+  if (m) { const [h, mi] = hm(m[1], m[2], m[3]); const d = new Date(now); d.setHours(h, mi, 0, 0); if (+d <= +now) d.setDate(d.getDate() + 1); out.at = +d; }
+  if (week) {
+    m = week.match(PCT); if (m) out.wpct = +(m[1] || m[2]);
+    m = week.match(/(?:سيتجدّد|سيتجدد|resets?)\s*(?:في|on)?\s*(?:(\d{1,2})\s+([^\s\d]+(?:\s(?:الثاني|الأول))?)|([A-Za-z]{3})\w*\s+(\d{1,2}))[^0-9]{0,25}?(\d{1,2}):(\d{2})\s*(ص|م|AM|PM)?/i);
+    if (m) { const day = +(m[1] || m[4]), mon = m[3] ? MON[m[3].toLowerCase()] : MON[m[2]]; const [h, mi] = hm(m[5], m[6], m[7]);
+      if (mon != null) { const d = new Date(now.getFullYear(), mon, day, h, mi); if (+d < +now - 86400e3) d.setFullYear(d.getFullYear() + 1); out.wat = +d; } }
+  }
+  out.ok = out.pct != null || !!out.at;
+  return out;
+}
 async function grab(im) {
   try {
     const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
@@ -70,6 +91,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
     if (m.t === "scan") return scan();
     if (m.t === "state") return state();
+    if (m.t === "usage") return readUsage();
     if (m.t === "type") { const ed = editor(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("insertText", false, m.text); return { ok: true }; }
     if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
     // «تعديل» على رسالتنا الأولى: الصور المرفوعة بتضل، ومنبدّل النص بس

@@ -29,6 +29,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
+  if (m.t === "times") { fixTimes(true).then((n) => setSt({ msg: `⏱ حدّثت أوقات ${n} حساب من صفحة الاستخدام` })).then(() => reply(1), () => reply(0)); return true; }
   if (m.t === "slot") { chrome.storage.local.set({ slot: Math.max(1, Math.min(4, +m.n || 1)) }); closeWins(); return; }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
@@ -45,7 +46,7 @@ chrome.alarms.onAlarm.addListener(async (al) => {
   run();
 });
 chrome.runtime.onStartup.addListener(() => { armWake(); run(); });
-chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); });
+chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); setTimeout(() => { fixTimes(false).catch(() => {}); }, 4000); });
 
 // ===== الدخول (2.3) =====
 // قبل: الإضافة كانت تاخد كلمة سر اللوحة وتحفظها بذاكرة مؤقتة، فلما يتسكّر البروفايل أو المتصفح تنمسح وتوقف لحد ما تفتح اللوحة.
@@ -108,9 +109,49 @@ async function armWake() {
 async function pauseAcct(u, ms) { await accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; }); await armWake(); }
 async function limitAcct(u, text) {
   let r = null;
-  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); });
+  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); a.exact = r.how === "Gemini قال"; });
   await armWake();
   return r;
+}
+// (2.9) صاحب المتجر: «الإضافة عم تخمّن… فوت على كل حساب على سقف الاستخدام لتعرف الوقت الصحيح»:
+// منفتح gemini.google.com/u/N/usage ومنقرا «سيتجدّد عند الساعة…» (والأسبوعي إذا خالص) بدل التخمين
+async function readUsageOn(tabId, u) {
+  await openPage(tabId, `https://gemini.google.com/u/${u || 0}/usage`).catch(() => {});
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000) { const r = await chrome.tabs.sendMessage(tabId, { t: "usage" }).catch(() => null); if (r && r.ok) return r; await sleep(700); }
+  return null;
+}
+async function exactPause(u, k, text) {
+  const r = await readUsageOn(await geminiTab(k), u).catch(() => null);
+  const at = r && (r.wpct >= 100 && r.wat ? r.wat : r.pct >= 100 || !r.pct ? r.at : 0);
+  if (at) {
+    await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.pauseUntil = at + 60e3; a.exact = true; a.pct = r.pct; a.wpct = r.wpct; a.limitAt = Date.now(); delete a.limN; });
+    await armWake(); return { at: at + 60e3, how: r.wpct >= 100 ? "صفحة الاستخدام — السقف الأسبوعي" : "صفحة الاستخدام" };
+  }
+  return limitAcct(u, text); // ما قدرنا نقرا الصفحة: منرجع للوقت المكتوب بالشريط
+}
+// بيصحّح كل الحسابات المرتاحة بالتخمين (أو كلها إذا all) من صفحة الاستخدام، بنافذة وحدة
+async function fixTimes(all) {
+  const A = await accts(), now = Date.now(), L2 = A.filter((a) => a.on !== false && (all || (a.pauseUntil > now && !a.exact && !(now - (a.fixAt || 0) < 30 * 60_000))));
+  if (!L2.length) return 0;
+  const tabId = await geminiTab(9); let n = 0;
+  for (const a of L2) {
+    await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (b) b.fixAt = Date.now(); });
+    const r = await readUsageOn(tabId, a.u).catch(() => null); if (!r) continue;
+    const full = r.pct >= 100 || r.wpct >= 100, at = r.wpct >= 100 && r.wat ? r.wat : r.at; n++;
+    await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (!b) return; b.pct = r.pct; b.wpct = r.wpct; b.exact = true;
+      if (full && at) b.pauseUntil = at + 60e3; else { delete b.pauseUntil; delete b.limN; } });
+  }
+  try { const t = await chrome.tabs.get(WIN.get(9)); await chrome.windows.remove(t.windowId); } catch {}
+  WIN.delete(9); await saveWins(); await armWake(); await syncPause();
+  return n;
+}
+// الانتظار العام = أقرب وقت بيرجع فيه حساب، بس إذا كل الحسابات مرتاحة
+async function syncPause() {
+  const A = (await accts()).filter((a) => a.on !== false), now = Date.now();
+  if (!A.length) return;
+  const all = A.every((a) => a.pauseUntil > now), soon = Math.min(...A.map((a) => a.pauseUntil || 0));
+  const v = await st(); if (!all) { if (v.pauseUntil) { await setSt({ pauseUntil: 0 }); run(); } } else await setSt({ pauseUntil: soon, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(soon)}` });
 }
 async function okAcct(u) {
   const day = new Date().toDateString();
@@ -295,6 +336,7 @@ async function runBatch(S, tok, beat) {
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || (fails[x.id] || 0) > 0;
 
+  await fixTimes(false).catch(() => {}); // الحسابات المرتاحة بالتخمين: منجيب وقتها الصحيح
   await refresh(true);
   if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); return; }
   const first = todoOf().length + extraOf().length;
@@ -315,14 +357,14 @@ async function runBatch(S, tok, beat) {
       const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat);
       try {
         for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); }
-      } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
+      } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
       await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
       doneIds.add(x.id); doneNow++; errN.delete(acct.u);
       const nm = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية" };
       await log(`➕ ${x.name || x.id}: ${Object.keys(got).map((k2) => nm[k2]).join(" و")} — ${who}`);
     } catch (e) {
       const m = String((e && e.message) || e);
-      if (e && e.limit) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
+      if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
       else if (e && e.acct) { const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`); if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); } await sleep(3000); }
       else { xfails[x.id] = (xfails[x.id] || 0) + 1; await chrome.storage.local.set({ xfails }); await log(`❗ صور زيادة ${x.name || x.id}: ${m}`); await sleep(2000); }
     } finally { mine.delete(x.id); busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
@@ -372,7 +414,7 @@ async function runBatch(S, tok, beat) {
           img2 = await save(await chat.edit(REAL));
           img4 = await save(await chat.edit(HIRES));
           img3 = await save(await chat.edit(ATHLETE));
-        } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
+        } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
         if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim, paused: lim });
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}), ...(img3 ? { img3 } : {}), ...(img4 ? { img4 } : {}) });
         doneIds.add(x.id); doneNow++; errN.delete(acct.u); if (!lim) await okAcct(acct.u); // إذا الحد وقع بالصورة التانية، الحساب بيضل مرتاح
@@ -380,7 +422,7 @@ async function runBatch(S, tok, beat) {
         if (miss.length) await diag({ step: "img2-miss", id: x.id, err: miss[0] });
       } catch (e) {
         const m = String((e && e.message) || e);
-        if (e && e.limit) { if (!e.paused) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
+        if (e && e.limit) { if (!e.paused) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
         else if (e && e.acct) { // عطل بالحساب أو بالصفحة (مو ذنب المنتج): ما منحسبو عالمنتج، و3 مرات ورا بعض = الحساب بيرتاح نص ساعة
           const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`);
           if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق 3 مرات — بيرتاح نص ساعة`); await diag({ step: "acct-err", u: acct.u, err: m.slice(0, 200) }); }
