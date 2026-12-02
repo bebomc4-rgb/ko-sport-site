@@ -3112,7 +3112,7 @@
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), n = wsPics(x).length, href = wsHref(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
-      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(x.img, 720))}"${imgSet(x.img, [360, 540, 720, 900], "(max-width:640px) 50vw, 340px")} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n">${n === 2 ? "صورتين" : n + " صور"}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}</a>
+      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(x.img, 720))}"${imgSet(x.img, [360, 540, 720, 900], "(max-width:640px) 50vw, 340px")} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n">${n === 2 ? "صورتين" : n + " صور"}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}</a>
       <div class="body">
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
         ${cs.length ? `<span class="wsx-dots">${cs.map((c) => `<i style="background:${esc(c.hex || "#888")}" title="${esc(c.name)}"></i>`).join("")}</span>` : ""}
