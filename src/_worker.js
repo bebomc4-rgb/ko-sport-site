@@ -1224,6 +1224,13 @@ async function botPubKey(env, force) {
   try { BOTPUB = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]); } catch { BOTPUB = null; }
   return BOTPUB;
 }
+async function botVerify(env, str, sigB64, ts) {
+  if (!sigB64 || !ts || Math.abs(Date.now() - ts) > 600000) return false;
+  let sig; try { sig = unb64u(sigB64); } catch { return false; }
+  const data = new TextEncoder().encode(str);
+  for (const force of [false, true]) { const k = await botPubKey(env, force).catch(() => null); if (k && (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, sig, data).catch(() => false))) return true; }
+  return false;
+}
 async function botSignedOk(env, b, t) {
   const p = String(b.phone || ""), ts = +b.ts || 0;
   if (!b.sig || !/^\d{8,15}$/.test(p) || Math.abs(Date.now() - ts) > 600000) return false;
@@ -2854,13 +2861,26 @@ COLORS: only when the SAME product appears in more than one colour in this photo
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
-    const items = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const items = isAdmin(request, env) ? items0 : items0.filter((x) => !x.job); // (v496) يلي عم ينقرا/ينعدّل بالخلفية ما بيبيّن للزباين لحد ما يخلص
     const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
     return json({ items, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+  }
+  // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
+  // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
+  // البوت (سيرفر Hetzner، دايماً شغّال) بيدق /api/wholesale/work موقّع كل شوي، واللوحة إذا مفتوحة كمان.
+  if (path === "/api/wholesale/work" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const ok = isAdmin(request, env) || (await botVerify(env, `wswork|${+b.ts || 0}`, b.sig, +b.ts));
+    if (!ok) return denied();
+    return json(await wsWorkOne(env, request));
   }
   if (!isAdmin(request, env)) return denied();
   if (path === "/api/wholesale" && m === "PUT") {
     const b = await request.json().catch(() => null); if (!b || !Array.isArray(b.items)) return json({ error: "بيانات غلط" }, 400);
+    // (v496) الشغل بالخلفية: إذا السيرفر خلّص منتج (ما عاد عليه job) واللوحة لسا معها النسخة القديمة (عليها job)، منحتفظ بنسخة السيرفر
+    const srv = new Map((((await env.STORE.get("wholesale:items", "json").catch(() => null)) || [])).map((x) => [x.id, x]));
+    b.items = b.items.map((x) => { const sv = x && srv.get(x.id); return sv && x.job && !sv.job ? sv : sv && sv.job && sv.jobAt && x.job ? { ...x, jobAt: sv.jobAt } : x; });
     const clean = b.items.slice(0, 2000).map((x) => ({
       id: String(x.id || "").slice(0, 40) || newKey(), img: String(x.img || "").slice(0, 200), name: String(x.name || "").slice(0, 120), model: String(x.model || "").slice(0, 60),
       price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
@@ -2869,6 +2889,8 @@ async function wholesaleApi(request, env, path, m) {
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
+      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), // (v496) شغل بالخلفية
+      ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean));
@@ -2877,9 +2899,16 @@ async function wholesaleApi(request, env, path, m) {
     return json({ ok: true, n: clean.length });
   }
   if (path === "/api/wholesale/extract" && m === "POST") { // قراءة المعلومات من الصورة بـ Gemini
-    const b = await request.json().catch(() => ({})), key = String(b.img || "").replace(/^\/img\//, "");
-    if (!/^[\w-]{4,80}$/.test(key)) return json({ error: "صورة غلط" }, 400);
-    const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer").catch(() => null); if (!v || !v.value) return json({ error: "الصورة مو موجودة" }, 404);
+    const b = await request.json().catch(() => ({})); const r = await wsReadPhoto(env, b.img);
+    return json(r.error ? { error: r.error } : { ok: true, x: r.x, model: r.model }, r.error ? r.status || 503 : 200);
+  }
+  return json({ error: "مو موجود" }, 404);
+}
+async function wsReadPhoto(env, img) {
+  {
+    const key = String(img || "").replace(/^\/img\//, "");
+    if (!/^[\w-]{4,80}$/.test(key)) return { error: "صورة غلط", status: 400 };
+    const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer").catch(() => null); if (!v || !v.value) return { error: "الصورة مو موجودة", status: 404 };
     const bytes = new Uint8Array(v.value), mime = (v.metadata && v.metadata.type) || imgType(bytes), data = b64Of(bytes);
     let err = "";
     // (v494) المفتاح المدفوع (GEMINI_IMAGE_KEY) أول شي لهالقراءة: أسرع وما في 429، وكلفتها أقل من عُشر سنت للصورة. وبعدو المجانيين
@@ -2890,13 +2919,75 @@ async function wholesaleApi(request, env, path, m) {
           body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo: first every text on it, then the fields." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH" } }) }); // HIGH = الكتابة الصغيرة بتنقرا
         const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403) continue; break; }
         const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
-        if (o && typeof o === "object" && o.name && !(o.model && String(o.name).trim() === String(o.model).trim())) return json({ ok: true, x: o, model });
+        if (o && typeof o === "object" && o.name && !(o.model && String(o.name).trim() === String(o.model).trim())) return { x: o, model };
         err = model + ": bad json";
       } catch (e) { err = model + ": " + String((e && e.message) || e).slice(0, 60); }
     }
-    return json({ error: "ما قدرت إقرا الصورة هلق (" + err + ")" }, 503);
+    return { error: "ما قدرت إقرا الصورة هلق (" + err + ")", status: 503 };
   }
-  return json({ error: "مو موجود" }, 404);
+}
+// djb33 متل اللوحة (wsHash): بصمة السكربت يلي انعدّلت فيه الصورة
+const wsHashS = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+// شغلة وحدة من طابور الجملة: قراءة المعلومات (إذا لسا) + تعديل الصورة بالسكربت (إذا التعديل التلقائي شغّال)
+async function wsWorkOne(env, request) {
+  const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+  const now = Date.now();
+  // job: 1 = لسا، والـ jobAt بيمنع شغلتين على نفس المنتج سوا (3 دقايق)
+  const x0 = all0.find((x) => x.job && (!x.jobAt || now - x.jobAt > 180000));
+  const left0 = all0.filter((x) => x.job).length;
+  if (!x0) return { ok: true, left: left0, busy: left0 > 0 };
+  x0.jobAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all0));
+  const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
+  const x = { ...x0 }, err = [];
+  if (!x.rd) {
+    const r = await wsReadPhoto(env, x.orig || x.img);
+    if (r.error) err.push(r.error);
+    else {
+      const o = r.x || {};
+      x.name = o.name || x.name || ""; x.model = String(o.model || "").trim();
+      x.price = o.price == null || o.price === "" || !isFinite(+o.price) ? null : +o.price;
+      x.sizes = Array.isArray(o.sizes) ? o.sizes.map(String).filter(Boolean).slice(0, 30) : [];
+      x.vars = Array.isArray(o.vars) ? o.vars.map((v) => ({ s: String(v.size || v.s || "").trim(), price: v.price == null || v.price === "" || !isFinite(+v.price) ? null : +v.price, model: String(v.model || "").trim() })).filter((v) => v.s && (v.price != null || v.model)) : [];
+      x.colors = Array.isArray(o.colors) && o.colors.length > 1 ? o.colors.map((c) => ({ name: String(c.name || ""), hex: String(c.hex || "#888888"), box: Array.isArray(c.box) ? c.box : null })) : [];
+      x.rd = 1;
+      const nm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
+      const same = x.model && all0.find((o2) => o2.id !== x.id && o2.model && nm(o2.model) === nm(x.model));
+      if (same) x.dup = "نفس رقم الموديل تبع: " + (same.name || "منتج") + " #" + same.model + " — تأكّد إنو مو مكرر";
+    }
+  }
+  const prompt = String(cfg.prompt || "").trim();
+  if (x.rd && x.jobE && prompt && !x.ed) {
+    try {
+      const from = x.orig || x.img, key = from.replace(/^\/img\//, "");
+      const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer");
+      const bytes = new Uint8Array(v.value), mime = (v.metadata && v.metadata.type) || imgType(bytes), data = b64Of(bytes);
+      let logo = ""; try { const lr = await fetch(new URL("/brand/icon-512.png", request.url)); if (lr.ok) logo = b64Of(new Uint8Array(await lr.arrayBuffer())); } catch {}
+      const one = async (only) => {
+        const r = await aiEditCore(env, { image: data, mime: /^image\/(png|jpeg|webp)$/.test(mime) ? mime : "image/jpeg", prompt, logo, only });
+        if (r.error) throw new Error(r.error);
+        const bin = atob(r.image), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+        const nk = newKey(); await env.STORE.put("img:" + nk, u, { metadata: { type: r.mime || "image/png" } }); return "/img/" + nk;
+      };
+      const cs = (x.colors || []).filter((c) => c && c.name);
+      if (cs.length > 1) {
+        for (const c of cs) {
+          const where = Array.isArray(c.box) && c.box.length === 4 ? ` It is around this area of the photo [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}].` : "";
+          c.img = await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one (colour ${c.hex || ""}).${where} Show that single piece alone; do not show the other colours.`);
+        }
+        x.img = cs[0].img;
+      } else x.img = await one("");
+      x.orig = from; x.ed = 1; x.edp = wsHashS(prompt);
+    } catch (e) { err.push("التعديل: " + String((e && e.message) || e).slice(0, 200)); }
+  }
+  // خلص (أو فشل 3 مرات): منشيل job. منقرا القائمة من جديد قبل الكتابة لحتى ما نمحي تعديل صار بالنص
+  x.jt = (x.jt || 0) + (err.length ? 1 : 0);
+  const done = !err.length || x.jt >= 3;
+  if (done) { delete x.job; delete x.jobAt; delete x.jobE; if (err.length) x.err2 = err.join(" — ").slice(0, 300); else delete x.err2; }
+  else { delete x.jobAt; x.err2 = err.join(" — ").slice(0, 300); }
+  const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+  const i = all.findIndex((o) => o.id === x.id);
+  if (i >= 0) { all[i] = x; await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+  return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || undefined, left: all.filter((o) => o.job).length };
 }
 async function imageUpload(request, env, ctx) {
   if (!isAdmin(request, env)) return denied();
@@ -4263,11 +4354,17 @@ async function orderThumb(request, env) {
 // ---------- /api/ai/image-edit: edit a product photo with words (Google Gemini «Nano Banana»; needs GEMINI_API_KEY) ----------
 async function aiImageEdit(request, env) {
   if (!isAdmin(request, env)) return denied();
+  const b = await request.json().catch(() => ({}));
+  const r = await aiEditCore(env, b);
+  return json(r.error ? { error: r.error, ...(r.need ? { need: r.need } : {}) } : r, r.error ? r.status || 424 : 200);
+}
+// (2/12/2026 v496) نفس التعديل بس كدالة: بتشتغل من اللوحة ومن شغل الجملة بالخلفية (wsWorkOne)
+async function aiEditCore(env, b) {
+  const json = (o, st) => (st && st >= 400 ? { ...o, status: st } : o);
   // (2/12/2026) كل مفاتيح Gemini (GEMINI_API_KEY و 2..9) بالدور: إذا مفتاح على الطبقة المجانية (حد الصور صفر) منجرّب يلي بعدو (المدفوع)
   // GEMINI_IMAGE_KEY = مفتاح المشروع المدفوع لتعديل الصور بس (أول واحد)، لحتى الترجمة والدراسات ما تصرف من رصيدو
   const keys = [String(env.GEMINI_IMAGE_KEY || "").trim(), ...gemKeys(env)].filter((k, i, A) => k && A.indexOf(k) === i), key = keys[0] || "";
   if (!key) return json({ error: "تعديل الصور بالكلام بيحتاج مفتاح Gemini: Settings ← Variables and Secrets ← Add ← النوع Secret، الاسم GEMINI_API_KEY، والقيمة المفتاح من aistudio.google.com — وبعدين ارفع الموقع من جديد", need: "gemini" }, 400);
-  const b = await request.json().catch(() => ({}));
   const data = String(b.image || ""), mime = /^image\/(png|jpeg|webp)$/.test(b.mime || "") ? b.mime : "image/png";
   if (!data || data.length > 9e6) return json({ error: "الصورة كبيرة أو ناقصة" }, 400);
   const prompt = "You are editing a product photo for an online sports shop. Keep the product itself exactly the same: shape, colours, logos, printed text and proportions. Only do what is asked. Return one square, clean, realistic e-commerce photo.\nRequest (may be Arabic): " + clip(b.prompt, 2500);
@@ -6796,7 +6893,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

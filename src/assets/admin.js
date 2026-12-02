@@ -251,6 +251,24 @@
     try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: !j.cfg.prompt || j.cfg.prompt.trim() === WS_P_OLD ? WS_P0 : j.cfg.prompt, auto: j.cfg.auto !== false }; } catch { WS = []; }
     const ta = $("[data-ws-prompt]"), au = $("[data-ws-auto]"); if (ta) ta.value = WSCFG.prompt; if (au) au.checked = WSCFG.auto;
     wsRender();
+    if (WS.some((x) => x.job)) wsDrive(); // في صور لسا عم تنقرا/تنعدّل بالسيرفر: منساعد ومنعرض التقدّم
+  }
+  // (2/12/2026 v496) الشغل بالخلفية: السيرفر بيقرا ويعدّل صورة صورة (البوت بيدفعو دايماً، حتى لو الصفحة مسكّرة).
+  // إذا الصفحة مفتوحة منساعد بخط تاني (أسرع بمرتين) ومنحدّث العرض
+  let wsDriving = false;
+  async function wsDrive() {
+    if (wsDriving) return; wsDriving = true;
+    const pr = $("[data-ws-prog]"), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    try {
+      for (let n = 0; n < 3000; n++) {
+        const left = (WS || []).filter((x) => x.job).length; if (!left) break;
+        if (pr) { pr.hidden = false; pr.textContent = `🛠 عم ينقرا وينعدّل على السيرفر: باقي ${left} — فيك تسكّر الصفحة أو التطبيق، الشغل بيكمّل لحالو`; }
+        let r = null; try { r = await api("/api/wholesale/work", { method: "POST", body: "{}" }); } catch { await nap(5000); }
+        if (r && r.busy) await nap(4000);
+        if (!wsDirty) { try { const j = await api("/api/wholesale"); WS = j.items || []; wsRender(); } catch {} }
+      }
+    } finally { wsDriving = false; }
+    if (pr && WS && !WS.some((x) => x.job)) { const nd = WS.filter((x) => x.dup).length, ne = WS.filter((x) => x.err2).length; pr.textContent = `✅ خلص الشغل${nd ? ` — في ${nd} معلّمين ⚠️ مكرر` : ""}${ne ? ` — ${ne} ما زبطو (مكتوب السبب عالبطاقة)` : ""}. راجع المعلومات.`; }
   }
   const wsPending = (all) => WS.filter((x) => x.img && (all || !x.ed || x.edp !== wsHash(wsPrompt())));
   const wsCols = (x) => (Array.isArray(x.colors) ? x.colors : []).filter((c) => c && c.name);
@@ -290,8 +308,8 @@
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
     const miss = WS.filter((x) => !x.model).length;
     el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
-      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : ""}</div>
-      <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}
+      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.job ? `<span class="ws-ed">⏳ عم ينقرا وينعدّل</span>` : x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : ""}</div>
+      <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}${x.err2 ? `<div class="ws-dupw">❗ ${esc(x.err2)}</div>` : ""}
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
         <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
         <div class="field"><label>السعر ($)${x.cur && x.cur !== "USD" ? ` <small class="ws-red">بالصورة مكتوب بـ ${esc(x.cur)}</small>` : ""}</label><input data-wf="price" type="number" step="0.01" dir="ltr" value="${x.price == null ? "" : esc(x.price)}"></div></div>
@@ -346,30 +364,27 @@
       toast(also ? `رح ترتفع ${todo.length} صورة، والمكرر معلّم بالأحمر` : `تخطّيت ${dups.length} صورة مكررة`);
     }
     if (!todo.length) { pr.textContent = "✅ ما في صور جديدة، كلها مكررة."; return; }
-    // 2) الرفع والقراءة والتعديل: 3 صور سوا (أسرع بـ 3 مرات تقريباً)، والحفظ بالدور
-    let done = 0, bad = 0, autoOff = !WSCFG.auto, next = 0; const total = todo.length, t0 = Date.now();
-    const tick = () => { const el = (Date.now() - t0) / 1000, left = done ? Math.round((el / done) * (total - done)) : 0; pr.textContent = `⏳ ${done} من ${total} خلصو${bad ? ` (${bad} ما زبطو)` : ""}${left ? ` — باقي تقريباً ${left > 90 ? Math.round(left / 60) + " دقيقة" : left + " ثانية"}` : ""}…`; };
+    // 2) (v496) الرفع بس هون (4 صور سوا). كل صورة بتنحفظ فوراً ومعها job، والقراءة والتعديل بيكمّلو على السيرفر حتى لو سكّرت الصفحة
+    WSCFG.prompt = wsPrompt();
+    let done = 0, bad = 0, next = 0; const total = todo.length, t0 = Date.now();
+    const tick = () => { const el = (Date.now() - t0) / 1000, left = done ? Math.round((el / done) * (total - done)) : 0; pr.textContent = `⬆ عم ارفع ${done} من ${total}${bad ? ` (${bad} ما زبطو)` : ""}${left ? ` — باقي تقريباً ${left > 90 ? Math.round(left / 60) + " دقيقة" : left + " ثانية"}` : ""}… خلّي الصفحة مفتوحة لحد ما يخلص الرفع بس`; };
     tick();
     const work = async () => {
       while (next < todo.length) {
         const it = todo[next++];
         try {
           const img = await uploadBlob(await compress(it.f, 2048, 700)); // أعلى دقة: 2048 بكسل وضغط خفيف، لحتى الكتابة الصغيرة تنقرا
-          const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img, name: "", model: "", price: null, sizes: [], colors: [], ...(it.ph ? { ph: it.ph } : {}) };
-          await wsExtract(x);
-          const same = x.model && WS.find((o) => o !== x && o.model && o.model.replace(/\s+/g, "").toLowerCase() === x.model.replace(/\s+/g, "").toLowerCase());
-          if (it.dupWhy || same) x.dup = it.dupWhy ? "صورة مكررة — " + it.dupWhy : "نفس رقم الموديل تبع: " + wsLabel(same) + " — تأكّد إنو مو مكرر";
+          const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img, name: "", model: "", price: null, sizes: [], colors: [], job: 1, ...(WSCFG.auto ? { jobE: 1 } : {}), ...(it.ph ? { ph: it.ph } : {}), ...(it.dupWhy ? { dup: "صورة مكررة — " + it.dupWhy } : {}) };
           WS.unshift(x); wsDirty = true; wsRender();
-          if (!autoOff) { try { await wsEnhance(x); wsRender(); } catch (er) { autoOff = true; toast("ما انعدّلت الصورة تلقائياً: " + ((er && er.message) || er) + " — الصور الباقية بترتفع بلا تعديل"); } }
-          wsSaveSoon();
-        } catch (er) { bad++; toast("ما زبط رفع «" + it.f.name + "»: " + ((er && er.message) || er)); }
-        done++; tick();
+          if (++done % 4 === 0) wsSaveSoon();
+        } catch (er) { bad++; done++; toast("ما زبط رفع «" + it.f.name + "»: " + ((er && er.message) || er)); }
+        tick();
       }
     };
-    await Promise.all([work(), work(), work()]);
+    await Promise.all([work(), work(), work(), work()]);
     await wsSaveSoon();
-    const nd = WS.filter((x) => x.dup).length;
-    pr.textContent = `✅ خلصت ${total - bad} صورة${bad ? `، و${bad} ما زبطو` : ""}${nd ? ` — في ${nd} معلّمين ⚠️ مكرر، راجعهن` : ""}. راجع المعلومات وصحّح يلي بدّو تصحيح.`;
+    pr.textContent = `✅ ارتفعو ${total - bad} صورة${bad ? `، و${bad} ما زبطو` : ""}. فيك تسكّر الصفحة هلق: القراءة والتعديل بيكمّلو على السيرفر لحالن.`;
+    wsDrive();
   });
   document.addEventListener("input", (e) => {
     const it = e.target.closest && e.target.closest("[data-ws-i]"); if (!it || !WS) return; const x = WS[+it.dataset.wsI];
