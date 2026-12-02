@@ -1210,6 +1210,27 @@ async function botJob(request, env) {
   return json({ ok: true, msg: "تعدّل", product: out(p) });
 }
 // signed call to K FAST AI (open / claim a «سجّل بالواتساب» code)
+// (2/12/2026) صاحب المتجر: «بدي ما يتأثر إرسال كود التأكيد أو فتح الحساب بأي شغل تاني، وللأبد، وبشكل صارم».
+// البوت بيبعت wa-done موقّع بمفتاحو (wadone|رمز|رقم|وقت). منتأكد من التوقيع هون بالمفتاح العام تبع البوت (/api/otp/bot-pub، محفوظ بـ KV)،
+// فالحساب بينعمل بنفس الطلب، بلا ما نرجع نسأل البوت (هالسؤال كان يفشل وقت ضغط البوت فيرجع «waiting/off» والزبون يضل ناطر)
+let BOTPUB = null;
+async function botPubKey(env, force) {
+  if (BOTPUB && !force) return BOTPUB;
+  let jwk = force ? null : await env.STORE.get("acct:botpub", "json").catch(() => null);
+  if (!jwk) for (const h of OTP_HOSTS) {
+    try { const j = await fetch(h + "/api/otp/bot-pub", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()); if (j && j.jwk && j.jwk.kty === "EC" && j.jwk.x && j.jwk.y) { jwk = j.jwk; await env.STORE.put("acct:botpub", JSON.stringify(jwk)); break; } } catch {}
+  }
+  if (!jwk) return null;
+  try { BOTPUB = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]); } catch { BOTPUB = null; }
+  return BOTPUB;
+}
+async function botSignedOk(env, b, t) {
+  const p = String(b.phone || ""), ts = +b.ts || 0;
+  if (!b.sig || !/^\d{8,15}$/.test(p) || Math.abs(Date.now() - ts) > 600000) return false;
+  const data = new TextEncoder().encode(`wadone|${t}|${p}|${ts}`); let sig; try { sig = unb64u(b.sig); } catch { return false; }
+  for (const force of [false, true]) { const k = await botPubKey(env, force).catch(() => null); if (k && (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, sig, data).catch(() => false))) return true; }
+  return false;
+}
 async function botCall(env, kind, t) {
   const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
   const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
@@ -2487,7 +2508,7 @@ async function acctApi(request, env, path, m, ctx) {
       const da = dph ? await env.STORE.get("acct:" + dph, "json") : null;
       if (da && !push && !da.blocked) { await acctTouch(env, request, da); return json({ ok: true, token: await acctToken(env, da), account: acctOut(da), existed: true }); }
       if (push) { // رسالة الزبون سبقت الصفحة: منحفظ الرقم المتأكّد، وأول ما توصل الصفحة (wa-start) بينعمل الحساب
-        const c = await botCall(env, "claim", t), ph = c && c.known ? syPhone(c.phone || "") : "";
+        const c = (await botSignedOk(env, b, t)) ? { known: true, phone: String(b.phone) } : await botCall(env, "claim", t), ph = c && c.known ? syPhone(c.phone || "") : "";
         if (ph) { await env.STORE.put("acct:waearly:" + t, JSON.stringify({ phone: ph, at: new Date().toISOString() }), { expirationTtl: 86400 }); stat(env, ctx, "wa:early"); return json({ ok: true, early: true }); }
         stat(env, ctx, "wa:push-unknown"); return json({ ok: true, waiting: true });
       }
@@ -2496,7 +2517,8 @@ async function acctApi(request, env, path, m, ctx) {
     }
     if (!push && pend.nh && pend.nh !== (await waNh(b.n))) return json({ error: "هالرمز مو من هالجهاز، جرّب من جديد", expired: true }, 403);
     if (pend.done) return push ? json({ ok: true, done: true, ...waFlags(pend.done) }) : waLogin(env, request, ctx, pend.done);
-    const c = await botCall(env, "claim", t);
+    const signed = push && (await botSignedOk(env, b, t)); if (signed) stat(env, ctx, "wa:signed");
+    const c = signed ? { known: true, phone: String(b.phone) } : await botCall(env, "claim", t);
     let phone = c && c.known ? syPhone(c.phone || "") : "";
     if (!phone && !(c && c.known && c.phone)) { const e = await env.STORE.get("acct:waearly:" + t, "json"); if (e && e.phone) phone = e.phone; } // البوت عاد تشغيل ونسي الرمز، بس كان خبّرنا بالرقم
     if (!phone) {
