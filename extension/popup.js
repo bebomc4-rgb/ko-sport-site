@@ -12,7 +12,7 @@ async function show() {
 document.addEventListener("change", (e) => { const u = e.target.dataset && e.target.dataset.u; if (u != null) chrome.runtime.sendMessage({ t: "toggle", u, on: e.target.checked }); });
 document.addEventListener("click", (e) => { const h = e.target.dataset && e.target.dataset.hard; if (h != null) { e.preventDefault(); chrome.runtime.sendMessage({ t: "hard", u: h, on: e.target.dataset.on === "1" }); setTimeout(show, 300); } });
 document.addEventListener("click", (e) => { const u = e.target.dataset && e.target.dataset.use; if (u != null) { chrome.runtime.sendMessage({ t: "use", u }); setTimeout(show, 300); } });
-$("#times").onclick = async () => { $("#times").textContent = "⏳ عم شوف صفحة الاستخدام لكل حساب…"; await chrome.runtime.sendMessage({ t: "times" }); $("#times").textContent = "⏱ حدّث الأوقات (من صفحة الاستخدام)"; show(); };
+$("#times").onclick = () => { $("#times").textContent = "⏳ عم شوف صفحة الاستخدام لكل حساب…"; chrome.runtime.sendMessage({ t: "times" }).catch(() => {}).finally(() => { $("#times").textContent = "⏱ حدّث الأوقات (من صفحة الاستخدام)"; show(); }); };
 $("#scan").onclick = async () => { $("#scan").textContent = "⏳ عم دوّر… (ثواني)"; await chrome.runtime.sendMessage({ t: "scan" }); $("#scan").textContent = "🔎 دوّر على الحسابات"; show(); };
 $("#go").onclick = () => { chrome.runtime.sendMessage({ t: "start" }); setTimeout(show, 500); };
 $("#retry").onclick = () => { chrome.runtime.sendMessage({ t: "resetFails" }); };

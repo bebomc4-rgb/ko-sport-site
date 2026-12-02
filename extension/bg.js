@@ -29,7 +29,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
-  if (m.t === "times") { fixTimes(true).then((n) => setSt({ msg: `⏱ حدّثت أوقات ${n} حساب من صفحة الاستخدام` })).then(() => reply(1), () => reply(0)); return true; }
+  if (m.t === "times") { setSt({ msg: "⏱ عم شوف صفحة الاستخدام لكل حساب…" }).then(() => fixTimes(true)).then((n) => setSt({ msg: `⏱ حدّثت أوقات ${n} حساب من صفحة الاستخدام` }), (e) => setSt({ msg: "⏱ ما زبط تحديث الأوقات: " + String((e && e.message) || e) })).then(() => reply(1), () => reply(0)); return true; }
   if (m.t === "slot") { chrome.storage.local.set({ slot: Math.max(1, Math.min(4, +m.n || 1)) }); closeWins(); return; }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
@@ -177,7 +177,9 @@ function geminiTab(k) {
     const old = WIN.get(k); if (old) { try { await chrome.tabs.get(old); return old; } catch {} }
     // (2.6) النوافذ بترتيب ثابت جنب بعض: كل بروفايل إلو سطر (رقم البروفايل من النافذة المنبثقة)، وكل نافذة إلها خانة بالسطر
     const { slot = 1 } = await L("slot"), W0 = 440, H0 = 600;
-    const w = await chrome.windows.create({ url: "https://gemini.google.com/app", type: "popup", focused: false, width: W0, height: H0, left: k * W0, top: (Math.max(1, +slot || 1) - 1) * 60 });
+    // (2.9.1) نافذة المساعدة (9) كانت تنحط برّا الشاشة (9×440) فـ Edge يرفض يفتحها والزر «⏱ حدّث الأوقات» ما يشتغل. هلق مكانها جنب النوافذ، وإذا Edge رفض المكان منفتحها بلا مكان
+    const opt = { url: "https://gemini.google.com/app", type: "popup", focused: false, width: W0, height: H0, left: (k < 2 ? k : 2) * W0, top: (Math.max(1, +slot || 1) - 1) * 60 };
+    const w = await chrome.windows.create(opt).catch(() => chrome.windows.create({ url: opt.url, type: "popup", focused: false, width: W0, height: H0 }));
     const id = w.tabs[0].id; try { await chrome.tabs.update(id, { autoDiscardable: false }); } catch {}
     WIN.set(k, id); await saveWins(); return id;
   })().finally(() => winMaking.delete(k));
