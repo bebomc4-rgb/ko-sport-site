@@ -376,7 +376,7 @@
           const img = await uploadBlob(await compress(it.f, 2048, 700)); // أعلى دقة: 2048 بكسل وضغط خفيف، لحتى الكتابة الصغيرة تنقرا
           const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img, name: "", model: "", price: null, sizes: [], colors: [], job: 1, ...(WSCFG.auto ? { jobE: 1 } : {}), ...(it.ph ? { ph: it.ph } : {}), ...(it.dupWhy ? { dup: "صورة مكررة — " + it.dupWhy } : {}) };
           WS.unshift(x); wsDirty = true; wsRender();
-          if (++done % 4 === 0) wsSaveSoon();
+          ++done; wsSaveSoon(); // (v497) كل صورة بتنحفظ عالموقع أول ما ترتفع، بلا ما تستنى «حفظ»
         } catch (er) { bad++; done++; toast("ما زبط رفع «" + it.f.name + "»: " + ((er && er.message) || er)); }
         tick();
       }
@@ -392,14 +392,16 @@
     if (f === "vars") x.vars = e.target.value.split("\n").map((l) => l.split("|").map((z) => z.trim())).filter((a) => a[0]).map((a) => ({ s: a[0], price: a[1] === "" || a[1] == null || !isFinite(+a[1]) ? null : +a[1], model: a[2] || "" })); else if (f === "sizes") x.sizes = e.target.value.split(/[,،]/).map((z) => z.trim()).filter(Boolean); else if (f === "price") x.price = e.target.value === "" ? null : +e.target.value; else if (f) x[f] = e.target.value;
     if (c != null && x.colors[+c]) x.colors[+c].name = e.target.value;
     wsDirty = true;
+    clearTimeout(wsAutoT); wsAutoT = setTimeout(() => wsSaveSoon(), 1200); // (v497) حفظ تلقائي: ما في داعي تكبس «حفظ»
   });
+  let wsAutoT = null;
   document.addEventListener("click", async (e) => {
     const t = e.target.closest && e.target.closest("[data-ws-save],[data-ws-del],[data-ws-re],[data-wcx]"); if (!t || !WS) return;
     if (t.dataset.wsSave != null) return wsSave();
     const it = t.closest("[data-ws-i]"), x = it && WS[+it.dataset.wsI];
     if (t.dataset.wsDel != null) { if (!confirm("أكيد بدك تحذف هالمنتج من الجملة؟")) return; WS.splice(+t.dataset.wsDel, 1); wsDirty = true; wsRender(); return wsSave(true); }
-    if (t.dataset.wcx != null && x) { x.colors.splice(+t.dataset.wcx, 1); wsDirty = true; return wsRender(); }
-    if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); }
+    if (t.dataset.wcx != null && x) { x.colors.splice(+t.dataset.wcx, 1); wsDirty = true; wsRender(); return wsSaveSoon(); }
+    if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); wsSaveSoon(); }
   });
   async function wsSave(quiet) {
     // (v486) كل منتج جملة إلو رقم ثابت من أول حفظ: الطلبات والسلة عم تعتمد عليه (قبل كان السيرفر يعطيه رقم جديد مع كل حفظ لحد ما تتحدّث اللوحة)

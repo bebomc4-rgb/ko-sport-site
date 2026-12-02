@@ -2862,7 +2862,7 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const items = isAdmin(request, env) ? items0 : items0.filter((x) => !x.job); // (v496) يلي عم ينقرا/ينعدّل بالخلفية ما بيبيّن للزباين لحد ما يخلص
+    const items = items0; // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
     return json({ items, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
