@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => { setSt({ pauseUntil: 0 }); run(); }); }
   if (m.t === "stop") chrome.storage.local.set({ on: false });
   if (m.t === "scan") { scanAccts().then((A) => reply && reply(A)); return true; }
+  if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(6, +m.n || 3)) }); }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); }
   if (m.t === "hard") { accts().then((A) => { const a = A.find((x) => x.u === +m.u); if (a) a.hard = !!m.on; chrome.storage.local.set({ accts: A }); }); }
@@ -130,12 +131,16 @@ async function run() {
     const { fails = {} } = await chrome.storage.local.get("fails");
     const { par = 3 } = await chrome.storage.local.get("par");
     let items = [], base = "", listAt = 0, stop = false;
-    const mine = new Set(), busyAcct = new Set();
+    const mine = new Set(), busyAcct = new Set(), busyN = new Map();
     const refresh = async (force) => {
       if (!force && Date.now() - listAt < 15000) return;
       const j = await api(S, tok, "/api/wholesale"); items = j.items || []; base = String((j.cfg || {}).prompt || "").trim(); listAt = Date.now();
     };
-    const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && !mine.has(x.id) && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
+    // (1.8) صاحب المتجر: «الصور يلي فيها كذا منتج أجّلها لبعدين، ساوي السهل يلي فيه منتج واحد»
+    const multi = (x) => (x.colors || []).filter((c) => c && c.name).length > 1;
+    const { doHard = false } = await chrome.storage.local.get("doHard");
+    const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !mine.has(x.id) && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
+    const deferred = () => items.filter((x) => !x.ed && multi(x)).length;
     const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
     let doneNow = 0;
     const worker = async (k) => {
@@ -144,18 +149,20 @@ async function run() {
         await refresh(false).catch(() => {});
         if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); stop = true; break; }
         const todo = todoOf();
-        await setSt({ left: todo.length + mine.size, done: items.filter((x) => x.ed).length + doneNow, total: items.length, msg: todo.length || mine.size ? `⚡ شغّال بـ ${par} نوافذ… باقي ${todo.length + mine.size}` : "✅ كل الصور معدّلة" });
+        const dfr = doHard ? 0 : deferred();
+        await setSt({ left: todo.length + mine.size, done: items.filter((x) => x.ed).length + doneNow, total: items.length, msg: todo.length || mine.size ? `⚡ شغّال بـ ${par} نوافذ… باقي ${todo.length + mine.size}${dfr ? ` (و${dfr} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور السهلة${dfr ? ` — باقي ${dfr} فيها كذا لون (مأجّلة)` : ""}` });
         if (!todo.length) break;
         // حساب فاضي (مو مستعمل بنافذة تانية إذا بيصير): الصعب للبلاس، والسهل للعادي
         const A = await accts(), now = Date.now(), anyHard = A.some((a) => a.on !== false && a.hard);
-        const free = (hard) => A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (hard ? (anyHard ? a.hard : true) : !a.hard));
-        const pick = (hard) => { const L = free(hard); return L.find((a) => !busyAcct.has(a.u)) || null; };
+        const free = (hard) => A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (!doHard || (hard ? (anyHard ? a.hard : true) : !a.hard))); // الصعب مأجّل: البلاس كمان بياخد سهل
+        // (1.8) «ما في غير تبويب واحد عم يشتغل»: إذا الحسابات الفاضية أقل من النوافذ، كذا نافذة بتشتغل بنفس الحساب (محادثات منفصلة)
+        const pick = (hard) => { const L = free(hard); return L.find((a) => !busyAcct.has(a.u)) || [...L].sort((a, b) => (busyN.get(a.u) || 0) - (busyN.get(b.u) || 0))[0] || null; };
         const x = todo.find((t) => pick(isHard(t, fails))); const acct = x ? pick(isHard(x, fails)) : null;
         if (!x || !acct) {
           if (!free(true).length && !free(false).length) { const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity)); await setSt({ pauseUntil: isFinite(soon) ? soon : now + 3600_000, msg: "كل حسابات Gemini وصلت للحد — برجع لحالي أول ما يفضى واحد" }); stop = true; }
-          break; // ما في حساب فاضي لهالنافذة: النوافذ التانية بتكمّل
+          if (stop) break; await sleep(3000); continue; // (1.8) ما بتوقف النافذة: بتستنى وبترجع تجرّب
         }
-        mine.add(x.id); busyAcct.add(acct.u);
+        mine.add(x.id); busyAcct.add(acct.u); busyN.set(acct.u, (busyN.get(acct.u) || 0) + 1);
         try {
           const cl = await api(S, tok, "/api/wholesale/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, by: PROF }) }).catch(() => ({ ok: false }));
           if (!cl.ok) { await refresh(true).catch(() => {}); continue; }
@@ -180,11 +187,13 @@ async function run() {
           const m = String((e && e.message) || e);
           if (e && e.limit) { await pauseAcct(acct.u, 3 * 3600_000); await log(`⏸ ${acct.email || "u/" + acct.u} وصل للحد — بكمّل بالحساب التاني`); }
           else { fails[x.id] = (fails[x.id] || 0) + 1; await chrome.storage.local.set({ fails }); await log(`❗ ${x.name || x.id}: ${m}`); await sleep(2000); }
-        } finally { mine.delete(x.id); busyAcct.delete(acct.u); }
+        } finally { mine.delete(x.id); const n = (busyN.get(acct.u) || 1) - 1; busyN.set(acct.u, n); if (n <= 0) busyAcct.delete(acct.u); }
       }
     };
     await refresh(true);
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(6, +par || 3)) }, (_, k) => worker(k)));
+    const NW = Math.max(1, Math.min(6, +par || 3)), A0 = await accts();
+    await log(`⚡ بلّشت بـ ${NW} نوافذ، و${A0.filter((a) => a.on !== false).length} حساب شغّال`);
+    await Promise.all(Array.from({ length: NW }, (_, k) => sleep(k * 1200).then(() => worker(k))));
   } catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
   finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
