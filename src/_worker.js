@@ -2818,6 +2818,7 @@ Return ONLY JSON:
  "colors":[{"name":"<Arabic colour name>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
 NAME rules:
 - If a product name is written in Arabic (e.g. «جهاز التنفس», «دولاب سباحة»), copy it EXACTLY as written, letter by letter, and set named=true. Do not rephrase, shorten or correct it.
+- If the written Arabic word is only a sport or category (e.g. «مصارعة», «رجالي», «ملاكمة») and not the item itself, keep it exactly and put the item type before it from what you see (e.g. «حذاء مصارعة», «حذاء كرة قدم رجالي»).
 - If the name is written only in English/another language, give its natural Syrian-Arabic product name (e.g. "Swim Ring" → «دولاب سباحة», "Breathing Trainer" → «جهاز تمارين التنفس») and set named=true.
 - If NO name is written (only a model number, price, or nothing), look carefully at the product and write a short, specific Arabic name of what it actually is, with its key feature (e.g. «دولاب سباحة للأطفال بمقبض», «قفازات ملاكمة جلد 12 أونصة»), and set named=false. Never return an empty name, and never use a model number as the name.
 MODEL rules:
