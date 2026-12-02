@@ -298,7 +298,8 @@
         const where = Array.isArray(c.box) && c.box.length === 4 ? ` It is around this area of the photo [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}].` : "";
         c.img = await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one (colour ${c.hex || ""}).${where} Show that single piece alone; do not show the other colours.`);
       }
-      x.img = cs[0].img;
+      // (v499) الصورة الأساسية صورة جماعية لكل الألوان
+      x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
     } else x.img = await one("");
     x.orig = from; x.ed = 1; x.edp = wsHash(wsPrompt()); wsDirty = true;
   }

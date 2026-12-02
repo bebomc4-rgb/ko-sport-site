@@ -1,0 +1,30 @@
+// على gemini.google.com: أوامر صغيرة بلا مؤقّتات (التبويب المخفي بيبطّئ المؤقّتات)، والإضافة (bg.js) هي يلي بتدير الخطوات
+chrome.runtime.sendMessage({ t: "gready" }).catch(() => {});
+const editor = () => document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
+const sendBtn = () => document.querySelector('button.send-button, button[aria-label="إرسال رسالة"], button[aria-label*="Send" i]');
+const lastResp = () => { const r = document.querySelectorAll("model-response"); return r[r.length - 1] || null; };
+async function toFile(u, name) { const b = await (await fetch(u)).blob(); return new File([b], name, { type: b.type || "image/jpeg" }); }
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  (async () => {
+    if (m.t === "state") {
+      const ed = editor(), b = sendBtn(), r = lastResp();
+      const im = r && [...r.querySelectorAll("img")].find((x) => x.naturalWidth >= 400 && x.complete);
+      return { editor: !!ed, previews: document.querySelectorAll('img[src^="blob:https://gemini.google.com"]').length, send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
+        resp: document.querySelectorAll("model-response").length, busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
+        img: !!im, text: r ? (r.innerText || "").trim().slice(0, 300) : "" };
+    }
+    if (m.t === "attach") {
+      const dt = new DataTransfer(); for (let i = 0; i < m.images.length; i++) dt.items.add(await toFile(m.images[i], i ? "logo.png" : "product.jpg"));
+      const ed = editor(); ed.focus(); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); return { ok: true };
+    }
+    if (m.t === "type") { const ed = editor(); ed.focus(); document.execCommand("insertText", false, m.text); return { ok: true }; }
+    if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
+    if (m.t === "grab") {
+      const r = lastResp(), im = r && [...r.querySelectorAll("img")].find((x) => x.naturalWidth >= 400 && x.complete); if (!im) return { ok: false };
+      const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
+      return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.92) };
+    }
+    return { ok: false };
+  })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
+  return true;
+});

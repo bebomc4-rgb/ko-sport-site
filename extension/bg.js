@@ -1,0 +1,114 @@
+// الدماغ: بيجيب صور الجملة يلي ما انعدّلت من الموقع، بيعدّلها بـ Gemini بتبويب مخفي، بيرفعها، وبيحطها بمكانها.
+// بيكمّل لحالو كل ما المتصفح مفتوح (حتى لو اللوحة مسكّرة)، وإذا Gemini وصل للحد اليومي بيرتاح 3 ساعات وبيرجع.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let running = false;
+const st = async () => (await chrome.storage.local.get("st")).st || {};
+const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
+const log = async (line) => { const v = await st(); const L = [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 40); await setSt({ log: L }); };
+const readyWait = new Map();
+chrome.runtime.onMessage.addListener((m, s) => {
+  if (m.t === "token") chrome.storage.session.set({ tok: m.token, site: m.site });
+  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => { setSt({ pauseUntil: 0 }); run(); }); }
+  if (m.t === "stop") chrome.storage.local.set({ on: false });
+  if (m.t === "gready" && s.tab) { const f = readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } }
+});
+chrome.alarms.create("tick", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(() => run());
+chrome.runtime.onStartup.addListener(() => run());
+
+function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+async function asDataUrl(url, tok) { const r = await fetch(url, { headers: tok ? { authorization: "Bearer " + tok } : {} }); if (!r.ok) throw new Error("ما قدرت جيب الصورة " + r.status); const t = r.headers.get("content-type") || "image/jpeg"; return `data:${t};base64,` + b64(await r.arrayBuffer()); }
+const hash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+
+async function geminiTab() {
+  const { gtab } = await chrome.storage.session.get("gtab");
+  if (gtab) { try { const t = await chrome.tabs.get(gtab); if (t) return t.id; } catch {} }
+  const t = await chrome.tabs.create({ url: "https://gemini.google.com/app", active: false, pinned: true });
+  await chrome.storage.session.set({ gtab: t.id }); return t.id;
+}
+async function freshChat(tabId) {
+  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
+  await chrome.tabs.update(tabId, { url: "https://gemini.google.com/app" });
+  await p; await sleep(2500);
+}
+// كل الانتظار هون (مؤقّتات الإضافة ما بتتبطّأ)، والصفحة بس بتنفّذ أوامر
+async function geminiEdit(images, prompt) {
+  const tabId = await geminiTab();
+  await freshChat(tabId);
+  const ask = (m) => chrome.tabs.sendMessage(tabId, m).catch((e) => ({ ok: false, err: e.message }));
+  const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && fn(v)) return v; await sleep(1000); } return null; };
+  const s0 = await until((v) => v.editor, 30000); if (!s0) return { err: "ما لقيت خانة الكتابة بـ Gemini (يمكن مو مسجّل دخول)" };
+  const before = s0.resp, p0 = s0.previews;
+  await ask({ t: "attach", images });
+  if (!(await until((v) => v.previews >= p0 + images.length, 25000))) return { err: "الصور ما انرفعت لـ Gemini" };
+  await sleep(1500);
+  await ask({ t: "type", text: prompt });
+  if (!(await until((v) => v.send, 30000))) return { err: "زر الإرسال ما اشتغل" };
+  await ask({ t: "send" });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 180000) {
+    await sleep(1500);
+    const v = await ask({ t: "state" }); if (!v || v.resp <= before) continue;
+    if (v.img && !v.busy) { await sleep(1000); const g = await ask({ t: "grab" }); if (g && g.ok) return { ok: true, dataUrl: g.dataUrl }; }
+    if (!v.busy && !v.img && Date.now() - t0 > 25000 && v.text.length > 20) return { err: "Gemini ما رجّع صورة: " + v.text.slice(0, 200), limit: /limit|حد|لاحق|later|tomorrow|غد|quota|reached/i.test(v.text) };
+  }
+  return { err: "Gemini طوّل أكتر من 3 دقايق" };
+}
+async function api(site, tok, path, opt = {}) {
+  const r = await fetch(site + path, { ...opt, headers: { authorization: "Bearer " + tok, ...(opt.headers || {}) } });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "الموقع رد " + r.status); return j;
+}
+async function upload(site, tok, dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  return (await api(site, tok, "/api/images", { method: "POST", body: blob, headers: { "content-type": blob.type || "image/jpeg" } })).url;
+}
+
+async function run() {
+  if (running) return;
+  const { on } = await chrome.storage.local.get("on"); if (!on) return;
+  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) return;
+  const { tok, site } = await chrome.storage.session.get(["tok", "site"]);
+  if (!tok) { await setSt({ msg: "افتح لوحة التحكم (ko-sport.online/admin.html) مرة وحدة لحتى الإضافة تاخد الدخول" }); return; }
+  running = true;
+  try {
+    const S = site || "https://ko-sport.online";
+    const logo = await asDataUrl(S + "/brand/icon-512.png").catch(() => "");
+    const { fails = {} } = await chrome.storage.local.get("fails");
+    for (let n = 0; n < 1000; n++) {
+      if (!(await chrome.storage.local.get("on")).on) { await setSt({ msg: "موقّفة" }); break; }
+      const j = await api(S, tok, "/api/wholesale");
+      const items = j.items || [], cfg = j.cfg || {}, base = String(cfg.prompt || "").trim();
+      if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); break; }
+      const todo = items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2);
+      const left = todo.length, done = items.filter((x) => x.ed).length;
+      await setSt({ left, done, total: items.length, msg: left ? `عم عدّل… باقي ${left}` : "✅ كل الصور معدّلة" });
+      if (!left) break;
+      const x = todo[0], from = x.orig || x.img;
+      const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
+      try {
+        const src = await asDataUrl(S + from);
+        const imgs = logo ? [src, logo] : [src];
+        const one = async (extra) => {
+          const r = await geminiEdit(imgs, base + rules + (extra ? "\nIMPORTANT: " + extra : ""));
+          if (!r || !r.ok) { const e = new Error((r && r.err) || "Gemini ما رد"); e.limit = r && r.limit; throw e; }
+          return upload(S, tok, r.dataUrl);
+        };
+        const cs = (x.colors || []).filter((c) => c && c.name), colors = [];
+        let main;
+        if (cs.length > 1) {
+          for (const c of cs) colors.push(await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}. Show that single piece alone; do not show the other colours.`));
+          main = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`);
+        } else main = await one("");
+        await api(S, tok, "/api/wholesale/set-ed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [] }) });
+        await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان + جماعية)` : ""}`);
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        if (e && e.limit) { await setSt({ pauseUntil: Date.now() + 3 * 3600_000, msg: "Gemini وصل للحد اليومي — برجع بعد 3 ساعات لحالي" }); await log("⏸ " + m); break; }
+        fails[x.id] = (fails[x.id] || 0) + 1; await chrome.storage.local.set({ fails });
+        await log(`❗ ${x.name || x.id}: ${m}`);
+        await sleep(5000);
+      }
+    }
+  } catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
+  finally { running = false; }
+}

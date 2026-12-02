@@ -2883,6 +2883,20 @@ async function wholesaleApi(request, env, path, m) {
     await env.STORE.put("wholesale:items", JSON.stringify(all));
     return json({ ok: true, edits: n, reads: r });
   }
+  // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
+  if (path === "/api/wholesale/set-ed" && m === "POST") {
+    if (!isAdmin(request, env)) return denied();
+    const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
+    if (!ok(b.img)) return json({ error: "صورة غلط" }, 400);
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+    if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
+    x.img = b.img; x.ed = 1; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
+    if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
+    delete x.edw; delete x.err2; if (!x.job) { delete x.jobE; }
+    await env.STORE.put("wholesale:items", JSON.stringify(all));
+    return json({ ok: true });
+  }
   if (path === "/api/wholesale/work" && m === "POST") {
     const b = await request.json().catch(() => ({}));
     const ok = isAdmin(request, env) || (await botVerify(env, `wswork|${+b.ts || 0}`, b.sig, +b.ts));
@@ -2903,7 +2917,7 @@ async function wholesaleApi(request, env, path, m) {
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
-      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
+      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
@@ -2988,7 +3002,8 @@ async function wsWorkOne(env, request) {
           const where = Array.isArray(c.box) && c.box.length === 4 ? ` It is around this area of the photo [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}].` : "";
           c.img = await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one (colour ${c.hex || ""}).${where} Show that single piece alone; do not show the other colours.`);
         }
-        x.img = cs[0].img;
+        // (v499) صاحب المتجر: «أكيد الصورة الأساسية صورة جماعية»
+        x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
       } else x.img = await one("");
       x.orig = from; x.ed = 1; x.edp = wsHashS(prompt);
     } catch (e) { err.push("التعديل: " + String((e && e.message) || e).slice(0, 200)); }
@@ -6914,7 +6929,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
