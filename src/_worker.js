@@ -2866,7 +2866,9 @@ async function wholesaleApi(request, env, path, m) {
     const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const items = [...items0].sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
-    return json({ items, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+    // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
+    const own = isAdmin(request, env) || WS_PHONES0.includes(((await acctFromReq(request, env).catch(() => null)) || {}).phone);
+    return json({ items, own, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:

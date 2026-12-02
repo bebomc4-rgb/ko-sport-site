@@ -3091,14 +3091,14 @@
   }
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
-  let WSI = null, WSI_AT = 0;
+  let WSI = null, WSI_AT = 0, WS_OWN = false;
   async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
     try {
       const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
       if (r.status === 403 || r.status === 401) return false;
       if (!r.ok) throw new Error(String(r.status));
-      WSI = (await r.json()).items || []; WSI_AT = Date.now(); return WSI;
+      const j = await r.json(); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now(); return WSI;
     } catch { return null; }
   }
   const wsCs = (x) => (Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : []);
@@ -3176,6 +3176,7 @@
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
+        ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>
       </div>`;
@@ -3215,6 +3216,7 @@
     app.onclick = (e) => {
       const n = e.target.closest("[data-wsn]"); if (n) { go(cur() + +n.dataset.wsn); return; }
       const t = e.target.closest("[data-wst]"); if (t) { go(+t.dataset.wst); return; }
+      if (e.target.closest("[data-wsorig]")) { openViewer([x.orig, ...pics.filter((p) => p.u).map((p) => p.u)], 0, "الأصلية والمعدّلة"); return; }
       const z = e.target.closest("[data-wsz]"); if (z) { openViewer(pics.map((p) => p.u || x.orig || x.img), +z.dataset.wsz, x.name || ""); return; }
       const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]");
       if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; st.added = ""; draw(); const k = pics.findIndex((p) => p.ci === st.ci); go(k >= 0 ? k : 0); return; }

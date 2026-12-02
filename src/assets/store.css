@@ -2526,6 +2526,10 @@ html[data-theme=dark] .wsx-pr{color:#f4d98b}
 .wsp-arrow.next{left:10px}.wsp-arrow.prev{right:10px}.wsp-arrow.prev svg{transform:scaleX(-1)}
 .wsp-arrow:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 .wsp .wsx-mdb{bottom:12px}
+.wsp-orig{margin-top:14px;padding:10px;border:1px dashed var(--line);border-radius:16px;background:var(--card)}
+.wsp-orig-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}.wsp-orig-h small{color:var(--muted)}
+.wsp-orig-im{display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#fff;cursor:zoom-in}
+.wsp-orig-im img{display:block;width:100%;aspect-ratio:1;object-fit:contain}
 .wsp-thumbs button i{display:block;width:100%;height:100%;border-radius:8px}
 .wsp-info h1{margin:0 0 6px;font-family:var(--head);font-size:1.5rem;line-height:1.3}
 .wsp-md{color:var(--muted);margin-bottom:6px}
