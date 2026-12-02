@@ -14,3 +14,6 @@ $("#scan").onclick = async () => { $("#scan").textContent = "⏳ عم دوّر�
 $("#go").onclick = () => { chrome.runtime.sendMessage({ t: "start" }); setTimeout(show, 500); };
 $("#stop").onclick = () => { chrome.runtime.sendMessage({ t: "stop" }); setTimeout(show, 500); };
 show(); setInterval(show, 2000);
+
+chrome.storage.local.get("par").then(({ par }) => { if (par) document.querySelector("#par").value = String(par); });
+document.querySelector("#par").onchange = (e) => chrome.runtime.sendMessage({ t: "par", n: +e.target.value });
