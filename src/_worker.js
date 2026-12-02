@@ -2864,7 +2864,7 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const items = items0; // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
+    const items = [...items0].sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
     return json({ items, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
@@ -2909,7 +2909,7 @@ async function wholesaleApi(request, env, path, m) {
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
     if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
-    x.img = b.img; x.ed = 1; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
+    x.img = b.img; x.ed = 1; x.edAt = Date.now(); if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
     if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
     if (ok(b.img2)) x.img2 = b.img2; else delete x.img2; // (v506) صورة ثانية واقعية بخلفية بيضا (من الإضافة)
     delete x.edw; delete x.err2; if (!x.job) { delete x.jobE; }
@@ -2934,7 +2934,7 @@ async function wholesaleApi(request, env, path, m) {
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
-      ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
+      ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20), ...(Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) ? { edAt: Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) } : {}) } : {}), // (v507) edAt = وقت آخر تعديل: الأحدث فوق // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
@@ -3031,7 +3031,7 @@ async function wsWorkOne(env, request) {
         // (v499) صاحب المتجر: «أكيد الصورة الأساسية صورة جماعية»
         x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
       } else x.img = await one("");
-      x.orig = from; x.ed = 1; x.edp = wsHashS(prompt);
+      x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHashS(prompt);
     } catch (e) { err.push("التعديل: " + String((e && e.message) || e).slice(0, 200)); }
   }
   // خلص (أو فشل 3 مرات): منشيل job. منقرا القائمة من جديد قبل الكتابة لحتى ما نمحي تعديل صار بالنص
