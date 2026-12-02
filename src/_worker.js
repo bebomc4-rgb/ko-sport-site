@@ -2884,6 +2884,16 @@ async function wholesaleApi(request, env, path, m) {
     return json({ ok: true, edits: n, reads: r });
   }
   // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
+  // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
+  if (path === "/api/wholesale/claim" && m === "POST") {
+    if (!isAdmin(request, env)) return denied();
+    const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
+    if (x.ed || (x.ecBy && x.ecBy !== by && now - (x.ecAt || 0) < 600000)) return json({ ok: false, taken: true });
+    x.ecBy = by; x.ecAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all));
+    return json({ ok: true });
+  }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
     if (!isAdmin(request, env)) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
@@ -2917,7 +2927,7 @@ async function wholesaleApi(request, env, path, m) {
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
-      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
+      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
@@ -6936,7 +6946,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

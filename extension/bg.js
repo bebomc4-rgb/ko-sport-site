@@ -1,6 +1,7 @@
 // الدماغ: بيجيب صور الجملة يلي ما انعدّلت من الموقع، بيعدّلها بـ Gemini بتبويب مخفي، بيرفعها، وبيحطها بمكانها.
 // بيكمّل لحالو كل ما المتصفح مفتوح (حتى لو اللوحة مسكّرة)، وإذا Gemini وصل للحد اليومي بيرتاح 3 ساعات وبيرجع.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let PROF = ""; chrome.storage.local.get("prof").then(({ prof }) => { PROF = prof || Math.random().toString(36).slice(2, 10); if (!prof) chrome.storage.local.set({ prof: PROF }); });
 let running = false;
 const st = async () => (await chrome.storage.local.get("st")).st || {};
 const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
@@ -41,11 +42,14 @@ async function pauseAcct(u, ms) { const A = await accts(); const a = A.find((x) 
 // بيدوّر على الحسابات المسجّلة: بيفتح /u/0 لـ /u/5 وبياخد إيميل كل وحدة (يلي بيتكرر = مو موجود)
 async function scanAccts() {
   const tabId = await geminiTab(), old = await accts(), out = [], seen = new Set();
-  for (let u = 0; u < 6; u++) {
+  // (1.3) كان بيدوّر على 6 بس وبيستنى 3 ثواني (فاتو حسابات). هلق 0 لـ 11 (Google بتسمح 10 بالبروفايل)، وبيستنى الإيميل لحد 12 ثانية
+  for (let u = 0; u < 12; u++) {
     try {
       const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("x")), 30000); });
-      await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u}/app` }); await p; await sleep(3000);
-      const w = await chrome.tabs.sendMessage(tabId, { t: "who" }).catch(() => ({}));
+      await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u}/app` }); await p;
+      let w = {};
+      for (let k = 0; k < 12; k++) { await sleep(1000); w = await chrome.tabs.sendMessage(tabId, { t: "who" }).catch(() => ({})); if (w && w.email) break; }
+      await setSt({ msg: `عم دوّر على الحسابات… ${u + 1}/12` });
       const em = (w && w.email) || "", realU = +(((w && w.path) || "").match(/\/u\/(\d+)/) || [0, 0])[1];
       if (!em || seen.has(em) || realU !== u) continue; seen.add(em);
       const prev = old.find((a) => a.email === em);
@@ -114,7 +118,7 @@ async function run() {
       const j = await api(S, tok, "/api/wholesale");
       const items = j.items || [], cfg = j.cfg || {}, base = String(cfg.prompt || "").trim();
       if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); break; }
-      const todo = items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2);
+      const todo = items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
       const left = todo.length, done = items.filter((x) => x.ed).length;
       await setSt({ left, done, total: items.length, msg: left ? `عم عدّل… باقي ${left}` : "✅ كل الصور معدّلة" });
       if (!left) break;
@@ -125,6 +129,9 @@ async function run() {
       if (!acct) { const A = await accts(); const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || 0)); await setSt({ pauseUntil: soon || Date.now() + 3600_000, msg: "كل حسابات Gemini وصلت للحد اليومي — برجع لحالي أول ما يفضى واحد" }); break; }
       await chrome.storage.local.set({ curU: acct.u }); await setSt({ acct: acct.email || "u/" + acct.u });
       const x = x0, from = x.orig || x.img;
+      // (1.3) إذا الإضافة شغّالة بأكتر من بروفايل إيدج (كل بروفايل 10 حسابات)، منحجز المنتج عالسيرفر لحتى ما ياخدو تنين سوا
+      const cl = await api(S, tok, "/api/wholesale/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, by: PROF }) }).catch(() => ({ ok: false }));
+      if (!cl.ok) { fails[x.id] = (fails[x.id] || 0); await sleep(1500); continue; }
       const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
       try {
         const src = await asDataUrl(S + from);
