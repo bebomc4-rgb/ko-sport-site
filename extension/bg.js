@@ -41,22 +41,13 @@ async function pickAcct(hard) {
 async function pauseAcct(u, ms) { const A = await accts(); const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; await chrome.storage.local.set({ accts: A }); }
 // بيدوّر على الحسابات المسجّلة: بيفتح /u/0 لـ /u/5 وبياخد إيميل كل وحدة (يلي بيتكرر = مو موجود)
 async function scanAccts() {
-  const tabId = await geminiTab(), old = await accts(), out = [], seen = new Set();
-  // (1.3) كان بيدوّر على 6 بس وبيستنى 3 ثواني (فاتو حسابات). هلق 0 لـ 11 (Google بتسمح 10 بالبروفايل)، وبيستنى الإيميل لحد 12 ثانية
-  for (let u = 0; u < 12; u++) {
-    try {
-      const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("x")), 30000); });
-      await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u}/app` }); await p;
-      let w = {};
-      for (let k = 0; k < 12; k++) { await sleep(1000); w = await chrome.tabs.sendMessage(tabId, { t: "who" }).catch(() => ({})); if (w && w.email) break; }
-      await setSt({ msg: `عم دوّر على الحسابات… ${u + 1}/12` });
-      const em = (w && w.email) || "", realU = +(((w && w.path) || "").match(/\/u\/(\d+)/) || [0, 0])[1];
-      if (!em || seen.has(em) || realU !== u) continue; seen.add(em);
-      const prev = old.find((a) => a.email === em);
-      out.push({ u, email: em, on: prev ? prev.on !== false : true, ...(prev && prev.hard ? { hard: true } : {}) });
-    } catch {}
-  }
+  const tabId = await geminiTab(), old = await accts();
+  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("x")), 30000); });
+  await chrome.tabs.update(tabId, { url: "https://gemini.google.com/app" }); await p.catch(() => {}); await sleep(1500);
+  const r = await chrome.tabs.sendMessage(tabId, { t: "scan" }).catch(() => ({ list: [] }));
+  const out = (r.list || []).map(({ u, email }) => { const prev = old.find((a) => a.email === email); return { u, email, on: prev ? prev.on !== false : true, ...(prev && prev.hard ? { hard: true } : {}) }; });
   if (out.length) await chrome.storage.local.set({ accts: out });
+  await setSt({ msg: `لقيت ${out.length} حساب` });
   return out.length ? out : old;
 }
 async function geminiTab() {

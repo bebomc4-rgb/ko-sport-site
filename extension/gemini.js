@@ -6,6 +6,21 @@ const lastResp = () => { const r = document.querySelectorAll("model-response"); 
 async function toFile(u, name) { const b = await (await fetch(u)).blob(); return new File([b], name, { type: b.type || "image/jpeg" }); }
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
+    if (m.t === "scan") { // (1.4) أسرع وأدق: منجيب صفحة /u/N/app لكل رقم ومنشوف لوين بتوصل وإيميل مين فيها (بلا ما نستنى الصفحة ترسم)
+      const out = [], seen = new Set();
+      for (let u = 0; u < 15; u++) {
+        try {
+          const r = await fetch(`/u/${u}/app`, { credentials: "include", cache: "no-store" });
+          const t = await r.text(), path = new URL(r.url).pathname;
+          if (!new RegExp(`^/u/${u}/`).test(path) && !(u === 0 && /^\/app/.test(path))) continue; // رجع على حساب تاني = ما في حساب بهالرقم
+          const ems = (t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []).filter((x) => !/(google|gstatic|googleapis|example|sentry|w3)\./i.test(x));
+          const cnt = {}; for (const e of ems) cnt[e.toLowerCase()] = (cnt[e.toLowerCase()] || 0) + 1;
+          const em = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "";
+          if (!em || seen.has(em)) continue; seen.add(em); out.push({ u, email: em });
+        } catch {}
+      }
+      return { list: out };
+    }
     if (m.t === "who") { // الحساب المفتوح هلق (من زر الحساب فوق)
       const a = [...document.querySelectorAll('a[aria-label*="@"], button[aria-label*="@"]')].map((x) => x.getAttribute("aria-label")).find(Boolean) || "";
       const em = (a.match(/[\w.+-]+@[\w.-]+\.\w+/) || [""])[0];
