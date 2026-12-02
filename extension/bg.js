@@ -66,7 +66,7 @@ async function scanAccts() {
 // بس التبويب المخفي (المثبّت بالخلفية) إيدج بيبطّئو وبينيّمو، فكان الرفع يعلق. هلق كل عامل إلو نافذة صغيرة لحالها (ظاهرة، ما بتنام)،
 // وفي كذا عامل سوا (كل واحد بحساب)، يعني كذا صورة بنفس الوقت
 const W = new Map(); // رقم العامل → tabId
-let winMaking = Promise.resolve();
+const winMaking = new Map(); // (1.9.7) قفل لكل نافذة لحالها (كان قفل واحد للكل، فكانو ينفتحو وحدة وحدة)
 async function geminiTab(k = 0) {
   const run1 = async () => {
     const { wins = {} } = await chrome.storage.session.get("wins");
@@ -75,7 +75,8 @@ async function geminiTab(k = 0) {
     const tid = w.tabs[0].id; try { await chrome.tabs.update(tid, { autoDiscardable: false }); } catch {}
     wins[k] = tid; await chrome.storage.session.set({ wins }); W.set(k, tid); return tid;
   };
-  const p = winMaking.then(run1, run1); winMaking = p.catch(() => {}); return p;
+  if (winMaking.has(k)) return winMaking.get(k);
+  const p = run1().finally(() => winMaking.delete(k)); winMaking.set(k, p); return p;
 }
 async function freshChat(tabId, u) {
   const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
@@ -227,7 +228,9 @@ async function run() {
     await refresh(true);
     const NW = Math.max(1, Math.min(6, +par || 3)), A0 = await accts();
     await log(`⚡ بلّشت بـ ${NW} نوافذ، و${A0.filter((a) => a.on !== false).length} حساب شغّال`);
-    await Promise.all(Array.from({ length: NW }, (_, k) => sleep(k * 1200).then(() => worker(k))));
+    // (1.9.7) «خلّيهن يفتحو كلهن سوا»: منفتح كل النوافذ بنفس اللحظة، وبعدين بيشتغلو كلهن سوا
+    await Promise.all(Array.from({ length: NW }, (_, k) => geminiTab(k).catch(() => {})));
+    await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
   } catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
   finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
