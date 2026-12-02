@@ -308,7 +308,7 @@
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
     const miss = WS.filter((x) => !x.model).length;
     el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
-      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.job ? `<span class="ws-ed">⏳ عم ينقرا وينعدّل</span>` : x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : ""}</div>
+      <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.job ? `<span class="ws-ed">⏳ عم ينقرا وينعدّل</span>` : x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : x.edw ? `<span class="ws-ed">💳 ناطر رصيد Gemini</span>` : ""}</div>
       <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}${x.err2 ? `<div class="ws-dupw">❗ ${esc(x.err2)}</div>` : ""}
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
         <div class="ws-row"><div class="field"><label>رقم الموديل${x.model ? "" : ' <small class="ws-red">ما لقيتو بالصورة</small>'}</label><input data-wf="model" dir="ltr" value="${esc(x.model || "")}"></div>
@@ -429,6 +429,14 @@
       return;
     }
     delete t.dataset.sure; t.textContent = t.dataset.was; t.classList.remove("ws-sure");
+    // (v498) التعديل صار على السيرفر (بيكمّل حتى لو سكّرت الصفحة): منحفظ السكربت، ومنحط الصور بالطابور
+    await wsSave(true);
+    try {
+      const q = await api("/api/wholesale/queue", { method: "POST", body: JSON.stringify({ redo: all, ids: todo.map((x) => x.id) }) });
+      toast(`✅ انحطّو ${q.edits} صورة بطابور التعديل على السيرفر — فيك تسكّر الصفحة`);
+      WS = null; await wsLoad(); wsDrive();
+    } catch (er) { toast("ما زبط: " + ((er && er.message) || er)); }
+    return;
     wsBusy = true; await wsSave(true);
     const pr = $("[data-ws-prog]"); pr.hidden = false; let ok = 0;
     for (let i = 0; i < todo.length; i++) {

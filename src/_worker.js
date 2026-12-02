@@ -2869,6 +2869,20 @@ async function wholesaleApi(request, env, path, m) {
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
   // البوت (سيرفر Hetzner، دايماً شغّال) بيدق /api/wholesale/work موقّع كل شوي، واللوحة إذا مفتوحة كمان.
+  // (v498) «🪄 طبّق»: منحط كل المنتجات يلي بدها تعديل (وقراءة) بطابور السيرفر، والسيرفر بيكمّل حتى لو اللوحة مسكّرة
+  if (path === "/api/wholesale/queue" && m === "POST") {
+    if (!isAdmin(request, env)) return denied();
+    const b = await request.json().catch(() => ({})), redo = !!b.redo, ids = Array.isArray(b.ids) ? new Set(b.ids.map(String)) : null;
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; let n = 0, r = 0;
+    for (const x of all) {
+      if (ids && !ids.has(x.id)) continue;
+      const needRead = !x.rd && !x.name, needEd = !b.readOnly && (redo || !x.ed);
+      if (!needRead && !needEd) continue;
+      x.job = 1; delete x.jobAt; delete x.jt; delete x.err2; delete x.jw; if (needEd) { x.jobE = 1; delete x.edw; if (redo) delete x.ed; n++; } if (needRead) r++;
+    }
+    await env.STORE.put("wholesale:items", JSON.stringify(all));
+    return json({ ok: true, edits: n, reads: r });
+  }
   if (path === "/api/wholesale/work" && m === "POST") {
     const b = await request.json().catch(() => ({}));
     const ok = isAdmin(request, env) || (await botVerify(env, `wswork|${+b.ts || 0}`, b.sig, +b.ts));
@@ -2889,7 +2903,7 @@ async function wholesaleApi(request, env, path, m) {
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20) } : {}), // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
-      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), // (v496) شغل بالخلفية
+      ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
@@ -2917,7 +2931,7 @@ async function wsReadPhoto(env, img) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(40000), headers: { "content-type": "application/json", "x-goog-api-key": k },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo: first every text on it, then the fields." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH" } }) }); // HIGH = الكتابة الصغيرة بتنقرا
-        const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403) continue; break; }
+        const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403 || r.status === 402 || r.status === 401) continue; break; } // (v498) 402 = رصيد المدفوع خلص: منكمّل بالمجانيين (القراءة مجانية فيهن)
         const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
         if (o && typeof o === "object" && o.name && !(o.model && String(o.name).trim() === String(o.model).trim())) return { x: o, model };
         err = model + ": bad json";
@@ -2980,14 +2994,21 @@ async function wsWorkOne(env, request) {
     } catch (e) { err.push("التعديل: " + String((e && e.message) || e).slice(0, 200)); }
   }
   // خلص (أو فشل 3 مرات): منشيل job. منقرا القائمة من جديد قبل الكتابة لحتى ما نمحي تعديل صار بالنص
+  // (v498) رصيد خلص أو حد مؤقت: مو غلط بالصورة. القراءة بترجع تنجرّب لحالها بعدين بلا ما تنحسب محاولة، والتعديل بيستنى الرصيد (edw)
+  const money = (t) => /depleted|prepayment|billing|credit|402|429|quota|الطبقة المجانية|خلص رصيد/i.test(t);
+  const editErr = err.find((t) => t.startsWith("التعديل:")), readErr = err.find((t) => !t.startsWith("التعديل:"));
+  if (editErr && money(editErr)) { err.splice(err.indexOf(editErr), 1); delete x.jobE; x.edw = 1; }
+  if (readErr && money(readErr)) { err.splice(err.indexOf(readErr), 1); x.jw = (x.jw || 0) + 1; }
+  if (x.ed) delete x.edw;
   x.jt = (x.jt || 0) + (err.length ? 1 : 0);
-  const done = !err.length || x.jt >= 3;
+  const waitRead = !x.rd && readErr && money(readErr); // القراءة رجعت 429/402: بتضل بالطابور
+  const done = (!err.length && !waitRead) || x.jt >= 3;
   if (done) { delete x.job; delete x.jobAt; delete x.jobE; if (err.length) x.err2 = err.join(" — ").slice(0, 300); else delete x.err2; }
   else { delete x.jobAt; x.err2 = err.join(" — ").slice(0, 300); }
   const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
   const i = all.findIndex((o) => o.id === x.id);
   if (i >= 0) { all[i] = x; await env.STORE.put("wholesale:items", JSON.stringify(all)); }
-  return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || undefined, left: all.filter((o) => o.job).length };
+  return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || (waitRead ? "القراءة: حد مؤقت، بترجع تنجرّب" : undefined), left: all.filter((o) => o.job).length, ...(waitRead || (editErr && money(editErr)) ? { pause: 60 } : {}) };
 }
 async function imageUpload(request, env, ctx) {
   if (!isAdmin(request, env)) return denied();
@@ -6893,7 +6914,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
