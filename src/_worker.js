@@ -29,6 +29,7 @@ function isAdmin(request, env, scope) {
   const r = env.__role;
   if (!r) return false;
   if (r === "owner") return true;
+  if (r === "wsext") return scope === "wsext"; // (v513) مفتاح إضافة صور الجملة: بيفتح شغل صور الجملة بس، ولا شي تاني باللوحة
   if (scope === "owner") return false;
   if (r === "manager") return true;
   return scope === "orders"; // "orders" staff: orders, abandoned carts, customers only
@@ -49,6 +50,10 @@ async function resolveRole(request, env) {
   for (const s of staff) {
     if (s.on === false || !s.hash) continue;
     if (sameStr(await sha(s.salt + given), s.hash)) { env.__role = s.role === "orders" ? "orders" : "manager"; env.__staff = s.name; return; }
+  }
+  if (given.startsWith("wsx_")) { // (v513) مفتاح الإضافة (بينحفظ بالإضافة دايماً، فما بتحتاج اللوحة مفتوحة)
+    const K = (await env.STORE.get("wholesale:extkeys", "json").catch(() => null)) || [], h = await sha("wsx:" + given);
+    if (K.some((k) => k && k.hash && sameStr(k.hash, h))) { env.__role = "wsext"; env.__staff = "إضافة الصور"; }
   }
 }
 const denied = () => json({ error: "كلمة السر غلط" }, 401);
@@ -2828,7 +2833,7 @@ const MAX_IMG = 3 * 1024 * 1024;
 const WS_PHONES0 = ["0938986875"];
 const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
 async function wsAllowed(request, env) {
-  if (isAdmin(request, env)) return true;
+  if (isAdmin(request, env, "wsext")) return true;
   const a = await acctFromReq(request, env).catch(() => null);
   return !!(a && a.phone && (await wsPhones(env)).includes(a.phone));
 }
@@ -2891,13 +2896,13 @@ async function wholesaleApi(request, env, path, m) {
   // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
   // (v504) سجل تشخيص من إضافة إيدج (شو شايفة بصفحة Gemini لما بتفشل) — للأدمن بس، آخر 30
   if (path === "/api/wholesale/extlog") {
-    if (!isAdmin(request, env)) return denied();
+    if (!isAdmin(request, env, "wsext")) return denied();
     if (m === "POST") { const b = await request.json().catch(() => ({})); const L = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []; L.unshift({ at: new Date().toISOString(), ...b }); await env.STORE.put("wholesale:extlog", JSON.stringify(L.slice(0, 30)).slice(0, 200000)); return json({ ok: true }); }
     return json((await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []);
   }
   // (v510) إضافة صور الجملة بتبعت لصاحب المتجر واتساب: «خلصت» أو «كل الحسابات وصلت للحد وبترجع الساعة…». مرة كل 20 دقيقة بالأكتر
   if (path === "/api/wholesale/notify" && m === "POST") {
-    if (!isAdmin(request, env)) return denied();
+    if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})), text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
     if (!text) return json({ ok: false }, 400);
     const last = +(await env.STORE.get("wholesale:notifyAt").catch(() => 0)) || 0;
@@ -2906,8 +2911,20 @@ async function wholesaleApi(request, env, path, m) {
     await ownerNotify(env, request, text).catch(() => {});
     return json({ ok: true });
   }
+  // (v513) مفتاح للإضافة: اللوحة بتعطيه للإضافة مرة وحدة، والإضافة بتحفظو دايماً (حتى لو تسكّر البروفايل أو المتصفح).
+  // بيفتح بس: قائمة الجملة، الحجز، حفظ التعديل، رفع الصور، السجل، والواتساب. {revoke:true} بيلغي كل المفاتيح
+  if (path === "/api/wholesale/extkey" && m === "POST") {
+    if (!isAdmin(request, env, "owner")) return denied();
+    const b = await request.json().catch(() => ({}));
+    if (b.revoke) { await env.STORE.delete("wholesale:extkeys"); return json({ ok: true }); }
+    const key = "wsx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const K = (await env.STORE.get("wholesale:extkeys", "json").catch(() => null)) || [];
+    K.unshift({ hash: await sha("wsx:" + key), at: Date.now(), name: clip(b.name, 40) });
+    await env.STORE.put("wholesale:extkeys", JSON.stringify(K.slice(0, 10)));
+    return json({ ok: true, key });
+  }
   if (path === "/api/wholesale/claim" && m === "POST") {
-    if (!isAdmin(request, env)) return denied();
+    if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
@@ -2916,7 +2933,7 @@ async function wholesaleApi(request, env, path, m) {
     return json({ ok: true });
   }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
-    if (!isAdmin(request, env)) return denied();
+    if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
     if (!ok(b.img)) return json({ error: "صورة غلط" }, 400);
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
@@ -3066,7 +3083,7 @@ async function wsWorkOne(env, request) {
   return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || (waitRead ? "القراءة: حد مؤقت، بترجع تنجرّب" : undefined), left: all.filter((o) => o.job).length, ...(waitRead || (editErr && money(editErr)) ? { pause: 60 } : {}) };
 }
 async function imageUpload(request, env, ctx) {
-  if (!isAdmin(request, env)) return denied();
+  if (!isAdmin(request, env, "wsext")) return denied(); // (v513) مفتاح الإضافة بيقدر يرفع صور كمان
   const type = request.headers.get("content-type") || "";
   if (!type.startsWith("image/")) return json({ error: "لازم يكون صورة" }, 400);
   const buf = await request.arrayBuffer();
@@ -6957,7 +6974,7 @@ const koMain = {
       }
       if (path === "/api/accounts" && m === "GET") return accountsList(request, env);
       if (path === "/api/accounts/idreq" && m === "PUT") return acctIdReq(request, env);
-      if (path === "/api/login" && m === "POST") return env.__role ? json({ ok: true, role: env.__role, name: env.__staff }) : denied();
+      if (path === "/api/login" && m === "POST") return env.__role && env.__role !== "wsext" ? json({ ok: true, role: env.__role, name: env.__staff }) : denied();
       if (path === "/api/products") {
         if (m === "GET") return productsGet(request, env, ctx);
         if (m === "PUT") { const r = await productsPut(request, env); if (r.ok && ctx) ctx.waitUntil(indexNowAll(request, env, ctx, true).catch(() => {})); return r; }
@@ -6969,7 +6986,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

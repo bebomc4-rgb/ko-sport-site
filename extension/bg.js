@@ -23,7 +23,7 @@ const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("p
 const readyWait = new Map(); // tabId → دالة بتنادى لما صفحة Gemini تحمّل
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } return; }
-  if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); return; }
+  if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
@@ -39,6 +39,22 @@ chrome.alarms.create("tick", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(() => run());
 chrome.runtime.onStartup.addListener(() => run());
 chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); });
+
+// ===== الدخول (2.3) =====
+// قبل: الإضافة كانت تاخد كلمة سر اللوحة وتحفظها بذاكرة مؤقتة، فلما يتسكّر البروفايل أو المتصفح تنمسح وتوقف لحد ما تفتح اللوحة.
+// هلق: أول مرة بتفتح اللوحة، الإضافة بتطلب من الموقع «مفتاح إضافة» خاص (بيفتح شغل صور الجملة بس) وبتحفظو دايماً
+async function getExtKey(tok, site) {
+  const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek && ekSite === site) return;
+  try {
+    const r = await fetch(site + "/api/wholesale/extkey", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ name: "Edge " + (await prof()) }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.key) { await chrome.storage.local.set({ ek: j.key, ekSite: site }); await log("🔑 أخدت مفتاح الإضافة — ما عاد لازم تفتح اللوحة"); run(); }
+  } catch {}
+}
+async function auth() { // مفتاح الإضافة أول، وإذا ما في: كلمة سر اللوحة من الجلسة
+  const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek) return { tok: ek, site: ekSite, ek: true };
+  const { tok, site } = await SS(["tok", "site"]); return tok ? { tok, site } : null;
+}
 
 // ===== أدوات صور =====
 function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
@@ -208,7 +224,7 @@ async function run() {
   if (running) return;
   if (!(await L("on")).on) return;
   const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) return;
-  const { tok, site } = await SS(["tok", "site"]);
+  const A0 = await auth(), tok = A0 && A0.tok, site = A0 && A0.site;
   if (!tok) {
     const T = await chrome.tabs.query({ url: ["https://ko-sport.online/admin*", "https://www.ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"] }).catch(() => []);
     for (const t of T) { try { await chrome.tabs.reload(t.id); } catch {} }
@@ -221,7 +237,11 @@ async function run() {
   const beat = () => chrome.storage.session.set({ lockAt: Date.now() }).catch(() => {});
   const keep = setInterval(beat, 20000);
   try { await runBatch(site || "https://ko-sport.online", tok, beat); }
-  catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
+  catch (e) {
+    const m = String((e && e.message) || e);
+    if (A0.ek && /كلمة السر غلط|401/.test(m)) { await chrome.storage.local.remove(["ek", "ekSite"]); await setSt({ msg: "مفتاح الإضافة انلغى — افتح لوحة التحكم مرة وحدة لتاخد مفتاح جديد" }); }
+    else await setSt({ msg: "خطأ: " + m });
+  }
   finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
 
