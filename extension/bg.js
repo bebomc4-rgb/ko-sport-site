@@ -118,7 +118,10 @@ async function run() {
   const { on } = await chrome.storage.local.get("on"); if (!on) return;
   const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) return;
   const { tok, site } = await chrome.storage.session.get(["tok", "site"]);
-  if (!tok) { await setSt({ msg: "افتح لوحة التحكم (ko-sport.online/admin.html) مرة وحدة لحتى الإضافة تاخد الدخول" }); return; }
+  if (!tok) { // (1.9.1) اللوحة صارت على /admin (بلا .html) فما كانت الإضافة تاخد الدخول. ومنجرّب ناخدو من أي تبويب لوحة مفتوح
+    const T = await chrome.tabs.query({ url: ["https://ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"] }).catch(() => []);
+    for (const t of T) { try { await chrome.tabs.reload(t.id); } catch {} }
+    await setSt({ msg: T.length ? "عم آخد الدخول من لوحة التحكم المفتوحة… اكبس «ابدأ» كمان مرة بعد ثواني" : "افتح لوحة التحكم (ko-sport.online/admin) مرة وحدة لحتى الإضافة تاخد الدخول" }); return; }
   // قفل بيضل حتى لو الإضافة نامت وصحيت
   const { lockAt } = await chrome.storage.session.get("lockAt");
   if (lockAt && Date.now() - lockAt < 4 * 60_000) return;
