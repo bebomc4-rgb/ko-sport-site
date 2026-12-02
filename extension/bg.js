@@ -23,6 +23,14 @@ chrome.runtime.onStartup.addListener(() => run());
 
 function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 async function asDataUrl(url, tok) { const r = await fetch(url, { headers: tok ? { authorization: "Bearer " + tok } : {} }); if (!r.ok) throw new Error("ما قدرت جيب الصورة " + r.status); const t = r.headers.get("content-type") || "image/jpeg"; return `data:${t};base64,` + b64(await r.arrayBuffer()); }
+async function shrink(dataUrl, max, q) {
+  try {
+    const b = await (await fetch(dataUrl)).blob(), bmp = await createImageBitmap(b);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height)); if (k >= 1 && b.size < 900000) return dataUrl;
+    const c = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k)); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const o = await c.convertToBlob({ type: "image/jpeg", quality: q }); return `data:image/jpeg;base64,` + b64(await o.arrayBuffer());
+  } catch { return dataUrl; }
+}
 const hash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 
 // ===== حسابات Gemini (كذا حساب Gmail مسجّلين بإيدج): كل حساب إلو حد يومي، فلما يخلص حد حساب منكمّل بالتاني =====
@@ -80,10 +88,12 @@ async function geminiEdit(images, prompt, u) {
   const s0 = await until((v) => v.editor, 30000); if (!s0) return { err: "ما لقيت خانة الكتابة بـ Gemini (يمكن مو مسجّل دخول)" };
   const before = s0.resp, p0 = s0.previews;
   await ask({ t: "attach", images });
-  if (!(await until((v) => v.previews >= p0 + images.length, 25000))) return { err: "الصور ما انرفعت لـ Gemini" };
-  await sleep(1500);
+  if (!(await until((v) => v.previews >= p0 + images.length, 20000))) return { err: "Gemini ما قبل الصور (ما طلعت معاينة)" };
+  // (1.6) منستنى الرفع يخلص فعلاً (النت البطيء): لحد 3 دقايق
+  if (!(await until((v) => v.previews >= p0 + images.length && !v.uploading, 180000))) return { err: "رفع الصور لـ Gemini طوّل أكتر من 3 دقايق (النت بطيء)" };
+  await sleep(1000);
   await ask({ t: "type", text: prompt });
-  if (!(await until((v) => v.send, 30000))) return { err: "زر الإرسال ما اشتغل" };
+  if (!(await until((v) => v.send && !v.uploading, 120000))) return { err: "زر الإرسال ما اشتغل" };
   await ask({ t: "send" });
   const t0 = Date.now();
   while (Date.now() - t0 < 180000) {
@@ -141,7 +151,7 @@ async function run() {
       if (!cl.ok) { fails[x.id] = (fails[x.id] || 0); await sleep(1500); continue; }
       const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
       try {
-        const src = await asDataUrl(S + from);
+        const src = await shrink(await asDataUrl(S + from), 1536, 0.88); // (1.6) أصغر = رفع أسرع عالنت البطيء، وGemini بيرجّع 1024 أصلاً
         const imgs = logo ? [src, logo] : [src];
         const one = async (extra) => {
           const r = await geminiEdit(imgs, base + rules + (extra ? "\nIMPORTANT: " + extra : ""), acct.u);

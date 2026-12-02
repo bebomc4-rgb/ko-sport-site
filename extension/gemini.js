@@ -29,7 +29,10 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "state") {
       const ed = editor(), b = sendBtn(), r = lastResp();
       const im = r && [...r.querySelectorAll("img")].find((x) => x.naturalWidth >= 400 && x.complete);
-      return { editor: !!ed, previews: document.querySelectorAll('img[src^="blob:https://gemini.google.com"]').length, send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
+      // (1.6) المعاينات بتطلع فوراً (uploader-file-preview)، بس الصورة نفسها بتبيّن بعد ما يخلص رفعها — والنت البطيء بياخد أكتر من 20 ثانية
+      const chips = [...document.querySelectorAll("uploader-file-preview")];
+      const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
+      return { editor: !!ed, previews: chips.length, uploading, send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
         resp: document.querySelectorAll("model-response").length, busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
         img: !!im, text: r ? (r.innerText || "").trim().slice(0, 300) : "" };
     }
