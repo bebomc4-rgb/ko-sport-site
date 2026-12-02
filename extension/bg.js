@@ -9,7 +9,9 @@
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const L = (k) => chrome.storage.local.get(k);
 const SS = (k) => chrome.storage.session.get(k);
-const MAXW = 6;
+// (2.4) كمبيوتر صاحب المتجر رام 8: كل نافذة Gemini بتاكل 300-500 ميغا، فعلى رام 8 أو أقل منفتح نافذتين بالأكتر
+const MEM = (typeof navigator !== "undefined" && navigator.deviceMemory) || 8;
+const MAXW = MEM <= 8 ? 2 : 6;
 
 // ===== الحالة والسجل (بيقراهن popup) =====
 const st = async () => (await L("st")).st || {};
@@ -27,7 +29,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
-  if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 3)) }); return; }
+  if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
   if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {} }); return; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); return; }
@@ -121,7 +123,7 @@ function geminiTab(k) {
   const p = (async () => {
     if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) if (!WIN.has(+kk)) WIN.set(+kk, id); }
     const old = WIN.get(k); if (old) { try { await chrome.tabs.get(old); return old; } catch {} }
-    const w = await chrome.windows.create({ url: "https://gemini.google.com/app", type: "popup", focused: false, width: 520, height: 760, left: 20 + k * 60, top: 20 + k * 40 });
+    const w = await chrome.windows.create({ url: "https://gemini.google.com/app", type: "popup", focused: false, width: 460, height: 640, left: 20 + k * 60, top: 20 + k * 40 });
     const id = w.tabs[0].id; try { await chrome.tabs.update(id, { autoDiscardable: false }); } catch {}
     WIN.set(k, id); await saveWins(); return id;
   })().finally(() => winMaking.delete(k));
@@ -251,12 +253,17 @@ async function runBatch(S, tok, beat) {
   // رسالة واتساب لصاحب المتجر (الموقع بيبعتها، ومرة وحدة كل نص ساعة لنفس النوع بالأكتر)
   const notify = async (kind, text) => { const { nAt = {} } = await L("nAt"); if (Date.now() - (nAt[kind] || 0) < 30 * 60_000) return; nAt[kind] = Date.now(); await chrome.storage.local.set({ nAt }); await post(S, tok, "/api/wholesale/notify", { kind, text }).catch(() => {}); };
   const errN = new Map(); // أعطال متتالية لكل حساب (مو حد)
-  const { fails = {}, failAt = {}, par = 3, doHard = false } = await L(["fails", "failAt", "par", "doHard"]);
+  const { fails = {}, failAt = {}, par = 2, doHard = false } = await L(["fails", "failAt", "par", "doHard"]);
   for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 30 * 60_000) { delete fails[id]; delete failAt[id]; } // الفاشلة بترجع تنجرّب بعد نص ساعة
   await chrome.storage.local.set({ fails, failAt });
 
   let items = [], base = "", listAt = 0;
-  const refresh = async (force) => { if (!force && Date.now() - listAt < 15000) return; const j = await api(S, tok, "/api/wholesale"); items = j.items || []; base = String((j.cfg || {}).prompt || "").trim(); listAt = Date.now(); };
+  const refresh = async (force) => {
+    if (!force && Date.now() - listAt < 15000) return;
+    const j = await api(S, tok, "/api/wholesale"); items = j.items || []; listAt = Date.now();
+    const b = String((j.cfg || {}).prompt || "").trim();
+    if (b) { if (b !== base) chrome.storage.local.set({ base: b }); base = b; } else if (!base) base = (await L("base")).base || ""; // نسخة محفوظة إذا الموقع ما رجّع السكربت
+  };
   const cols = (x) => (x.colors || []).filter((c) => c && c.name);
   const multi = (x) => cols(x).length > 1;
   const mine = new Set(), doneIds = new Set(), busyN = new Map(); // mine = عم ينشغل هلق، doneIds = خلص بهالتشغيلة (حتى لو القائمة لسا قديمة)

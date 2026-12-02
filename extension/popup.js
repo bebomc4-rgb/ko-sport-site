@@ -16,7 +16,7 @@ $("#retry").onclick = () => { chrome.runtime.sendMessage({ t: "resetFails" }); }
 $("#stop").onclick = () => { chrome.runtime.sendMessage({ t: "stop" }); setTimeout(show, 500); };
 show(); setInterval(show, 2000);
 
-chrome.storage.local.get("par").then(({ par }) => { if (par) document.querySelector("#par").value = String(par); });
+chrome.storage.local.get("par").then(({ par }) => { const mx = (navigator.deviceMemory || 8) <= 8 ? 2 : 6; document.querySelectorAll("#par option").forEach((o) => (o.disabled = +o.value > mx)); document.querySelector("#par").value = String(Math.min(par || 2, mx)); });
 document.querySelector("#par").onchange = (e) => chrome.runtime.sendMessage({ t: "par", n: +e.target.value });
 chrome.storage.local.get("doHard").then(({ doHard }) => { document.querySelector("#hard").checked = !!doHard; });
 document.querySelector("#hard").onchange = (e) => chrome.runtime.sendMessage({ t: "doHard", on: e.target.checked });

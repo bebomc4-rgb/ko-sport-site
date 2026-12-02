@@ -2870,7 +2870,7 @@ async function wholesaleApi(request, env, path, m) {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const items = [...items0].sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
-    const cfg = isAdmin(request, env) ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة بس)
+    const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     const own = isAdmin(request, env) || WS_PHONES0.includes(((await acctFromReq(request, env).catch(() => null)) || {}).phone);
     return json({ items, own, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
