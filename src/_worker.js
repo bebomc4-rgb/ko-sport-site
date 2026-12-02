@@ -739,6 +739,8 @@ async function ordersPost(request, env, ctx) {
     const text = orderText(order, new URL(request.url).origin, syp);
     const nums = ((settings.notify && settings.notify.whatsapp) || ["963938986875"]).slice(0, 5);
     for (const to of nums) await botSign(env, "notify", to, text);
+    // (2/12/2026) صاحب المتجر: «ابعت كل الطلبات من الموقع تبع المفرق بس، مو الجملة، لـ 0938061350، كل طلب جديد فوراً، هاد مدير المبيعات»
+    if (!(order.items || []).some((it) => /^ws:/.test(String(it.id || "")))) await botSign(env, "notify", "963938061350", text);
   })().catch(() => {}));
   ctx.waitUntil(pushToAdmins(env, { title: `🛒 طلب جديد ${id}`, body: `${customer.name} — ${customer.governorate || ""} — ${moneyOf(order)(total)}`, url: "/admin", tag: "order-" + id }));
   const mails = ((settings.notify && settings.notify.emails) || []).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 5);
@@ -4433,7 +4435,7 @@ async function aiEditCore(env, b) {
   // (v484) شعار المتجر كصورة تانية (لحتى يطلع متل ما هو بالزبط، مو مرسوم من الذاكرة)، وتعليمة لون واحد إذا الصورة فيها نفس المنتج بكذا لون
   const logo = /^[A-Za-z0-9+/=]{100,400000}$/.test(String(b.logo || "")) ? String(b.logo) : "";
   const only = clip(String(b.only || "").replace(/\s+/g, " ").trim(), 600);
-  const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nThe SECOND image attached is the shop's own logo (KO SPORT). Put THIS logo small in the BOTTOM-LEFT corner of the photo, copied exactly as it is (same letters, shape and colours); never redraw, translate, replace it with a dragon, or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
+  const extra = (only ? "\nIMPORTANT: " + only : "") + (logo ? "\nRemove any price, model/article number, size list or other text that is written ON THE PHOTO (stickers, captions, overlays) and is not printed on the product itself — the final image must show no price and no model number." + "\nThe SECOND image attached is the shop's own logo (KO SPORT). Put THIS logo small in the BOTTOM-LEFT corner of the photo, copied exactly as it is (same letters, shape and colours); never redraw, translate, replace it with a dragon, or invent another logo." : "") + "\nReturn exactly ONE square image showing ONE piece of the product.";
   let r, j, d = null, used = "", why = "";
   const quota = [];
   for (const model of MODELS) for (let ki = 0; ki < keys.length && !d; ki++) {

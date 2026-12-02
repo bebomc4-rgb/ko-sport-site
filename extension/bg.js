@@ -175,7 +175,7 @@ async function run() {
     const { doHard = false } = await chrome.storage.local.get("doHard");
     const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !mine.has(x.id) && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
     const deferred = () => items.filter((x) => !x.ed && multi(x)).length;
-    const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. Return exactly ONE square image (1:1), no text answer.";
+    const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. Return exactly ONE square image (1:1), no text answer.";
     let doneNow = 0;
     const worker = async (k) => {
       while (!stop) {
