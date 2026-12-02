@@ -35,12 +35,16 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {}, xfails: {} }); return; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); return; }
   if (m.t === "hard" || m.t === "toggle") {
-    accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) { delete a.pauseUntil; delete a.limN; } } } });
+    accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) { delete a.pauseUntil; delete a.limN; } } } })
+      .then(() => (m.t === "toggle" && m.on ? setSt({ pauseUntil: 0 }).then(() => run()) : armWake()));
   }
 });
 chrome.alarms.create("tick", { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => run());
-chrome.runtime.onStartup.addListener(() => run());
+chrome.alarms.onAlarm.addListener(async (al) => {
+  if (al && al.name === "wake") { const v = await st(); if (v.pauseUntil) await setSt({ pauseUntil: 0, msg: "⏰ رجع حساب — عم بلّش" }); } // رجع حساب: منشيل الانتظار العام ومنبلّش فوراً
+  run();
+});
+chrome.runtime.onStartup.addListener(() => { armWake(); run(); });
 chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); });
 
 // ===== الدخول (2.3) =====
@@ -96,10 +100,16 @@ function limitUntil(text, n) {
   m = t.match(/(\d+)\s*(minutes?|mins?|دقيقة|دقائق|دقايق)/i); if (m && +m[1] <= 600) return { at: now + +m[1] * 60e3 + 60e3, how: "Gemini قال" };
   return { at: now + Math.min(6, 2 ** Math.max(0, n - 1)) * 3600e3, how: "تجربة" };
 }
-async function pauseAcct(u, ms) { await accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; }); }
+// (2.8) «كل ما يخلص وقت حساب تفتح وتبلّش شغل»: منبرمج منبّه بالثانية على أقرب وقت بيرجع فيه حساب (مو بس فحص كل دقيقة)
+async function armWake() {
+  const now = Date.now(), A = await accts(), T = A.filter((a) => a.on !== false && a.pauseUntil > now).map((a) => a.pauseUntil);
+  if (T.length) chrome.alarms.create("wake", { when: Math.min(...T) + 3000 }); else chrome.alarms.clear("wake");
+}
+async function pauseAcct(u, ms) { await accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; }); await armWake(); }
 async function limitAcct(u, text) {
   let r = null;
   await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); });
+  await armWake();
   return r;
 }
 async function okAcct(u) {
