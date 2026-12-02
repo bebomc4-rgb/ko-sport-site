@@ -22,6 +22,8 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
 chrome.alarms.create("tick", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(() => run());
 chrome.runtime.onStartup.addListener(() => run());
+// مع كل تحديث للإضافة: منمسح عدّاد الفشل (الصور يلي فشلت بسبب غلط قديم بترجع تنجرّب)
+chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {} }); chrome.storage.session.set({ lockAt: 0 }); });
 
 function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
 async function asDataUrl(url, tok) { const r = await fetch(url, { headers: tok ? { authorization: "Bearer " + tok } : {} }); if (!r.ok) throw new Error("ما قدرت جيب الصورة " + r.status); const t = r.headers.get("content-type") || "image/jpeg"; return `data:${t};base64,` + b64(await r.arrayBuffer()); }
