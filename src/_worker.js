@@ -7019,7 +7019,9 @@ const koMain = {
       } else if (path.startsWith("/imgs/") && m === "GET") {
         return imagesGet(request, env, ctx, path.slice(6));
       } else if (path.startsWith("/img/") && m === "GET") {
-        return imageGet(request, env, ctx, path.slice(5));
+        { const r = await imageGet(request, env, ctx, path.slice(5)); // (v503) صور عامة: منسمح بقراءتها من صفحات تانية (إضافة إيدج وصفحة Gemini)
+          if (r && r.headers && !r.headers.has("access-control-allow-origin")) { try { const h = new Headers(r.headers); h.set("access-control-allow-origin", "*"); return new Response(r.body, { status: r.status, headers: h }); } catch { return r; } }
+          return r; }
       } else if (m === "GET" && path !== "/" && !/^\/(assets|index\.html|admin|favicon|manifest|sw\.js)/.test(path) && (await redirectFor(env, request, path))) {
         return Response.redirect(new URL(await redirectFor(env, request, path), url.origin).toString(), 301);
       } else if (m === "GET" && /^\/(ar|en)(\/|$)/.test(path)) {
