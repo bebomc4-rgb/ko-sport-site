@@ -4,6 +4,14 @@ const $ = (s) => document.querySelector(s);
 const editor = () => $("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
 const sendBtn = () => $('button.send-button, button[aria-label="إرسال رسالة"], button[aria-label*="Send" i]');
 const lastResp = () => { const r = document.querySelectorAll("model-response"); return r[r.length - 1] || null; };
+// كل جواب إلو رقم: بعد «تعديل» Gemini بيبدّل الجواب بعنصر جديد، فمنعرف إنو إجا جواب جديد من الرقم
+let seq = 0; const ids = new WeakMap();
+const rid = (el) => { if (!el) return 0; if (!ids.has(el)) ids.set(el, ++seq); return ids.get(el); };
+const lastQuery = () => { const q = document.querySelectorAll("user-query"); return q[q.length - 1] || null; };
+const editBox = () => { const q = lastQuery(); return q && q.querySelector(".ql-editor[contenteditable=true]"); };
+const editSubmitBtn = () => { const q = lastQuery(); if (!q) return null; const B = [...q.querySelectorAll("button")].filter((b) => (b.innerText || "").trim());
+  return B.find((b) => /^(تعديل|تحديث|إرسال|update|send)$/i.test(b.innerText.trim())) || B.filter((b) => !/^(إلغاء|cancel)$/i.test(b.innerText.trim())).pop() || null; };
+const editBtn = () => { const q = lastQuery(); return q && [...q.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && (i.getAttribute("fonticon") === "edit" || i.textContent.trim() === "edit")) || /^(تعديل|edit|edit text|edit prompt)$/i.test(b.getAttribute("aria-label") || ""); }); };
 const bigImg = (r) => r && [...r.querySelectorAll("img")].find((x) => x.complete && x.naturalWidth >= 400);
 
 async function grab(im) {
@@ -39,7 +47,8 @@ function state() {
   return {
     editor: !!ed, previews: chips.length, uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
-    resp: document.querySelectorAll("model-response").length,
+    resp: document.querySelectorAll("model-response").length, rid: rid(r),
+    editing: !!editBox(), editSubmit: (() => { const b = editBox() && editSubmitBtn(); return !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"); })(),
     busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
     img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "",
   };
@@ -51,6 +60,10 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "state") return state();
     if (m.t === "type") { const ed = editor(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("insertText", false, m.text); return { ok: true }; }
     if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
+    // «تعديل» على رسالتنا الأولى: الصور المرفوعة بتضل، ومنبدّل النص بس
+    if (m.t === "editOpen") { const b = editBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
+    if (m.t === "editType") { const ed = editBox(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("selectAll", false, null); document.execCommand("insertText", false, m.text); return { ok: true }; }
+    if (m.t === "editSubmit") { const b = editBox() && editSubmitBtn(); if (!b || b.disabled) return { ok: false }; b.click(); return { ok: true }; }
     if (m.t === "grab") { const im = bigImg(lastResp()); return im ? { ok: true, dataUrl: await grab(im) } : { ok: false }; }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));

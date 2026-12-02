@@ -1,7 +1,8 @@
 // KO SPORT — تعديل صور الجملة بـ Gemini (2.0.0: انبنت من جديد)
 // لكل منتج: محادثة Gemini وحدة، والصور بترتفع فيها مرة وحدة بس (صورة المنتج + الشعار = صورتين).
-// بنفس المحادثة: 1) الصورة الأساسية بخلفية لون خفيف حسب المنتج  2) إذا في كذا لون: صورة لكل لون
-//                3) صورة واقعية بوضعية تانية وخلفية بيضا (img2)
+// 1) أول رسالة: السكربت ← الصورة الأساسية بخلفية لون خفيف حسب المنتج (منسحبها)
+// 2) منكبس «تعديل» على نفس الرسالة، منشيل السكربت الأول ومنحط التاني ← صورة واقعية بوضعية تانية وخلفية بيضا (img2)
+//    (وإذا في كذا لون: تعديل لكل لون قبلها). التعديل بيضل على الصورتين المرفوعتين، فالصورة التانية من الأصلية
 // كل منتج بياخدو عامل واحد بس (حجز فوري بالذاكرة بلا انتظار بالنص + حجز بالموقع)، فما بيرتفع نفس المنتج على حسابين.
 // الإضافة بتكمّل لحالها طول ما المتصفح مفتوح، وإذا حساب وصل للحد بيرتاح 3 ساعات والشغل بيكمّل بغيرو.
 
@@ -98,7 +99,7 @@ async function openPage(tabId, url) {
 }
 
 // ===== محادثة وحدة لكل منتج =====
-// بتفتح محادثة جديدة، بترفع الصور مرة وحدة، وبترجّع ask(نص) = رسالة بنفس المحادثة بترجّع صورة
+// بتفتح محادثة جديدة وبترفع الصور مرة وحدة، وبترجّع first(نص) للرسالة الأولى و edit(نص) لتعديلها
 async function openChat(tabId, u, images, beat) {
   const ask = (m) => chrome.tabs.sendMessage(tabId, m).catch((e) => ({ ok: false, err: e.message }));
   const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && v.editor !== undefined && fn(v)) return v; await sleep(300); } return null; };
@@ -133,16 +134,12 @@ async function openChat(tabId, u, images, beat) {
     if (ready.previews === n) break;
     if (round) throw new Error(`Gemini صار فيه ${ready.previews} صور بدل ${n}`);
   }
-  // رسالة بنفس المحادثة، وبترجّع الصورة الجديدة
-  return async (text) => {
-    const v0 = await until((v) => v.editor && !v.busy, 60000); if (!v0) throw new Error("Gemini لسا مشغول");
-    await ask({ t: "type", text });
-    if (!(await until((v) => v.send && !v.uploading, 60000))) throw new Error("زر الإرسال ما اشتغل");
-    await ask({ t: "send" });
+  // منستنى جواب جديد (رقمو غير رقم الجواب القديم) فيه صورة، ومنسحبها
+  const result = async (oldRid) => {
     const t0 = Date.now();
     while (Date.now() - t0 < 180000) {
       await sleep(800); if (beat) beat();
-      const v = await ask({ t: "state" }); if (!v || !(v.resp > v0.resp)) continue;
+      const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) continue;
       if (v.img && !v.busy) { await sleep(800); const g = await ask({ t: "grab" }); if (g && g.ok) return g.dataUrl; }
       if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
         const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160));
@@ -151,14 +148,36 @@ async function openChat(tabId, u, images, beat) {
     }
     throw new Error("Gemini طوّل أكتر من 3 دقايق");
   };
+  return {
+    // أول رسالة: السكربت مع الصورتين
+    first: async (text) => {
+      const v0 = await until((v) => v.editor && !v.busy, 60000); if (!v0) throw new Error("Gemini لسا مشغول");
+      await ask({ t: "type", text });
+      if (!(await until((v) => v.send && !v.uploading, 60000))) throw new Error("زر الإرسال ما اشتغل");
+      await ask({ t: "send" });
+      return result(v0.rid);
+    },
+    // الصور التانية: منكبس «تعديل» على نفس الرسالة، منشيل النص القديم ومنحط الجديد. الصورتين المرفوعتين بيضلّو،
+    // والجواب الجديد بينعمل من الصورة الأصلية (مو من الصورة المعدّلة)، وما بيرتفع ولا شي من جديد
+    edit: async (text) => {
+      const v0 = await until((v) => v.rid && !v.busy, 60000); if (!v0) throw new Error("Gemini لسا مشغول");
+      let open = false;
+      for (let a = 0; a < 3 && !open; a++) { await ask({ t: "editOpen" }); open = !!(await until((v) => v.editing, 5000)); }
+      if (!open) throw new Error("ما لقيت زر «تعديل» على الرسالة بـ Gemini");
+      await ask({ t: "editType", text });
+      if (!(await until((v) => v.editSubmit, 15000))) throw new Error("زر «تعديل» (الإرسال) ما اشتغل");
+      await ask({ t: "editSubmit" });
+      return result(v0.rid);
+    },
+  };
 }
 
 // ===== التعليمات =====
 const RULES = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. REALISM (very important): it must look like a real, ultra-sharp, high-resolution commercial product photograph taken with a real DSLR camera (85mm lens, soft studio lighting): crisp fine detail, true material textures (stitching, fabric weave, leather grain, metal, rubber, print), natural soft shadows and reflections, accurate real-world colours. NOT an illustration, cartoon, painting, 3D render, plastic or airbrushed look, no over-smoothing, no glow, no AI look. Return exactly ONE square image (1:1), no text answer.";
 const TINT = "\nBACKGROUND: a very light, soft, subtle pastel tint of a vivid colour that matches the product's main colour (red product = light red, green = light green, blue = light blue, orange = light orange, etc.). Clean and lively, not busy; the product stands out.";
-const SAME = " Use the ORIGINAL product photo I attached at the start (not your previous result). Same rules as before: product unchanged, no price or model number, the KO SPORT logo small in the bottom-left copied exactly, ultra-sharp real DSLR photo (not AI/cartoon/3D). One square image (1:1), no text.";
-const COLOR = (c, n) => `Now make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}; show that single piece alone, not the other ${n - 1} colours. Background: very light soft pastel tint matching THIS piece's colour.` + SAME;
-const REAL = "Now make ONE MORE image: a realistic, photo-like shot of the same product in a DIFFERENT pose / angle from the original photo, on a pure white (#FFFFFF) background with a soft natural shadow." + SAME;
+// بالتعديل النص القديم بينشال كلو، فكل تعليمة لازم تكون كاملة لحالها
+const COLOR = (c, n) => `\nThis photo shows the same product in ${n} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}; show that single piece alone, not the other colours.\nBACKGROUND: a very light, soft, subtle pastel tint matching THIS piece's colour. Clean and lively, not busy; the product stands out.`;
+const REAL = "Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, on a pure white (#FFFFFF) background with a soft natural shadow." + RULES;
 
 // ===== التشغيل =====
 let running = false;
@@ -237,16 +256,16 @@ async function runBatch(S, tok, beat) {
         const from = x.orig || x.img, cs = cols(x);
         const src = await shrink(await asDataUrl(S + from), 1536, 0.88);
         const tabId = await geminiTab(k);
-        const say = await openChat(tabId, acct.u, logo ? [src, logo] : [src], beat);
+        const chat = await openChat(tabId, acct.u, logo ? [src, logo] : [src], beat);
         const save = (d) => upload(S, tok, d);
         // 1) الأساسية (وإذا في كذا لون: جماعية)
-        const main = await save(await say(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : "")));
-        // 2) صورة لكل لون، 3) الواقعية — كلهن بنفس المحادثة بلا رفع جديد
+        const main = await save(await chat.first(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : "")));
+        // 2) صورة لكل لون، 3) الواقعية: بزر «تعديل» على نفس الرسالة (بلا رفع جديد، ومن الصورة الأصلية)
         const colors = [], miss = [];
         let img2 = "", lim = false;
         try {
-          for (const c of cs.length > 1 ? cs : []) colors.push(await save(await say(COLOR(c, cs.length))));
-          img2 = await save(await say(REAL));
+          for (const c of cs.length > 1 ? cs : []) colors.push(await save(await chat.edit(base + RULES + COLOR(c, cs.length))));
+          img2 = await save(await chat.edit(REAL));
         } catch (e) { lim = !!(e && e.limit); if (lim) await pauseAcct(acct.u, 3 * 3600_000); miss.push(String((e && e.message) || e).slice(0, 120)); }
         if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim });
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}) });
