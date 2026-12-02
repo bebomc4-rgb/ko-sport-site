@@ -99,19 +99,24 @@ async function geminiEdit(images, prompt, u, k = 0) {
       for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
       const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); if (!ed) return "no-editor";
       ed.focus();
+      // (1.9.5) لزق بس (كان كمان «إفلات» بعدو، فـ Gemini ياخد الصور مرتين = 4 صور)
       const ok = ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-      if (ok) { const z = document.querySelector("[xapfileselectordropzone]"); if (z) for (const t of ["dragenter", "dragover", "drop"]) z.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); }
-      return ok ? "ignored" : "taken";
+      return ok ? "no-preventDefault" : "taken";
     } }).catch((e) => [{ result: "throw " + (e && e.message) }]);
     return pr && pr.result;
   };
   let got = false, last = "";
   for (let a = 0; a < 8 && !got; a++) {
-    if (a) await sleep(2000);
+    if (a) {
+      await sleep(2000);
+      // إذا طلعت معاينة (ولو متأخرة) من المحاولة يلي قبل، ما منعيد اللزق أبداً (منشان ما تتكرر الصور)
+      const v = await ask({ t: "state" });
+      if (v && v.previews > p0) { got = !!(await until((w) => w.previews >= p0 + images.length, 15000)); break; }
+    }
     // من المحاولة التالتة: منعطي نافذة Gemini التركيز لحظة (يمكن Gemini ما بيقبل لزق بنافذة مو مركّز عليها)
     if (a >= 2) { try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await sleep(300); } catch {} }
     last = await pasteOnce();
-    got = !!(await until((v) => v.previews >= p0 + images.length, 3000));
+    got = !!(await until((v) => v.previews >= p0 + images.length, 5000));
   }
   if (DIAG) DIAG({ step: got ? "attach-ok" : "attach-8x", last, tries: "?" });
   if (!got) { return { err: "Gemini ما قبل الصور بعد 8 محاولات (" + last + ")" }; }
