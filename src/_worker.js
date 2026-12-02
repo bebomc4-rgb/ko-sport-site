@@ -2911,6 +2911,7 @@ async function wholesaleApi(request, env, path, m) {
     if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
     x.img = b.img; x.ed = 1; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
     if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
+    if (ok(b.img2)) x.img2 = b.img2; else delete x.img2; // (v506) صورة ثانية واقعية بخلفية بيضا (من الإضافة)
     delete x.edw; delete x.err2; if (!x.job) { delete x.jobE; }
     await env.STORE.put("wholesale:items", JSON.stringify(all));
     return json({ ok: true });
@@ -2937,6 +2938,7 @@ async function wholesaleApi(request, env, path, m) {
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
+      ...(/^\/img\/[\w-]{4,80}$/.test(x.img2 || "") ? { img2: x.img2 } : {}), // (v506) الصورة التانية
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت

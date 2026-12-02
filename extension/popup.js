@@ -12,6 +12,7 @@ document.addEventListener("click", (e) => { const h = e.target.dataset && e.targ
 document.addEventListener("click", (e) => { const u = e.target.dataset && e.target.dataset.use; if (u != null) { chrome.runtime.sendMessage({ t: "use", u }); setTimeout(show, 300); } });
 $("#scan").onclick = async () => { $("#scan").textContent = "⏳ عم دوّر… (ثواني)"; await chrome.runtime.sendMessage({ t: "scan" }); $("#scan").textContent = "🔎 دوّر على الحسابات"; show(); };
 $("#go").onclick = () => { chrome.runtime.sendMessage({ t: "start" }); setTimeout(show, 500); };
+$("#retry").onclick = () => { chrome.runtime.sendMessage({ t: "resetFails" }); };
 $("#stop").onclick = () => { chrome.runtime.sendMessage({ t: "stop" }); setTimeout(show, 500); };
 show(); setInterval(show, 2000);
 

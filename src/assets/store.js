@@ -3128,7 +3128,7 @@
     el.innerHTML = n ? `<span>🛒 بالسلة <b>${n}</b> قطعة جملة</span><a class="btn btn-red" href="#/cart">كمّل الطلب ←</a>` : "";
   }
   function wsxOpen(x) {
-    const st = { ci: -1, si: -1, q: 5, custom: false, added: "" }; // كل حالة البطاقة هون (added = رسالة «انضافت» جوّا البطاقة)
+    const st = { ci: -1, si: -1, q: 5, custom: false, added: "", alt: false }; // كل حالة البطاقة هون (added = رسالة «انضافت» جوّا البطاقة)
     const cs = Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : [], sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [];
     if (cs.length === 1) st.ci = 0; if (sz.length === 1) st.si = 0; // خيار واحد = مختار لحالو
     document.querySelectorAll(".wsx-sheet").forEach((n) => n.remove()); // بطاقة قديمة علقت؟ منشيلها
@@ -3146,7 +3146,7 @@
       // (v486) تصميم جديد بلا سكرول (صاحب المتجر: «شكل البطاقة بدائي، وبدي لما افتحها كلشي واضح بدون سكرول»):
       // الصورة بتاخد المساحة الباقية بس، والخيارات كل وحدة بسطر واحد، والمجموع وزر الإضافة لازقين تحت
       w.innerHTML = `<div class="wsx-box" role="dialog" aria-modal="true" aria-label="${esc(x.name || "منتج جملة")}">
-        <div class="wsx-big">${wsCropHtml(x, c)}<button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>${md ? `<span class="wsx-mdb" dir="ltr">#${esc(md)}</span>` : ""}</div>
+        <div class="wsx-big">${st.alt && x.img2 ? `<span class="wsx-im"><img src="${esc(x.img2)}" alt="${esc(x.name || "")}" decoding="async"></span>` : wsCropHtml(x, c)}${x.img2 ? `<button type="button" class="wsx-alt" data-alt>${st.alt ? "↩ الصورة الأساسية" : "📷 صورة ثانية"}</button>` : ""}<button type="button" class="wsx-x" data-x aria-label="سكّر">✕</button>${md ? `<span class="wsx-mdb" dir="ltr">#${esc(md)}</span>` : ""}</div>
         <div class="wsx-body">
           <div class="wsx-head"><h2 dir="auto">${esc(x.name || "")}</h2>${showP != null ? `<div class="wsx-price">${showP === mp && st.si < 0 && wsFrom(x) ? "<small>من</small>" : ""}<b dir="ltr">${esc(wsMoney(showP))}</b><small>للقطعة</small></div>` : `<div class="wsx-price"><small>السعر بيتأكّد</small></div>`}</div>
           ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
@@ -3168,10 +3168,11 @@
     };
     w.onclick = (e) => {
       if (e.target === w || e.target.closest("[data-x]")) return close();
-      const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]"), add = e.target.closest("[data-wsadd]");
+      const al = e.target.closest("[data-alt]"), c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]"), add = e.target.closest("[data-wsadd]");
       try {
         const keep = () => { const bx = w.querySelector(".wsx-box"), y = bx ? bx.scrollTop : 0; st.added = ""; draw(); const b2 = w.querySelector(".wsx-box"); if (b2) b2.scrollTop = y; };
-        if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; keep(); return; }
+        if (al) { st.alt = !st.alt; keep(); return; }
+        if (c) { st.alt = false; st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; keep(); return; }
         if (s2) { st.si = +s2.dataset.s; keep(); return; }
         if (qn) { st.q = +qn.dataset.qn; st.custom = false; keep(); return; }
       } catch (er) { close(); toast("صار خطأ، جرّب كمان مرة"); return; }

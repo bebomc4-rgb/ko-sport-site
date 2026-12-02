@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => { setSt({ pauseUntil: 0 }); run(); }); }
   if (m.t === "stop") chrome.storage.local.set({ on: false });
   if (m.t === "scan") { scanAccts().then((A) => reply && reply(A)); return true; }
+  if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {} }); }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(6, +m.n || 3)) }); }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); }
@@ -54,7 +55,7 @@ async function pauseAcct(u, ms) { const A = await accts(); const a = A.find((x) 
 // بيدوّر على الحسابات المسجّلة: بيفتح /u/0 لـ /u/5 وبياخد إيميل كل وحدة (يلي بيتكرر = مو موجود)
 async function scanAccts() {
   const tabId = await geminiTab(), old = await accts();
-  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("x")), 30000); });
+  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => { readyWait.delete(tabId); rej(new Error("x")); }, 30000); });
   await chrome.tabs.update(tabId, { url: "https://gemini.google.com/app" }); await p.catch(() => {}); await sleep(1500);
   const r = await chrome.tabs.sendMessage(tabId, { t: "scan" }).catch(() => ({ list: [] }));
   const out = (r.list || []).map(({ u, email }) => { const prev = old.find((a) => a.email === email); return { u, email, on: prev ? prev.on !== false : true, ...(prev && prev.hard ? { hard: true } : {}) }; });
@@ -78,8 +79,13 @@ async function geminiTab(k = 0) {
   if (winMaking.has(k)) return winMaking.get(k);
   const p = run1().finally(() => winMaking.delete(k)); winMaking.set(k, p); return p;
 }
+async function closeWins() {
+  const { wins = {} } = await chrome.storage.session.get("wins");
+  for (const id of Object.values(wins)) { try { const t = await chrome.tabs.get(id); await chrome.windows.remove(t.windowId); } catch {} }
+  W.clear(); await chrome.storage.session.set({ wins: {} });
+}
 async function freshChat(tabId, u) {
-  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
+  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => { readyWait.delete(tabId); rej(new Error("صفحة Gemini ما فتحت")); }, 45000); });
   await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u || 0}/app` });
   await p; await sleep(2000); // (1.9.4) الصفحة بدها وقت لتجهز (0.6 ثانية ما كانت كافية)
 }
@@ -131,7 +137,7 @@ async function geminiEdit(images, prompt, u, k = 0) {
     await sleep(700); chrome.storage.session.set({ lockAt: Date.now() });
     const v = await ask({ t: "state" }); if (!v || v.resp <= before) continue;
     if (v.img && !v.busy) { await sleep(400); const g = await ask({ t: "grab" }); if (g && g.ok) return { ok: true, dataUrl: g.dataUrl }; }
-    if (!v.busy && !v.img && Date.now() - t0 > 25000 && v.text.length > 20) return { err: "Gemini ما رجّع صورة: " + v.text.slice(0, 200), limit: /limit|حد|لاحق|later|tomorrow|غد|quota|reached/i.test(v.text) };
+    if (!v.busy && !v.img && Date.now() - t0 > 25000 && v.text.length > 20) return { err: "Gemini ما رجّع صورة: " + v.text.slice(0, 200), limit: /limit|quota|reached|later|tomorrow|الحد|وصلت|لاحق|غدا|غداً/i.test(v.text) };
   }
   return { err: "Gemini طوّل أكتر من 3 دقايق" };
 }
@@ -163,7 +169,10 @@ async function run() {
     const S = site || "https://ko-sport.online";
     DIAG = (o) => api(S, tok, "/api/wholesale/extlog", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ v: chrome.runtime.getManifest().version, ...o }) }).catch(() => {});
     const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
-    const { fails = {} } = await chrome.storage.local.get("fails");
+    const { fails = {}, failAt = {} } = await chrome.storage.local.get(["fails", "failAt"]);
+    // الصور يلي فشلت بترجع تنجرّب بعد نص ساعة (قبل كانت بتضل مستبعدة لحد ما تتحدّث الإضافة)
+    for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 30 * 60_000) { delete fails[id]; delete failAt[id]; }
+    await chrome.storage.local.set({ fails, failAt });
     const { par = 3 } = await chrome.storage.local.get("par");
     let items = [], base = "", listAt = 0, stop = false;
     const mine = new Set(), busyAcct = new Set(), busyN = new Map();
@@ -177,6 +186,9 @@ async function run() {
     const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !mine.has(x.id) && !(x.ecBy && x.ecBy !== PROF && Date.now() - (x.ecAt || 0) < 10 * 60_000));
     const deferred = () => items.filter((x) => !x.ed && multi(x)).length;
     const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. Return exactly ONE square image (1:1), no text answer.";
+    // (1.11) الصورة الأساسية: خلفية بلون حيوي خفيف حسب لون المنتج. والصورة التانية: واقعية بوضعية غير وخلفية بيضا
+    const TINT = " BACKGROUND: a very light, soft, subtle pastel tint of a vivid colour that matches the product's main colour (red product = light red, green = light green, blue = light blue, orange = light orange, etc.). Keep it clean and lively, not busy, and let the product stand out.";
+    const SECOND = " SECOND VARIANT: make a realistic, photo-like shot of the same product in a DIFFERENT pose / angle from the original photo, on a pure white (#FFFFFF) background with a soft natural shadow.";
     let doneNow = 0;
     const worker = async (k) => {
       while (!stop) {
@@ -212,25 +224,33 @@ async function run() {
           const cs = (x.colors || []).filter((c) => c && c.name), colors = [];
           let main;
           if (cs.length > 1) {
-            for (const c of cs) colors.push(await one(`This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}. Show that single piece alone; do not show the other colours.`));
-            main = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`);
-          } else main = await one("");
-          await api(S, tok, "/api/wholesale/set-ed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [] }) });
+            for (const c of cs) colors.push(await one(TINT + ` This photo shows the same product in ${cs.length} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}. Show that single piece alone; do not show the other colours.`));
+            main = await one(TINT + ` This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`);
+          } else main = await one(TINT.trim());
+          const img2 = await one(SECOND.trim()).catch(async (e) => { if (e && e.limit) throw e; await log(`⚠️ الصورة التانية فشلت: ${x.name || x.id}`); return ""; });
+          await api(S, tok, "/api/wholesale/set-ed", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, img: main, orig: from, edp: hash(base), ...(img2 ? { img2 } : {}), colors: cs.length > 1 ? colors : [] }) });
           x.ed = 1; doneNow++;
           await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان + جماعية)` : ""} — ${acct.email || "u/" + acct.u}`);
         } catch (e) {
           const m = String((e && e.message) || e);
           if (e && e.limit) { await pauseAcct(acct.u, 3 * 3600_000); await log(`⏸ ${acct.email || "u/" + acct.u} وصل للحد — بكمّل بالحساب التاني`); }
-          else { fails[x.id] = (fails[x.id] || 0) + 1; await chrome.storage.local.set({ fails }); await log(`❗ ${x.name || x.id}: ${m}`); await sleep(2000); }
+          else { fails[x.id] = (fails[x.id] || 0) + 1; failAt[x.id] = Date.now(); await chrome.storage.local.set({ fails, failAt }); await log(`❗ ${x.name || x.id}: ${m}`); await sleep(2000); }
         } finally { mine.delete(x.id); const n = (busyN.get(acct.u) || 1) - 1; busyN.set(acct.u, n); if (n <= 0) busyAcct.delete(acct.u); }
       }
     };
     await refresh(true);
-    const NW = Math.max(1, Math.min(6, +par || 3)), A0 = await accts();
+    const first = todoOf();
+    if (!first.length) { // ما في شي نشتغلو: لا منفتح نوافذ ولا منكتب بالسجل كل دقيقة
+      const d0 = doHard ? 0 : deferred();
+      await setSt({ left: 0, done: items.filter((x) => x.ed).length, total: items.length, msg: `✅ خلصو الصور السهلة${d0 ? ` — باقي ${d0} فيها كذا لون (مأجّلة)` : ""}` });
+      await closeWins(); return;
+    }
+    const NW = Math.max(1, Math.min(6, +par || 3, first.length)), A0 = await accts();
     await log(`⚡ بلّشت بـ ${NW} نوافذ، و${A0.filter((a) => a.on !== false).length} حساب شغّال`);
     // (1.9.7) «خلّيهن يفتحو كلهن سوا»: منفتح كل النوافذ بنفس اللحظة، وبعدين بيشتغلو كلهن سوا
     await Promise.all(Array.from({ length: NW }, (_, k) => geminiTab(k).catch(() => {})));
     await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
+    await refresh(true).catch(() => {}); if (!todoOf().length) await closeWins(); // خلصنا: سكّر نوافذ Gemini
   } catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
   finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }

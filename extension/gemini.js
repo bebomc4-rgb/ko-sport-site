@@ -44,8 +44,14 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
     if (m.t === "grab") {
       const r = lastResp(), im = r && [...r.querySelectorAll("img")].find((x) => x.naturalWidth >= 400 && x.complete); if (!im) return { ok: false };
-      const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
-      return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.92) };
+      try {
+        const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
+        return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.92) };
+      } catch { // الصورة من نطاق تاني (canvas ممنوع): منجيبها مباشرة
+        const b = await (await fetch(im.currentSrc || im.src, { credentials: "include" })).blob();
+        const dataUrl = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
+        return { ok: true, dataUrl };
+      }
     }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
