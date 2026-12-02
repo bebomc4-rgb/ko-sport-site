@@ -12,6 +12,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "stop") chrome.storage.local.set({ on: false });
   if (m.t === "scan") { scanAccts().then((A) => reply && reply(A)); return true; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); }
+  if (m.t === "hard") { accts().then((A) => { const a = A.find((x) => x.u === +m.u); if (a) a.hard = !!m.on; chrome.storage.local.set({ accts: A }); }); }
   if (m.t === "toggle") { accts().then((A) => { const a = A.find((x) => x.u === +m.u); if (a) { a.on = !!m.on; if (m.on) delete a.pauseUntil; } chrome.storage.local.set({ accts: A }); }); }
   if (m.t === "gready" && s.tab) { const f = readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } }
 });
@@ -25,9 +26,13 @@ const hash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch
 
 // ===== حسابات Gemini (كذا حساب Gmail مسجّلين بإيدج): كل حساب إلو حد يومي، فلما يخلص حد حساب منكمّل بالتاني =====
 const accts = async () => (await chrome.storage.local.get("accts")).accts || [{ u: 0, email: "", on: true }];
-async function pickAcct() {
+// (1.2) صاحب المتجر: «خلّي البلاس للصعب»: الحساب المعلّم «للصعب» بياخد بس الصعب (كذا لون بالصورة، أو صورة فشلت قبل)،
+// والسهل للحسابات العادية. إذا ما في حساب صعب فاضي، الصعب بيستنى (ما منصرف عليه من العادي إلا إذا ما في ولا حساب صعب)
+const isHard = (x, fails) => (x.colors || []).filter((c) => c && c.name).length > 1 || (fails[x.id] || 0) > 0;
+async function pickAcct(hard) {
   const A = await accts(), now = Date.now();
-  const ok = A.filter((a) => a.on !== false && !(a.pauseUntil > now));
+  const any = A.some((a) => a.on !== false && a.hard);
+  const ok = A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (hard ? (any ? a.hard : true) : !a.hard));
   if (!ok.length) return null;
   const { curU } = await chrome.storage.local.get("curU");
   return ok.find((a) => a.u === curU) || ok[0];
@@ -44,7 +49,7 @@ async function scanAccts() {
       const em = (w && w.email) || "", realU = +(((w && w.path) || "").match(/\/u\/(\d+)/) || [0, 0])[1];
       if (!em || seen.has(em) || realU !== u) continue; seen.add(em);
       const prev = old.find((a) => a.email === em);
-      out.push({ u, email: em, on: prev ? prev.on !== false : true });
+      out.push({ u, email: em, on: prev ? prev.on !== false : true, ...(prev && prev.hard ? { hard: true } : {}) });
     } catch {}
   }
   if (out.length) await chrome.storage.local.set({ accts: out });
@@ -113,10 +118,13 @@ async function run() {
       const left = todo.length, done = items.filter((x) => x.ed).length;
       await setSt({ left, done, total: items.length, msg: left ? `عم عدّل… باقي ${left}` : "✅ كل الصور معدّلة" });
       if (!left) break;
-      const acct = await pickAcct();
+      // منختار شغلة إلها حساب فاضي: الصعب للبلاس، والسهل للعادي
+      const hardAcct = await pickAcct(true), easyAcct = await pickAcct(false);
+      const x0 = todo.find((x) => (isHard(x, fails) ? hardAcct : easyAcct));
+      const acct = x0 ? (isHard(x0, fails) ? hardAcct : easyAcct) : null;
       if (!acct) { const A = await accts(); const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || 0)); await setSt({ pauseUntil: soon || Date.now() + 3600_000, msg: "كل حسابات Gemini وصلت للحد اليومي — برجع لحالي أول ما يفضى واحد" }); break; }
       await chrome.storage.local.set({ curU: acct.u }); await setSt({ acct: acct.email || "u/" + acct.u });
-      const x = todo[0], from = x.orig || x.img;
+      const x = x0, from = x.orig || x.img;
       const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
       try {
         const src = await asDataUrl(S + from);
