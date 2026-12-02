@@ -29,6 +29,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
+  if (m.t === "slot") { chrome.storage.local.set({ slot: Math.max(1, Math.min(4, +m.n || 1)) }); closeWins(); return; }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
   if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {}, xfails: {} }); return; }
@@ -123,7 +124,9 @@ function geminiTab(k) {
   const p = (async () => {
     if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) if (!WIN.has(+kk)) WIN.set(+kk, id); }
     const old = WIN.get(k); if (old) { try { await chrome.tabs.get(old); return old; } catch {} }
-    const w = await chrome.windows.create({ url: "https://gemini.google.com/app", type: "popup", focused: false, width: 460, height: 640, left: 20 + k * 60, top: 20 + k * 40 });
+    // (2.6) النوافذ بترتيب ثابت جنب بعض: كل بروفايل إلو سطر (رقم البروفايل من النافذة المنبثقة)، وكل نافذة إلها خانة بالسطر
+    const { slot = 1 } = await L("slot"), W0 = 440, H0 = 600;
+    const w = await chrome.windows.create({ url: "https://gemini.google.com/app", type: "popup", focused: false, width: W0, height: H0, left: k * W0, top: (Math.max(1, +slot || 1) - 1) * 60 });
     const id = w.tabs[0].id; try { await chrome.tabs.update(id, { autoDiscardable: false }); } catch {}
     WIN.set(k, id); await saveWins(); return id;
   })().finally(() => winMaking.delete(k));
@@ -157,7 +160,9 @@ async function openChat(tabId, u, images, beat) {
   const n = images.length;
   for (let round = 0; round < 2; round++) { // إذا طلعت صور زيادة (مكررة)، منفتح محادثة جديدة مرة وحدة
     await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app`);
-    if (!(await until((v) => v.editor, 30000))) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
+    const vr = await until((v) => v.editor, 30000);
+    if (!vr) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
+    if (vr.limit) throw Object.assign(new Error("الحساب وصل للحد: " + vr.limit.slice(0, 120)), { limit: true, text: vr.limit }); // (2.6) من الشريط، قبل ما نرفع شي
     let last = "";
     for (let a = 0; a < 6; a++) {
       const v = await ask({ t: "state" });
@@ -182,9 +187,10 @@ async function openChat(tabId, u, images, beat) {
       await sleep(800); if (beat) beat();
       const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) continue;
       if (v.img && !v.busy) { await sleep(800); const g = await ask({ t: "grab" }); if (g && g.ok) return g.dataUrl; }
+      if (!v.busy && !v.img && v.limit && Date.now() - t0 > 3000) throw Object.assign(new Error("الحساب وصل للحد: " + v.limit.slice(0, 120)), { limit: true, text: v.limit + " " + (v.text || "") });
       if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
         const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160)); e.text = v.text;
-        e.limit = /limit|quota|reached|try again later|tomorrow|الحد|وصلت|لاحق|غدا|غداً/i.test(v.text); throw e;
+        e.limit = /limit|quota|reached|try again later|tomorrow|الحد|حد الاستخدام|سقف|تجاوز|وصلت|لاحق|غدا|غداً|بكرا/i.test(v.text); throw e;
       }
     }
     throw new Error("Gemini طوّل أكتر من 3 دقايق");
@@ -332,7 +338,7 @@ async function runBatch(S, tok, beat) {
           const back = isFinite(soon) ? soon : now + 3600_000;
           await setSt({ pauseUntil: back, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(back)}` });
           await notify("limit", `⏸ إضافة صور الجملة: كل حسابات Gemini وصلت للحد. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + mine.size} منتج.`);
-          stop = true; break;
+          stop = true; await closeWins(); break; // كل الحسابات مرتاحة: منسكّر النوافذ لنريّح الرام، وبترجع تنفتح لحالها
         }
         await sleep(3000); continue;
       }

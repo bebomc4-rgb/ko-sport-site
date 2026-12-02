@@ -14,6 +14,18 @@ const editSubmitBtn = () => { const q = lastQuery(); if (!q) return null; const 
 const editBtn = () => { const q = lastQuery(); return q && [...q.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && (i.getAttribute("fonticon") === "edit" || i.textContent.trim() === "edit")) || /^(تعديل|edit|edit text|edit prompt)$/i.test(b.getAttribute("aria-label") || ""); }); };
 const bigImg = (r) => r && [...r.querySelectorAll("img")].find((x) => x.complete && x.naturalWidth >= 400);
 
+// (2.6) شريط «بلغت سقف … / عرض بيانات الاستخدام» فوق خانة الكتابة = الحساب وصل للحد (حتى قبل ما نبعت شي)
+const LIM_RE = /بلغت سقف|بلغت الحد|تجاوزت? (?:ال)?حد|حد الاستخدام|عرض بيانات الاستخدام|reached your (?:\w+ )?limit|usage limit|view usage/i;
+function limitText() {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!LIM_RE.test(n.nodeValue || "")) continue;
+    let p = n.parentElement; if (!p || p.closest("user-query, model-response, conversations-list, side-navigation-v2, bard-sidenav, a, [data-test-id*=conversation], .conversation-title, top-bar-actions")) continue;
+    for (let i = 0; i < 4 && p.parentElement && (p.innerText || "").length < 60; i++) p = p.parentElement;
+    return (p.innerText || n.nodeValue || "").replace(/\s+/g, " ").trim().slice(0, 300);
+  }
+  return "";
+}
 async function grab(im) {
   try {
     const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
@@ -50,7 +62,7 @@ function state() {
     resp: document.querySelectorAll("model-response").length, rid: rid(r),
     editing: !!editBox(), editSubmit: (() => { const b = editBox() && editSubmitBtn(); return !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"); })(),
     busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
-    img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "",
+    img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "", limit: limitText(),
   };
 }
 
