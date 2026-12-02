@@ -80,7 +80,7 @@ async function geminiTab(k = 0) {
 async function freshChat(tabId, u) {
   const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
   await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u || 0}/app` });
-  await p; await sleep(600);
+  await p; await sleep(2000); // (1.9.4) الصفحة بدها وقت لتجهز (0.6 ثانية ما كانت كافية)
 }
 // كل الانتظار هون (مؤقّتات الإضافة ما بتتبطّأ)، والصفحة بس بتنفّذ أوامر
 async function geminiEdit(images, prompt, u, k = 0) {
@@ -90,42 +90,31 @@ async function geminiEdit(images, prompt, u, k = 0) {
   const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && fn(v)) return v; await sleep(300); } return null; };
   const s0 = await until((v) => v.editor, 30000); if (!s0) return { err: "ما لقيت خانة الكتابة بـ Gemini (يمكن مو مسجّل دخول)" };
   const before = s0.resp, p0 = s0.previews;
-  // (1.9.2) «Gemini ما قبل الصور»: اللزق من عالم الإضافة المعزول بيوصل للصفحة بلا الصور (clipboardData بيضيع بين العالمين).
-  // هلق منلزق من جوّا الصفحة نفسها (world: MAIN)، متل ما جرّبناه وزبط
-  try {
+  // (1.9.4) السبب الحقيقي من التشخيص: «pasted 2 defaultPrevented=false» = الصفحة ما كانت جاهزة تستقبل اللزق
+  // (Gemini بيرسم مربع الكتابة قبل ما يجهز). بـ 1.7 قصّرنا الانتظار بعد فتح الصفحة لـ 0.6 ثانية فصار كلشي يفشل.
+  // هلق: منلزق من جوّا الصفحة، وإذا ما انقبل (ما طلعت معاينة خلال 3 ثواني) منستنى ومنعيد، لحد 8 مرات
+  const pasteOnce = async () => {
     const [pr] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
       const dt = new DataTransfer();
       for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
-      const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); ed.focus();
-      if (!ed) return "no-editor";
+      const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); if (!ed) return "no-editor";
+      ed.focus();
       const ok = ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-      return "pasted " + dt.files.length + " defaultPrevented=" + !ok;
-    } });
-    if (DIAG && pr && pr.result !== "pasted 2 defaultPrevented=true" && pr.result !== "pasted 1 defaultPrevented=true") DIAG({ step: "paste", r: pr.result });
-  } catch (e) { if (DIAG) DIAG({ step: "paste-throw", e: String(e && e.message) }); await ask({ t: "attach", images }); }
-  if (!(await until((v) => v.previews >= p0 + images.length, 8000))) {
-    // (1.9.3) اللزق ما زبط: منجرّب السحب والإفلات (drop) على مربع الكتابة، من جوّا الصفحة
-    await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
-      const dt = new DataTransfer();
-      for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
-      const z = document.querySelector("[xapfileselectordropzone]") || document.querySelector("rich-textarea") || document.body;
-      for (const t of ["dragenter", "dragover", "drop"]) z.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
-    } }).catch(() => {});
-    if (!(await until((v) => v.previews >= p0 + images.length, 12000))) {
-      // تشخيص: شو شايفين بالصفحة، منبعتو للموقع لحتى نعرف السبب
-      try {
-        const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: () => {
-          const q = (s) => document.querySelectorAll(s).length;
-          const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
-          const box = ed && (ed.closest("input-area-v2, .input-area, fieldset, form") || ed.parentElement);
-          return { url: location.href, ua: navigator.userAgent.slice(0, 120), w: innerWidth, editor: !!ed, richTA: q("rich-textarea"), qlEditor: q(".ql-editor"), dropzone: q("[xapfileselectordropzone]"), chips: q("uploader-file-preview"), fileInputs: q("input[type=file]"), blobImgs: q('img[src^="blob:"]'),
-            tags: [...new Set([...document.querySelectorAll("*")].map((e) => e.tagName.toLowerCase()).filter((t) => t.includes("-")))].slice(0, 60).join(","), box: box ? box.outerHTML.replace(/\s+/g, " ").slice(0, 1500) : "" };
-        } });
-        if (DIAG) await DIAG({ step: "attach", r: r && r.result });
-      } catch (e) { if (DIAG) await DIAG({ step: "attach-diag-failed", e: String(e && e.message) }); }
-      return { err: "Gemini ما قبل الصور (ما طلعت معاينة)" };
-    }
+      if (ok) { const z = document.querySelector("[xapfileselectordropzone]"); if (z) for (const t of ["dragenter", "dragover", "drop"]) z.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true })); }
+      return ok ? "ignored" : "taken";
+    } }).catch((e) => [{ result: "throw " + (e && e.message) }]);
+    return pr && pr.result;
+  };
+  let got = false, last = "";
+  for (let a = 0; a < 8 && !got; a++) {
+    if (a) await sleep(2000);
+    // من المحاولة التالتة: منعطي نافذة Gemini التركيز لحظة (يمكن Gemini ما بيقبل لزق بنافذة مو مركّز عليها)
+    if (a >= 2) { try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await sleep(300); } catch {} }
+    last = await pasteOnce();
+    got = !!(await until((v) => v.previews >= p0 + images.length, 3000));
   }
+  if (DIAG) DIAG({ step: got ? "attach-ok" : "attach-8x", last, tries: "?" });
+  if (!got) { return { err: "Gemini ما قبل الصور بعد 8 محاولات (" + last + ")" }; }
   // (1.6) منستنى الرفع يخلص فعلاً (النت البطيء): لحد 3 دقايق
   if (!(await until((v) => v.previews >= p0 + images.length && !v.uploading, 180000))) return { err: "رفع الصور لـ Gemini طوّل أكتر من 3 دقايق (النت بطيء)" };
   await ask({ t: "type", text: prompt });
