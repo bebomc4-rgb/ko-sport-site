@@ -1,7 +1,7 @@
 // الدماغ: بيجيب صور الجملة يلي ما انعدّلت من الموقع، بيعدّلها بـ Gemini بتبويب مخفي، بيرفعها، وبيحطها بمكانها.
 // بيكمّل لحالو كل ما المتصفح مفتوح (حتى لو اللوحة مسكّرة)، وإذا Gemini وصل للحد اليومي بيرتاح 3 ساعات وبيرجع.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let PROF = ""; chrome.storage.local.get("prof").then(({ prof }) => { PROF = prof || Math.random().toString(36).slice(2, 10); if (!prof) chrome.storage.local.set({ prof: PROF }); });
+let DIAG = null; let PROF = ""; chrome.storage.local.get("prof").then(({ prof }) => { PROF = prof || Math.random().toString(36).slice(2, 10); if (!prof) chrome.storage.local.set({ prof: PROF }); });
 let running = false;
 const st = async () => (await chrome.storage.local.get("st")).st || {};
 const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
@@ -93,14 +93,39 @@ async function geminiEdit(images, prompt, u, k = 0) {
   // (1.9.2) «Gemini ما قبل الصور»: اللزق من عالم الإضافة المعزول بيوصل للصفحة بلا الصور (clipboardData بيضيع بين العالمين).
   // هلق منلزق من جوّا الصفحة نفسها (world: MAIN)، متل ما جرّبناه وزبط
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
+    const [pr] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
       const dt = new DataTransfer();
       for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
       const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); ed.focus();
-      ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      if (!ed) return "no-editor";
+      const ok = ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      return "pasted " + dt.files.length + " defaultPrevented=" + !ok;
     } });
-  } catch (e) { await ask({ t: "attach", images }); }
-  if (!(await until((v) => v.previews >= p0 + images.length, 20000))) return { err: "Gemini ما قبل الصور (ما طلعت معاينة)" };
+    if (DIAG && pr && pr.result !== "pasted 2 defaultPrevented=true" && pr.result !== "pasted 1 defaultPrevented=true") DIAG({ step: "paste", r: pr.result });
+  } catch (e) { if (DIAG) DIAG({ step: "paste-throw", e: String(e && e.message) }); await ask({ t: "attach", images }); }
+  if (!(await until((v) => v.previews >= p0 + images.length, 8000))) {
+    // (1.9.3) اللزق ما زبط: منجرّب السحب والإفلات (drop) على مربع الكتابة، من جوّا الصفحة
+    await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
+      const dt = new DataTransfer();
+      for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
+      const z = document.querySelector("[xapfileselectordropzone]") || document.querySelector("rich-textarea") || document.body;
+      for (const t of ["dragenter", "dragover", "drop"]) z.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
+    } }).catch(() => {});
+    if (!(await until((v) => v.previews >= p0 + images.length, 12000))) {
+      // تشخيص: شو شايفين بالصفحة، منبعتو للموقع لحتى نعرف السبب
+      try {
+        const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: () => {
+          const q = (s) => document.querySelectorAll(s).length;
+          const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
+          const box = ed && (ed.closest("input-area-v2, .input-area, fieldset, form") || ed.parentElement);
+          return { url: location.href, ua: navigator.userAgent.slice(0, 120), w: innerWidth, editor: !!ed, richTA: q("rich-textarea"), qlEditor: q(".ql-editor"), dropzone: q("[xapfileselectordropzone]"), chips: q("uploader-file-preview"), fileInputs: q("input[type=file]"), blobImgs: q('img[src^="blob:"]'),
+            tags: [...new Set([...document.querySelectorAll("*")].map((e) => e.tagName.toLowerCase()).filter((t) => t.includes("-")))].slice(0, 60).join(","), box: box ? box.outerHTML.replace(/\s+/g, " ").slice(0, 1500) : "" };
+        } });
+        if (DIAG) await DIAG({ step: "attach", r: r && r.result });
+      } catch (e) { if (DIAG) await DIAG({ step: "attach-diag-failed", e: String(e && e.message) }); }
+      return { err: "Gemini ما قبل الصور (ما طلعت معاينة)" };
+    }
+  }
   // (1.6) منستنى الرفع يخلص فعلاً (النت البطيء): لحد 3 دقايق
   if (!(await until((v) => v.previews >= p0 + images.length && !v.uploading, 180000))) return { err: "رفع الصور لـ Gemini طوّل أكتر من 3 دقايق (النت بطيء)" };
   await ask({ t: "type", text: prompt });
@@ -141,6 +166,7 @@ async function run() {
   const keep = setInterval(() => chrome.storage.session.set({ lockAt: Date.now() }), 20000);
   try {
     const S = site || "https://ko-sport.online";
+    DIAG = (o) => api(S, tok, "/api/wholesale/extlog", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ v: chrome.runtime.getManifest().version, ...o }) }).catch(() => {});
     const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
     const { fails = {} } = await chrome.storage.local.get("fails");
     const { par = 3 } = await chrome.storage.local.get("par");

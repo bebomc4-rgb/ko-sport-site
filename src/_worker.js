@@ -2885,6 +2885,12 @@ async function wholesaleApi(request, env, path, m) {
   }
   // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
   // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
+  // (v504) سجل تشخيص من إضافة إيدج (شو شايفة بصفحة Gemini لما بتفشل) — للأدمن بس، آخر 30
+  if (path === "/api/wholesale/extlog") {
+    if (!isAdmin(request, env)) return denied();
+    if (m === "POST") { const b = await request.json().catch(() => ({})); const L = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []; L.unshift({ at: new Date().toISOString(), ...b }); await env.STORE.put("wholesale:extlog", JSON.stringify(L.slice(0, 30)).slice(0, 200000)); return json({ ok: true }); }
+    return json((await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []);
+  }
   if (path === "/api/wholesale/claim" && m === "POST") {
     if (!isAdmin(request, env)) return denied();
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
@@ -6946,7 +6952,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
