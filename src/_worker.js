@@ -2893,6 +2893,17 @@ async function wholesaleApi(request, env, path, m) {
     if (m === "POST") { const b = await request.json().catch(() => ({})); const L = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []; L.unshift({ at: new Date().toISOString(), ...b }); await env.STORE.put("wholesale:extlog", JSON.stringify(L.slice(0, 30)).slice(0, 200000)); return json({ ok: true }); }
     return json((await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []);
   }
+  // (v510) إضافة صور الجملة بتبعت لصاحب المتجر واتساب: «خلصت» أو «كل الحسابات وصلت للحد وبترجع الساعة…». مرة كل 20 دقيقة بالأكتر
+  if (path === "/api/wholesale/notify" && m === "POST") {
+    if (!isAdmin(request, env)) return denied();
+    const b = await request.json().catch(() => ({})), text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!text) return json({ ok: false }, 400);
+    const last = +(await env.STORE.get("wholesale:notifyAt").catch(() => 0)) || 0;
+    if (Date.now() - last < 20 * 60_000) return json({ ok: true, skipped: true });
+    await env.STORE.put("wholesale:notifyAt", String(Date.now()));
+    await ownerNotify(env, request, text).catch(() => {});
+    return json({ ok: true });
+  }
   if (path === "/api/wholesale/claim" && m === "POST") {
     if (!isAdmin(request, env)) return denied();
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
@@ -6956,7 +6967,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

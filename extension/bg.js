@@ -32,7 +32,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {} }); return; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); return; }
   if (m.t === "hard" || m.t === "toggle") {
-    accts().then((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) delete a.pauseUntil; } } return chrome.storage.local.set({ accts: A }); });
+    accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) { delete a.pauseUntil; delete a.limN; } } } });
   }
 });
 chrome.alarms.create("tick", { periodInMinutes: 1 });
@@ -63,13 +63,36 @@ async function upload(S, tok, dataUrl) { const blob = await (await fetch(dataUrl
 
 // ===== حسابات Gemini =====
 const accts = async () => (await L("accts")).accts || [{ u: 0, email: "", on: true }];
-async function pauseAcct(u, ms) { const A = await accts(); const a = A.find((x) => x.u === u); if (a) { a.pauseUntil = Date.now() + ms; await chrome.storage.local.set({ accts: A }); } }
+// تعديل الحسابات بالدور (كذا نافذة بتكتب سوا، فبلا دور كانت التعديلات تضيع)
+let accQ = Promise.resolve();
+const accEdit = (fn) => (accQ = accQ.then(async () => { const A = await accts(); fn(A); await chrome.storage.local.set({ accts: A }); }).catch(() => {}));
+const hhmm = (t) => new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
+// (2.2) إيمت بيرجع الحد: إذا Gemini كتب وقت أو عدد ساعات منآخدو، وإلا منجرّب بعد ساعة، وكل ما يرجع الحد منضاعف (1 ← 2 ← 4 ← 6 ساعات)
+function limitUntil(text, n) {
+  const now = Date.now(), t = String(text || "");
+  let m = t.match(/(\d{1,2})[:.](\d{2})\s*(AM|PM|a\.m\.|p\.m\.|ص|م)?/i);
+  if (m) { let h = +m[1]; const mi = +m[2], ap = (m[3] || "").toLowerCase(); if (/pm|p\.m|م/.test(ap) && h < 12) h += 12; if (/am|a\.m|ص/.test(ap) && h === 12) h = 0;
+    if (h < 24 && mi < 60) { const d = new Date(now); d.setHours(h, mi, 0, 0); if (+d <= now) d.setDate(d.getDate() + 1); if (+d - now < 26 * 3600e3) return { at: +d + 3 * 60e3, how: "Gemini قال" }; } }
+  m = t.match(/(\d+)\s*(hours?|hrs?|ساعات|ساعة|ساعه)/i); if (m && +m[1] <= 48) return { at: now + +m[1] * 3600e3 + 3 * 60e3, how: "Gemini قال" };
+  m = t.match(/(\d+)\s*(minutes?|mins?|دقيقة|دقائق|دقايق)/i); if (m && +m[1] <= 600) return { at: now + +m[1] * 60e3 + 60e3, how: "Gemini قال" };
+  return { at: now + Math.min(6, 2 ** Math.max(0, n - 1)) * 3600e3, how: "تجربة" };
+}
+async function pauseAcct(u, ms) { await accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; }); }
+async function limitAcct(u, text) {
+  let r = null;
+  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); });
+  return r;
+}
+async function okAcct(u) {
+  const day = new Date().toDateString();
+  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; if (a.limN) delete a.limN; delete a.pauseUntil; if (a.okDay !== day) { a.okDay = day; a.okN = 0; } a.okN = (a.okN || 0) + 1; });
+}
 async function scanAccts() {
   const tabId = await geminiTab(0), old = await accts();
   await openPage(tabId, "https://gemini.google.com/app").catch(() => {});
   const r = await chrome.tabs.sendMessage(tabId, { t: "scan" }).catch(() => ({ list: [] }));
   const out = ((r && r.list) || []).map(({ u, email }) => { const p = old.find((a) => a.email === email); return { u, email, on: p ? p.on !== false : true, ...(p && p.hard ? { hard: true } : {}) }; });
-  if (out.length) await chrome.storage.local.set({ accts: out });
+  if (out.length) await accEdit((A) => { A.splice(0, A.length, ...out.map((n) => { const p = A.find((a) => a.email === n.email); return p ? { ...p, u: n.u } : n; })); });
   await setSt({ msg: `لقيت ${out.length} حساب` });
   return out.length ? out : old;
 }
@@ -116,7 +139,7 @@ async function openChat(tabId, u, images, beat) {
   const n = images.length;
   for (let round = 0; round < 2; round++) { // إذا طلعت صور زيادة (مكررة)، منفتح محادثة جديدة مرة وحدة
     await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app`);
-    if (!(await until((v) => v.editor, 30000))) throw new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)");
+    if (!(await until((v) => v.editor, 30000))) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
     let last = "";
     for (let a = 0; a < 6; a++) {
       const v = await ask({ t: "state" });
@@ -127,10 +150,10 @@ async function openChat(tabId, u, images, beat) {
       if (await until((w) => w.previews > 0, 3000)) break;
       await sleep(1500);
     }
-    if (!(await until((v) => v.previews >= n, 30000))) throw new Error("Gemini ما قبل الصور (" + last + ")");
+    if (!(await until((v) => v.previews >= n, 30000))) throw Object.assign(new Error("Gemini ما قبل الصور (" + last + ")"), { acct: true });
     // منستنى الرفع يخلص فعلاً (لحد 3 دقايق)
     const ready = await until((v) => !v.uploading, 180000); if (beat) beat();
-    if (!ready) throw new Error("رفع الصور لـ Gemini طوّل أكتر من 3 دقايق");
+    if (!ready) throw Object.assign(new Error("رفع الصور لـ Gemini طوّل أكتر من 3 دقايق"), { acct: true });
     if (ready.previews === n) break;
     if (round) throw new Error(`Gemini صار فيه ${ready.previews} صور بدل ${n}`);
   }
@@ -142,7 +165,7 @@ async function openChat(tabId, u, images, beat) {
       const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) continue;
       if (v.img && !v.busy) { await sleep(800); const g = await ask({ t: "grab" }); if (g && g.ok) return g.dataUrl; }
       if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
-        const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160));
+        const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160)); e.text = v.text;
         e.limit = /limit|quota|reached|try again later|tomorrow|الحد|وصلت|لاحق|غدا|غداً/i.test(v.text); throw e;
       }
     }
@@ -205,6 +228,9 @@ async function run() {
 async function runBatch(S, tok, beat) {
   const by = await prof(), ver = chrome.runtime.getManifest().version;
   const diag = (o) => post(S, tok, "/api/wholesale/extlog", { v: ver, ...o }).catch(() => {});
+  // رسالة واتساب لصاحب المتجر (الموقع بيبعتها، ومرة وحدة كل نص ساعة لنفس النوع بالأكتر)
+  const notify = async (kind, text) => { const { nAt = {} } = await L("nAt"); if (Date.now() - (nAt[kind] || 0) < 30 * 60_000) return; nAt[kind] = Date.now(); await chrome.storage.local.set({ nAt }); await post(S, tok, "/api/wholesale/notify", { kind, text }).catch(() => {}); };
+  const errN = new Map(); // أعطال متتالية لكل حساب (مو حد)
   const { fails = {}, failAt = {}, par = 3, doHard = false } = await L(["fails", "failAt", "par", "doHard"]);
   for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 30 * 60_000) { delete fails[id]; delete failAt[id]; } // الفاشلة بترجع تنجرّب بعد نص ساعة
   await chrome.storage.local.set({ fails, failAt });
@@ -245,7 +271,10 @@ async function runBatch(S, tok, beat) {
         if (!todoOf().length) break;
         if (!free(true).length && !free(false).length) {
           const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity));
-          await setSt({ pauseUntil: isFinite(soon) ? soon : now + 3600_000, msg: "كل حسابات Gemini وصلت للحد — برجع لحالي أول ما يفضى واحد" }); stop = true; break;
+          const back = isFinite(soon) ? soon : now + 3600_000;
+          await setSt({ pauseUntil: back, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(back)}` });
+          await notify("limit", `⏸ إضافة صور الجملة: كل حسابات Gemini وصلت للحد. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + mine.size} منتج.`);
+          stop = true; break;
         }
         await sleep(3000); continue;
       }
@@ -266,15 +295,20 @@ async function runBatch(S, tok, beat) {
         try {
           for (const c of cs.length > 1 ? cs : []) colors.push(await save(await chat.edit(base + RULES + COLOR(c, cs.length))));
           img2 = await save(await chat.edit(REAL));
-        } catch (e) { lim = !!(e && e.limit); if (lim) await pauseAcct(acct.u, 3 * 3600_000); miss.push(String((e && e.message) || e).slice(0, 120)); }
-        if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim });
+        } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
+        if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim, paused: lim });
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}) });
-        doneIds.add(x.id); doneNow++;
+        doneIds.add(x.id); doneNow++; errN.delete(acct.u); if (!lim) await okAcct(acct.u); // إذا الحد وقع بالصورة التانية، الحساب بيضل مرتاح
         await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان)` : ""}${img2 ? " + صورة واقعية" : " (بلا الصورة الواقعية)"} — ${who}`);
         if (miss.length) await diag({ step: "img2-miss", id: x.id, err: miss[0] });
       } catch (e) {
         const m = String((e && e.message) || e);
-        if (e && e.limit) { await pauseAcct(acct.u, 3 * 3600_000); await log(`⏸ ${who} وصل للحد — بكمّل بغيرو`); }
+        if (e && e.limit) { if (!e.paused) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
+        else if (e && e.acct) { // عطل بالحساب أو بالصفحة (مو ذنب المنتج): ما منحسبو عالمنتج، و3 مرات ورا بعض = الحساب بيرتاح نص ساعة
+          const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`);
+          if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق 3 مرات — بيرتاح نص ساعة`); await diag({ step: "acct-err", u: acct.u, err: m.slice(0, 200) }); }
+          await sleep(3000);
+        }
         else { fails[x.id] = (fails[x.id] || 0) + 1; failAt[x.id] = Date.now(); await chrome.storage.local.set({ fails, failAt }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); await sleep(2000); }
       } finally { mine.delete(x.id); busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
     }
@@ -284,4 +318,5 @@ async function runBatch(S, tok, beat) {
   await refresh(true).catch(() => {});
   if (!todoOf().length) await closeWins();
   if (doneNow) await log(`🏁 خلصت هالدفعة: ${doneNow} منتج`);
+  if (doneNow && !todoOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
 }
