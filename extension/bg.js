@@ -50,11 +50,21 @@ async function scanAccts() {
   await setSt({ msg: `لقيت ${out.length} حساب` });
   return out.length ? out : old;
 }
+// (1.5) صاحب المتجر: «فتحت 3 تبويبات، و2 نفس الحساب»: تبويب Gemini واحد بس. منلاقي المثبّت الموجود، ومنسكّر الزايدين
+// (يلي فتحناهن نحنا)، والفتح محمي بقفل لحتى ما يفتحو تنين سوا
+let tabMaking = null;
 async function geminiTab() {
-  const { gtab } = await chrome.storage.session.get("gtab");
-  if (gtab) { try { const t = await chrome.tabs.get(gtab); if (t) return t.id; } catch {} }
-  const t = await chrome.tabs.create({ url: "https://gemini.google.com/app", active: false, pinned: true });
-  await chrome.storage.session.set({ gtab: t.id }); return t.id;
+  if (tabMaking) return tabMaking;
+  tabMaking = (async () => {
+    const { gtab } = await chrome.storage.session.get("gtab");
+    const mine = await chrome.tabs.query({ url: "https://gemini.google.com/*", pinned: true });
+    let keep = mine.find((t) => t.id === gtab) || mine[0];
+    for (const t of mine) if (keep && t.id !== keep.id) chrome.tabs.remove(t.id).catch(() => {});
+    if (!keep) keep = await chrome.tabs.create({ url: "https://gemini.google.com/app", active: false, pinned: true });
+    await chrome.storage.session.set({ gtab: keep.id });
+    return keep.id;
+  })();
+  try { return await tabMaking; } finally { tabMaking = null; }
 }
 async function freshChat(tabId, u) {
   const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
@@ -77,7 +87,7 @@ async function geminiEdit(images, prompt, u) {
   await ask({ t: "send" });
   const t0 = Date.now();
   while (Date.now() - t0 < 180000) {
-    await sleep(1500);
+    await sleep(1500); chrome.storage.session.set({ lockAt: Date.now() });
     const v = await ask({ t: "state" }); if (!v || v.resp <= before) continue;
     if (v.img && !v.busy) { await sleep(1000); const g = await ask({ t: "grab" }); if (g && g.ok) return { ok: true, dataUrl: g.dataUrl }; }
     if (!v.busy && !v.img && Date.now() - t0 > 25000 && v.text.length > 20) return { err: "Gemini ما رجّع صورة: " + v.text.slice(0, 200), limit: /limit|حد|لاحق|later|tomorrow|غد|quota|reached/i.test(v.text) };
@@ -95,16 +105,22 @@ async function upload(site, tok, dataUrl) {
 
 async function run() {
   if (running) return;
+
   const { on } = await chrome.storage.local.get("on"); if (!on) return;
   const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) return;
   const { tok, site } = await chrome.storage.session.get(["tok", "site"]);
   if (!tok) { await setSt({ msg: "افتح لوحة التحكم (ko-sport.online/admin.html) مرة وحدة لحتى الإضافة تاخد الدخول" }); return; }
+  // قفل بيضل حتى لو الإضافة نامت وصحيت (كان يصير تشغيلتين سوا، فكل وحدة تفتح تبويب)
+  const { lockAt } = await chrome.storage.session.get("lockAt");
+  if (lockAt && Date.now() - lockAt < 4 * 60_000) return;
+  await chrome.storage.session.set({ lockAt: Date.now() });
   running = true;
   try {
     const S = site || "https://ko-sport.online";
     const logo = await asDataUrl(S + "/brand/icon-512.png").catch(() => "");
     const { fails = {} } = await chrome.storage.local.get("fails");
     for (let n = 0; n < 1000; n++) {
+      await chrome.storage.session.set({ lockAt: Date.now() });
       if (!(await chrome.storage.local.get("on")).on) { await setSt({ msg: "موقّفة" }); break; }
       const j = await api(S, tok, "/api/wholesale");
       const items = j.items || [], cfg = j.cfg || {}, base = String(cfg.prompt || "").trim();
@@ -149,5 +165,5 @@ async function run() {
       }
     }
   } catch (e) { await setSt({ msg: "خطأ: " + String((e && e.message) || e) }); }
-  finally { running = false; }
+  finally { running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
