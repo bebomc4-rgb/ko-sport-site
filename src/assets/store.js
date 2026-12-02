@@ -3104,7 +3104,9 @@
   const wsCs = (x) => (Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : []);
   function wsPics(x) { // كل صور المنتج بالترتيب: الأساسية، الواقعية، وبعدين كل لون (صورتو المعدّلة، أو قصّة من الصورة الأصلية)
     const L = [{ u: x.img }];
+    if (x.img4) L.push({ u: x.img4 }); // (v515) دقة عالية بزاوية تانية
     if (x.img2) L.push({ u: x.img2 });
+    if (x.img3) L.push({ u: x.img3 }); // (v515) رياضي عم يستعمل المنتج
     wsCs(x).forEach((c, j) => { if (c.img) L.push({ u: c.img, ci: j }); else if (Array.isArray(c.box) && c.box.length === 4) L.push({ crop: c, ci: j }); });
     return L.filter((p) => p.u || p.crop);
   }

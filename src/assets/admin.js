@@ -301,7 +301,7 @@
       // (v499) الصورة الأساسية صورة جماعية لكل الألوان
       x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
     } else x.img = await one("");
-    x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHash(wsPrompt()); wsDirty = true;
+    x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHash(wsPrompt()); delete x.img2; delete x.img3; delete x.img4; // (v515) صورة أساسية جديدة = الصور الزيادة القديمة بتنشال وبترجع تنعمل wsDirty = true;
   }
 
   function wsRender() {

@@ -31,7 +31,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
-  if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {} }); return; }
+  if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {}, xfails: {} }); return; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); return; }
   if (m.t === "hard" || m.t === "toggle") {
     accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) { delete a.pauseUntil; delete a.limN; } } } });
@@ -218,6 +218,10 @@ const RULES = "\n\nRules: keep the product itself exactly the same (shape, colou
 const TINT = "\nBACKGROUND: a very light, soft, subtle pastel tint of a vivid colour that matches the product's main colour (red product = light red, green = light green, blue = light blue, orange = light orange, etc.). Clean and lively, not busy; the product stands out.";
 // بالتعديل النص القديم بينشال كلو، فكل تعليمة لازم تكون كاملة لحالها
 const COLOR = (c, n) => `\nThis photo shows the same product in ${n} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}; show that single piece alone, not the other colours.\nBACKGROUND: a very light, soft, subtle pastel tint matching THIS piece's colour. Clean and lively, not busy; the product stands out.`;
+// (2.5) صاحب المتجر: «لكل منتج صورة لشخص رياضي يستعمل المنتج (يلبسو أو يلعب فيه)، التركيز عالمنتج؛ وصورة بدقة عالية نفس الأساسية بس بزاوية أو وضعية تانية، بلا ما يتغيّر شكل المنتج»
+// قاعدة المتجر: ولا امرأة ولا بنت بالصور
+const ATHLETE = "Make a realistic lifestyle sports photograph: a fit adult MALE athlete (a man only — absolutely no women or girls anywhere in the image) using the product from the FIRST attached photo exactly the way it is meant to be used: wearing it if it is clothing, shoes, gloves or protective gear; playing, training or exercising with it if it is equipment. The PRODUCT is the main focus: large, sharp, well lit, clearly visible and EXACTLY the same as in the photo (same shape, design, colours, logos, printed text, proportions). The person and the background are secondary (the face may be partly out of frame or softly out of focus). Real sports setting that fits the product (pitch, gym, court, boxing ring, track…)." + RULES;
+const HIRES = "Make an ultra-high-resolution, extremely detailed catalogue photo of the product from the FIRST attached photo, in the same clean style as a main product image (background: a very light, soft pastel tint matching the product's main colour), but from a DIFFERENT camera angle or product position (for example a three-quarter view, slightly rotated, side view or top-down). Do NOT change the product itself in any way: same shape, design, colours, logos, printed text and proportions." + RULES;
 const REAL = "Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, on a pure white (#FFFFFF) background with a soft natural shadow." + RULES;
 
 // ===== التشغيل =====
@@ -268,12 +272,16 @@ async function runBatch(S, tok, beat) {
   const multi = (x) => cols(x).length > 1;
   const mine = new Set(), doneIds = new Set(), busyN = new Map(); // mine = عم ينشغل هلق، doneIds = خلص بهالتشغيلة (حتى لو القائمة لسا قديمة)
   const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !mine.has(x.id) && !doneIds.has(x.id) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
+  // (2.5) بعد ما يخلصو كل المنتجات: المنتجات المعدّلة يلي ناقصها صور زيادة (واقعية / دقة عالية / رياضي)
+  const { xfails = {} } = await L("xfails");
+  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE]].filter(([k]) => !x[k]);
+  const extraOf = () => items.filter((x) => x.ed && !x.job && need(x).length && !mine.has(x.id) && !doneIds.has(x.id) && (xfails[x.id] || 0) < 2 && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || (fails[x.id] || 0) > 0;
 
   await refresh(true);
   if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); return; }
-  const first = todoOf().length;
+  const first = todoOf().length + extraOf().length;
   if (!first) { const d = deferred(); await setSt({ left: 0, done: items.filter((x) => x.ed).length, total: items.length, msg: `✅ خلصو الصور السهلة${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` }); await closeWins(); return; }
 
   const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
@@ -281,6 +289,28 @@ async function runBatch(S, tok, beat) {
   let doneNow = 0, stop = false;
   await log(`⚡ بلّشت بـ ${NW} نوافذ`);
 
+  // منتج معدّل ناقصو صور: محادثة وحدة، صورتين بس (الأصلية + الشعار)، أول صورة ناقصة برسالة والباقي بـ «تعديل»
+  const doExtra = async (x, acct, who, k) => {
+    const todo = need(x), got = {};
+    try {
+      const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, extra: true }).catch(() => ({ ok: false }));
+      if (!cl.ok) { doneIds.add(x.id); return; }
+      const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88);
+      const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat);
+      try {
+        for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); }
+      } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
+      await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
+      doneIds.add(x.id); doneNow++; errN.delete(acct.u);
+      const nm = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية" };
+      await log(`➕ ${x.name || x.id}: ${Object.keys(got).map((k2) => nm[k2]).join(" و")} — ${who}`);
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      if (e && e.limit) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
+      else if (e && e.acct) { const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`); if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); } await sleep(3000); }
+      else { xfails[x.id] = (xfails[x.id] || 0) + 1; await chrome.storage.local.set({ xfails }); await log(`❗ صور زيادة ${x.name || x.id}: ${m}`); await sleep(2000); }
+    } finally { mine.delete(x.id); busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
+  };
   const worker = async (k) => {
     while (!stop) {
       if (!(await L("on")).on) { stop = true; break; }
@@ -291,11 +321,12 @@ async function runBatch(S, tok, beat) {
       // ⚠️ الاختيار والحجز بلا أي await بيناتهن: هيك ما في نافذتين بياخدو نفس المنتج
       let job = null;
       for (const x of todoOf()) { const a = pick(isHard(x)); if (a) { job = { x, a }; break; } }
+      if (!job && !todoOf().length) for (const x of extraOf()) { const a = pick(false); if (a) { job = { x, a, extra: true }; break; } } // كل المنتجات خلصت: منزيد الصور
       if (job) { mine.add(job.x.id); busyN.set(job.a.u, (busyN.get(job.a.u) || 0) + 1); }
-      const left = todoOf().length + mine.size, d = deferred();
-      await setSt({ left, done: items.filter((x) => x.ed || doneIds.has(x.id)).length, total: items.length, msg: left ? `⚡ شغّال بـ ${NW} نوافذ… باقي ${left}${d ? ` (و${d} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور السهلة${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` });
+      const ex = todoOf().length ? 0 : extraOf().length, left = todoOf().length + ex + mine.size, d = deferred();
+      await setSt({ left, done: items.filter((x) => x.ed || doneIds.has(x.id)).length, total: items.length, msg: left ? `⚡ شغّال بـ ${NW} نوافذ… ${ex ? "عم زيد صور (رياضي/دقة عالية/واقعية) — " : ""}باقي ${left}${d ? ` (و${d} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور السهلة${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` });
       if (!job) {
-        if (!todoOf().length) break;
+        if (!todoOf().length && !extraOf().length) break;
         if (!free(true).length && !free(false).length) {
           const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity));
           const back = isFinite(soon) ? soon : now + 3600_000;
@@ -306,6 +337,7 @@ async function runBatch(S, tok, beat) {
         await sleep(3000); continue;
       }
       const { x, a: acct } = job, who = acct.email || "u/" + acct.u;
+      if (job.extra) { await doExtra(x, acct, who, k); continue; }
       try {
         const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by }).catch(() => ({ ok: false }));
         if (!cl.ok) { doneIds.add(x.id); continue; } // متصفح تاني أخدو أو انعدّل
@@ -318,15 +350,17 @@ async function runBatch(S, tok, beat) {
         const main = await save(await chat.first(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : "")));
         // 2) صورة لكل لون، 3) الواقعية: بزر «تعديل» على نفس الرسالة (بلا رفع جديد، ومن الصورة الأصلية)
         const colors = [], miss = [];
-        let img2 = "", lim = false;
+        let img2 = "", img3 = "", img4 = "", lim = false;
         try {
           for (const c of cs.length > 1 ? cs : []) colors.push(await save(await chat.edit(base + RULES + COLOR(c, cs.length))));
           img2 = await save(await chat.edit(REAL));
+          img4 = await save(await chat.edit(HIRES));
+          img3 = await save(await chat.edit(ATHLETE));
         } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await limitAcct(acct.u, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
         if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim, paused: lim });
-        await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}) });
+        await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}), ...(img3 ? { img3 } : {}), ...(img4 ? { img4 } : {}) });
         doneIds.add(x.id); doneNow++; errN.delete(acct.u); if (!lim) await okAcct(acct.u); // إذا الحد وقع بالصورة التانية، الحساب بيضل مرتاح
-        await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان)` : ""}${img2 ? " + صورة واقعية" : " (بلا الصورة الواقعية)"} — ${who}`);
+        await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان)` : ""}${[img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).length ? " + " + [img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).join(" و") : " (بلا الصور الزيادة)"} — ${who}`);
         if (miss.length) await diag({ step: "img2-miss", id: x.id, err: miss[0] });
       } catch (e) {
         const m = String((e && e.message) || e);
@@ -343,7 +377,7 @@ async function runBatch(S, tok, beat) {
   await Promise.all(Array.from({ length: NW }, (_, k) => geminiTab(k).catch(() => {})));
   await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
   await refresh(true).catch(() => {});
-  if (!todoOf().length) await closeWins();
+  if (!todoOf().length && !extraOf().length) await closeWins();
   if (doneNow) await log(`🏁 خلصت هالدفعة: ${doneNow} منتج`);
-  if (doneNow && !todoOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
+  if (doneNow && !todoOf().length && !extraOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
 }

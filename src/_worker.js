@@ -2928,20 +2928,30 @@ async function wholesaleApi(request, env, path, m) {
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
-    if (x.ed || (x.ecBy && x.ecBy !== by && now - (x.ecAt || 0) < 600000)) return json({ ok: false, taken: true });
+    // (v515) extra = حجز لزيادة صور لمنتج معدّل (رياضي + دقة عالية + واقعية)، فالمنتج لازم يكون معدّل
+    if ((b.extra ? !x.ed : x.ed) || (x.ecBy && x.ecBy !== by && now - (x.ecAt || 0) < 600000)) return json({ ok: false, taken: true });
     x.ecBy = by; x.ecAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all));
     return json({ ok: true });
   }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
+    const XK = ["img2", "img3", "img4"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
+    if (b.extra) { // (v515) زيادة صور لمنتج معدّل: بيحط يلي انبعت بس، وما بيلمس الأساسية
+      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+      const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+      for (const k of XK) if (ok(b[k])) x[k] = b[k];
+      delete x.ecBy; delete x.ecAt;
+      await env.STORE.put("wholesale:items", JSON.stringify(all));
+      return json({ ok: true });
+    }
     if (!ok(b.img)) return json({ error: "صورة غلط" }, 400);
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
     if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
     x.img = b.img; x.ed = 1; x.edAt = Date.now(); if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
     if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
-    if (ok(b.img2)) x.img2 = b.img2; else delete x.img2; // (v506) صورة ثانية واقعية بخلفية بيضا (من الإضافة)
+    for (const k of XK) { if (ok(b[k])) x[k] = b[k]; else delete x[k]; } // (v506/v515) الصور الزيادة من الإضافة (صورة أساسية جديدة = الزيادة القديمة بتنشال)
     delete x.edw; delete x.err2; if (!x.job) { delete x.jobE; }
     await env.STORE.put("wholesale:items", JSON.stringify(all));
     return json({ ok: true });
@@ -2968,7 +2978,10 @@ async function wholesaleApi(request, env, path, m) {
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
-      ...(/^\/img\/[\w-]{4,80}$/.test(x.img2 || "") ? { img2: x.img2 } : {}), // (v506) الصورة التانية
+      ...Object.fromEntries(["img2", "img3", "img4"].map((k) => { // (v506/v515) الصور الزيادة. إذا اللوحة معها نسخة قديمة بنفس الصورة الأساسية، منحافظ على يلي حطّتو الإضافة
+        const sv = srv.get(x.id) || {}, v = x[k] || (sv.img === x.img ? sv[k] : "");
+        return [k, /^\/img\/[\w-]{4,80}$/.test(v || "") ? v : ""];
+      }).filter((e) => e[1])),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
@@ -3061,7 +3074,7 @@ async function wsWorkOne(env, request) {
         // (v499) صاحب المتجر: «أكيد الصورة الأساسية صورة جماعية»
         x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
       } else x.img = await one("");
-      x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHashS(prompt);
+      x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHashS(prompt); delete x.img2; delete x.img3; delete x.img4; // (v515) صورة أساسية جديدة = الصور الزيادة القديمة بتنشال وبترجع تنعمل
     } catch (e) { err.push("التعديل: " + String((e && e.message) || e).slice(0, 200)); }
   }
   // خلص (أو فشل 3 مرات): منشيل job. منقرا القائمة من جديد قبل الكتابة لحتى ما نمحي تعديل صار بالنص
