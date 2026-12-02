@@ -2880,7 +2880,7 @@ async function wholesaleApi(request, env, path, m) {
       if (!needRead && !needEd) continue;
       x.job = 1; delete x.jobAt; delete x.jt; delete x.err2; delete x.jw; if (needEd) { x.jobE = 1; delete x.edw; if (redo) delete x.ed; n++; } if (needRead) r++;
     }
-    await env.STORE.put("wholesale:items", JSON.stringify(all));
+    await env.STORE.put("wholesale:items", JSON.stringify(all)); await wsPendSet(env, all);
     return json({ ok: true, edits: n, reads: r });
   }
   // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
@@ -2921,7 +2921,7 @@ async function wholesaleApi(request, env, path, m) {
       ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
-    await env.STORE.put("wholesale:items", JSON.stringify(clean));
+    await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
     if (b.cfg && typeof b.cfg === "object") await env.STORE.put("wholesale:cfg", JSON.stringify({ prompt: String(b.cfg.prompt || "").trim().slice(0, 2000), auto: b.cfg.auto !== false, at: new Date().toISOString() }));
     if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));
     return json({ ok: true, n: clean.length });
@@ -2954,16 +2954,22 @@ async function wsReadPhoto(env, img) {
     return { error: "ما قدرت إقرا الصورة هلق (" + err + ")", status: 503 };
   }
 }
+// (v500) صاحب المتجر: «أوعك يتأثر الموقع الأساسي بأي شي… أوعك يقلّ سرعتو أو استجابتو أو يطلع أخطاء للزباين».
+// شغل الجملة كلو لحساب صاحب المتجر بس، وما بيلمس صفحات الزباين. والبوت بيدق /work كل 20 ثانية، فمنخلّي الدقة الفاضية
+// قراية مفتاح صغير (wholesale:pend) بدل قائمة الـ 700 منتج، لحتى ما ناخد معالج ولا ذاكرة على الفاضي
+async function wsPendSet(env, items) { const n = items.filter((x) => x.job).length; await env.STORE.put("wholesale:pend", String(n)).catch(() => {}); return n; }
 // djb33 متل اللوحة (wsHash): بصمة السكربت يلي انعدّلت فيه الصورة
 const wsHashS = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 // شغلة وحدة من طابور الجملة: قراءة المعلومات (إذا لسا) + تعديل الصورة بالسكربت (إذا التعديل التلقائي شغّال)
 async function wsWorkOne(env, request) {
+  const pend = await env.STORE.get("wholesale:pend", { cacheTtl: 60 }).catch(() => null);
+  if (pend === "0") return { ok: true, left: 0, idle: true };
   const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
   const now = Date.now();
   // job: 1 = لسا، والـ jobAt بيمنع شغلتين على نفس المنتج سوا (3 دقايق)
   const x0 = all0.find((x) => x.job && (!x.jobAt || now - x.jobAt > 180000));
   const left0 = all0.filter((x) => x.job).length;
-  if (!x0) return { ok: true, left: left0, busy: left0 > 0 };
+  if (!x0) { if (!left0) await wsPendSet(env, all0); return { ok: true, left: left0, busy: left0 > 0 }; }
   x0.jobAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all0));
   const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
   const x = { ...x0 }, err = [];
@@ -3023,6 +3029,7 @@ async function wsWorkOne(env, request) {
   const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
   const i = all.findIndex((o) => o.id === x.id);
   if (i >= 0) { all[i] = x; await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+  if (done) await wsPendSet(env, all);
   return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || (waitRead ? "القراءة: حد مؤقت، بترجع تنجرّب" : undefined), left: all.filter((o) => o.job).length, ...(waitRead || (editErr && money(editErr)) ? { pause: 60 } : {}) };
 }
 async function imageUpload(request, env, ctx) {
