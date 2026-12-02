@@ -6,10 +6,13 @@ const st = async () => (await chrome.storage.local.get("st")).st || {};
 const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
 const log = async (line) => { const v = await st(); const L = [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 40); await setSt({ log: L }); };
 const readyWait = new Map();
-chrome.runtime.onMessage.addListener((m, s) => {
+chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "token") chrome.storage.session.set({ tok: m.token, site: m.site });
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => { setSt({ pauseUntil: 0 }); run(); }); }
   if (m.t === "stop") chrome.storage.local.set({ on: false });
+  if (m.t === "scan") { scanAccts().then((A) => reply && reply(A)); return true; }
+  if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); }
+  if (m.t === "toggle") { accts().then((A) => { const a = A.find((x) => x.u === +m.u); if (a) { a.on = !!m.on; if (m.on) delete a.pauseUntil; } chrome.storage.local.set({ accts: A }); }); }
   if (m.t === "gready" && s.tab) { const f = readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } }
 });
 chrome.alarms.create("tick", { periodInMinutes: 1 });
@@ -20,21 +23,48 @@ function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i
 async function asDataUrl(url, tok) { const r = await fetch(url, { headers: tok ? { authorization: "Bearer " + tok } : {} }); if (!r.ok) throw new Error("ما قدرت جيب الصورة " + r.status); const t = r.headers.get("content-type") || "image/jpeg"; return `data:${t};base64,` + b64(await r.arrayBuffer()); }
 const hash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 
+// ===== حسابات Gemini (كذا حساب Gmail مسجّلين بإيدج): كل حساب إلو حد يومي، فلما يخلص حد حساب منكمّل بالتاني =====
+const accts = async () => (await chrome.storage.local.get("accts")).accts || [{ u: 0, email: "", on: true }];
+async function pickAcct() {
+  const A = await accts(), now = Date.now();
+  const ok = A.filter((a) => a.on !== false && !(a.pauseUntil > now));
+  if (!ok.length) return null;
+  const { curU } = await chrome.storage.local.get("curU");
+  return ok.find((a) => a.u === curU) || ok[0];
+}
+async function pauseAcct(u, ms) { const A = await accts(); const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; await chrome.storage.local.set({ accts: A }); }
+// بيدوّر على الحسابات المسجّلة: بيفتح /u/0 لـ /u/5 وبياخد إيميل كل وحدة (يلي بيتكرر = مو موجود)
+async function scanAccts() {
+  const tabId = await geminiTab(), old = await accts(), out = [], seen = new Set();
+  for (let u = 0; u < 6; u++) {
+    try {
+      const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("x")), 30000); });
+      await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u}/app` }); await p; await sleep(3000);
+      const w = await chrome.tabs.sendMessage(tabId, { t: "who" }).catch(() => ({}));
+      const em = (w && w.email) || "", realU = +(((w && w.path) || "").match(/\/u\/(\d+)/) || [0, 0])[1];
+      if (!em || seen.has(em) || realU !== u) continue; seen.add(em);
+      const prev = old.find((a) => a.email === em);
+      out.push({ u, email: em, on: prev ? prev.on !== false : true });
+    } catch {}
+  }
+  if (out.length) await chrome.storage.local.set({ accts: out });
+  return out.length ? out : old;
+}
 async function geminiTab() {
   const { gtab } = await chrome.storage.session.get("gtab");
   if (gtab) { try { const t = await chrome.tabs.get(gtab); if (t) return t.id; } catch {} }
   const t = await chrome.tabs.create({ url: "https://gemini.google.com/app", active: false, pinned: true });
   await chrome.storage.session.set({ gtab: t.id }); return t.id;
 }
-async function freshChat(tabId) {
+async function freshChat(tabId, u) {
   const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => rej(new Error("صفحة Gemini ما فتحت")), 45000); });
-  await chrome.tabs.update(tabId, { url: "https://gemini.google.com/app" });
+  await chrome.tabs.update(tabId, { url: `https://gemini.google.com/u/${u || 0}/app` });
   await p; await sleep(2500);
 }
 // كل الانتظار هون (مؤقّتات الإضافة ما بتتبطّأ)، والصفحة بس بتنفّذ أوامر
-async function geminiEdit(images, prompt) {
+async function geminiEdit(images, prompt, u) {
   const tabId = await geminiTab();
-  await freshChat(tabId);
+  await freshChat(tabId, u);
   const ask = (m) => chrome.tabs.sendMessage(tabId, m).catch((e) => ({ ok: false, err: e.message }));
   const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && fn(v)) return v; await sleep(1000); } return null; };
   const s0 = await until((v) => v.editor, 30000); if (!s0) return { err: "ما لقيت خانة الكتابة بـ Gemini (يمكن مو مسجّل دخول)" };
@@ -83,13 +113,16 @@ async function run() {
       const left = todo.length, done = items.filter((x) => x.ed).length;
       await setSt({ left, done, total: items.length, msg: left ? `عم عدّل… باقي ${left}` : "✅ كل الصور معدّلة" });
       if (!left) break;
+      const acct = await pickAcct();
+      if (!acct) { const A = await accts(); const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || 0)); await setSt({ pauseUntil: soon || Date.now() + 3600_000, msg: "كل حسابات Gemini وصلت للحد اليومي — برجع لحالي أول ما يفضى واحد" }); break; }
+      await chrome.storage.local.set({ curU: acct.u }); await setSt({ acct: acct.email || "u/" + acct.u });
       const x = todo[0], from = x.orig || x.img;
       const rules = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). The SECOND attached image is the shop logo: when the request mentions the logo, copy that logo exactly. Return exactly ONE square image (1:1), no text answer.";
       try {
         const src = await asDataUrl(S + from);
         const imgs = logo ? [src, logo] : [src];
         const one = async (extra) => {
-          const r = await geminiEdit(imgs, base + rules + (extra ? "\nIMPORTANT: " + extra : ""));
+          const r = await geminiEdit(imgs, base + rules + (extra ? "\nIMPORTANT: " + extra : ""), acct.u);
           if (!r || !r.ok) { const e = new Error((r && r.err) || "Gemini ما رد"); e.limit = r && r.limit; throw e; }
           return upload(S, tok, r.dataUrl);
         };
@@ -103,7 +136,7 @@ async function run() {
         await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان + جماعية)` : ""}`);
       } catch (e) {
         const m = String((e && e.message) || e);
-        if (e && e.limit) { await setSt({ pauseUntil: Date.now() + 3 * 3600_000, msg: "Gemini وصل للحد اليومي — برجع بعد 3 ساعات لحالي" }); await log("⏸ " + m); break; }
+        if (e && e.limit) { await pauseAcct(acct.u, 3 * 3600_000); await log(`⏸ ${acct.email || "u/" + acct.u} وصل للحد — عم بدّل للحساب التاني`); continue; } // بيكمّل بالحساب يلي بعدو
         fails[x.id] = (fails[x.id] || 0) + 1; await chrome.storage.local.set({ fails });
         await log(`❗ ${x.name || x.id}: ${m}`);
         await sleep(5000);

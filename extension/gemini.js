@@ -6,6 +6,11 @@ const lastResp = () => { const r = document.querySelectorAll("model-response"); 
 async function toFile(u, name) { const b = await (await fetch(u)).blob(); return new File([b], name, { type: b.type || "image/jpeg" }); }
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
+    if (m.t === "who") { // الحساب المفتوح هلق (من زر الحساب فوق)
+      const a = [...document.querySelectorAll('a[aria-label*="@"], button[aria-label*="@"]')].map((x) => x.getAttribute("aria-label")).find(Boolean) || "";
+      const em = (a.match(/[\w.+-]+@[\w.-]+\.\w+/) || [""])[0];
+      return { email: em, path: location.pathname };
+    }
     if (m.t === "state") {
       const ed = editor(), b = sendBtn(), r = lastResp();
       const im = r && [...r.querySelectorAll("img")].find((x) => x.naturalWidth >= 400 && x.complete);

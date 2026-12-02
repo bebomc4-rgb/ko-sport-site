@@ -4,7 +4,12 @@ async function show() {
   const p = st.total ? `معدّلة ${st.done || 0} من ${st.total}${st.left ? ` — باقي ${st.left}` : ""}` : "";
   $("#msg").textContent = (on ? "🟢 شغّالة" : "⚪ موقّفة") + (p ? " — " + p : "") + (st.msg ? "\n" + st.msg : "");
   $("#log").textContent = (st.log || []).join("\n");
+  const { accts = [], curU } = await chrome.storage.local.get(["accts", "curU"]), now = Date.now();
+  $("#accts").innerHTML = accts.map((a) => `<label class="acc"><input type="checkbox" data-u="${a.u}" ${a.on !== false ? "checked" : ""}><b>${(a.email || "الحساب " + a.u).replace(/</g, "")}</b>${a.u === curU ? "🟢" : ""}${a.pauseUntil > now ? `<small>⏸ ${Math.ceil((a.pauseUntil - now) / 60000)} د</small>` : ""}<button data-use="${a.u}">استعمل</button></label>`).join("") || "<small>ما في حسابات محفوظة: اكبس «دوّر».</small>";
 }
+document.addEventListener("change", (e) => { const u = e.target.dataset && e.target.dataset.u; if (u != null) chrome.runtime.sendMessage({ t: "toggle", u, on: e.target.checked }); });
+document.addEventListener("click", (e) => { const u = e.target.dataset && e.target.dataset.use; if (u != null) { chrome.runtime.sendMessage({ t: "use", u }); setTimeout(show, 300); } });
+$("#scan").onclick = async () => { $("#scan").textContent = "⏳ عم دوّر… (دقيقة)"; await chrome.runtime.sendMessage({ t: "scan" }); $("#scan").textContent = "🔎 دوّر على الحسابات"; show(); };
 $("#go").onclick = () => { chrome.runtime.sendMessage({ t: "start" }); setTimeout(show, 500); };
 $("#stop").onclick = () => { chrome.runtime.sendMessage({ t: "stop" }); setTimeout(show, 500); };
 show(); setInterval(show, 2000);
