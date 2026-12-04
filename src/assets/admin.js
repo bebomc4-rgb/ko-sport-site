@@ -304,11 +304,32 @@
     x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHash(wsPrompt()); delete x.img2; delete x.img3; delete x.img4; // (v515) صورة أساسية جديدة = الصور الزيادة القديمة بتنشال وبترجع تنعمل wsDirty = true;
   }
 
+  // (v518) المنتجات المكررة: نفس الصورة الأصلية مرفوعة أكتر من مرة
+  let wsDupOnly = false;
+  // الصورة نفسها لما تنرفع مرتين بتاخد رابط جديد، فمنقارن الصور نفسها (بصمة 16×16 رمادي، فرق صغير = نفس الصورة)
+  const wsUrl = (x) => String(x.orig || x.img || "").split("?")[0], wsPH = new Map(), wsGrp = new Map();
+  const wsKey = (x) => wsGrp.get(wsUrl(x)) || wsUrl(x);
+  const wsPh = (u) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d"); g.drawImage(im, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const avg = v.reduce((a, b) => a + b, 0) / v.length; res(v.map((x) => (x > avg ? 1 : 0))); } catch { res(null); } }; im.onerror = () => res(null); im.src = u; });
+  async function wsScan(btn) {
+    const urls = [...new Set(WS.map(wsUrl).filter(Boolean))].filter((u) => !wsPH.has(u)); let done = 0;
+    for (let i = 0; i < urls.length; i += 8) { await Promise.all(urls.slice(i, i + 8).map(async (u) => { wsPH.set(u, await wsPh(u)); done++; })); if (btn) btn.textContent = `⏳ عم قارن الصور… ${done}/${urls.length}`; }
+    const ks = [...wsPH.keys()].filter((u) => wsPH.get(u)); wsGrp.clear();
+    for (let i = 0; i < ks.length; i++) { if (wsGrp.has(ks[i])) continue; const a = wsPH.get(ks[i]);
+      for (let j = i + 1; j < ks.length; j++) { if (wsGrp.has(ks[j])) continue; const b = wsPH.get(ks[j]); let df = 0; for (let k = 0; k < 256 && df <= 12; k++) if (a[k] !== b[k]) df++; if (df <= 12) { wsGrp.set(ks[i], ks[i]); wsGrp.set(ks[j], ks[i]); } } }
+  }
+  function wsDupKeys() { const c = new Map(); for (const x of WS) { const k = wsKey(x); if (k) c.set(k, (c.get(k) || 0) + 1); } return new Set([...c].filter(([, n]) => n > 1).map(([k]) => k)); }
+  function wsView() {
+    const all = WS.map((x, i) => [x, i]); if (!wsDupOnly) return all;
+    const d = wsDupKeys(); return all.filter(([x]) => d.has(wsKey(x))).sort((a, b) => wsKey(a[0]).localeCompare(wsKey(b[0])) || a[1] - b[1]);
+  }
+  document.addEventListener("click", async (e) => { const b = e.target.closest("[data-ws-duponly]"); if (!b || b.disabled) return; if (!wsDupOnly) { b.disabled = true; await wsScan(b); b.disabled = false; } wsDupOnly = !wsDupOnly; wsRender(); if (wsDupOnly && !wsDupKeys().size) toast("✅ ما في منتجات مكررة"); window.scrollTo({ top: 0 }); });
   function wsRender() {
     const el = $("[data-ws-list]"); if (!el) return; wsPinfo();
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
     const miss = WS.filter((x) => !x.model).length;
-    el.innerHTML = (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + WS.map((x, i) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
+    const nd = wsDupKeys().size, dupBar = `<div class="w-card ws-dupbar"><button type="button" class="w-btn ${wsDupOnly ? "" : "ghost"} sm" data-ws-duponly>${wsDupOnly ? "↩ رجّع كل المنتجات" : `🔁 المنتجات المكررة (نفس الصورة الأصلية)${nd ? ` · ${nd} مجموعة` : ""}`}</button>${wsDupOnly ? `<small>كل مجموعة ورا بعض، احذف النسخة الزايدة بـ «🗑 حذف»</small>` : ""}</div>`;
+    if (wsDupOnly && !nd) wsDupOnly = false;
+    el.innerHTML = dupBar + (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + wsView().map(([x, i]) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
       <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.job ? `<span class="ws-ed">⏳ عم ينقرا وينعدّل</span>` : x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : x.edw ? `<span class="ws-ed">💳 ناطر رصيد Gemini</span>` : ""}</div>
       <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}${x.err2 ? `<div class="ws-dupw">❗ ${esc(x.err2)}</div>` : ""}
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
