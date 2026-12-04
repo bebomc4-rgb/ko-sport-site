@@ -2946,6 +2946,30 @@ async function wholesaleApi(request, env, path, m) {
     await env.STORE.put(ck, JSON.stringify({ by, at: now }), { expirationTtl: 600 });
     return json({ ok: true });
   }
+  // (v523) صاحب المتجر: «صور أحدث المنتجات بتنبعت بمجموعة واتساب، بدي البوت يرفعها فوراً: إذا مكررة ما يضيفها، وإذا جديدة يضيفها ويعدّلها ويكتب الموديل والسعر والاسم».
+  // البوت (Hetzner) بيبعت الصورة هون موقّعة بمفتاحو؛ منقارن بصمتها (نفس بصمة اللوحة، dHash 8×8) بالموجود، والجديدة بتنحط فوق ومعها job (القراءة والتعديل بيكمّلو بنفس طابور السيرفر)
+  if (path === "/api/wholesale/bot-add" && m === "POST") {
+    const b = await request.json().catch(() => ({})), ts = +b.ts || 0, ph = String(b.ph || "").toLowerCase();
+    let buf; try { buf = Uint8Array.from(atob(String(b.img || "")), (c) => c.charCodeAt(0)); } catch { return json({ error: "صورة غلط" }, 400); }
+    if (!buf.length || buf.length > MAX_IMG) return json({ error: "الصورة فاضية أو كبيرة" }, 400);
+    const hx = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((v) => v.toString(16).padStart(2, "0")).join("");
+    if (!(await botVerify(env, `wsadd|${ts}|${hx}|${ph}`, b.sig, ts))) return denied();
+    const ham = (a, c) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(c[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+    const valid = /^[0-9a-f]{16}$/.test(ph);
+    const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const hit = valid && all0.find((x) => /^[0-9a-f]{16}$/.test(x.ph || "") && ham(x.ph, ph) <= 6);
+    if (hit) return json({ ok: true, dup: true, id: hit.id, name: (hit.name || "منتج") + (hit.model ? " #" + hit.model : "") });
+    const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
+    const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
+    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, ...(cfg.auto !== false ? { jobE: 1 } : {}), ...(valid ? { ph } : {}), edAt: Date.now() };
+    for (let t = 0; t < 4; t++) {
+      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+      if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+      await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
+      if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === x.id)) return json({ ok: true, id: x.id });
+    }
+    return json({ error: "ما قدرت احفظ المنتج — جرّب كمان مرة" }, 409);
+  }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
@@ -7084,7 +7108,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
