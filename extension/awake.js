@@ -5,6 +5,7 @@
   try {
     if (!/[?&]ko=1\b/.test(location.search) && !sessionStorage.getItem("ko_awake")) return;
     sessionStorage.setItem("ko_awake", "1");
+    document.documentElement.dataset.koAwake = "1"; // علامة إنو شغّال (بتشوفها الإضافة)
     const D = Document.prototype;
     Object.defineProperty(D, "hidden", { get: () => false, configurable: true });
     Object.defineProperty(D, "visibilityState", { get: () => "visible", configurable: true });

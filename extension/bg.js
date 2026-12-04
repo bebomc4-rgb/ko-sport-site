@@ -205,6 +205,18 @@ async function openPage(tabId, url) {
   await chrome.tabs.update(tabId, { url }); await p; await sleep(2000); // الصفحة بتبيّن قبل ما تجهز تستقبل اللزق
 }
 
+// (2.12) صورة Gemini المولّدة من عنوانها (lh3.googleusercontent.com…) بلا ما تنرسم بالصفحة
+async function fetchImg(src) {
+  try {
+    if (/^data:image/.test(src)) return src;
+    const u = /googleusercontent\.com/.test(src) ? src.replace(/=[swh]\d+[^/?#]*$/, "") + "=s0" : src; // =s0 = الحجم الأصلي
+    for (const url of u === src ? [src] : [u, src]) {
+      const r = await fetch(url, { credentials: "include" }).catch(() => null);
+      if (r && r.ok) { const b = await r.blob(); if (b.size > 5000 && /^image\//.test(b.type)) return `data:${b.type};base64,` + b64(await b.arrayBuffer()); }
+    }
+  } catch {}
+  return "";
+}
 // ===== محادثة وحدة لكل منتج =====
 // بتفتح محادثة جديدة وبترفع الصور مرة وحدة، وبترجّع first(نص) للرسالة الأولى و edit(نص) لتعديلها
 async function openChat(tabId, u, images, beat) {
@@ -225,6 +237,7 @@ async function openChat(tabId, u, images, beat) {
     await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app?ko=1`);
     const vr = await until((v) => v.editor, 30000);
     if (!vr) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
+    if (!vr.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
     if (vr.limit) throw Object.assign(new Error("الحساب وصل للحد: " + vr.limit.slice(0, 120)), { limit: true, text: vr.limit }); // (2.6) من الشريط، قبل ما نرفع شي
     let last = "";
     for (let a = 0; a < 6; a++) {
@@ -249,7 +262,11 @@ async function openChat(tabId, u, images, beat) {
     while (Date.now() - t0 < 180000) {
       await sleep(800); if (beat) beat();
       const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) continue;
-      if (v.img && !v.busy) { await sleep(800); const g = await ask({ t: "grab" }); if (g && g.ok) return g.dataUrl; }
+      if (v.img && !v.busy) {
+        await sleep(800); const g = await ask({ t: "grab" });
+        if (g && g.ok && g.dataUrl) return g.dataUrl;
+        if (g && g.ok && g.src) { const d = await fetchImg(g.src); if (d) return d; } // (2.12) الصورة ما انرسمت: منجيبها من عنوانها
+      }
       if (!v.busy && !v.img && v.limit && Date.now() - t0 > 3000) throw Object.assign(new Error("الحساب وصل للحد: " + v.limit.slice(0, 120)), { limit: true, text: v.limit + " " + (v.text || "") });
       if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
         const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160)); e.text = v.text;

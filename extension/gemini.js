@@ -12,7 +12,15 @@ const editBox = () => { const q = lastQuery(); return q && q.querySelector(".ql-
 const editSubmitBtn = () => { const q = lastQuery(); if (!q) return null; const B = [...q.querySelectorAll("button")].filter((b) => (b.innerText || "").trim());
   return B.find((b) => /^(تعديل|تحديث|إرسال|update|send)$/i.test(b.innerText.trim())) || B.filter((b) => !/^(إلغاء|cancel)$/i.test(b.innerText.trim())).pop() || null; };
 const editBtn = () => { const q = lastQuery(); return q && [...q.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && (i.getAttribute("fonticon") === "edit" || i.textContent.trim() === "edit")) || /^(تعديل|edit|edit text|edit prompt)$/i.test(b.getAttribute("aria-label") || ""); }); };
-const bigImg = (r) => r && [...r.querySelectorAll("img")].find((x) => x.complete && x.naturalWidth >= 400);
+// (2.12) لما النافذة مغطاية إيدج ما بيرسم، فالصورة المولّدة (loading=lazy) ما بتتحمّل أبداً وكنا نستنى للأبد.
+// هلق: منعرف الصورة المولّدة من عنوانها (googleusercontent / blob)، منجبرها تتحمّل (eager)، ومنسحبها من عنوانها بلا ما تنرسم
+const genSrc = (x) => /googleusercontent\.com|^blob:|^data:image/.test(x.currentSrc || x.src || "") && !/=s(?:[1-9]\d?|1\d\d)-|\/a\/|avatar|profile/i.test(x.src || "");
+const bigImg = (r) => {
+  if (!r) return null;
+  const L = [...r.querySelectorAll("img")];
+  for (const x of L) if (x.loading === "lazy" && genSrc(x)) x.loading = "eager";
+  return L.find((x) => x.complete && x.naturalWidth >= 400) || L.find((x) => genSrc(x) && (x.closest("generated-image, single-image, .generated-image, .image-container, button.image-button") || (x.width || +x.getAttribute("width") || 0) >= 200)) || null;
+};
 
 // (2.6) شريط «بلغت سقف … / عرض بيانات الاستخدام» فوق خانة الكتابة = الحساب وصل للحد (حتى قبل ما نبعت شي)
 const LIM_RE = /بلغت سقف|بلغت الحد|تجاوزت? (?:ال)?حد|حد الاستخدام|عرض بيانات الاستخدام|reached your (?:\w+ )?limit|usage limit|view usage/i;
@@ -48,6 +56,7 @@ function readUsage() {
   return out;
 }
 async function grab(im) {
+  if (!(im.complete && im.naturalWidth)) return null; // ما انرسمت (النافذة مغطاية): الإضافة بتسحبها من عنوانها
   try {
     const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0);
     return c.toDataURL("image/jpeg", 0.92);
@@ -83,7 +92,7 @@ function state() {
     resp: document.querySelectorAll("model-response").length, rid: rid(r),
     editing: !!editBox(), editSubmit: (() => { const b = editBox() && editSubmitBtn(); return !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"); })(),
     busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
-    img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "", limit: limitText(),
+    awake: document.documentElement.dataset.koAwake === "1", img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "", limit: limitText(),
   };
 }
 
@@ -98,7 +107,11 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "editOpen") { const b = editBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
     if (m.t === "editType") { const ed = editBox(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("selectAll", false, null); document.execCommand("insertText", false, m.text); return { ok: true }; }
     if (m.t === "editSubmit") { const b = editBox() && editSubmitBtn(); if (!b || b.disabled) return { ok: false }; b.click(); return { ok: true }; }
-    if (m.t === "grab") { const im = bigImg(lastResp()); return im ? { ok: true, dataUrl: await grab(im) } : { ok: false }; }
+    if (m.t === "grab") {
+      const im = bigImg(lastResp()); if (!im) return { ok: false };
+      const d = await grab(im).catch(() => null);
+      return d ? { ok: true, dataUrl: d } : { ok: true, src: im.currentSrc || im.src };
+    }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
   return true;
