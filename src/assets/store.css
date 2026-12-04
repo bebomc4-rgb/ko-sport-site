@@ -2596,3 +2596,10 @@ html[data-theme=dark] .wsx-c.on,html[data-theme=dark] .wsx-s.on,html[data-theme=
 html[data-theme=dark] .wsx-box,html[data-theme=dark] .wsx-c,html[data-theme=dark] .wsx-s,html[data-theme=dark] .wsx-q,html[data-theme=dark] .wsx-qi{color:#eceaf0}
 html[data-theme=dark] .wsx-qi.on{border-color:var(--yellow);box-shadow:0 0 0 1px var(--yellow) inset}
 html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
+
+/* v481 وضع تعديل صاحب المتجر */
+.own-fab{position:fixed;left:14px;bottom:86px;z-index:90;border:0;border-radius:999px;padding:10px 16px;font:700 14px inherit;font-family:inherit;background:#111;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
+.own-fab.on{background:#e11d48}
+.card{position:relative}
+.own-st{position:absolute;top:8px;right:8px;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:700 13px inherit;font-family:inherit;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.own-st.in{background:#16a34a}.own-st.out{background:#dc2626}.own-st:disabled{opacity:.6}

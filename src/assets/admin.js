@@ -1750,7 +1750,7 @@
   function mark(id) { dirty.add(id); updateSavebar(); }
   function updateSavebar() {
     const changed = JSON.stringify(products) !== saved;
-    $("[data-savebar]").hidden = !changed;
+    $("[data-savebar]").hidden = !changed || !saveFail; // (v481) الحفظ صار تلقائي؛ الشريط بيبيّن بس إذا فشل الحفظ
     $("[data-dirty-count]").textContent = `في تغييرات ما انحفظت (${dirty.size || 1})`;
   }
   ["[data-prod-q]", "[data-prod-cat]", "[data-prod-stock]"].forEach((s) => $(s).addEventListener("input", renderProducts));
@@ -1759,22 +1759,22 @@
     const p = products.find((x) => x.id === e.target.closest("[data-pid]").dataset.pid);
     const v = parseFloat(e.target.value);
     if (!(v >= 0)) { e.target.value = p.price; return; }
-    p.price = v; mark(p.id); e.target.closest(".prow").classList.add("dirty");
+    p.price = v; mark(p.id); e.target.closest(".prow").classList.add("dirty"); saveProducts("✓ انحفظ السعر");
   });
   $("[data-products]").addEventListener("click", (e) => {
     const row = e.target.closest("[data-pid]"); if (!row) return;
     const p = products.find((x) => x.id === row.dataset.pid);
-    if (e.target.closest("[data-stock]")) { p.inStock = !p.inStock; mark(p.id); renderProducts(); }
+    if (e.target.closest("[data-stock]")) { p.inStock = !p.inStock; mark(p.id); renderProducts(); saveProducts(p.inStock ? "✓ صار متوفر" : "✓ صار خالص"); }
     if (e.target.closest("[data-edit]")) openEdit(p);
   });
   // حفظ المنتجات عالموقع (زر «حفظ التغييرات»، ولحالو بعد «تمام» بنافذة المنتج) — حفظة وحدة بكل مرة
-  let saving = null, saveAgain = false;
+  let saving = null, saveAgain = false, saveFail = false;
   async function saveProducts(msg = "انحفظت التغييرات وصارت ظاهرة بالموقع") {
     if (saving) { saveAgain = true; return saving; }
     const b = $("[data-save]"); b.disabled = true;
     saving = (async () => {
-      try { await api("/api/products", { method: "PUT", body: JSON.stringify(products) }); saved = JSON.stringify(products); dirty.clear(); renderProducts(); toast(msg); }
-      catch (err) { toast("ما انحفظ: " + err.message); }
+      try { await api("/api/products", { method: "PUT", body: JSON.stringify(products) }); saved = JSON.stringify(products); dirty.clear(); saveFail = false; renderProducts(); updateSavebar(); toast(msg); }
+      catch (err) { saveFail = true; updateSavebar(); toast("ما انحفظ: " + err.message); }
       b.disabled = false;
     })();
     await saving; saving = null;

@@ -559,6 +559,7 @@
     const promo = p.inStock && cb && !isDiscText ? `<span class="promo">${ICON.ticket}${esc(cb)}</span>` : "";
     return `<article class="card${p.inStock ? "" : " out"}" data-pid="${esc(p.id)}">
       ${promo}
+      ${ownEdit() ? `<button type="button" class="own-st ${p.inStock ? "in" : "out"}" data-ownst="${esc(p.id)}">${p.inStock ? "✅ موجود" : "⛔ خالص"}</button>` : ""}
       <a class="pic" href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(p.image || p.thumb, 720))}"${imgSet(p.image || p.thumb, [360, 540, 720, 900], "(max-width:640px) 86vw, 340px")} alt="${esc(p.name)}">${p.inStock ? "" : '<span class="out-stamp">خالص</span>'}</a>
       <div class="body">
         <a class="name" href="#/p/${encodeURIComponent(p.id)}">${esc(p.name)}</a>
@@ -2165,6 +2166,29 @@
   }
   // صاحب المتجر (17/11/2026): التوقعات والبروفايل والتصنيف بس لحسابو (0938986875)، مخفية عن كل الزباين.
   // (20/11/2026) انحذفت برامج التدريب والتمرين التفاعلي ومكتبة التمارين بطلبو.
+  // (v481) صاحب المتجر: زر عائم لحسابو بس، بيشغّل «وضع التعديل» وبيطلع عكل منتج زر موجود/خالص (بينحفظ فوراً)
+  function ownEdit() { try { return koOwn() && localStorage.getItem("ko_ownedit") === "1"; } catch { return false; } }
+  function ownFab() {
+    let b = document.querySelector(".own-fab");
+    if (!koOwn()) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "own-fab"; document.body.appendChild(b);
+      b.onclick = () => { try { localStorage.setItem("ko_ownedit", ownEdit() ? "0" : "1"); } catch {} ownFab(); document.querySelectorAll(".card[data-pid]").forEach((c) => { const p = products.find((x) => x.id === c.dataset.pid); if (p) c.outerHTML = card(p); }); toast(ownEdit() ? "✏️ وضع التعديل شغّال: اكبس موجود/خالص عأي منتج" : "انسكّر وضع التعديل"); }; }
+    b.classList.toggle("on", ownEdit()); b.textContent = ownEdit() ? "✏️ إنهاء التعديل" : "✏️ تعديل";
+  }
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-ownst]"); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = products.find((x) => x.id === t.dataset.ownst); if (!p || t.disabled) return;
+    t.disabled = true; const want = !p.inStock;
+    try {
+      const r = await fetch("/api/acct/stock", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ id: p.id, inStock: want }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "ما انحفظ");
+      p.inStock = want; const c = t.closest(".card"); if (c) c.outerHTML = card(p);
+      toast(want ? "✅ صار موجود" : "⛔ صار خالص");
+    } catch (err) { t.disabled = false; toast("ما انحفظ: " + esc(err.message)); }
+  }, true);
+  setInterval(ownFab, 1500); setTimeout(ownFab, 300);
   function koOwn() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
   // ---------- مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026) ----------
   // تمارين صاحب المتجر (شاريها): الملفات بالـ KV (/exlib/m/<id>.mp4|jpg)، مو بالريبو، والسيرفر ما بيعطيها إلا لحسابو.

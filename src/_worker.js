@@ -2488,6 +2488,15 @@ async function acctApi(request, env, path, m, ctx) {
   // - أول ما توصل رسالة الزبون، البوت بيدق wa-done: الحساب بينعمل (أو الدخول بيتسجّل) والنتيجة بتنحفظ مع الرمز 24 ساعة (acct:wapend:<رمز>.done)
   // - الصفحة (حتى لو انسكّرت وانفتحت من جديد) بتلاقي النتيجة وبتفوّت الزبون، بلا رسالة تانية
   // - رسالة الزبون سبقت الصفحة؟ الرقم المتأكّد بينحفظ (acct:waearly:<رمز>) وأول ما توصل الصفحة بينعمل الحساب
+  // (v481) صاحب المتجر من حسابو بالمتجر: موجود/خالص على منتج المفرق، بينحفظ فوراً
+  if (path === "/api/acct/stock" && m === "POST") {
+    const a = await acctFromReq(request, env);
+    if (!a || !PRED_TESTERS.includes(a.phone)) return json({ error: "مو مسموح" }, 403);
+    const id = String(b.id || ""), list = await getProducts(env, request), p = list.find((x) => String(x.id) === id);
+    if (!p) return json({ error: "المنتج مو موجود" }, 404);
+    p.inStock = !!b.inStock; await saveProducts(env, list);
+    return json({ ok: true, id, inStock: p.inStock });
+  }
   if (path === "/api/acct/wa-start") {
     const login = !!b.login, nh = await waNh(b.n);
     let t = String(b.t || "").toUpperCase();
