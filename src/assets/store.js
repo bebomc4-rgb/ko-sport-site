@@ -3150,7 +3150,7 @@
     if (id) return wsProduct(id);
     document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div><div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
     wsMigrate(); wsCartRender();
     const items = await wsFetch(true);
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
@@ -3168,6 +3168,22 @@
       g.innerHTML = list.length ? list.map(wsCard).join("") : `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`;
     };
     if (q.value) q.oninput();
+    // (v519) صاحب المتجر بس: زر بيقارن الصور نفسها وبيعرض المنتجات المكررة (كل مجموعة ورا بعض)
+    const db = app.querySelector("[data-wsx-dup]"); if (!db) return;
+    let dupOn = false;
+    const ph = (u) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const a = v.reduce((m, n) => m + n, 0) / v.length; res(v.map((n) => (n > a ? 1 : 0))); } catch { res(null); } }; im.onerror = () => res(null); im.src = imgW(u, 240); });
+    db.onclick = async () => {
+      if (dupOn) { dupOn = false; db.textContent = "🔁 المنتجات المكررة"; q.value = ""; g.innerHTML = items.map(wsCard).join(""); return; }
+      db.disabled = true; const hs = []; let n = 0;
+      for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = u ? await ph(u) : null; n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
+      const grp = new Array(items.length).fill(-1); let G = 0;
+      for (let i = 0; i < items.length; i++) { if (grp[i] >= 0 || !hs[i]) continue; for (let j = i + 1; j < items.length; j++) { if (grp[j] >= 0 || !hs[j]) continue; let df = 0; for (let k = 0; k < 256 && df <= 12; k++) if (hs[i][k] !== hs[j][k]) df++; if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
+      db.disabled = false;
+      const list = items.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
+      if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; toast("✅ ما في منتجات مكررة"); return; }
+      dupOn = true; db.textContent = `↩ رجّع الكل (${G} مجموعة مكررة)`;
+      g.innerHTML = list.map(([x, gg], i) => (i && list[i - 1][1] !== gg ? `<div class="wsx-dupsep"></div>` : "") + wsCard(x)).join("");
+    };
   }
   // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
   const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty, 0);
