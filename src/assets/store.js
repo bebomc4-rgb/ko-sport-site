@@ -3140,6 +3140,7 @@
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
       <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(x.img, 720))}"${imgSet(x.img, [360, 540, 720, 900], "(max-width:640px) 50vw, 340px")} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n">${n === 2 ? "صورتين" : n + " صور"}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}</a>
       <div class="body">
+        ${WS_OWN ? `<small class="wsx-edt">${+x.edAt ? "🪄 " + new Date(+x.edAt).toLocaleString("ar-SY", { dateStyle: "short", timeStyle: "short" }) : x.ed ? "🪄 تعديل قديم بلا وقت" : "بلا تعديل"}</small>` : ""}
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
         ${cs.length ? `<span class="wsx-dots">${cs.map((c) => `<i style="background:${esc(c.hex || "#888")}" title="${esc(c.name)}"></i>`).join("")}</span>` : ""}
         <div class="foot-row"><span class="price-box"><span class="price">${mp != null ? `${wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "<small>السعر بيتأكّد</small>"}</span></span><a class="add" href="${href}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a></div>
@@ -3157,6 +3158,7 @@
     if (items === false) { location.replace("#/account"); return; }
     if (items === null) { if (WSI && WSI.length) return; g.innerHTML = `<div class="empty"><b>ما قدرنا نجيب منتجات الجملة</b>تأكّد من النت وجرّب كمان مرة.<a href="#/wholesale" data-wsx-retry>جرّب كمان مرة</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
     if (!items.length) { g.innerHTML = `<div class="empty"><b>لسا ما في منتجات جملة</b>بتنضاف من لوحة التحكم ← الجملة.</div>`; return; }
+    items.sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v522) الأحدث تعديلاً فوق، حتى لو وصلت القائمة بترتيب تاني
     g.innerHTML = items.map(wsCard).join("");
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;

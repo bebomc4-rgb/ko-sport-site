@@ -2953,7 +2953,7 @@ async function wholesaleApi(request, env, path, m) {
     const id = String(b.id || ""), stamp = Date.now();
     if (!b.extra && !ok(b.img)) return json({ error: "صورة غلط" }, 400);
     const apply = (x) => {
-      if (b.extra) { for (const k of XK) if (ok(b[k])) x[k] = b[k]; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية
+      if (b.extra) { for (const k of XK) if (ok(b[k])) x[k] = b[k]; if (XK.some((k) => ok(b[k]))) x.edAt = stamp; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية. (v522) وبتطلع البطاقة فوق متل أي تعديل جديد
       if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
       x.img = b.img; x.ed = 1; x.edAt = stamp; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
       if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
