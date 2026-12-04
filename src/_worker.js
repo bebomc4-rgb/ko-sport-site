@@ -2932,6 +2932,76 @@ async function wholesaleApi(request, env, path, m) {
     await env.STORE.put("wholesale:extkeys", JSON.stringify(K.slice(0, 10)));
     return json({ ok: true, key });
   }
+  // (v516) صاحب المتجر: «ليش عم ترجع تعيد نفس الصور وتعمل بطاقة جديدة لنفس المنتج؟ صار في تكرار كتير»
+  // السبب: الحجز وحفظ التعديل كانو يقرو كل القائمة ويكتبوها كلها، فلما 4 نوافذ يكتبو سوا، كتابة بتمحي التانية (تعديل بيضيع فبينعاد،
+  // ومنتج محذوف بيرجع). هلق: الحجز بمفتاح لحال لكل منتج (ما بيلمس القائمة)، والحفظ بيتأكد إنو انكتب وإلا بيعيد (لحد 4 مرات)
+  if (path === "/api/wholesale/claim" && m === "POST") {
+    if (!isAdmin(request, env, "wsext")) return denied();
+    const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now(), id = String(b.id || "").slice(0, 40);
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const x = all.find((o) => o.id === id); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
+    if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
+    const ck = "wholesale:claim:" + id, c = await env.STORE.get(ck, "json").catch(() => null);
+    if (c && c.by !== by && now - (+c.at || 0) < 600000) return json({ ok: false, taken: true });
+    await env.STORE.put(ck, JSON.stringify({ by, at: now }), { expirationTtl: 600 });
+    return json({ ok: true });
+  }
+  if (path === "/api/wholesale/set-ed" && m === "POST") {
+    if (!isAdmin(request, env, "wsext")) return denied();
+    const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
+    const XK = ["img2", "img3", "img4"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
+    const id = String(b.id || ""), stamp = Date.now();
+    if (!b.extra && !ok(b.img)) return json({ error: "صورة غلط" }, 400);
+    const apply = (x) => {
+      if (b.extra) { for (const k of XK) if (ok(b[k])) x[k] = b[k]; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية
+      if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
+      x.img = b.img; x.ed = 1; x.edAt = stamp; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
+      if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
+      for (const k of XK) { if (ok(b[k])) x[k] = b[k]; else delete x[k]; } // صورة أساسية جديدة = الزيادة القديمة بتنشال
+      delete x.edw; delete x.err2; delete x.ecBy; delete x.ecAt; if (!x.job) delete x.jobE;
+    };
+    const done = (x) => (b.extra ? XK.every((k) => !ok(b[k]) || x[k] === b[k]) : x.img === b.img && x.ed);
+    for (let t = 0; t < 4; t++) {
+      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+      const x = all.find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+      if (!done(x)) { apply(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+      await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
+      const v = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id);
+      if (!v || done(v)) { await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); return json({ ok: true, tries: t + 1 }); }
+    }
+    return json({ error: "ما قدرت احفظ التعديل (كتابة تانية محتو) — جرّب كمان مرة" }, 409);
+  }
+  // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
+  // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
+  // (v504) سجل تشخيص من إضافة إيدج (شو شايفة بصفحة Gemini لما بتفشل) — للأدمن بس، آخر 30
+  if (path === "/api/wholesale/extlog") {
+    if (!isAdmin(request, env, "wsext")) return denied();
+    if (m === "POST") { const b = await request.json().catch(() => ({})); const L = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []; L.unshift({ at: new Date().toISOString(), ...b }); await env.STORE.put("wholesale:extlog", JSON.stringify(L.slice(0, 30)).slice(0, 200000)); return json({ ok: true }); }
+    return json((await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []);
+  }
+  // (v510) إضافة صور الجملة بتبعت لصاحب المتجر واتساب: «خلصت» أو «كل الحسابات وصلت للحد وبترجع الساعة…». مرة كل 20 دقيقة بالأكتر
+  if (path === "/api/wholesale/notify" && m === "POST") {
+    if (!isAdmin(request, env, "wsext")) return denied();
+    const b = await request.json().catch(() => ({})), text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!text) return json({ ok: false }, 400);
+    const last = +(await env.STORE.get("wholesale:notifyAt").catch(() => 0)) || 0;
+    if (Date.now() - last < 20 * 60_000) return json({ ok: true, skipped: true });
+    await env.STORE.put("wholesale:notifyAt", String(Date.now()));
+    await ownerNotify(env, request, text).catch(() => {});
+    return json({ ok: true });
+  }
+  // (v513) مفتاح للإضافة: اللوحة بتعطيه للإضافة مرة وحدة، والإضافة بتحفظو دايماً (حتى لو تسكّر البروفايل أو المتصفح).
+  // بيفتح بس: قائمة الجملة، الحجز، حفظ التعديل، رفع الصور، السجل، والواتساب. {revoke:true} بيلغي كل المفاتيح
+  if (path === "/api/wholesale/extkey" && m === "POST") {
+    if (!isAdmin(request, env, "owner")) return denied();
+    const b = await request.json().catch(() => ({}));
+    if (b.revoke) { await env.STORE.delete("wholesale:extkeys"); return json({ ok: true }); }
+    const key = "wsx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const K = (await env.STORE.get("wholesale:extkeys", "json").catch(() => null)) || [];
+    K.unshift({ hash: await sha("wsx:" + key), at: Date.now(), name: clip(b.name, 40) });
+    await env.STORE.put("wholesale:extkeys", JSON.stringify(K.slice(0, 10)));
+    return json({ ok: true, key });
+  }
   if (path === "/api/wholesale/claim" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
@@ -2977,6 +3047,9 @@ async function wholesaleApi(request, env, path, m) {
     // (v496) الشغل بالخلفية: إذا السيرفر خلّص منتج (ما عاد عليه job) واللوحة لسا معها النسخة القديمة (عليها job)، منحتفظ بنسخة السيرفر
     const srv = new Map((((await env.STORE.get("wholesale:items", "json").catch(() => null)) || [])).map((x) => [x.id, x]));
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); return sv && x.job && !sv.job ? sv : sv && sv.job && sv.jobAt && x.job ? { ...x, jobAt: sv.jobAt } : x; });
+    // (v516) اللوحة معها نسخة قديمة؟ أي تعديل صورة أحدث عالسيرفر (من الإضافة أو البوت) بيضل، ما بتمحيه اللوحة فينعاد من جديد
+    const EDF = ["img", "orig", "ed", "edp", "edAt", "edv", "img2", "img3", "img4", "colors"];
+    b.items = b.items.map((x) => { const sv = x && srv.get(x.id); if (!sv || !sv.ed || !(+sv.edAt > (+x.edAt || 0))) return x; const y = { ...x }; for (const k of EDF) { if (sv[k] != null) y[k] = sv[k]; else delete y[k]; } return y; });
     const clean = b.items.slice(0, 2000).map((x) => ({
       id: String(x.id || "").slice(0, 40) || newKey(), img: String(x.img || "").slice(0, 200), name: String(x.name || "").slice(0, 120), model: String(x.model || "").slice(0, 60),
       price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
