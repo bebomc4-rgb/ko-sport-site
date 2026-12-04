@@ -46,7 +46,12 @@ chrome.alarms.onAlarm.addListener(async (al) => {
   run();
 });
 chrome.runtime.onStartup.addListener(() => { armWake(); run(); });
-chrome.runtime.onInstalled.addListener(() => { chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); setTimeout(() => { fixTimes(false).catch(() => {}); }, 4000); });
+// نوافذ الإضافة القديمة (من قبل ↻) بتضل مفتوحة ومنسية: منسكّرها (بس نوافذ popup فيها Gemini، مو نوافذك العادية)
+async function closeOrphans() {
+  try { const ws = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
+    for (const w of ws) if ((w.tabs || []).every((t) => /^https:\/\/gemini\.google\.com\//.test(t.url || t.pendingUrl || ""))) await chrome.windows.remove(w.id).catch(() => {}); } catch {}
+}
+chrome.runtime.onInstalled.addListener(() => { closeOrphans(); chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); setTimeout(() => { fixTimes(false).catch(() => {}); }, 4000); });
 
 // ===== الدخول (2.3) =====
 // قبل: الإضافة كانت تاخد كلمة سر اللوحة وتحفظها بذاكرة مؤقتة، فلما يتسكّر البروفايل أو المتصفح تنمسح وتوقف لحد ما تفتح اللوحة.
@@ -116,7 +121,7 @@ async function limitAcct(u, text) {
 // (2.9) صاحب المتجر: «الإضافة عم تخمّن… فوت على كل حساب على سقف الاستخدام لتعرف الوقت الصحيح»:
 // منفتح gemini.google.com/u/N/usage ومنقرا «سيتجدّد عند الساعة…» (والأسبوعي إذا خالص) بدل التخمين
 async function readUsageOn(tabId, u) {
-  await openPage(tabId, `https://gemini.google.com/u/${u || 0}/usage`).catch(() => {});
+  await openPage(tabId, `https://gemini.google.com/u/${u || 0}/usage?ko=1`).catch(() => {});
   const t0 = Date.now();
   while (Date.now() - t0 < 20000) { const r = await chrome.tabs.sendMessage(tabId, { t: "usage" }).catch(() => null); if (r && r.ok) return r; await sleep(700); }
   return null;
@@ -175,10 +180,15 @@ function geminiTab(k) {
   const p = (async () => {
     if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) if (!WIN.has(+kk)) WIN.set(+kk, id); }
     const old = WIN.get(k); if (old) { try { await chrome.tabs.get(old); return old; } catch {} }
-    // (2.6) النوافذ بترتيب ثابت جنب بعض: كل بروفايل إلو سطر (رقم البروفايل من النافذة المنبثقة)، وكل نافذة إلها خانة بالسطر
-    const { slot = 1 } = await L("slot"), W0 = 440, H0 = 600;
-    // (2.9.1) نافذة المساعدة (9) كانت تنحط برّا الشاشة (9×440) فـ Edge يرفض يفتحها والزر «⏱ حدّث الأوقات» ما يشتغل. هلق مكانها جنب النوافذ، وإذا Edge رفض المكان منفتحها بلا مكان
-    const opt = { url: "https://gemini.google.com/app", type: "popup", focused: false, width: W0, height: H0, left: (k < 2 ? k : 2) * W0, top: (Math.max(1, +slot || 1) - 1) * 60 };
+    // (2.11) صاحب المتجر: «تبويبات أول بروفايل بنفس مكان التاني وعم يصيرو فوق بعض، لازم شي عاليمين وشي عاليسار»:
+    // بروفايل 1 (و3) على يمين الشاشة، بروفايل 2 (و4) على يسارها، والنوافذ جنب بعض من الطرف لجوّا. ?ko=1 = علامة لـ awake.js
+    const { slot = 1 } = await L("slot"), sl = Math.max(1, Math.min(4, +slot || 1));
+    let wa = { left: 0, top: 0, width: 1366, height: 728 };
+    try { const D = await chrome.system.display.getInfo(); const p = D.find((d) => d.isPrimary) || D[0]; if (p && p.workArea) wa = p.workArea; } catch {}
+    const W0 = Math.max(340, Math.min(440, Math.floor(wa.width / 4))), H0 = Math.max(480, Math.min(720, wa.height - (sl > 2 ? 60 : 0)));
+    const col = Math.min(k, 2), right = sl % 2 === 1;
+    const opt = { url: "https://gemini.google.com/app?ko=1", type: "popup", focused: false, width: W0, height: H0,
+      left: right ? wa.left + wa.width - (col + 1) * W0 : wa.left + col * W0, top: wa.top + (sl > 2 ? 60 : 0) };
     const w = await chrome.windows.create(opt).catch(() => chrome.windows.create({ url: opt.url, type: "popup", focused: false, width: W0, height: H0 }));
     const id = w.tabs[0].id; try { await chrome.tabs.update(id, { autoDiscardable: false }); } catch {}
     WIN.set(k, id); await saveWins(); return id;
@@ -212,7 +222,7 @@ async function openChat(tabId, u, images, beat) {
   };
   const n = images.length;
   for (let round = 0; round < 2; round++) { // إذا طلعت صور زيادة (مكررة)، منفتح محادثة جديدة مرة وحدة
-    await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app`);
+    await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app?ko=1`);
     const vr = await until((v) => v.editor, 30000);
     if (!vr) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
     if (vr.limit) throw Object.assign(new Error("الحساب وصل للحد: " + vr.limit.slice(0, 120)), { limit: true, text: vr.limit }); // (2.6) من الشريط، قبل ما نرفع شي

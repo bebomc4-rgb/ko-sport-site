@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "KO SPORT — تعديل صور الجملة ببلاش",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "بتاخد صور الجملة من موقع KO SPORT وبتعدّلها بـ Gemini: كل منتج بمحادثة وحدة وصورتين بس (المنتج والشعار). أول رسالة = الصورة الأساسية بخلفية ملوّنة خفيفة، وبعدها «تعديل» نفس الرسالة = صورة واقعية بخلفية بيضا.",
   "permissions": [
     "storage",
     "tabs",
     "alarms",
-    "scripting"
+    "scripting",
+    "system.display"
   ],
   "host_permissions": [
     "https://gemini.google.com/*",
@@ -23,6 +24,17 @@
     "default_title": "KO SPORT — صور الجملة"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "awake.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
     {
       "matches": [
         "https://ko-sport.online/admin*",
