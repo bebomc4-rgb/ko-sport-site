@@ -191,7 +191,7 @@ async function closeWins() {
   WIN.clear(); await saveWins();
 }
 async function openPage(tabId, url) {
-  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => { readyWait.delete(tabId); rej(new Error("صفحة Gemini ما فتحت")); }, 45000); });
+  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => { readyWait.delete(tabId); rej(Object.assign(new Error("صفحة Gemini ما فتحت (النت أو الـ VPN؟)"), { acct: true })); }, 45000); });
   await chrome.tabs.update(tabId, { url }); await p; await sleep(2000); // الصفحة بتبيّن قبل ما تجهز تستقبل اللزق
 }
 
@@ -310,7 +310,13 @@ async function run() {
   finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
 
+// (2.10) صاحب المتجر بيسكّر شاشة اللابتوب والـ VPN ممكن يفصل: قبل كل دفعة منتأكد إنو Gemini واصل، وإلا منستنى (الفحص كل دقيقة)
+// بلا ما نحسب ولا منتج فاشل
+async function online() {
+  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); const r = await fetch("https://gemini.google.com/app", { method: "GET", cache: "no-store", credentials: "include", signal: c.signal }); clearTimeout(t); return r.ok || r.status < 500; } catch { return false; }
+}
 async function runBatch(S, tok, beat) {
+  if (!(await online())) { await setSt({ msg: "📡 Gemini مو واصل (النت أو الـ VPN مقطوع؟) — برجع جرّب لحالي كل دقيقة" }); return; }
   const by = await prof(), ver = chrome.runtime.getManifest().version;
   const diag = (o) => post(S, tok, "/api/wholesale/extlog", { v: ver, ...o }).catch(() => {});
   // رسالة واتساب لصاحب المتجر (الموقع بيبعتها، ومرة وحدة كل نص ساعة لنفس النوع بالأكتر)
