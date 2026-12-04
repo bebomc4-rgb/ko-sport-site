@@ -2603,3 +2603,7 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 .card{position:relative}
 .own-st{position:absolute;top:8px;right:8px;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:700 13px inherit;font-family:inherit;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .own-st.in{background:#16a34a}.own-st.out{background:#dc2626}.own-st:disabled{opacity:.6}
+
+/* v517 بحث الجملة */
+.wsx-search{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:0 14px;border:1.5px solid var(--line,#ddd);border-radius:999px;background:var(--card,#fff)}
+.wsx-search input{flex:1;border:0;background:transparent;padding:12px 0;font:inherit;font-size:15px;color:inherit;outline:0;min-width:0}
