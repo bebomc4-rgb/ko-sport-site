@@ -3047,6 +3047,9 @@ async function wholesaleApi(request, env, path, m) {
     // (v496) الشغل بالخلفية: إذا السيرفر خلّص منتج (ما عاد عليه job) واللوحة لسا معها النسخة القديمة (عليها job)، منحتفظ بنسخة السيرفر
     const srv = new Map((((await env.STORE.get("wholesale:items", "json").catch(() => null)) || [])).map((x) => [x.id, x]));
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); return sv && x.job && !sv.job ? sv : sv && sv.job && sv.jobAt && x.job ? { ...x, jobAt: sv.jobAt } : x; });
+    // (v520) صاحب المتجر: «الصور يلي تعدّلت جديد ما عم تطلع فوق». إذا اللوحة معها نسخة أقدم من تعديل الإضافة/السيرفر، حفظها كان يمسح التعديل ووقتو (edAt)، فالبطاقة تنزل لتحت. التعديل الأحدث بيضل
+    b.items = b.items.map((x) => { const sv = x && srv.get(x.id); if (!sv || !sv.ed || (+sv.edAt || 0) <= (x.ed ? +x.edAt || 0 : 0)) return x;
+      const keep = {}; for (const k of ["img", "orig", "ed", "edp", "edAt", "edv", "img2", "img3", "img4", "ph"]) if (sv[k] != null) keep[k] = sv[k]; return { ...x, ...keep }; });
     // (v516) اللوحة معها نسخة قديمة؟ أي تعديل صورة أحدث عالسيرفر (من الإضافة أو البوت) بيضل، ما بتمحيه اللوحة فينعاد من جديد
     const EDF = ["img", "orig", "ed", "edp", "edAt", "edv", "img2", "img3", "img4", "colors"];
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); if (!sv || !sv.ed || !(+sv.edAt > (+x.edAt || 0))) return x; const y = { ...x }; for (const k of EDF) { if (sv[k] != null) y[k] = sv[k]; else delete y[k]; } return y; });
