@@ -3161,8 +3161,22 @@
       const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
       toast({ move: "📦 انتقل للجملة الأساسية", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
-      WSI = null; const pid = (curRoute().match(/^\/wholesale\/(.+)$/) || [])[1];
-      if (pid && act === "delete") history.back(); else wholesalePage(pid ? decodeURIComponent(pid) : "");
+      // (v533) «لما احذف بينزل سكرول أو بيتغيّر المكان»: كانت الصفحة كلها تنرسم من جديد. هلق منعدّل المنتج بالذاكرة ومنبدّل بطاقتو بس بمحلها،
+      // والمحذوف/المنقول بيضل مكانو مربّع صغير، فولا شي بيتحرّك ولا بيصير سكرول
+      if (act === "rename") x.name = body.name;
+      else if (act === "redesign") { x.cmp = { old: x.img, at: Date.now() }; delete x.ed; x.job = 1; x.jobE = 1; }
+      else if (act === "keepnew") delete x.cmp;
+      else if (act === "keepold") { if (x.cmp && x.cmp.old) { x.img = x.cmp.old; x.ed = 1; } delete x.cmp; delete x.job; delete x.jobE; }
+      else if (act === "delpic" || act === "redopic") delete x[body.k];
+      else if (act === "move") delete x.inbox;
+      else if (act === "delete") { const i = WSI.indexOf(x); if (i >= 0) WSI.splice(i, 1); }
+      const pid = (curRoute().match(/^\/wholesale\/(.+)$/) || [])[1];
+      if (pid) { if (act === "delete") history.back(); else { const y = window.scrollY; await wholesalePage(decodeURIComponent(pid)); window.scrollTo(0, y); } return; }
+      const gone = act === "delete" ? "🗑 انحذف" : act === "move" && document.querySelector("[data-wsx-wa].on") ? "📦 انتقل للجملة" : "";
+      document.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(id)}"]`).forEach((c) => {
+        if (gone) { const h = c.offsetHeight; c.outerHTML = `<article class="card wsx-card wsx-gone" style="min-height:${h}px"><b>${gone}</b></article>`; }
+        else c.outerHTML = wsCard(x);
+      });
     } catch (err) { t.disabled = false; toast("ما زبط: " + esc(err.message)); }
   }, true);
   // (v530) «قسم الجملة بطيء جداً وبيعلّق»: 760 بطاقة كانت تنرسم دفعة وحدة. هلق أول 40 فوراً والباقي بدفعات صغيرة بلا ما تجمّد الصفحة
