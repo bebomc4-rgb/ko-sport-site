@@ -1643,13 +1643,25 @@
     const box = $("[data-rev-list]"); if (!box) return;
     $$("[data-rf]").forEach((x) => x.classList.toggle("on", x.dataset.rf === revFilter));
     const L = REVS.filter((r) => revFilter === "all" || (revFilter === "ok" ? r.ok : !r.ok));
-    box.innerHTML = L.map((r) => `<div class="rev-item${r.ok ? " ok" : ""}"><div class="rev-top"><b>${esc(r.name)}</b><span class="rev-stars">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></span><small>${new Date(r.at).toLocaleString("ar-SY")}</small></div>
+    box.innerHTML = L.map((r) => `<div class="rev-item${r.ok ? " ok" : ""}"><div class="rev-top"><b class="rev-who" data-rev-who="${esc(r.id)}" title="اكبس لتشوف حساب الزبون">${esc(r.name)} <small>👤</small></b><span class="rev-stars">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></span><small>${new Date(r.at).toLocaleString("ar-SY")}</small></div>
       <div class="rev-prod">على: <a href="/#/p/${encodeURIComponent(r.pid)}" target="_blank">${esc(r.pname || r.pid)}</a></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}
       <div class="rev-acts">${r.ok ? `<button class="btn btn-ghost sm" data-rev-ok="${r.id}" data-v="0">إخفاء</button>` : `<button class="btn btn-red sm" data-rev-ok="${r.id}" data-v="1">✓ نشر</button>`}<button class="btn btn-ghost sm" data-rev-del="${r.id}">حذف</button></div></div>`).join("")
       || `<div class="hint" style="padding:18px 0">${revFilter === "pending" ? "ما في تقييمات جديدة بانتظارك." : "ما في تقييمات هون."}</div>`;
   }
   document.addEventListener("click", async (e) => {
     const f = e.target.closest("[data-rf]"); if (f) { revFilter = f.dataset.rf; renderReviews(); return; }
+    // (v538) اكبس على اسم صاحب التقييم: بيطلع حسابو كامل تحت التقييم (مرة تانية بتسكّر)
+    const w = e.target.closest("[data-rev-who]");
+    if (w) {
+      const it = w.closest(".rev-item"), old = it.querySelector(".rev-acc"); if (old) { old.remove(); return; }
+      const r = REVS.find((x) => x.id === w.dataset.revWho); if (!r) return;
+      const a = r.acc, d = (v) => (v ? new Date(v).toLocaleString("ar-SY", { dateStyle: "medium", timeStyle: "short" }) : "—");
+      const wa = (ph) => "https://wa.me/" + String(ph).replace(/^0/, "963").replace(/\D/g, "");
+      it.querySelector(".rev-top").insertAdjacentHTML("afterend", !a ? `<div class="rev-acc"><small>هالتقييم انكتب قبل ما نربط التقييمات بالحسابات، فما في معلومات عن صاحبو غير الاسم يلي كتبو: «${esc(r.name)}».</small></div>`
+        : `<div class="rev-acc">${a.gone ? `<div><b>الحساب:</b> انحذف</div>` : `<div><b>الاسم الكامل:</b> ${esc(a.name || "—")}</div><div><b>المحافظة:</b> ${esc(a.gov || "—")}</div><div><b>سجّل:</b> ${d(a.at)}</div><div><b>آخر ظهور:</b> ${d(a.seen)}</div>${a.blocked ? "<div><b>⛔ موقوف</b></div>" : ""}${a.ws ? "<div>📦 زبون جملة</div>" : ""}`}
+           <div><b>الرقم:</b> <a href="${wa(a.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(a.phone)}</a> <small>(اكبس لتحكيه واتساب)</small></div><div><b>الاسم يلي كتبو بالتقييم:</b> ${esc(r.name)}</div></div>`);
+      return;
+    }
     const ok = e.target.closest("[data-rev-ok]"), del = e.target.closest("[data-rev-del]");
     if (!ok && !del) return;
     try {

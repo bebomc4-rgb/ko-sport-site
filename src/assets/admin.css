@@ -1140,3 +1140,5 @@ body.m-dragging{cursor:grabbing;user-select:none}
 /* v494 الجملة: تنبيه المكرر، وزر المجلد (ما بيشتغل عالموبايل) */
 .ws-dupw{background:color-mix(in srgb,#d92d20 12%,transparent);color:#d92d20;border:1px solid color-mix(in srgb,#d92d20 35%,transparent);border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px;margin-bottom:8px}
 @media (hover:none) and (pointer:coarse){.ws-dir{display:none}}
+
+.rev-who{cursor:pointer;text-decoration:underline dotted}.rev-acc{margin:8px 0;padding:10px;border-radius:10px;background:rgba(0,0,0,.04);display:grid;gap:4px;font-size:13px}

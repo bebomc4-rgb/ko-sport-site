@@ -898,7 +898,9 @@ async function reviewsPost(request, env, ctx) {
   const settings = await getSettings(env, request);
   const auto = settings.design.reviewsAuto === true;
   const list = await getReviews(env);
-  list.push({ id: newKey().slice(0, 12), pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto });
+  // (v538) صاحب المتجر: «بدي اعرف الاسم الكامل يلي عم يحط تقييم». منربط التقييم بحساب الزبون (الرقم)، وبلوحة التحكم بيطلع حسابو كامل
+  const ra = await acctFromReq(request, env).catch(() => null);
+  list.push({ id: newKey().slice(0, 12), pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(ra && ra.phone ? { ph: ra.phone } : {}) });
   if (list.length > 3000) list.splice(0, list.length - 3000);
   await env.STORE.put("reviews", JSON.stringify(list));
   if (auto) { await purgeEdge("products"); await purgeEdge("rev:" + encodeURIComponent(pid)); }
@@ -915,7 +917,12 @@ async function reviewsGet(request, env, ctx) {
   if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () =>
     (await getReviews(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100).map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name, rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n, av: v || "", text: t, at: w, own: !!own })) })));
   if (!isAdmin(request, env)) return denied();
-  return json((await getReviews(env)).slice().reverse());
+  const L = (await getReviews(env)).slice().reverse(), acc = new Map();
+  for (const ph of [...new Set(L.map((r) => r.ph).filter(Boolean))].slice(0, 400)) {
+    const a = await env.STORE.get("acct:" + ph, "json").catch(() => null);
+    if (a) acc.set(ph, { name: a.name || "", phone: a.phone, gov: a.governorate || "", at: a.at || "", seen: a.seen || "", blocked: !!a.blocked, ws: !!a.ws });
+  }
+  return json(L.map((r) => (r.ph ? { ...r, acc: acc.get(r.ph) || { phone: r.ph, gone: true } } : r)));
 }
 async function reviewChange(request, env, rid, del) {
   if (!isAdmin(request, env)) return denied();
