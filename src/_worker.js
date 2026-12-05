@@ -3009,6 +3009,10 @@ async function wholesaleApi(request, env, path, m) {
     const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const hit = valid && all0.find((x) => /^[0-9a-f]{16}$/.test(x.ph || "") && ham(x.ph, ph) <= 6);
     if (hit) return json({ ok: true, dup: true, id: hit.id, name: (hit.name || "منتج") + (hit.model ? " #" + hit.model : "") });
+    // (v542) صورة واتساب انسحبت قبل (حتى لو انحذفت بعدين لأنو موديلها موجود، أو صاحب المتجر حذفها): ما ترجع تنسحب مع سحب الرسائل القديمة
+    const seen = (await env.STORE.get("wholesale:waseen", "json").catch(() => null)) || [];
+    if (valid && seen.some((h) => /^[0-9a-f]{16}$/.test(h) && ham(h, ph) <= 6)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
+    if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen", JSON.stringify(seen.slice(-8000))); }
     const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
     const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, ...(valid ? { ph } : {}) }; // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل

@@ -3270,9 +3270,14 @@
       // (v530) «قسم الجملة بطيء وبيعلّق»: المقارنة كانت 256 خطوة لكل زوج (حوالي 70 مليون خطوة لـ 760 صورة) وبتجمّد الصفحة. هلق كل بصمة 8 أرقام 32-بت، والفرق بـ XOR وعدّ بتات
       const pk = hs.map((h) => { if (!h) return null; const u = new Uint32Array(8); for (let k = 0; k < 256; k++) if (h[k]) u[k >> 5] |= 1 << (k & 31); return u; });
       const pc = (v) => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };
-      const grp = new Array(allItems.length).fill(-1); let G = 0;
-      for (let i = 0; i < allItems.length; i++) { const A = pk[i]; if (grp[i] >= 0 || !A) continue;
-        for (let j = i + 1; j < allItems.length; j++) { const Bq = pk[j]; if (grp[j] >= 0 || !Bq) continue; let df = 0; for (let k = 0; k < 8 && df <= 12; k++) df += pc(A[k] ^ Bq[k]); if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
+      // (v542) «ليش في صور عم تتكرر كتير»: أغلب المكرر نفس المنتج انرفع مرتين بصورتين مختلفتين (110 منتج إلهن نفس رقم الموديل)، فالبصمة ما بتلقطهن.
+      // هلق المجموعة = نفس الصورة تقريباً «أو» نفس رقم الموديل
+      const par = allItems.map((_, i) => i), fd = (i) => (par[i] === i ? i : (par[i] = fd(par[i]))), un = (i, j) => { par[fd(i)] = fd(j); };
+      for (let i = 0; i < allItems.length; i++) { const A = pk[i]; if (!A) continue;
+        for (let j = i + 1; j < allItems.length; j++) { const Bq = pk[j]; if (!Bq) continue; let df = 0; for (let k = 0; k < 8 && df <= 12; k++) df += pc(A[k] ^ Bq[k]); if (df <= 12) un(i, j); } }
+      const byModel = new Map(); allItems.forEach((x, i) => { const m = String(x.model || "").replace(/[\s\-_.#]/g, "").toLowerCase(); if (m.length >= 2) { if (byModel.has(m)) un(i, byModel.get(m)); else byModel.set(m, i); } });
+      const cnt = new Map(); allItems.forEach((_, i) => cnt.set(fd(i), (cnt.get(fd(i)) || 0) + 1));
+      const gid = new Map(); let G = 0; const grp = allItems.map((_, i) => (cnt.get(fd(i)) > 1 ? (gid.has(fd(i)) ? gid.get(fd(i)) : (gid.set(fd(i), G), G++)) : -1));
       db.disabled = false;
       const list = allItems.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
       if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; try { sessionStorage.removeItem("ko_wsdup"); } catch {} toast("✅ ما في منتجات مكررة"); return; }
