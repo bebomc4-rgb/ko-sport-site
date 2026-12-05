@@ -3116,7 +3116,8 @@
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
   let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null; const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
-  try { const o = JSON.parse(localStorage.getItem("ko_wsph") || "{}"); for (const [u, h] of Object.entries(o)) WS_PH.set(u, h ? [...h].flatMap((c) => { const v = parseInt(c, 16); return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; }) : null); } catch {}
+  let wsPhLoaded = false; const wsPhLoad = () => { if (wsPhLoaded) return; wsPhLoaded = true; // (v530) بتنقرا بس لما تفتح المكرر، مو مع كل فتحة للموقع
+    try { const o = JSON.parse(localStorage.getItem("ko_wsph") || "{}"); for (const [u, h] of Object.entries(o)) WS_PH.set(u, h ? [...h].flatMap((c) => { const v = parseInt(c, 16); return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; }) : null); } catch {} };
   const wsPhSave = () => { try { const o = {}; for (const [u, b] of WS_PH) o[u] = b ? b.reduce((a, _, i) => (i % 4 ? a : a + ((b[i] << 3) | (b[i + 1] << 2) | (b[i + 2] << 1) | b[i + 3]).toString(16)), "") : ""; localStorage.setItem("ko_wsph", JSON.stringify(o)); } catch {} };
   window.addEventListener("hashchange", () => { try { if (sessionStorage.getItem("ko_wsdup") === "1" && /^#?\/?wholesale\/./.test(location.hash.replace(/^#/, ""))) WS_DUPY = WS_DUPY ?? window.scrollY; } catch {} }, true);
   async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
@@ -3164,6 +3165,15 @@
       if (pid && act === "delete") history.back(); else wholesalePage(pid ? decodeURIComponent(pid) : "");
     } catch (err) { t.disabled = false; toast("ما زبط: " + esc(err.message)); }
   }, true);
+  // (v530) «قسم الجملة بطيء جداً وبيعلّق»: 760 بطاقة كانت تنرسم دفعة وحدة. هلق أول 40 فوراً والباقي بدفعات صغيرة بلا ما تجمّد الصفحة
+  let wsFillN = 0;
+  function wsFill(el, list, empty) {
+    const my = ++wsFillN;
+    if (!list.length) { el.innerHTML = empty || ""; return; }
+    el.innerHTML = list.slice(0, 40).map(wsCard).join("");
+    let i = 40; const step = () => { if (my !== wsFillN || !el.isConnected || i >= list.length) return; el.insertAdjacentHTML("beforeend", list.slice(i, i + 60).map(wsCard).join("")); i += 60; setTimeout(step, 30); };
+    setTimeout(step, 60);
+  }
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), n = wsPics(x).length, href = wsHref(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
@@ -3193,7 +3203,7 @@
     const inb = items.filter((x) => x.inbox); items = items.filter((x) => !x.inbox);
     app.querySelector(".wsx-inbox")?.remove();
     if (inb.length) g.insertAdjacentHTML("beforebegin", `<div class="wsx-inbox"><h2>📥 جديد من الواتساب <small>(${inb.length}) — بيبيّن إلك بس، انقل يلي بدك ياه للجملة الأساسية</small></h2><div class="grid wsx-grid">${inb.map(wsCard).join("")}</div></div>`);
-    g.innerHTML = items.length ? items.map(wsCard).join("") : `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`;
+    wsFill(g, items, `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`);
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
@@ -3201,7 +3211,7 @@
     q.oninput = () => {
       const w = nz(q.value).split(/\s+/).filter(Boolean);
       const list = w.length ? items.filter((x) => w.every((t) => hay.get(x).includes(t))) : items;
-      g.innerHTML = list.length ? list.map(wsCard).join("") : `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`;
+      wsFill(g, list, `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`);
     };
     if (q.value) q.oninput();
     // (v519) صاحب المتجر بس: زر بيقارن الصور نفسها وبيعرض المنتجات المكررة (كل مجموعة ورا بعض)
@@ -3210,19 +3220,23 @@
     const ph = (u) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const a = v.reduce((m, n) => m + n, 0) / v.length; res(v.map((n) => (n > a ? 1 : 0))); } catch { res(null); } }; im.onerror = () => res(null); im.src = imgW(u, 240); });
     // (v526) «بفوت على بطاقة من المكرر وبرجع، برجعني لقسم الجملة مو للمكرر»: منحفظ إنو المكرر مفتوح، والبصمات بتضل محسوبة، فالرجوع بيرجّعو فوراً
     db.onclick = async () => {
-      if (dupOn) { dupOn = false; try { sessionStorage.removeItem("ko_wsdup"); } catch {} db.textContent = "🔁 المنتجات المكررة"; q.value = ""; g.innerHTML = items.map(wsCard).join(""); return; }
+      if (dupOn) { dupOn = false; try { sessionStorage.removeItem("ko_wsdup"); } catch {} db.textContent = "🔁 المنتجات المكررة"; q.value = ""; wsFill(g, items); return; }
       try { sessionStorage.setItem("ko_wsdup", "1"); } catch {}
-      db.disabled = true; const hs = []; let n = 0;
+      db.disabled = true; wsPhLoad(); const hs = []; let n = 0;
       for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = !u ? null : WS_PH.has(u) ? WS_PH.get(u) : (WS_PH.set(u, await ph(u)), WS_PH.get(u)); n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
       wsPhSave();
+      // (v530) «قسم الجملة بطيء وبيعلّق»: المقارنة كانت 256 خطوة لكل زوج (حوالي 70 مليون خطوة لـ 760 صورة) وبتجمّد الصفحة. هلق كل بصمة 8 أرقام 32-بت، والفرق بـ XOR وعدّ بتات
+      const pk = hs.map((h) => { if (!h) return null; const u = new Uint32Array(8); for (let k = 0; k < 256; k++) if (h[k]) u[k >> 5] |= 1 << (k & 31); return u; });
+      const pc = (v) => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };
       const grp = new Array(items.length).fill(-1); let G = 0;
-      for (let i = 0; i < items.length; i++) { if (grp[i] >= 0 || !hs[i]) continue; for (let j = i + 1; j < items.length; j++) { if (grp[j] >= 0 || !hs[j]) continue; let df = 0; for (let k = 0; k < 256 && df <= 12; k++) if (hs[i][k] !== hs[j][k]) df++; if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
+      for (let i = 0; i < items.length; i++) { const A = pk[i]; if (grp[i] >= 0 || !A) continue;
+        for (let j = i + 1; j < items.length; j++) { const Bq = pk[j]; if (grp[j] >= 0 || !Bq) continue; let df = 0; for (let k = 0; k < 8 && df <= 12; k++) df += pc(A[k] ^ Bq[k]); if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
       db.disabled = false;
       const list = items.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
       if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; try { sessionStorage.removeItem("ko_wsdup"); } catch {} toast("✅ ما في منتجات مكررة"); return; }
       dupOn = true; db.textContent = `↩ رجّع الكل (${G} مجموعة مكررة)`;
       if (WS_DUPY != null) { window.scrollTo(0, WS_DUPY); WS_DUPY = null; }
-      g.innerHTML = list.map(([x, gg], i) => (i && list[i - 1][1] !== gg ? `<div class="wsx-dupsep"></div>` : "") + wsCard(x)).join("");
+      wsFillN++; g.innerHTML = list.map(([x, gg], i) => (i && list[i - 1][1] !== gg ? `<div class="wsx-dupsep"></div>` : "") + wsCard(x)).join("");
     };
     let was = false; try { was = sessionStorage.getItem("ko_wsdup") === "1"; } catch {}
     if (was) db.onclick();
