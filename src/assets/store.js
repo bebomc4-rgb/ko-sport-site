@@ -3115,7 +3115,9 @@
   }
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
-  let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null; const WS_PH = new Map(); // (v526) بصمات صور المكرر محفوظة بالذاكرة
+  let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null; const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
+  try { const o = JSON.parse(localStorage.getItem("ko_wsph") || "{}"); for (const [u, h] of Object.entries(o)) WS_PH.set(u, h ? [...h].flatMap((c) => { const v = parseInt(c, 16); return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; }) : null); } catch {}
+  const wsPhSave = () => { try { const o = {}; for (const [u, b] of WS_PH) o[u] = b ? b.reduce((a, _, i) => (i % 4 ? a : a + ((b[i] << 3) | (b[i + 1] << 2) | (b[i + 2] << 1) | b[i + 3]).toString(16)), "") : ""; localStorage.setItem("ko_wsph", JSON.stringify(o)); } catch {} };
   window.addEventListener("hashchange", () => { try { if (sessionStorage.getItem("ko_wsdup") === "1" && /^#?\/?wholesale\/./.test(location.hash.replace(/^#/, ""))) WS_DUPY = WS_DUPY ?? window.scrollY; } catch {} }, true);
   async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
@@ -3212,6 +3214,7 @@
       try { sessionStorage.setItem("ko_wsdup", "1"); } catch {}
       db.disabled = true; const hs = []; let n = 0;
       for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = !u ? null : WS_PH.has(u) ? WS_PH.get(u) : (WS_PH.set(u, await ph(u)), WS_PH.get(u)); n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
+      wsPhSave();
       const grp = new Array(items.length).fill(-1); let G = 0;
       for (let i = 0; i < items.length; i++) { if (grp[i] >= 0 || !hs[i]) continue; for (let j = i + 1; j < items.length; j++) { if (grp[j] >= 0 || !hs[j]) continue; let df = 0; for (let k = 0; k < 256 && df <= 12; k++) if (hs[i][k] !== hs[j][k]) df++; if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
       db.disabled = false;

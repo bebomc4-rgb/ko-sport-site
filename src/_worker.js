@@ -2877,7 +2877,16 @@ COLORS: only when the SAME product appears in more than one colour in this photo
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
-    const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    let items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    // (v527) مرة وحدة: صور الواتساب يلي انضافت قبل صندوق «📥 جديد من الواتساب» بتروح عليه، ويلي موديلها موجود بالجملة بتنمسح
+    if (!(await env.STORE.get("wholesale:mig527"))) {
+      const nm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
+      const base = new Set(items0.filter((x) => !x.wa && x.model).map((x) => nm(x.model)));
+      const drop = items0.filter((x) => x.wa && x.model && base.has(nm(x.model)));
+      items0 = items0.filter((x) => !drop.includes(x)).map((x) => (x.wa ? { ...x, inbox: 1 } : x));
+      await env.STORE.put("wholesale:items", JSON.stringify(items0)); await env.STORE.put("wholesale:mig527", String(Date.now()));
+      for (const x of drop) if (/^\/img\//.test(x.img || "")) await env.STORE.delete("img:" + x.img.slice(5)).catch(() => {});
+    }
     // (v524) صاحب المتجر: «بدي أول شي تتعدّل على Gemini بعدين تنرفع». المنتج يلي لسا عم ينقرا/يتعدّل (أو ناطر رصيد) ما بيبيّن بالمتجر؛
     // بيبيّن بس للوحة والإضافة (لحتى يشتغلو عليه). بعد التعديل بيطلع لحالو فوق، والأصلية محفوظة بـ orig متل الباقي
     const staff = isAdmin(request, env, "wsext");
