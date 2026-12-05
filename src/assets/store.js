@@ -3135,6 +3135,29 @@
     return L.filter((p) => p.u || p.crop);
   }
   const wsHref = (x) => "#/wholesale/" + encodeURIComponent(x.id);
+  // (v525) صاحب المتجر: أزرار على كل بطاقة جملة — انقل للأساسي (لصور الواتساب)، أعد التصميم، قارن القديمة بالجديدة، غيّر الاسم، احذف
+  function wsOwnBar(x) {
+    const b = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${t}</button>`;
+    const st = x.job || x.jobE ? `<small class="wsx-ost">⏳ ${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</small>` : x.edw ? `<small class="wsx-ost">💳 ناطر رصيد التعديل</small>` : "";
+    const cmp = x.cmp && x.cmp.old && x.ed ? `<div class="wsx-cmp"><b>قارن:</b><span><img src="${esc(imgW(x.cmp.old, 240))}" alt=""><small>القديمة</small></span><span><img src="${esc(imgW(x.img, 240))}" alt=""><small>الجديدة</small></span></div>${b("keepnew", "✅ خلّي الجديدة", "ok")}${b("keepold", "↩ رجّع القديمة")}` : "";
+    return `<div class="wsx-own">${st}${cmp}${x.inbox && x.ed ? b("move", "📦 انقل للجملة الأساسية", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("delete", "🗑 احذف", "del")}</div>`;
+  }
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-wsown]"); if (!t) return;
+    e.preventDefault(); e.stopPropagation(); if (t.disabled) return;
+    const act = t.dataset.wsown, id = t.dataset.id, x = (WSI || []).find((o) => o.id === id); if (!x) return;
+    const body = { id, act };
+    if (act === "delete" && !confirm(`تحذف «${x.name || "هالمنتج"}» من الجملة نهائياً؟`)) return;
+    if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
+    if (act === "redesign" && !confirm("رح ينعمل تصميم جديد للصورة، والقديمة بتضل لتقارن وتختار. كمّل؟")) return;
+    t.disabled = true;
+    try {
+      const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
+      toast({ move: "📦 انتقل للجملة الأساسية", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة" }[act]);
+      WSI = null; wholesalePage();
+    } catch (err) { t.disabled = false; toast("ما زبط: " + esc(err.message)); }
+  }, true);
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), n = wsPics(x).length, href = wsHref(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
@@ -3142,6 +3165,7 @@
       <div class="body">
         ${WS_OWN ? `<small class="wsx-edt">${+x.edAt ? "🪄 " + new Date(+x.edAt).toLocaleString("ar-SY", { dateStyle: "short", timeStyle: "short" }) : x.ed ? "🪄 تعديل قديم بلا وقت" : "بلا تعديل"}</small>` : ""}
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
+        ${WS_OWN ? wsOwnBar(x) : ""}
         ${cs.length ? `<span class="wsx-dots">${cs.map((c) => `<i style="background:${esc(c.hex || "#888")}" title="${esc(c.name)}"></i>`).join("")}</span>` : ""}
         <div class="foot-row"><span class="price-box"><span class="price">${mp != null ? `${wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "<small>السعر بيتأكّد</small>"}</span></span><a class="add" href="${href}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a></div>
       </div>
@@ -3153,13 +3177,17 @@
     app.onclick = null; app.onchange = null;
     app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
     wsMigrate(); wsCartRender();
-    const items = await wsFetch(true);
+    let items = await wsFetch(true);
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
     if (items === false) { location.replace("#/account"); return; }
     if (items === null) { if (WSI && WSI.length) return; g.innerHTML = `<div class="empty"><b>ما قدرنا نجيب منتجات الجملة</b>تأكّد من النت وجرّب كمان مرة.<a href="#/wholesale" data-wsx-retry>جرّب كمان مرة</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
     if (!items.length) { g.innerHTML = `<div class="empty"><b>لسا ما في منتجات جملة</b>بتنضاف من لوحة التحكم ← الجملة.</div>`; return; }
-    items.sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v522) الأحدث تعديلاً فوق، حتى لو وصلت القائمة بترتيب تاني
-    g.innerHTML = items.map(wsCard).join("");
+    items = items.slice().sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v522) الأحدث تعديلاً فوق، حتى لو وصلت القائمة بترتيب تاني
+    // (v525) صندوق الواتساب لصاحب المتجر: الجديد من مجموعة الجملة بيضل هون لحتى ينقلو للأساسي
+    const inb = items.filter((x) => x.inbox); items = items.filter((x) => !x.inbox);
+    app.querySelector(".wsx-inbox")?.remove();
+    if (inb.length) g.insertAdjacentHTML("beforebegin", `<div class="wsx-inbox"><h2>📥 جديد من الواتساب <small>(${inb.length}) — بيبيّن إلك بس، انقل يلي بدك ياه للجملة الأساسية</small></h2><div class="grid wsx-grid">${inb.map(wsCard).join("")}</div></div>`);
+    g.innerHTML = items.length ? items.map(wsCard).join("") : `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`;
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();

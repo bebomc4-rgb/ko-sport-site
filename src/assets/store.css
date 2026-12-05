@@ -2612,3 +2612,11 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 .wsx-dupbtn:disabled{opacity:.7}.wsx-dupsep{grid-column:1/-1;height:2px;background:#e11d48;border-radius:2px;margin:4px 0}
 
 .wsx-edt{display:block;font-size:11px;color:#888;margin-bottom:2px}
+
+/* v525 أدوات صاحب المتجر بالجملة */
+.wsx-own{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.wsx-ob{border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;border-radius:999px;padding:5px 10px;font:600 12px inherit;font-family:inherit;cursor:pointer}
+.wsx-ob.ok{background:#16a34a;color:#fff;border-color:#16a34a}.wsx-ob.del{color:#dc2626;border-color:#fca5a5}.wsx-ob:disabled{opacity:.5}
+.wsx-ost{width:100%;color:#b45309;font-size:12px}
+.wsx-cmp{width:100%;display:flex;gap:6px;align-items:flex-start;font-size:12px}.wsx-cmp span{flex:1;text-align:center}.wsx-cmp img{width:100%;border-radius:8px;border:1px solid var(--line,#ddd)}
+.wsx-inbox{margin:0 0 18px;padding:12px;border:2px dashed #16a34a;border-radius:14px}.wsx-inbox h2{font-size:17px;margin:0 0 10px}.wsx-inbox h2 small{font-weight:400;color:#888;font-size:12px}
