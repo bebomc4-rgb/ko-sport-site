@@ -3144,7 +3144,7 @@
     const b = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${t}</button>`;
     const st = x.job || x.jobE ? `<small class="wsx-ost">⏳ ${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</small>` : x.edw ? `<small class="wsx-ost">💳 ناطر رصيد التعديل</small>` : "";
     const cmp = x.cmp && x.cmp.old && x.ed ? `<div class="wsx-cmp"><b>قارن:</b><span><img src="${esc(imgW(x.cmp.old, 240))}" alt=""><small>القديمة</small></span><span><img src="${esc(imgW(x.img, 240))}" alt=""><small>الجديدة</small></span></div>${b("keepnew", "✅ خلّي الجديدة", "ok")}${b("keepold", "↩ رجّع القديمة")}` : "";
-    return `<div class="wsx-own">${st}${cmp}${x.inbox && x.ed ? b("move", "📦 انقل للجملة الأساسية", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("delete", "🗑 احذف", "del")}</div>`;
+    return `<div class="wsx-own">${x.inbox ? `<small class="wsx-ost" style="color:#16a34a">📥 من الواتساب (لسا مو بالجملة)</small>` : ""}${st}${cmp}${x.inbox && x.ed ? b("move", "📦 انقل للجملة الأساسية", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("delete", "🗑 احذف", "del")}</div>`;
   }
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-wsown]"); if (!t) return;
@@ -3191,7 +3191,7 @@
     if (id) return wsProduct(id);
     document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button><button type="button" class="wsx-dupbtn wa" data-wsx-wa hidden>📥 واتساب</button></div>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
     wsMigrate(); wsCartRender();
     let items = await wsFetch(true);
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
@@ -3200,9 +3200,13 @@
     if (!items.length) { g.innerHTML = `<div class="empty"><b>لسا ما في منتجات جملة</b>بتنضاف من لوحة التحكم ← الجملة.</div>`; return; }
     items = items.slice().sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v522) الأحدث تعديلاً فوق، حتى لو وصلت القائمة بترتيب تاني
     // (v525) صندوق الواتساب لصاحب المتجر: الجديد من مجموعة الجملة بيضل هون لحتى ينقلو للأساسي
-    const inb = items.filter((x) => x.inbox); items = items.filter((x) => !x.inbox);
-    app.querySelector(".wsx-inbox")?.remove();
-    if (inb.length) g.insertAdjacentHTML("beforebegin", `<div class="wsx-inbox"><h2>📥 جديد من الواتساب <small>(${inb.length}) — بيبيّن إلك بس، انقل يلي بدك ياه للجملة الأساسية</small></h2><div class="grid wsx-grid">${inb.map(wsCard).join("")}</div></div>`);
+    // (v533) «بدي زر اسمو واتساب جنب المكرر»: صور الواتساب بقسمها (زر)، مو فوق الصفحة. والمكرر بيقارن الكل (الواتساب مع الجملة)
+    const inb = items.filter((x) => x.inbox), allItems = items; items = items.filter((x) => !x.inbox);
+    const wb = app.querySelector("[data-wsx-wa]");
+    if (wb) { wb.hidden = !inb.length; wb.textContent = `📥 واتساب (${inb.length})`;
+      wb.onclick = () => { const on = wb.classList.toggle("on"); try { on ? sessionStorage.setItem("ko_wsview", "wa") : sessionStorage.removeItem("ko_wsview"); } catch {}
+        wb.textContent = on ? "↩ رجّع الكل" : `📥 واتساب (${inb.length})`; wsFill(g, on ? inb : items, `<div class="empty"><b>ما في صور جديدة من الواتساب</b></div>`); if (on) window.scrollTo(0, 0); };
+      let v = ""; try { v = sessionStorage.getItem("ko_wsview") || ""; } catch {} if (v === "wa" && inb.length) setTimeout(() => wb.onclick(), 0); }
     wsFill(g, items, `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`);
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
@@ -3221,18 +3225,18 @@
     // (v526) «بفوت على بطاقة من المكرر وبرجع، برجعني لقسم الجملة مو للمكرر»: منحفظ إنو المكرر مفتوح، والبصمات بتضل محسوبة، فالرجوع بيرجّعو فوراً
     db.onclick = async () => {
       if (dupOn) { dupOn = false; try { sessionStorage.removeItem("ko_wsdup"); } catch {} db.textContent = "🔁 المنتجات المكررة"; q.value = ""; wsFill(g, items); return; }
-      try { sessionStorage.setItem("ko_wsdup", "1"); } catch {}
+      try { sessionStorage.setItem("ko_wsdup", "1"); sessionStorage.removeItem("ko_wsview"); } catch {} const wb2 = app.querySelector("[data-wsx-wa].on"); if (wb2) { wb2.classList.remove("on"); wb2.textContent = `📥 واتساب (${inb.length})`; }
       db.disabled = true; wsPhLoad(); const hs = []; let n = 0;
-      for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = !u ? null : WS_PH.has(u) ? WS_PH.get(u) : (WS_PH.set(u, await ph(u)), WS_PH.get(u)); n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
+      for (let i = 0; i < allItems.length; i += 8) { await Promise.all(allItems.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = !u ? null : WS_PH.has(u) ? WS_PH.get(u) : (WS_PH.set(u, await ph(u)), WS_PH.get(u)); n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${allItems.length}`; }
       wsPhSave();
       // (v530) «قسم الجملة بطيء وبيعلّق»: المقارنة كانت 256 خطوة لكل زوج (حوالي 70 مليون خطوة لـ 760 صورة) وبتجمّد الصفحة. هلق كل بصمة 8 أرقام 32-بت، والفرق بـ XOR وعدّ بتات
       const pk = hs.map((h) => { if (!h) return null; const u = new Uint32Array(8); for (let k = 0; k < 256; k++) if (h[k]) u[k >> 5] |= 1 << (k & 31); return u; });
       const pc = (v) => { v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0xF0F0F0F) * 0x1010101) >>> 24; };
-      const grp = new Array(items.length).fill(-1); let G = 0;
-      for (let i = 0; i < items.length; i++) { const A = pk[i]; if (grp[i] >= 0 || !A) continue;
-        for (let j = i + 1; j < items.length; j++) { const Bq = pk[j]; if (grp[j] >= 0 || !Bq) continue; let df = 0; for (let k = 0; k < 8 && df <= 12; k++) df += pc(A[k] ^ Bq[k]); if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
+      const grp = new Array(allItems.length).fill(-1); let G = 0;
+      for (let i = 0; i < allItems.length; i++) { const A = pk[i]; if (grp[i] >= 0 || !A) continue;
+        for (let j = i + 1; j < allItems.length; j++) { const Bq = pk[j]; if (grp[j] >= 0 || !Bq) continue; let df = 0; for (let k = 0; k < 8 && df <= 12; k++) df += pc(A[k] ^ Bq[k]); if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
       db.disabled = false;
-      const list = items.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
+      const list = allItems.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
       if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; try { sessionStorage.removeItem("ko_wsdup"); } catch {} toast("✅ ما في منتجات مكررة"); return; }
       dupOn = true; db.textContent = `↩ رجّع الكل (${G} مجموعة مكررة)`;
       if (WS_DUPY != null) { window.scrollTo(0, WS_DUPY); WS_DUPY = null; }

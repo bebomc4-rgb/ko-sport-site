@@ -2879,6 +2879,15 @@ async function wholesaleApi(request, env, path, m) {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     let items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     // (v527) مرة وحدة: صور الواتساب يلي انضافت قبل صندوق «📥 جديد من الواتساب» بتروح عليه، ويلي موديلها موجود بالجملة بتنمسح
+    // (v533) أول يوم (v523) صور الواتساب انضافت بلا علامة wa بس معها edAt من أول ما انضافت (رفع اللوحة ما بيحطها): هي يلي «عم تنعاد» بالإضافة.
+    // المكرر بالموديل منها بينمسح، والباقي بيروح عصندوق الواتساب
+    if (!(await env.STORE.get("wholesale:mig533"))) {
+      const old = items0.filter((x) => !x.wa && !x.ed && !x.orig && +x.edAt > 0);
+      const drop = new Set(old.filter((x) => x.dup).map((x) => x.id));
+      items0 = items0.filter((x) => !drop.has(x.id)).map((x) => (old.includes(x) ? { ...x, wa: 1, inbox: 1 } : x));
+      await env.STORE.put("wholesale:items", JSON.stringify(items0)); await env.STORE.put("wholesale:mig533", JSON.stringify({ at: Date.now(), dropped: drop.size, inbox: old.length - drop.size }));
+      for (const x of old) if (drop.has(x.id) && /^\/img\//.test(x.img || "")) await env.STORE.delete("img:" + x.img.slice(5)).catch(() => {});
+    }
     if (!(await env.STORE.get("wholesale:mig527"))) {
       const nm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
       const base = new Set(items0.filter((x) => !x.wa && x.model).map((x) => nm(x.model)));
@@ -2989,7 +2998,7 @@ async function wholesaleApi(request, env, path, m) {
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const c = (f) => all.filter(f).length, wa = all.filter((x) => x.wa);
     const errs = {}; for (const x of wa) if (x.err2) { const k = String(x.err2).replace(/[0-9a-f-]{8,}/gi, "…").slice(0, 90); errs[k] = (errs[k] || 0) + 1; }
-    return json({ total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
+    return json({ mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
   if (path === "/api/wholesale/own" && m === "POST") {
     const a = await acctFromReq(request, env).catch(() => null);
