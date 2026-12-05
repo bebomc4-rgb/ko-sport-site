@@ -3115,7 +3115,8 @@
   }
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
-  let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null; const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
+  let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null, WS_KEEP = null; const WS_DIRTY = new Map();
+  addEventListener("popstate", () => { if (!/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); addEventListener("hashchange", () => { if (!/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
   let wsPhLoaded = false; const wsPhLoad = () => { if (wsPhLoaded) return; wsPhLoaded = true; // (v530) بتنقرا بس لما تفتح المكرر، مو مع كل فتحة للموقع
     try { const o = JSON.parse(localStorage.getItem("ko_wsph") || "{}"); for (const [u, h] of Object.entries(o)) WS_PH.set(u, h ? [...h].flatMap((c) => { const v = parseInt(c, 16); return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; }) : null); } catch {} };
   const wsPhSave = () => { try { const o = {}; for (const [u, b] of WS_PH) o[u] = b ? b.reduce((a, _, i) => (i % 4 ? a : a + ((b[i] << 3) | (b[i + 1] << 2) | (b[i + 2] << 1) | b[i + 3]).toString(16)), "") : ""; localStorage.setItem("ko_wsph", JSON.stringify(o)); } catch {} };
@@ -3171,6 +3172,7 @@
       else if (act === "move") delete x.inbox;
       else if (act === "delete") { const i = WSI.indexOf(x); if (i >= 0) WSI.splice(i, 1); }
       const pid = (curRoute().match(/^\/wholesale\/(.+)$/) || [])[1];
+      if (pid) WS_DIRTY.set(id, act);
       if (pid) { if (act === "delete") history.back(); else { const y = window.scrollY; await wholesalePage(decodeURIComponent(pid)); window.scrollTo(0, y); } return; }
       const gone = act === "delete" ? "🗑 انحذف" : act === "move" && document.querySelector("[data-wsx-wa].on") ? "📦 انتقل للجملة" : "";
       document.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(id)}"]`).forEach((c) => {
@@ -3201,8 +3203,25 @@
       </div>
     </article>`;
   }
+  // (v534) «برجع من منتج وبيصير تعليق»: الرجوع كان يجيب كل الجملة من السيرفر من جديد ويرسم 760 بطاقة ويعيد المكرر والبحث. هلق لما تفوت على منتج
+  // منخبّي صفحة الجملة نفسها (العناصر، الصور المحمّلة، الفلتر، مكانك)، وبالرجوع منرجّعها متل ما هي فوراً. ويلي تغيّر جوّا المنتج بتتحدّث بطاقتو بس
   async function wholesalePage(id) {
-    if (id) return wsProduct(id);
+    if (id) {
+      if (app.querySelector("[data-wsx]")) WS_KEEP = { nodes: [...app.childNodes], y: window.scrollY, at: Date.now(), onclick: app.onclick, onchange: app.onchange, title: document.title };
+      return wsProduct(id);
+    }
+    if (WS_KEEP && Date.now() - WS_KEEP.at < 20 * 60_000) {
+      const k = WS_KEEP; WS_KEEP = null;
+      app.replaceChildren(...k.nodes); app.onclick = k.onclick; app.onchange = k.onchange; document.title = "الجملة | " + (C.name || "KO SPORT");
+      for (const [pid, how] of WS_DIRTY) app.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(pid)}"]`).forEach((c) => {
+        const x = (WSI || []).find((o) => o.id === pid);
+        if (how === "delete" || !x) { const h = c.offsetHeight; c.outerHTML = `<article class="card wsx-card wsx-gone" style="min-height:${h}px"><b>🗑 انحذف</b></article>`; } else c.outerHTML = wsCard(x);
+      });
+      WS_DIRTY.clear(); wsCartRender();
+      window.scrollTo(0, k.y); requestAnimationFrame(() => window.scrollTo(0, k.y));
+      return;
+    }
+    WS_DIRTY.clear();
     document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
     app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button><button type="button" class="wsx-dupbtn wa" data-wsx-wa hidden>📥 واتساب</button></div>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
@@ -4252,7 +4271,7 @@ ${trustH()}
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
     else if (["predict", "me", "rank", "u", "exlib"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
-    else if (a === "wholesale") { if (!(koOwn() || (acct() && acct().account && acct().account.ws))) { location.replace("#/account"); return; } wholesalePage(b || ""); } // الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
+    else if (a === "wholesale") { if (!(koOwn() || (acct() && acct().account && acct().account.ws))) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b ? "[data-wsi]" : "[data-wsx]")) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
