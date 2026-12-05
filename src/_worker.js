@@ -2987,6 +2987,10 @@ async function wholesaleApi(request, env, path, m) {
       else if (act === "delete") { all.splice(i, 1); res.deleted = true; }
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
+      else if (act === "delpic" || act === "redopic") { // (v526) صورة وحدة من صور المنتج الزيادة: احذفها (وما ترجع تنعمل)، أو أعد تصميمها (الإضافة بترجع تعملها)
+        const k = String(b.k || ""); if (!["img2", "img3", "img4"].includes(k)) return json({ error: "صورة غلط" }, 400);
+        delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
+        if (nx.size) x.nox = [...nx]; else delete x.nox; }
       else if (act === "keepnew") { delete x.cmp; }
       else if (act === "keepold") { if (x.cmp && x.cmp.old) { x.img = x.cmp.old; x.ed = 1; } delete x.cmp; delete x.job; delete x.jobE; x.edAt = Date.now(); }
       else return json({ error: "أمر مو معروف" }, 400);
@@ -3113,7 +3117,7 @@ async function wholesaleApi(request, env, path, m) {
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20), ...(Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) ? { edAt: Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) } : {}) } : {}), // (v507) edAt = وقت آخر تعديل: الأحدث فوق // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
-      ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}), ...(x.wa ? { wa: 1 } : {}), ...(x.inbox ? { inbox: 1 } : {}), ...(x.cmp && typeof x.cmp === "object" ? { cmp: { old: String(x.cmp.old || "").slice(0, 200), at: +x.cmp.at || 0 } } : {}),
+      ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}), ...(x.wa ? { wa: 1 } : {}), ...(x.inbox ? { inbox: 1 } : {}), ...(Array.isArray(x.nox) && x.nox.length ? { nox: x.nox.filter((k) => ["img2", "img3", "img4"].includes(k)) } : {}), ...(x.cmp && typeof x.cmp === "object" ? { cmp: { old: String(x.cmp.old || "").slice(0, 200), at: +x.cmp.at || 0 } } : {}),
       ...Object.fromEntries(["img2", "img3", "img4"].map((k) => { // (v506/v515) الصور الزيادة. إذا اللوحة معها نسخة قديمة بنفس الصورة الأساسية، منحافظ على يلي حطّتو الإضافة
         const sv = srv.get(x.id) || {}, v = x[k] || (sv.img === x.img ? sv[k] : "");
         return [k, /^\/img\/[\w-]{4,80}$/.test(v || "") ? v : ""];

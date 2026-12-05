@@ -3115,7 +3115,8 @@
   }
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
-  let WSI = null, WSI_AT = 0, WS_OWN = false;
+  let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null; const WS_PH = new Map(); // (v526) بصمات صور المكرر محفوظة بالذاكرة
+  window.addEventListener("hashchange", () => { try { if (sessionStorage.getItem("ko_wsdup") === "1" && /^#?\/?wholesale\/./.test(location.hash.replace(/^#/, ""))) WS_DUPY = WS_DUPY ?? window.scrollY; } catch {} }, true);
   async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
     try {
@@ -3127,10 +3128,10 @@
   }
   const wsCs = (x) => (Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : []);
   function wsPics(x) { // كل صور المنتج بالترتيب: الأساسية، الواقعية، وبعدين كل لون (صورتو المعدّلة، أو قصّة من الصورة الأصلية)
-    const L = [{ u: x.img }];
-    if (x.img4) L.push({ u: x.img4 }); // (v515) دقة عالية بزاوية تانية
-    if (x.img2) L.push({ u: x.img2 });
-    if (x.img3) L.push({ u: x.img3 }); // (v515) رياضي عم يستعمل المنتج
+    const L = [{ u: x.img, k: "img" }];
+    if (x.img4) L.push({ u: x.img4, k: "img4" }); // (v515) دقة عالية بزاوية تانية
+    if (x.img2) L.push({ u: x.img2, k: "img2" });
+    if (x.img3) L.push({ u: x.img3, k: "img3" }); // (v515) رياضي عم يستعمل المنتج
     wsCs(x).forEach((c, j) => { if (c.img) L.push({ u: c.img, ci: j }); else if (Array.isArray(c.box) && c.box.length === 4) L.push({ crop: c, ci: j }); });
     return L.filter((p) => p.u || p.crop);
   }
@@ -3146,7 +3147,9 @@
     const t = e.target.closest("[data-wsown]"); if (!t) return;
     e.preventDefault(); e.stopPropagation(); if (t.disabled) return;
     const act = t.dataset.wsown, id = t.dataset.id, x = (WSI || []).find((o) => o.id === id); if (!x) return;
-    const body = { id, act };
+    const body = { id, act }; if (t.dataset.k) body.k = t.dataset.k;
+    if (act === "delpic" && !confirm("تحذف هالصورة؟ (ما رح ترجع تنعمل)")) return;
+    if (act === "redopic" && !confirm("رح تنمسح هالصورة والإضافة بتعمل وحدة جديدة مكانها. كمّل؟")) return;
     if (act === "delete" && !confirm(`تحذف «${x.name || "هالمنتج"}» من الجملة نهائياً؟`)) return;
     if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
     if (act === "redesign" && !confirm("رح ينعمل تصميم جديد للصورة، والقديمة بتضل لتقارن وتختار. كمّل؟")) return;
@@ -3154,8 +3157,9 @@
     try {
       const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
-      toast({ move: "📦 انتقل للجملة الأساسية", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة" }[act]);
-      WSI = null; wholesalePage();
+      toast({ move: "📦 انتقل للجملة الأساسية", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
+      WSI = null; const pid = (curRoute().match(/^\/wholesale\/(.+)$/) || [])[1];
+      if (pid && act === "delete") history.back(); else wholesalePage(pid ? decodeURIComponent(pid) : "");
     } catch (err) { t.disabled = false; toast("ما زبط: " + esc(err.message)); }
   }, true);
   function wsCard(x) {
@@ -3202,18 +3206,23 @@
     const db = app.querySelector("[data-wsx-dup]"); if (!db) return;
     let dupOn = false;
     const ph = (u) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const a = v.reduce((m, n) => m + n, 0) / v.length; res(v.map((n) => (n > a ? 1 : 0))); } catch { res(null); } }; im.onerror = () => res(null); im.src = imgW(u, 240); });
+    // (v526) «بفوت على بطاقة من المكرر وبرجع، برجعني لقسم الجملة مو للمكرر»: منحفظ إنو المكرر مفتوح، والبصمات بتضل محسوبة، فالرجوع بيرجّعو فوراً
     db.onclick = async () => {
-      if (dupOn) { dupOn = false; db.textContent = "🔁 المنتجات المكررة"; q.value = ""; g.innerHTML = items.map(wsCard).join(""); return; }
+      if (dupOn) { dupOn = false; try { sessionStorage.removeItem("ko_wsdup"); } catch {} db.textContent = "🔁 المنتجات المكررة"; q.value = ""; g.innerHTML = items.map(wsCard).join(""); return; }
+      try { sessionStorage.setItem("ko_wsdup", "1"); } catch {}
       db.disabled = true; const hs = []; let n = 0;
-      for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = u ? await ph(u) : null; n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
+      for (let i = 0; i < items.length; i += 8) { await Promise.all(items.slice(i, i + 8).map(async (x, k) => { const u = x.orig || x.img || (wsPics(x)[0] || {}).u; hs[i + k] = !u ? null : WS_PH.has(u) ? WS_PH.get(u) : (WS_PH.set(u, await ph(u)), WS_PH.get(u)); n++; })); db.textContent = `⏳ عم قارن الصور… ${n}/${items.length}`; }
       const grp = new Array(items.length).fill(-1); let G = 0;
       for (let i = 0; i < items.length; i++) { if (grp[i] >= 0 || !hs[i]) continue; for (let j = i + 1; j < items.length; j++) { if (grp[j] >= 0 || !hs[j]) continue; let df = 0; for (let k = 0; k < 256 && df <= 12; k++) if (hs[i][k] !== hs[j][k]) df++; if (df <= 12) { if (grp[i] < 0) grp[i] = G++; grp[j] = grp[i]; } } }
       db.disabled = false;
       const list = items.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
-      if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; toast("✅ ما في منتجات مكررة"); return; }
+      if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; try { sessionStorage.removeItem("ko_wsdup"); } catch {} toast("✅ ما في منتجات مكررة"); return; }
       dupOn = true; db.textContent = `↩ رجّع الكل (${G} مجموعة مكررة)`;
+      if (WS_DUPY != null) { window.scrollTo(0, WS_DUPY); WS_DUPY = null; }
       g.innerHTML = list.map(([x, gg], i) => (i && list[i - 1][1] !== gg ? `<div class="wsx-dupsep"></div>` : "") + wsCard(x)).join("");
     };
+    let was = false; try { was = sessionStorage.getItem("ko_wsdup") === "1"; } catch {}
+    if (was) db.onclick();
   }
   // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
   const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty, 0);
@@ -3258,6 +3267,7 @@
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
+        ${WS_OWN ? `<div class="wsp-own"><b>⚙️ إعدادات (إلك بس)</b>${wsOwnBar(x)}<div class="wsp-pics">${pics.filter((p) => p.k).map((p) => `<div class="wsp-pic"><img src="${esc(imgW(p.u, 200))}" alt="" loading="lazy"><small>${{ img: "الأساسية", img4: "دقة عالية", img2: "واقعية", img3: "رياضي" }[p.k]}</small>${p.k === "img" ? (x.ed && !x.job ? `<button type="button" class="wsx-ob" data-wsown="redesign" data-id="${esc(x.id)}">🎨 أعد تصميمها</button>` : "") : `<button type="button" class="wsx-ob" data-wsown="redopic" data-k="${p.k}" data-id="${esc(x.id)}">🔄 أعد تصميمها</button><button type="button" class="wsx-ob del" data-wsown="delpic" data-k="${p.k}" data-id="${esc(x.id)}">🗑 احذفها</button>`}</div>`).join("")}</div></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>

@@ -368,7 +368,7 @@ async function runBatch(S, tok, beat) {
   const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !mine.has(x.id) && !doneIds.has(x.id) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
   // (2.5) بعد ما يخلصو كل المنتجات: المنتجات المعدّلة يلي ناقصها صور زيادة (واقعية / دقة عالية / رياضي)
   const { xfails = {} } = await L("xfails");
-  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE]].filter(([k]) => !x[k]);
+  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE]].filter(([k]) => !x[k] && !(Array.isArray(x.nox) && x.nox.includes(k))); // (2.12.3) nox = صاحب المتجر حذف هالصورة: ما ترجع تنعمل
   const extraOf = () => items.filter((x) => x.ed && !x.job && need(x).length && !mine.has(x.id) && !doneIds.has(x.id) && (xfails[x.id] || 0) < 2 && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || (fails[x.id] || 0) > 0;
