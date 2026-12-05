@@ -2623,3 +2623,5 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 
 .wsp-own{margin:12px 0;padding:10px;border:1px dashed var(--line,#ccc);border-radius:12px}.wsp-pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
 .wsp-pic{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:center;font-size:12px}.wsp-pic img{width:100%;border-radius:8px;border:1px solid var(--line,#ddd)}
+
+.wsp-cur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.wsp-more{margin-top:8px;font-size:13px}.wsp-more summary{cursor:pointer;color:#888}

@@ -2984,6 +2984,13 @@ async function wholesaleApi(request, env, path, m) {
     return json({ error: "ما قدرت احفظ المنتج — جرّب كمان مرة" }, 409);
   }
   // (v525) صاحب المتجر من حسابو بالمتجر (0938986875): انقل من صندوق الواتساب للأساسي، احذف، غيّر الاسم، أعد التصميم (والقديمة بتضل لتقارن)، خلّي الجديدة / رجّع القديمة
+  // (v528) أعداد بس (بلا أسماء ولا صور ولا أسعار): وين واقفة صور الواتساب بالطابور — للفحص
+  if (path === "/api/wholesale/stats" && m === "GET") {
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const c = (f) => all.filter(f).length, wa = all.filter((x) => x.wa);
+    const errs = {}; for (const x of wa) if (x.err2) { const k = String(x.err2).replace(/[0-9a-f-]{8,}/gi, "…").slice(0, 90); errs[k] = (errs[k] || 0) + 1; }
+    return json({ total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
+  }
   if (path === "/api/wholesale/own" && m === "POST") {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
@@ -7158,7 +7165,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/stats") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

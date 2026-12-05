@@ -3270,11 +3270,18 @@
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
-        ${WS_OWN ? `<div class="wsp-own"><b>⚙️ إعدادات (إلك بس)</b>${wsOwnBar(x)}<div class="wsp-pics">${pics.filter((p) => p.k).map((p) => `<div class="wsp-pic"><img src="${esc(imgW(p.u, 200))}" alt="" loading="lazy"><small>${{ img: "الأساسية", img4: "دقة عالية", img2: "واقعية", img3: "رياضي" }[p.k]}</small>${p.k === "img" ? (x.ed && !x.job ? `<button type="button" class="wsx-ob" data-wsown="redesign" data-id="${esc(x.id)}">🎨 أعد تصميمها</button>` : "") : `<button type="button" class="wsx-ob" data-wsown="redopic" data-k="${p.k}" data-id="${esc(x.id)}">🔄 أعد تصميمها</button><button type="button" class="wsx-ob del" data-wsown="delpic" data-k="${p.k}" data-id="${esc(x.id)}">🗑 احذفها</button>`}</div>`).join("")}</div></div>` : ""}
+        ${WS_OWN ? `<div class="wsp-own"><div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>⚙️ إعدادات المنتج</summary>${wsOwnBar(x)}</details></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>
       </div>`;
+    // (v528) «بكبس على صورة من الصغار، وتحت بيطلعلي حذف / أعد التصميم لهي بس»
+    const curBox = app.querySelector("[data-wspcur]");
+    const curPic = (i) => { if (!curBox) return; const p = pics[i] || {}, nm = { img: "الصورة الأساسية", img4: "دقة عالية", img2: "واقعية", img3: "رياضي" }[p.k] || "صورة لون";
+      const B = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}"${p.k && p.k !== "img" ? ` data-k="${p.k}"` : ""}>${t}</button>`;
+      curBox.innerHTML = `<b>${nm}:</b> ` + (p.k === "img" ? (x.ed && !x.job ? B("redesign", "🎨 أعد تصميمها") : "<small>عم تتعدّل…</small>") + B("delete", "🗑 احذف المنتج كلّو", "del")
+        : p.k ? B("redopic", "🎨 أعد تصميمها") + B("delpic", "🗑 احذفها", "del") : "<small>صور الألوان بتتغيّر مع «أعد تصميم» الأساسية</small>"); };
+    curPic(0);
     const gal = app.querySelector("[data-wsg]");
     const rtl = () => getComputedStyle(gal).direction === "rtl";
     const cur = () => Math.round(Math.abs(gal.scrollLeft) / Math.max(1, gal.clientWidth));
@@ -3283,7 +3290,7 @@
     const mark = () => { raf = 0; const i = cur();
       const c = app.querySelector("[data-wsc]"); if (c) c.textContent = `${i + 1}/${pics.length}`;
       app.querySelectorAll("[data-wsd] span").forEach((s, k) => s.classList.toggle("on", k === i));
-      app.querySelectorAll("[data-wst]").forEach((b, k) => b.classList.toggle("on", k === i)); };
+      app.querySelectorAll("[data-wst]").forEach((b, k) => b.classList.toggle("on", k === i)); curPic(i); };
     gal.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
     const tot = () => { const { pr } = pick(); return pr != null ? wsMoney(pr * st.q) : "—"; };
     const pick = () => { const c = st.ci >= 0 ? cs[st.ci] : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
