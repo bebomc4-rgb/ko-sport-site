@@ -336,7 +336,9 @@
     const u = routeHref(r);
     if (!CLEAN) { if (location.hash !== u) location.replace(u); return; }
     if (location.pathname === u) { fireNav(); return; }
-    if (OV.st.length) { replace = true; OV.st.length = 0; } // نافذة مفتوحة: الصفحة الجديدة بتاخد مكان خانتها بالسجل
+    // نافذة مفتوحة: الصفحة الجديدة بتاخد مكان خانتها بالسجل. (v535) «بفوت على بطاقة جملة وبرجع، بيرجعني لحسابي»: كان يكفي إنو تضل نافذة مسجّلة
+    // بالذاكرة (وهي فعلياً مسكّرة أو ما عملت خانة) لحتى الصفحة تمحي خانة صفحة الجملة نفسها. هلق منبدّل الخانة بس إذا الخانة الحالية فعلاً خانة نافذة
+    if (OV.st.length) { replace = ovDepth() > 0; OV.st.length = 0; }
     try { history[replace ? "replaceState" : "pushState"]({}, "", u); } catch (e) { location.assign(u); return; }
     fireNav();
   }
