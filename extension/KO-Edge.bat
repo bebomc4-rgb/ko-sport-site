@@ -14,12 +14,20 @@ echo Closing Edge and reopening it with background pausing turned off...
 taskkill /IM msedge.exe /F >nul 2>&1
 timeout /t 3 /nobreak >nul
 
-rem Your profiles are the "Profile N" folders. "Default" is opened only if there are none (it is an unused empty profile on this computer).
+rem (5/12) Open ONLY the profiles that have the KO SPORT extension installed (Default included), so no extra empty profile opens.
+rem A profile has it if its Preferences / Secure Preferences mention the extension folder "ko-sport-extension".
 set FOUND=
-for /d %%P in ("%UD%\Profile *") do (
-  set FOUND=1
-  start "" %EDGE% %FLAGS% --profile-directory="%%~nxP"
-  timeout /t 4 /nobreak >nul
+for /d %%P in ("%UD%\Default" "%UD%\Profile *") do (
+  findstr /m /c:"ko-sport-extension" "%%~P\Secure Preferences" "%%~P\Preferences" >nul 2>&1 && (
+    set FOUND=1
+    echo Opening %%~nxP
+    start "" %EDGE% %FLAGS% --profile-directory="%%~nxP"
+    timeout /t 6 /nobreak >nul
+  )
 )
-if not defined FOUND start "" %EDGE% %FLAGS% --profile-directory="Default"
+rem Nothing matched (extension loaded from another folder name): fall back to the old behaviour.
+if not defined FOUND for /d %%P in ("%UD%\Profile *") do (
+  start "" %EDGE% %FLAGS% --profile-directory="%%~nxP"
+  timeout /t 6 /nobreak >nul
+)
 exit
