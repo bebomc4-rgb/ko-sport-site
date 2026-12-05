@@ -2878,7 +2878,10 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
     const items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const items = [...items0].sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
+    // (v524) صاحب المتجر: «بدي أول شي تتعدّل على Gemini بعدين تنرفع». المنتج يلي لسا عم ينقرا/يتعدّل (أو ناطر رصيد) ما بيبيّن بالمتجر؛
+    // بيبيّن بس للوحة والإضافة (لحتى يشتغلو عليه). بعد التعديل بيطلع لحالو فوق، والأصلية محفوظة بـ orig متل الباقي
+    const staff = isAdmin(request, env, "wsext");
+    const items = [...items0].filter((x) => staff || x.ed || !(x.wa || x.job || x.jobE || x.edw)).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     const own = isAdmin(request, env) || WS_PHONES0.includes(((await acctFromReq(request, env).catch(() => null)) || {}).phone);
@@ -2961,7 +2964,7 @@ async function wholesaleApi(request, env, path, m) {
     if (hit) return json({ ok: true, dup: true, id: hit.id, name: (hit.name || "منتج") + (hit.model ? " #" + hit.model : "") });
     const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
-    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, ...(cfg.auto !== false ? { jobE: 1 } : {}), ...(valid ? { ph } : {}), edAt: Date.now() };
+    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, ...(valid ? { ph } : {}) }; // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
@@ -3086,7 +3089,7 @@ async function wholesaleApi(request, env, path, m) {
       ...(x.ed ? { ed: 1, edp: String(x.edp || "").slice(0, 20), ...(Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) ? { edAt: Math.max(+x.edAt || 0, +((srv.get(x.id) || {}).edAt) || 0) } : {}) } : {}), // (v507) edAt = وقت آخر تعديل: الأحدث فوق // edp = بصمة السكربت يلي انعدّلت فيه
       ...(/^[0-9a-f]{16}$/.test(x.ph || "") ? { ph: x.ph } : {}), // (v494) بصمة الصورة لكشف المكرر
       ...(x.job ? { job: 1, ...(x.jobE ? { jobE: 1 } : {}), ...(+x.jobAt ? { jobAt: +x.jobAt } : {}), ...(+x.jt ? { jt: +x.jt } : {}) } : {}), ...(x.rd ? { rd: 1 } : {}), ...(x.edw ? { edw: 1 } : {}), ...(x.edv ? { edv: String(x.edv).slice(0, 10) } : {}), ...(x.ecBy && +x.ecAt ? { ecBy: String(x.ecBy).slice(0, 20), ecAt: +x.ecAt } : {}), // (v496) شغل بالخلفية؛ edw = التعديل ناطر رصيد
-      ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}),
+      ...(x.dup ? { dup: String(x.dup).slice(0, 200) } : {}), ...(x.err2 ? { err2: String(x.err2).slice(0, 300) } : {}), ...(x.wa ? { wa: 1 } : {}),
       ...Object.fromEntries(["img2", "img3", "img4"].map((k) => { // (v506/v515) الصور الزيادة. إذا اللوحة معها نسخة قديمة بنفس الصورة الأساسية، منحافظ على يلي حطّتو الإضافة
         const sv = srv.get(x.id) || {}, v = x[k] || (sv.img === x.img ? sv[k] : "");
         return [k, /^\/img\/[\w-]{4,80}$/.test(v || "") ? v : ""];
