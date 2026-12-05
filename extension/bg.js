@@ -258,10 +258,13 @@ async function openChat(tabId, u, images, beat) {
   }
   // منستنى جواب جديد (رقمو غير رقم الجواب القديم) فيه صورة، ومنسحبها
   const result = async (oldRid) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < 180000) {
+    // (2.12.4) «نفس الصورة كل مرة عم تتعمل وتاكل الرصيد»: كنا نوقف بعد 3 دقايق حتى لو Gemini لسا عم يرسم، فالصورة تنعمل وتضيع
+    // (ورصيدها راح)، وبعد نص ساعة نرجع نطلب نفس الصورة. هلق منستنى لحد 8 دقايق طالما Gemini شغّال، ومنوقف بكير بس إذا ما بلّش أبداً
+    const t0 = Date.now(); let started = false;
+    while (Date.now() - t0 < 480000) {
       await sleep(800); if (beat) beat();
-      const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) continue;
+      const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) { if (!started && Date.now() - t0 > 180000) break; continue; }
+      started = true;
       if (v.img && !v.busy) {
         await sleep(800); const g = await ask({ t: "grab" });
         if (g && g.ok && g.dataUrl) return g.dataUrl;
@@ -273,7 +276,7 @@ async function openChat(tabId, u, images, beat) {
         e.limit = /limit|quota|reached|try again later|tomorrow|الحد|حد الاستخدام|سقف|تجاوز|وصلت|لاحق|غدا|غداً|بكرا/i.test(v.text); throw e;
       }
     }
-    throw new Error("Gemini طوّل أكتر من 3 دقايق");
+    throw new Error(started ? "Gemini طوّل أكتر من 8 دقايق" : "Gemini ما بلّش يرسم خلال 3 دقايق");
   };
   return {
     // أول رسالة: السكربت مع الصورتين
@@ -352,7 +355,7 @@ async function runBatch(S, tok, beat) {
   const notify = async (kind, text) => { const { nAt = {} } = await L("nAt"); if (Date.now() - (nAt[kind] || 0) < 30 * 60_000) return; nAt[kind] = Date.now(); await chrome.storage.local.set({ nAt }); await post(S, tok, "/api/wholesale/notify", { kind, text }).catch(() => {}); };
   const errN = new Map(); // أعطال متتالية لكل حساب (مو حد)
   const { fails = {}, failAt = {}, par = 2, doHard = false } = await L(["fails", "failAt", "par", "doHard"]);
-  for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 30 * 60_000) { delete fails[id]; delete failAt[id]; } // الفاشلة بترجع تنجرّب بعد نص ساعة
+  for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 24 * 3600_000) { delete fails[id]; delete failAt[id]; } // (2.12.4) الفاشلة (مرتين) بترجع تنجرّب بعد يوم، مو كل نص ساعة: كل محاولة بتاكل رصيد
   await chrome.storage.local.set({ fails, failAt });
 
   let items = [], base = "", listAt = 0;
