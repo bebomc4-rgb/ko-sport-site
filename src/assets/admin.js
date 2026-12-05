@@ -1643,7 +1643,7 @@
     const box = $("[data-rev-list]"); if (!box) return;
     $$("[data-rf]").forEach((x) => x.classList.toggle("on", x.dataset.rf === revFilter));
     const L = REVS.filter((r) => revFilter === "all" || (revFilter === "ok" ? r.ok : !r.ok));
-    box.innerHTML = L.map((r) => `<div class="rev-item${r.ok ? " ok" : ""}"><div class="rev-top"><b class="rev-who" data-rev-who="${esc(r.id)}" title="اكبس لتشوف حساب الزبون">${esc(r.name)} <small>👤</small></b><span class="rev-stars">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></span><small>${new Date(r.at).toLocaleString("ar-SY")}</small></div>
+    box.innerHTML = L.map((r) => `<div class="rev-item${r.ok ? " ok" : ""}"><div class="rev-top"><b class="rev-who" data-rev-who="${esc(r.id)}" title="اكبس لتشوف حساب الزبون">${esc(r.name)} <small>👤</small></b><span class="rev-stars">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></span><small title="${esc(r.at)}">${new Date(r.at).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit", second: "2-digit" })}</small></div>
       <div class="rev-prod">على: <a href="/#/p/${encodeURIComponent(r.pid)}" target="_blank">${esc(r.pname || r.pid)}</a></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}
       <div class="rev-acts">${r.ok ? `<button class="btn btn-ghost sm" data-rev-ok="${r.id}" data-v="0">إخفاء</button>` : `<button class="btn btn-red sm" data-rev-ok="${r.id}" data-v="1">✓ نشر</button>`}<button class="btn btn-ghost sm" data-rev-del="${r.id}">حذف</button></div></div>`).join("")
       || `<div class="hint" style="padding:18px 0">${revFilter === "pending" ? "ما في تقييمات جديدة بانتظارك." : "ما في تقييمات هون."}</div>`;
@@ -1661,7 +1661,7 @@
         it.querySelector(".rev-top").insertAdjacentHTML("afterend", `<div class="rev-acc"><small>⏳ عم دوّر بالحسابات عن «${esc(r.name)}»…</small></div>`);
         const box = it.querySelector(".rev-acc");
         api("/api/reviews/" + encodeURIComponent(r.id) + "/who").then((j) => {
-          box.innerHTML = `<small>هالتقييم قديم وما انحفظ معو رقم، فهدول <b>الحسابات المحتملة</b> (اسمها فيه «${esc(r.name)}» وكانت مسجّلة قبل التقييم، الأقرب أول):</small>` +
+          box.innerHTML = `<div><b>وقت التقييم بالضبط:</b> ${new Date(r.at).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", dateStyle: "full", timeStyle: "medium" })} (توقيت سوريا)</div><small>هالتقييم قديم وما انحفظ معو رقم، فهدول <b>الحسابات المحتملة</b> (اسمها فيه «${esc(r.name)}» وكانت مسجّلة قبل التقييم، الأقرب أول):</small>` +
             (j.list.length ? j.list.map((c) => `<div class="rev-cand"><b>${esc(c.name)}</b> — <a href="${wa(c.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(c.phone)}</a> · ${esc(c.gov || "—")} · سجّل ${d(c.at)} · آخر ظهور ${d(c.seen)}</div>`).join("") : `<div>ما لقيت ولا حساب بهالاسم (فتّشت ${j.scanned} حساب).</div>`) +
             (j.total > j.list.length ? `<small>وفي كمان ${j.total - j.list.length} بنفس الاسم.</small>` : "");
         }).catch((err) => { box.innerHTML = `<small>ما قدرت دوّر: ${esc(err.message)}</small>`; });
