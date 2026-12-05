@@ -309,6 +309,7 @@
   }
   // fires the same «hashchange» the shop already listens for, so every existing handler keeps working
   window.KORoute = curRoute; // promo.js / pwa.js / fx.js ask the shop which page is open
+  let NAV_POP = false; // (v535) آخر تنقّل كان «رجوع» (مو رابط)
   const fireNav = () => window.dispatchEvent(new Event("hashchange"));
   // ---------- زر الرجوع = خطوة وحدة لورا (21/11/2026) ----------
   // كل نافذة أو قائمة مفتوحة (sheet، قائمة الموقع، مستكشف الأقسام، تكبير الصورة، بحث المكتبة) بتاخد خانة بسجل المتصفح،
@@ -355,10 +356,11 @@
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target.closest && e.target.closest("a[href]"); if (!a || a.target || a.hasAttribute("download")) return;
       const href = a.getAttribute("href") || "";
+      try { sessionStorage.removeItem("ko_wsback"); } catch {}
       if (href.indexOf("#/") === 0) { e.preventDefault(); navTo(href); return; }
       if (a.origin === location.origin && (a.pathname === BASE || a.pathname.indexOf(BASE + "/") === 0)) { e.preventDefault(); navTo(a.pathname.slice(BASE.length) || "/"); }
     });
-    window.addEventListener("popstate", () => { if (ovPop()) return; fireNav(); });
+    window.addEventListener("popstate", () => { if (ovPop()) return; NAV_POP = true; fireNav(); });
     // an old #/… address (or the installed app) turns into a clean one without reloading
     if (location.hash.indexOf("#/") === 0) { try { history.replaceState({}, "", routeHref(decodeURIComponent(location.hash.slice(1)))); } catch (e) {} }
   }
@@ -3209,6 +3211,7 @@
   // منخبّي صفحة الجملة نفسها (العناصر، الصور المحمّلة، الفلتر، مكانك)، وبالرجوع منرجّعها متل ما هي فوراً. ويلي تغيّر جوّا المنتج بتتحدّث بطاقتو بس
   async function wholesalePage(id) {
     if (id) {
+      try { sessionStorage.setItem("ko_wsback", "1"); } catch {}
       if (app.querySelector("[data-wsx]")) WS_KEEP = { nodes: [...app.childNodes], y: window.scrollY, at: Date.now(), onclick: app.onclick, onchange: app.onchange, title: document.title };
       return wsProduct(id);
     }
@@ -4254,6 +4257,9 @@ ${trustH()}
     // صاحب المتجر (6 تشرين التاني 2026): ما حدا بيفوت عالموقع إلا يكون مسجّل. المسجّل بيفوت عادي.
     // مستثنى: الصفحات القانونية (سياسة الخصوصية لازم تكون مفتوحة لـ Google Play)، ومحركات البحث وفحص السرعة
     if (!acct() && a !== "page" && !KO_BOT) { gateView(); return finishRoute(hs, keepScroll, keepY, revisit); }
+    // (v535) ضمانة: «زر الرجوع من منتج جملة لازم يرجّع لقسم الجملة». إذا الرجوع (مو كبسة رابط) وصّل لبرّا الجملة، منحوّل لقائمة الجملة
+    { let wb = null; try { wb = sessionStorage.getItem("ko_wsback"); sessionStorage.removeItem("ko_wsback"); } catch {}
+      const pop = NAV_POP; NAV_POP = false; if (wb && a !== "wholesale" && pop) { navTo("/wholesale", true); return; } }
     if (!keepScroll && !KO_BOT) { if (a === "p" && b) koHit("p", b); else if (a === "c" && b) koHit("c", catFromSlug(b)); }
     if (!a) home();
     else if (a === "browse") browse();
