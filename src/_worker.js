@@ -2989,7 +2989,7 @@ async function wholesaleApi(request, env, path, m) {
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const c = (f) => all.filter(f).length, wa = all.filter((x) => x.wa);
     const errs = {}; for (const x of wa) if (x.err2) { const k = String(x.err2).replace(/[0-9a-f-]{8,}/gi, "…").slice(0, 90); errs[k] = (errs[k] || 0) + 1; }
-    return json({ total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
+    return json({ total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
   if (path === "/api/wholesale/own" && m === "POST") {
     const a = await acctFromReq(request, env).catch(() => null);
@@ -3176,13 +3176,16 @@ async function wsReadPhoto(env, img) {
 // (v500) صاحب المتجر: «أوعك يتأثر الموقع الأساسي بأي شي… أوعك يقلّ سرعتو أو استجابتو أو يطلع أخطاء للزباين».
 // شغل الجملة كلو لحساب صاحب المتجر بس، وما بيلمس صفحات الزباين. والبوت بيدق /work كل 20 ثانية، فمنخلّي الدقة الفاضية
 // قراية مفتاح صغير (wholesale:pend) بدل قائمة الـ 700 منتج، لحتى ما ناخد معالج ولا ذاكرة على الفاضي
-async function wsPendSet(env, items) { const n = items.filter((x) => x.job).length; await env.STORE.put("wholesale:pend", String(n)).catch(() => {}); return n; }
+async function wsPendSet(env, items) { const n = items.filter((x) => x.job).length; await env.STORE.put("wholesale:pend", String(n)).catch(() => {}); await env.STORE.put("wholesale:pendAt", String(Date.now())).catch(() => {}); return n; }
 // djb33 متل اللوحة (wsHash): بصمة السكربت يلي انعدّلت فيه الصورة
 const wsHashS = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
 // شغلة وحدة من طابور الجملة: قراءة المعلومات (إذا لسا) + تعديل الصورة بالسكربت (إذا التعديل التلقائي شغّال)
 async function wsWorkOne(env, request) {
+  // (v529) «الإضافة ما عم تعدّل»: 66 منتج كان عليهن job بس العدّاد pend كان «0» (KV ما لحق يتحدّث)، فالطابور كان يقول «فاضي» وما حدا يشتغل عليهن،
+  // والإضافة بتتخطّى أي منتج عليه job. هلق «0» بيتصدّق دقيقتين بس، وبعدين منرجع نعدّ من القائمة نفسها
   const pend = await env.STORE.get("wholesale:pend", { cacheTtl: 60 }).catch(() => null);
-  if (pend === "0") return { ok: true, left: 0, idle: true };
+  const pendAt = +((await env.STORE.get("wholesale:pendAt", { cacheTtl: 60 }).catch(() => null)) || 0);
+  if (pend === "0" && Date.now() - pendAt < 120000) return { ok: true, left: 0, idle: true };
   const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
   const now = Date.now();
   // job: 1 = لسا، والـ jobAt بيمنع شغلتين على نفس المنتج سوا (3 دقايق)
