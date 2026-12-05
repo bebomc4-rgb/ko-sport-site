@@ -912,6 +912,27 @@ async function reviewsPost(request, env, ctx) {
   }
   return json({ ok: true, pending: !auto }, 201);
 }
+// (v539) تقييم قديم (قبل الربط بالحساب) ما فيه رقم: منجيب الحسابات يلي اسمها فيه الاسم المكتوب وكانت مسجّلة قبل التقييم،
+// مرتّبة حسب الأقرب: نفس الاسم بالضبط أول، وبعدين يلي كان فاتح الموقع (آخر ظهور) أقرب لوقت التقييم. «احتمالات» مو جواب أكيد
+async function reviewWho(request, env, rid) {
+  if (!isAdmin(request, env)) return denied();
+  const r = (await getReviews(env)).find((x) => x.id === rid); if (!r) return json({ error: "التقييم مو موجود" }, 404);
+  const nz = (t) => String(t || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[\u064B-\u0652]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const want = nz(r.name), wantW = want.split(" ").filter(Boolean), t0 = Date.parse(r.at) || 0, out = []; let cursor, n = 0;
+  do {
+    const pg = await env.STORE.list({ prefix: "acct:", cursor, limit: 1000 }); cursor = pg.list_complete ? null : pg.cursor;
+    const keys = pg.keys.map((k) => k.name).filter((k) => /^acct:0?9\d{8}$|^acct:\d{9,13}$/.test(k));
+    for (let i = 0; i < keys.length; i += 40) {
+      const got = await Promise.all(keys.slice(i, i + 40).map((k) => env.STORE.get(k, "json").catch(() => null))); n += got.length;
+      for (const a of got) { if (!a || !a.name) continue; const an = nz(a.name);
+        if (!wantW.every((w) => an.split(" ").includes(w) || an.includes(w))) continue;
+        const reg = Date.parse(a.at) || 0; if (reg && t0 && reg > t0 + 60000) continue;
+        out.push({ name: a.name, phone: a.phone, gov: a.governorate || "", at: a.at || "", seen: a.seen || "", exact: an === want || an.split(" ")[0] === want, d: Math.abs((Date.parse(a.seen) || 0) - t0) }); }
+    }
+  } while (cursor && n < 6000);
+  out.sort((a, b) => (b.exact - a.exact) || (a.d - b.d));
+  return json({ review: { name: r.name, at: r.at }, scanned: n, total: out.length, list: out.slice(0, 20).map(({ d, ...x }) => x) });
+}
 async function reviewsGet(request, env, ctx) {
   const id = new URL(request.url).searchParams.get("id");
   if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () =>
@@ -7203,6 +7224,7 @@ const koMain = {
         if (m === "GET") return reviewsGet(request, env, ctx);
       } else if (path.startsWith("/api/reviews/")) {
         const rid = decodeURIComponent(path.slice("/api/reviews/".length));
+        if (m === "GET" && rid.endsWith("/who")) return reviewWho(request, env, rid.slice(0, -4));
         if (m === "PATCH") return reviewChange(request, env, rid, false);
         if (m === "DELETE") return reviewChange(request, env, rid, true);
       } else if (path === "/api/customers" || path.startsWith("/api/customers/")) {

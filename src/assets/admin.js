@@ -1657,7 +1657,17 @@
       const r = REVS.find((x) => x.id === w.dataset.revWho); if (!r) return;
       const a = r.acc, d = (v) => (v ? new Date(v).toLocaleString("ar-SY", { dateStyle: "medium", timeStyle: "short" }) : "—");
       const wa = (ph) => "https://wa.me/" + String(ph).replace(/^0/, "963").replace(/\D/g, "");
-      it.querySelector(".rev-top").insertAdjacentHTML("afterend", !a ? `<div class="rev-acc"><small>هالتقييم انكتب قبل ما نربط التقييمات بالحسابات، فما في معلومات عن صاحبو غير الاسم يلي كتبو: «${esc(r.name)}».</small></div>`
+      if (!a) { // (v539) تقييم قديم بلا رقم: منجيب الحسابات المحتملة
+        it.querySelector(".rev-top").insertAdjacentHTML("afterend", `<div class="rev-acc"><small>⏳ عم دوّر بالحسابات عن «${esc(r.name)}»…</small></div>`);
+        const box = it.querySelector(".rev-acc");
+        api("/api/reviews/" + encodeURIComponent(r.id) + "/who").then((j) => {
+          box.innerHTML = `<small>هالتقييم قديم وما انحفظ معو رقم، فهدول <b>الحسابات المحتملة</b> (اسمها فيه «${esc(r.name)}» وكانت مسجّلة قبل التقييم، الأقرب أول):</small>` +
+            (j.list.length ? j.list.map((c) => `<div class="rev-cand"><b>${esc(c.name)}</b> — <a href="${wa(c.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(c.phone)}</a> · ${esc(c.gov || "—")} · سجّل ${d(c.at)} · آخر ظهور ${d(c.seen)}</div>`).join("") : `<div>ما لقيت ولا حساب بهالاسم (فتّشت ${j.scanned} حساب).</div>`) +
+            (j.total > j.list.length ? `<small>وفي كمان ${j.total - j.list.length} بنفس الاسم.</small>` : "");
+        }).catch((err) => { box.innerHTML = `<small>ما قدرت دوّر: ${esc(err.message)}</small>`; });
+        return;
+      }
+      it.querySelector(".rev-top").insertAdjacentHTML("afterend", !a ? ""
         : `<div class="rev-acc">${a.gone ? `<div><b>الحساب:</b> انحذف</div>` : `<div><b>الاسم الكامل:</b> ${esc(a.name || "—")}</div><div><b>المحافظة:</b> ${esc(a.gov || "—")}</div><div><b>سجّل:</b> ${d(a.at)}</div><div><b>آخر ظهور:</b> ${d(a.seen)}</div>${a.blocked ? "<div><b>⛔ موقوف</b></div>" : ""}${a.ws ? "<div>📦 زبون جملة</div>" : ""}`}
            <div><b>الرقم:</b> <a href="${wa(a.phone)}" target="_blank" rel="noopener" dir="ltr">${esc(a.phone)}</a> <small>(اكبس لتحكيه واتساب)</small></div><div><b>الاسم يلي كتبو بالتقييم:</b> ${esc(r.name)}</div></div>`);
       return;

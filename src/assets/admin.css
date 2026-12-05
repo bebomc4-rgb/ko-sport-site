@@ -1142,3 +1142,4 @@ body.m-dragging{cursor:grabbing;user-select:none}
 @media (hover:none) and (pointer:coarse){.ws-dir{display:none}}
 
 .rev-who{cursor:pointer;text-decoration:underline dotted}.rev-acc{margin:8px 0;padding:10px;border-radius:10px;background:rgba(0,0,0,.04);display:grid;gap:4px;font-size:13px}
+.rev-cand{padding:6px 0;border-top:1px solid rgba(0,0,0,.06)}
