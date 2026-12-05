@@ -26,7 +26,7 @@ const readyWait = new Map(); // tabId → دالة بتنادى لما صفحة 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } return; }
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
-  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(run); return; }
+  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => run(true)); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
   if (m.t === "times") { setSt({ msg: "⏱ عم شوف صفحة الاستخدام لكل حساب…" }).then(() => fixTimes(true)).then((n) => setSt({ msg: `⏱ حدّثت أوقات ${n} حساب من صفحة الاستخدام` }), (e) => setSt({ msg: "⏱ ما زبط تحديث الأوقات: " + String((e && e.message) || e) })).then(() => reply(1), () => reply(0)); return true; }
@@ -311,11 +311,12 @@ const HIRES = "Make an ultra-high-resolution, extremely detailed catalogue photo
 const REAL = "Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, on a pure white (#FFFFFF) background with a soft natural shadow." + RULES;
 
 // ===== التشغيل =====
-let running = false;
-async function run() {
-  if (running) return;
-  if (!(await L("on")).on) return;
-  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) return;
+let running = false, lastBeat = 0; // (2.12.2) آخر نبضة للتشغيلة الحالية: إذا علّقت (طلب ما رجع)، «ابدأ» بتفكّها بدل ما تنبلع بلا ولا كلمة
+async function run(force) {
+  if (running && !(force && Date.now() - lastBeat > 90_000)) { if (force) await setSt({ msg: "⏳ شغّالة هلق — ناطرة Gemini يخلص الصورة الحالية" }); return; }
+  running = false;
+  if (!(await L("on")).on) { if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
+  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
   const A0 = await auth(), tok = A0 && A0.tok, site = A0 && A0.site;
   if (!tok) {
     const T = await chrome.tabs.query({ url: ["https://ko-sport.online/admin*", "https://www.ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"] }).catch(() => []);
@@ -324,9 +325,10 @@ async function run() {
     return;
   }
   // قفل بيضل حتى لو الإضافة نامت وصحيت (منشان ما يصير تشغيلتين سوا)
-  const { lockAt } = await SS("lockAt"); if (lockAt && Date.now() - lockAt < 4 * 60_000) return;
-  running = true; await chrome.storage.session.set({ lockAt: Date.now() });
-  const beat = () => chrome.storage.session.set({ lockAt: Date.now() }).catch(() => {});
+  const { lockAt } = await SS("lockAt"); if (!force && lockAt && Date.now() - lockAt < 4 * 60_000) return;
+  running = true; lastBeat = Date.now(); await chrome.storage.session.set({ lockAt: Date.now() });
+  if (force) await setSt({ msg: "▶️ بلّشت — عم دوّر على صور ناطرة تعديل…" });
+  const beat = () => { lastBeat = Date.now(); return chrome.storage.session.set({ lockAt: Date.now() }).catch(() => {}); };
   const keep = setInterval(beat, 20000);
   try { await runBatch(site || "https://ko-sport.online", tok, beat); }
   catch (e) {
