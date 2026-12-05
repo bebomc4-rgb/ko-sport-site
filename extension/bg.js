@@ -455,7 +455,9 @@ async function runBatch(S, tok, beat) {
           img4 = await save(await chat.edit(HIRES));
           img3 = await save(await chat.edit(ATHLETE));
         } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
-        if (cs.length > 1 && colors.length < cs.length) throw Object.assign(new Error("صور الألوان ما كملت: " + miss.join(" ")), { limit: lim, paused: lim });
+        // (2.12.5) «لسا عم تعيد الصور»: إذا صور الألوان ما كملت كنا نرمي الأساسية (يلي انعملت وانحسبت من الرصيد) ونعيد المنتج كلو من الأول.
+        // هلق منحفظ الأساسية وصور الألوان يلي خلصت، واللون يلي ما خلص بيضل بصورتو الأصلية. ولا صورة بتنعمل مرتين
+        if (cs.length > 1 && colors.length < cs.length) { for (let i = colors.length; i < cs.length; i++) colors.push(cs[i].img || cs[i].u || from); await diag({ step: "colors-partial", id: x.id, err: miss.join(" ").slice(0, 200) }); }
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}), ...(img3 ? { img3 } : {}), ...(img4 ? { img4 } : {}) });
         doneIds.add(x.id); doneNow++; errN.delete(acct.u); if (!lim) await okAcct(acct.u); // إذا الحد وقع بالصورة التانية، الحساب بيضل مرتاح
         await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان)` : ""}${[img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).length ? " + " + [img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).join(" و") : " (بلا الصور الزيادة)"} — ${who}`);
