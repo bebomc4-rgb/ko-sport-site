@@ -2686,6 +2686,8 @@ async function acctApi(request, env, path, m, ctx) {
   // ما فيه سر: الموقع نفسو بيسأل البوت (claim موقّع) عن الرقم
   if (path === "/api/acct/wa-check" || path === "/api/acct/wa-done") {
     const push = path === "/api/acct/wa-done";
+    // (v569) قياس التأخير بتسجيل/دخول الواتساب (بلا أرقام ولا رموز): كم ثانية من ما الزبون كبس (wa-start) لحد ما البوت خبّرنا (done) أو الصفحة دخلت (check)
+    const wd = (o) => { try { later(ctx, env.STORE.put("wadiag:" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), JSON.stringify({ at: new Date().toISOString(), ...o }), { expirationTtl: 3 * 86400 })); } catch {} };
     const t = String(b.t || "").toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(t)) return json({ error: "رمز غلط" }, 400);
     const pend = await env.STORE.get("acct:wapend:" + t, "json");
@@ -2695,14 +2697,15 @@ async function acctApi(request, env, path, m, ctx) {
       if (da && !push && !da.blocked) { await acctTouch(env, request, da); return json({ ok: true, token: await acctToken(env, da), account: acctOut(da), existed: true }); }
       if (push) { // رسالة الزبون سبقت الصفحة: منحفظ الرقم المتأكّد، وأول ما توصل الصفحة (wa-start) بينعمل الحساب
         const c = (await botSignedOk(env, b, t)) ? { known: true, phone: String(b.phone) } : await botCall(env, "claim", t), ph = c && c.known ? syPhone(c.phone || "") : "";
-        if (ph) { await env.STORE.put("acct:waearly:" + t, JSON.stringify({ phone: ph, at: new Date().toISOString() }), { expirationTtl: 86400 }); stat(env, ctx, "wa:early"); return json({ ok: true, early: true }); }
+        if (ph) { await env.STORE.put("acct:waearly:" + t, JSON.stringify({ phone: ph, at: new Date().toISOString() }), { expirationTtl: 86400 }); stat(env, ctx, "wa:early"); wd({ k: "done-early", colo: (request.cf || {}).colo }); return json({ ok: true, early: true }); }
         stat(env, ctx, "wa:push-unknown"); return json({ ok: true, waiting: true });
       }
       stat(env, ctx, "wa:check-expired");
       return json({ error: "انتهى الوقت، جرّب من جديد", expired: true }, 410);
     }
     if (!push && pend.nh && pend.nh !== (await waNh(b.n))) return json({ error: "هالرمز مو من هالجهاز، جرّب من جديد", expired: true }, 403);
-    if (pend.done) return push ? json({ ok: true, done: true, ...waFlags(pend.done) }) : waLogin(env, request, ctx, pend.done);
+    const dt = pend.at ? Math.round((Date.now() - Date.parse(pend.at)) / 100) / 10 : -1;
+    if (pend.done) { wd({ k: push ? "done-again" : "check-done", s: dt, login: !!pend.login, colo: (request.cf || {}).colo }); return push ? json({ ok: true, done: true, ...waFlags(pend.done) }) : waLogin(env, request, ctx, pend.done); }
     const signed = push && (await botSignedOk(env, b, t)); if (signed) stat(env, ctx, "wa:signed");
     const c = signed ? { known: true, phone: String(b.phone) } : await botCall(env, "claim", t);
     let phone = c && c.known ? syPhone(c.phone || "") : "";
@@ -2716,6 +2719,7 @@ async function acctApi(request, env, path, m, ctx) {
       return json({ ok: true, waiting: true });
     }
     const d = await waFinish(env, request, ctx, t, pend, phone, push);
+    wd({ k: push ? "done" : "check-claim", s: dt, signed: !!signed, login: !!pend.login, colo: (request.cf || {}).colo });
     return push ? json({ ok: true, ...waFlags(d) }) : waLogin(env, request, ctx, d);
   }
   // (1/12/2026 v492) صاحب المتجر: «خلّي بس زر أكّد الحساب بالواتس، وهوي بيبعت رسالة الواتس والبوت بيرد عليه إنو تأكّد حسابك، فيك ترجع أو تفوت من هالرابط»:
@@ -7248,6 +7252,11 @@ const koMain = {
         const pr = (await env.STORE.get("products")) || "", st = (await env.STORE.get("settings")) || "";
         const out = [`ws items=${L.length} inbox=${L.filter((x) => x.inbox).length} wa=${L.filter((x) => x.wa).length} bytes=${raw.length} kvms=${t1 - t0}`, `products bytes=${pr.length} settings bytes=${st.length}`, ...[...fk].sort((a, b) => b[1][1] - a[1][1]).slice(0, 30).map(([k, [c, n]]) => `${k} n=${c} bytes=${n}`)];
         return new Response(out.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      }
+      if (path === "/wadiag.txt" && m === "GET" && env.STORE) { // (v569) تأخير تأكيد الواتساب: ثواني بس، بلا أرقام
+        const ks = (await env.STORE.list({ prefix: "wadiag:", limit: 500 })).keys.map((k) => k.name).sort().slice(-30).reverse();
+        const ls = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) ls.push(Object.entries(v).map(([a, x]) => a + "=" + x).join(" | ")); }
+        return new Response(ls.join("\n") || "empty", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
       }
       if (path === "/locdiag.txt" && m === "GET" && env.STORE) { // (v561) نفس /api/acct/loc-diag بنص عادي (المساعد بيقراه؛ /api/ ممنوعة عليه بـ robots)
         const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
