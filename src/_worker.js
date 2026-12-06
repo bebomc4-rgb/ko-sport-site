@@ -3050,6 +3050,7 @@ async function wholesaleApi(request, env, path, m) {
       const x = all[i]; let res = { ok: true };
       if (act === "move") { delete x.inbox; x.edAt = Date.now(); }
       else if (act === "delete") { all.splice(i, 1); res.deleted = true; }
+      else if (act === "model") { x.model = String(b.model || "").trim().slice(0, 40); } // (v546) صاحب المتجر بيغيّر رقم الموديل
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
       else if (act === "delpic" || act === "redopic") { // (v526) صورة وحدة من صور المنتج الزيادة: احذفها (وما ترجع تنعمل)، أو أعد تصميمها (الإضافة بترجع تعملها)
