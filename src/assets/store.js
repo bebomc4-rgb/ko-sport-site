@@ -3149,7 +3149,7 @@
     const b = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${t}</button>`;
     const st = x.job || x.jobE ? `<small class="wsx-ost">⏳ ${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</small>` : x.edw ? `<small class="wsx-ost">💳 ناطر رصيد التعديل</small>` : "";
     const cmp = x.cmp && x.cmp.old && x.ed ? `<div class="wsx-cmp"><b>قارن:</b><span><img src="${esc(imgW(x.cmp.old, 240))}" alt=""><small>القديمة</small></span><span><img src="${esc(imgW(x.img, 240))}" alt=""><small>الجديدة</small></span></div>${b("keepnew", "✅ خلّي الجديدة", "ok")}${b("keepold", "↩ رجّع القديمة")}` : "";
-    return `<div class="wsx-own">${x.inbox ? `<small class="wsx-ost" style="color:#16a34a">📥 من الواتساب (لسا مو بالجملة)</small>` : ""}${st}${cmp}${x.inbox && x.ed ? b("move", "📦 انقل للجملة الأساسية", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("model", "#️⃣ الموديل")}${b("delete", "🗑 احذف", "del")}</div>`;
+    return `<div class="wsx-own">${x.inbox ? `<small class="wsx-ost" style="color:#16a34a">📥 من الواتساب (لسا مو بالجملة)${!x.ed && !x.job ? " — صورة أصلية، ما رح تتعدّل لحتى تنقلها" : ""}</small>` : ""}${st}${cmp}${x.inbox && !x.job ? b("move", x.ed ? "📦 انقل للجملة الأساسية" : "📦 انقل وعدّل", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("model", "#️⃣ الموديل")}${b("delete", "🗑 احذف", "del")}</div>`;
   }
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-wsown]"); if (!t) return;
@@ -3166,7 +3166,7 @@
     try {
       const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
-      toast({ move: "📦 انتقل للجملة الأساسية", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
+      toast({ move: x.ed ? "📦 انتقل للجملة الأساسية" : "📦 انقلب — عم يتعدّل وبيطلع للزباين بعد التعديل", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
       // (v533) «لما احذف بينزل سكرول أو بيتغيّر المكان»: كانت الصفحة كلها تنرسم من جديد. هلق منعدّل المنتج بالذاكرة ومنبدّل بطاقتو بس بمحلها،
       // والمحذوف/المنقول بيضل مكانو مربّع صغير، فولا شي بيتحرّك ولا بيصير سكرول
       if (act === "rename") x.name = body.name;
