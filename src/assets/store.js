@@ -3324,12 +3324,20 @@
   }, true);
   // (v530) «قسم الجملة بطيء جداً وبيعلّق»: 760 بطاقة كانت تنرسم دفعة وحدة. هلق أول 40 فوراً والباقي بدفعات صغيرة بلا ما تجمّد الصفحة
   let wsFillN = 0;
+  // (v565) «الجملة صارت بطيئة»: 697 منتج، وكانت كلها تنرسم ورا بعض (60 كل 30ms) وهي عم تتصفّح، فالصفحة تتقّل وتعلّق عالموبايل.
+  // هلق بترسم أول 24 بس، وكل ما تقرّب من آخر الصفحة (قبل ~1500px) بتزيد 36 (IntersectionObserver). البحث والواتساب نفس الشي
   function wsFill(el, list, empty) {
     const my = ++wsFillN;
+    if (el._io) { el._io.disconnect(); el._io = null; }
     if (!list.length) { el.innerHTML = empty || ""; return; }
-    el.innerHTML = list.slice(0, 40).map(wsCard).join("");
-    let i = 40; const step = () => { if (my !== wsFillN || !el.isConnected || i >= list.length) return; el.insertAdjacentHTML("beforeend", list.slice(i, i + 60).map(wsCard).join("")); i += 60; setTimeout(step, 30); };
-    setTimeout(step, 60);
+    el.innerHTML = list.slice(0, 24).map(wsCard).join("");
+    let i = 24; if (i >= list.length) return;
+    const sen = document.createElement("div"); sen.className = "wsx-more"; sen.setAttribute("aria-hidden", "true"); el.appendChild(sen);
+    const more = () => { if (my !== wsFillN || !el.isConnected) { if (el._io) el._io.disconnect(); return; } sen.insertAdjacentHTML("beforebegin", list.slice(i, i + 36).map(wsCard).join("")); i += 36; if (i >= list.length) { if (el._io) el._io.disconnect(); el._io = null; sen.remove(); return; }
+      requestAnimationFrame(() => { if (my === wsFillN && sen.isConnected && sen.getBoundingClientRect().top < innerHeight + 1500) more(); }); }; // لسا قريب من الآخر (شاشة طويلة): كمّل
+    if (!("IntersectionObserver" in window)) { const step = () => { if (i < list.length && my === wsFillN && el.isConnected) { more(); setTimeout(step, 120); } }; setTimeout(step, 120); return; }
+    el._io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: "0px 0px 1500px 0px" });
+    el._io.observe(sen);
   }
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), n = wsPics(x).length, href = wsHref(x);

@@ -2693,3 +2693,6 @@ html[data-theme=dark] .loc-wait{color:#4ade80}
 .loc-card-man{display:block;margin:12px auto 0;font-size:14px}
 .loc-card-wait{width:34px;height:34px;margin:10px auto 4px;border:3px solid var(--line);border-top-color:var(--green);border-radius:50%;animation:locSpin .9s linear infinite}
 @keyframes locSpin{to{transform:rotate(360deg)}}
+/* (v565) الجملة: علامة «جيب أكتر» آخر الشبكة، والبطاقات يلي برّا الشاشة ما بتنرسم لحتى توصلها */
+.wsx-more{grid-column:1/-1;height:1px}
+.wsx-card{content-visibility:auto;contain-intrinsic-size:auto 380px}
