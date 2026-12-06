@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fdfbf7">
+<meta name="referrer" content="no-referrer">
+<title>تحديد موقعك | KO SPORT</title>
+<link rel="icon" href="/brand/icon-192.png?v=3" type="image/png">
+<script>try{var t=localStorage.getItem("ko_theme");if(t==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<style>
+/* (v552) «📍 موقعي الحالي» من تطبيق الأندرويد: التطبيق ما بيعطي الموقع، فبتنفتح هالصفحة بالمتصفح وبتبعت الموقع لحساب الزبون (رمز لمرة وحدة) */
+/* نفس هوية المتجر (من predict.html) */
+:root{--bg:#ffffff;--hdr:#fdfbf7;--ink:#100f14;--mut:#5f5c56;--line:#e4e0d8;--card:#ffffff;--card2:#f7f5f0;--gold:#c9a45c;--gold2:#a8843f;--goldbg:#fbf6ea;--btn:#100f14;--btnfg:#ffffff;--ok:#1f8f4e;--bad:#c62828;--r:14px;--shadow:0 1px 0 rgba(201,164,92,.3) inset,0 14px 34px -18px rgba(0,0,0,.35);color-scheme:light}
+html[data-theme=dark]{--bg:#0f0f12;--hdr:#141418;--ink:#f2f2f5;--mut:#a4a4af;--line:#2c2c34;--card:#1a1a20;--card2:#22222a;--goldbg:#2a2416;--btn:#f2f2f5;--btnfg:#100f14;--shadow:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:16px;line-height:1.6}
+a{color:var(--gold2);font-weight:700}
+.top{background:var(--hdr);border-bottom:1px solid var(--line);display:flex;justify-content:center;padding:10px}
+.top img{width:52px;height:52px;border-radius:50%;display:block}
+.wrap{max-width:480px;margin:0 auto;padding:22px 16px 60px;text-align:center}
+h1{margin:4px 0 6px;font-size:26px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid rgba(201,164,92,.55);border-radius:var(--r);padding:18px 16px;box-shadow:var(--shadow)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 16px;background:var(--btn);color:var(--btnfg);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.btn[disabled]{opacity:.6;cursor:default}
+.msg{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--card2);font-size:15px}
+.msg.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
+.msg.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);font-weight:800;font-size:17px}
+.how{margin:12px 0 0;color:var(--mut);font-size:14px;text-align:start}
+.how li{margin:4px 0}
+.links{margin-top:12px;font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top"><img src="/brand/icon-192.png?v=3" alt="KO SPORT" width="52" height="52"></header>
+<main class="wrap">
+  <h1>📍 تحديد موقعك</h1>
+  <p class="sub">موقعك بيوصل لحالو لطلبك بمتجر KO SPORT.</p>
+  <div class="card">
+    <button type="button" class="btn" id="go">📍 حدّد موقعي</button>
+    <div class="msg" id="m" hidden></div>
+    <ol class="how" id="how" hidden>
+      <li>كبسة عالقفل 🔒 جنب العنوان فوق.</li>
+      <li>الأذونات ← الموقع ← <b>سماح</b>.</li>
+      <li>وارجع كبسة «📍 حدّد موقعي».</li>
+    </ol>
+    <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search), c = q.get("c") || "";
+  var go = document.getElementById("go"), m = document.getElementById("m"), how = document.getElementById("how");
+  var say = function (t, k) { m.hidden = !t; m.className = "msg" + (k ? " " + k : ""); m.textContent = t || ""; };
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(c)) { go.disabled = true; say("الرابط ناقص. ارجع للتطبيق وكبس «📍 موقعي الحالي» من جديد.", "bad"); return; }
+  // انفتحت جوّا التطبيق نفسو (ما بيعطي الموقع): منطلب فتحها بالمتصفح
+  if (/; wv\)|appcreator/i.test(navigator.userAgent || "")) {
+    var p = location.host + location.pathname + location.search;
+    document.getElementById("ch").href = "intent://" + p + "#Intent;scheme=https;package=com.android.chrome;end";
+    document.getElementById("any").href = "intent://" + p + "#Intent;scheme=https;action=android.intent.action.VIEW;end";
+    document.getElementById("ext").hidden = false;
+  }
+  var busy = false;
+  function send(lat, lng) {
+    say("⏳ عم نبعت موقعك…");
+    fetch("/api/acct/loc-put", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: c, lat: lat, lng: lng }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        busy = false;
+        if (x.ok && x.j && x.j.ok) { go.hidden = true; how.hidden = true; say("✅ انحفظ موقعك! ارجع لتطبيق KO SPORT وكمّل طلبك، موقعك وصل لحالو.", "ok"); return; }
+        go.disabled = false; say((x.j && x.j.error) || "صار خطأ، جرّب كمان مرة", "bad");
+      })
+      .catch(function () { busy = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
+  }
+  function locate() {
+    if (busy) return;
+    if (!navigator.geolocation) { say("المتصفح ما بيدعم تحديد الموقع. ارجع للتطبيق وحدّد مكانك عالخريطة.", "bad"); return; }
+    busy = true; go.disabled = true; how.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)");
+    navigator.geolocation.getCurrentPosition(function (pos) { send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
+      busy = false; go.disabled = false;
+      if (er && er.code === 1) { say("الموقع مسكّر عن المتصفح. اسمحلو وجرّب كمان مرة:", "bad"); how.hidden = false; }
+      else say("ما قدرنا نجيب موقعك. شغّل الموقع (GPS) بالموبايل وجرّب كمان مرة.", "bad");
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  }
+  go.addEventListener("click", locate);
+  locate(); // أول ما تنفتح: منطلب الموقع على طول (بس كبسة «سماح» من الزبون)
+})();
+</script>
+</body>
+</html>

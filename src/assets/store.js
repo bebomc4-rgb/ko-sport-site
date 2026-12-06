@@ -3736,6 +3736,106 @@ ${trustH()}
     if (C.carriers && C.carriers.length) return [...new Set(C.carriers.flatMap((c) => c.govs.map((g) => g.name)))];
     return C.zones.map((z) => z.gov);
   }
+  // ---------- «📍 موقعي الحالي» (صاحب المتجر 6/12/2026، v552): «بس اكبس على موقعي الحالي يفتح اللوكيشن ويحفظ مكاني، حتى بالتطبيق بأي طريقة» ----------
+  // 1) GPS من المتصفح. 2) إذا ما زبط: جوّا تطبيق الأندرويد (ما بيعطي الموقع) منفتح المتصفح بصفحة /loc.html برمز لمرة وحدة، والصفحة هون بتاخد
+  // الموقع لحالها لما ترجع (loc-wait)، أو خريطة يكبس عليها. برّا التطبيق: الخريطة على طول. 3) الموقع بينحفظ بالجهاز وبحساب الزبون (لكل أجهزتو).
+  // الخريطة (Leaflet من عنا + خرائط OpenStreetMap) بتنحمّل بس لما الزبون يطلبها، فما في أي تقل على الموقع.
+  const coPh = (x) => { let d = String(x || "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("963")) d = d.slice(3).replace(/^0/, ""); if (/^9\d{8}$/.test(d)) d = "0" + d; if (/^09\d{8}$/.test(d)) return d; return /^[1-9]\d{9,14}$/.test(d) ? "+" + d : d; };
+  const locOk = (l) => !!l && isFinite(+l.lat) && isFinite(+l.lng) && Math.abs(+l.lat) <= 90 && Math.abs(+l.lng) <= 180 && !(+l.lat === 0 && +l.lng === 0);
+  function locGet() {
+    const c = store.get("ko_customer", {}) || {}, A = acct(), l = locOk(c.loc) ? c.loc : A && A.account && locOk(A.account.loc) ? A.account.loc : null;
+    return l ? { lat: +l.lat, lng: +l.lng } : null;
+  }
+  function locSave(l, toServer) {
+    const v = { lat: Math.round(+l.lat * 1e6) / 1e6, lng: Math.round(+l.lng * 1e6) / 1e6 };
+    const c = store.get("ko_customer", {}) || {}; c.loc = v; store.set("ko_customer", c);
+    const A = acct();
+    if (A) { acctSet({ token: A.token, account: { ...A.account, loc: v } }); if (toServer) fetch("/api/acct/me", { method: "PUT", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ loc: v }) }).catch(() => {}); }
+    return v;
+  }
+  function locClear() {
+    const c = store.get("ko_customer", {}) || {}; delete c.loc; store.set("ko_customer", c);
+    const A = acct();
+    if (A) { const a2 = { ...A.account }; delete a2.loc; acctSet({ token: A.token, account: a2 }); fetch("/api/acct/me", { method: "PUT", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ loc: null }) }).catch(() => {}); }
+  }
+  let LEAF = null;
+  const leaflet = () => LEAF || (LEAF = new Promise((res, rej) => {
+    if (window.L && window.L.map) return res(window.L);
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/assets/leaflet/leaflet.css"; document.head.appendChild(css);
+    const sc = document.createElement("script"); sc.src = "/assets/leaflet/leaflet.js"; sc.onload = () => (window.L && window.L.map ? res(window.L) : rej(new Error("L"))); sc.onerror = () => { LEAF = null; rej(new Error("L")); }; document.head.appendChild(sc);
+  }));
+  function locDone(l, how, cb) {
+    const v = locSave(l, how !== "browser"); // من المتصفح: السيرفر حفظو أصلاً
+    toast(how === "map" ? "✅ انحفظ مكانك" : "✅ انحفظ موقعك");
+    try { cb && cb(v, how); } catch (e) {}
+  }
+  function locMap(cb, note, at) {
+    const s = at && locOk(at) ? at : locGet(), start = s ? [+s.lat, +s.lng] : [33.513, 36.29];
+    openSheet("حدّد مكانك عالخريطة", `${note ? `<p class="loc-note">${esc(note)}</p>` : ""}<p class="sh-sub">كبسة عالمكان يلي بدك يوصل الطلب لعندو. فيك تكبّر وتصغّر بإصبعين.</p><div class="loc-map" data-loc-mapbox>عم تحمل الخريطة…</div><button type="button" class="btn btn-red loc-ok" data-loc-ok ${s ? "" : "disabled"}>اعتمد هالمكان</button>`, (body) => {
+      leaflet().then((L) => {
+        const el = body.querySelector("[data-loc-mapbox]"); if (!el || !document.contains(el)) return; el.textContent = "";
+        const m = L.map(el, { zoomControl: true }).setView(start, s ? 16 : 12);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+        let pt = s ? start : null, mk = s ? L.marker(start).addTo(m) : null;
+        const ok = body.querySelector("[data-loc-ok]");
+        m.on("click", (e) => { pt = [e.latlng.lat, e.latlng.lng]; if (mk) mk.setLatLng(e.latlng); else mk = L.marker(e.latlng).addTo(m); ok.disabled = false; });
+        ok.addEventListener("click", () => { if (!pt) return; closeSheet(); locDone({ lat: pt[0], lng: pt[1] }, "map", cb); });
+        setTimeout(() => m.invalidateSize(), 250);
+      }).catch(() => { const el = body.querySelector("[data-loc-mapbox]"); if (el) el.textContent = "ما قدرنا نحمّل الخريطة. اكتب عنوانك بالخانة، أو جرّب كمان مرة."; });
+    });
+  }
+  function locate(cb, say) {
+    say = say || (() => {});
+    const fail = (why) => { say(""); locFallback(cb, why); };
+    if (!navigator.geolocation) { fail("nogeo"); return; }
+    say("⏳ عم نحدد موقعك…");
+    let fin = false;
+    const t = setTimeout(() => { if (!fin) { fin = true; fail("slow"); } }, IN_APP ? 9000 : 16000);
+    try {
+      navigator.geolocation.getCurrentPosition((p) => { if (fin) return; fin = true; clearTimeout(t); say(""); locDone({ lat: p.coords.latitude, lng: p.coords.longitude }, "gps", cb); },
+        (er) => { if (fin) return; fin = true; clearTimeout(t); fail(er && er.code === 1 ? "denied" : "error"); },
+        { enableHighAccuracy: true, timeout: IN_APP ? 8000 : 15000, maximumAge: 120000 });
+    } catch (e) { if (!fin) { fin = true; clearTimeout(t); fail("error"); } }
+  }
+  function locFallback(cb, why) {
+    if (IN_APP && acct()) {
+      openSheet("نحدد موقعك", `<p class="sh-sub">التطبيق ما عطانا موقعك. اختار طريقة:</p><button type="button" class="btn btn-dark loc-big" data-lf-br>🌐 حدّد موقعي بالمتصفح (أدق)</button><small class="loc-hint">بينفتح المتصفح، بتسمحلو بالموقع، وبترجع لهون: موقعك بيوصل لحالو.</small><button type="button" class="btn btn-ghost loc-big" data-lf-map>🗺 حدّد مكاني عالخريطة</button>`, (body) => {
+        body.addEventListener("click", (e) => { if (e.target.closest("[data-lf-br]")) locViaBrowser(cb); else if (e.target.closest("[data-lf-map]")) locMap(cb); });
+      });
+      return;
+    }
+    locMap(cb, why === "denied" ? "الموقع مسكّر عن متجرنا بالمتصفح. فيك تسمحلو من إعدادات المتصفح، أو حدّد مكانك هون عالخريطة:" : "ما قدرنا نجيب موقعك تلقائياً، حدّد مكانك هون عالخريطة:");
+  }
+  let LOCP = null;
+  function locStop() { if (!LOCP) return; clearInterval(LOCP.iv); document.removeEventListener("visibilitychange", LOCP.vis); LOCP = null; }
+  async function locViaBrowser(cb) {
+    const A = acct(); if (!A) { locMap(cb); return; }
+    const code = waNonce();
+    try { sessionStorage.setItem("ko_locc", code); } catch (e) {} // إذا التطبيق فتح الصفحة جوّاه وضيّع هالصفحة، إتمام الطلب بيلاقي الموقع لما يرجع
+    try { const r = await fetch("/api/acct/loc-req", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ c: code }) }); if (!r.ok) throw new Error(); }
+    catch (e) { toast("ما في اتصال، جرّب كمان مرة"); return; }
+    // التطبيق بيفتح أي عنوان غير عنوانو بالمتصفح (ko-sport.pages.dev ↔ ko-sport.online)
+    const host = location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online", path = "/loc.html?c=" + code, url = "https://" + host + path;
+    const intent = (pkg) => `intent://${host}${path}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`;
+    openSheet("نحدد موقعك بالمتصفح", `<div class="loc-wait" data-loc-wait>⏳ ناطرين موقعك من المتصفح…</div><p class="sh-sub">بالمتصفح كبسة «حدّد موقعي» واسمحلو بالموقع، وبعدين ارجع لهون. موقعك بيوصل لحالو ✅</p><p class="loc-hint">ما انفتح المتصفح؟ <a href="${esc(intent("com.android.chrome"))}">افتحو بكروم</a> · <a href="${esc(intent(""))}">بأي متصفح</a></p><button type="button" class="btn btn-ghost loc-big" data-lf-map>🗺 أو حدّد مكاني عالخريطة</button>`, (body) => {
+      body.addEventListener("click", (e) => { if (e.target.closest("[data-lf-map]")) { locStop(); locMap(cb); } });
+    });
+    const t0 = Date.now();
+    const tick = async () => {
+      if (!LOCP || document.hidden) return;
+      if (Date.now() - t0 > 15 * 60e3) { locStop(); return; }
+      try {
+        const A2 = acct(); if (!A2) { locStop(); return; }
+        const r = await fetch("/api/acct/loc-wait", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A2.token }, body: JSON.stringify({ c: code }) });
+        const j = await r.json().catch(() => ({}));
+        if (j && j.loc && LOCP) { locStop(); try { sessionStorage.removeItem("ko_locc"); } catch (e) {} if (document.querySelector("[data-loc-wait]")) closeSheet(); locDone(j.loc, "browser", cb); }
+        else if (j && j.gone) locStop();
+      } catch (e) {}
+    };
+    locStop(); LOCP = { iv: setInterval(tick, 3000), vis: () => { tick(); } };
+    document.addEventListener("visibilitychange", LOCP.vis);
+    setTimeout(() => { try { window.top.location.href = url; } catch (e) { location.href = url; } }, 250);
+  }
   function checkout() {
     const lines = cartLines().filter((l) => l.p.inStock);
     if (!lines.length) { navTo("#/cart"); return; }
@@ -3759,18 +3859,27 @@ ${trustH()}
     const fullName = String(saved.name || "").trim();
     app.innerHTML = `<h1 class="page-title">${lines.some(isWsL) ? "إتمام طلب الجملة" : "إتمام الطلب"}</h1><div class="cart-wrap">
       <form class="form" data-checkout novalidate>
-        <h3><span class="step">1</span> معلوماتك</h3>
-        <div class="field"><label for="f-name">الاسم الثلاثي (كما في الهوية)</label><input id="f-name" name="fullname" autocomplete="name" value="${esc(fullName)}" readonly placeholder="مثلاً: أحمد محمد الحسن" required><small>من حسابك · لتغيّر الحساب روح على «حسابي»</small><div class="msg"></div></div>
-        <div class="field"><label for="f-phone">رقم الموبايل</label><input id="f-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx" autocomplete="tel" value="${esc(saved.phone)}" readonly required><div class="msg"></div></div>
+        <h3><span class="step">1</span> الشحن على اسم مين؟</h3>
+        <!-- (v552) صاحب المتجر: «ليش عم ترجع تطلب الاسم ورقم الهاتف؟ حط خيار شحن على معلوماتي المسجّلة أو معلومات جديدة» -->
+        <input type="hidden" name="fullname" value="${esc(fullName)}"><input type="hidden" name="phone" value="${esc(saved.phone)}">
+        <div class="field who-field"><div class="pay-opts who-opts">
+          <label class="pay-opt"><input type="radio" name="who" value="me" checked><span><b>✅ على معلوماتي المسجّلة</b><small>${esc(fullName)} · <bdi dir="ltr">${esc(saved.phone)}</bdi></small></span></label>
+          <label class="pay-opt"><input type="radio" name="who" value="new"><span><b>✏️ معلومات جديدة</b><small>إذا بدك تبعت الطلب لشخص تاني أو على رقم تاني</small></span></label>
+        </div></div>
+        <div class="who-new" data-who-new hidden>
+          <div class="field"><label for="f-rname">اسم المستلم الثلاثي (متل الهوية)</label><input id="f-rname" name="rname" autocomplete="off" placeholder="مثلاً: أحمد محمد الحسن" value="${esc((saved.recv || {}).name || "")}"><div class="msg"></div></div>
+          <div class="field"><label for="f-rphone">رقم موبايل المستلم</label><input id="f-rphone" name="rphone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx" autocomplete="off" value="${esc((saved.recv || {}).phone || "")}"><div class="msg"></div></div>
+        </div>
         <h3><span class="step">2</span> التوصيل</h3>
         <div class="field" data-gov-field><label for="f-gov">المحافظة</label><select id="f-gov" name="governorate" required><option value="">اختار المحافظة</option>${govs.map((g) => `<option ${saved.governorate === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select><div class="msg"></div></div>
         ${heavyCart ? `<div class="note heavy-note" data-heavy-note hidden>🏋️ طلبك فيه أغراض تقيلة (أوزان، دامبل، كيس ملاكمة…)، فسعر الشحن بيتحدد عند التأكيد.</div>` : ""}
         ${useCarriers ? `<div class="field" data-carrier-field hidden><label>شركة الشحن</label><div class="pay-opts" data-carriers></div><div class="msg"></div><div class="note ship-note" data-ship-note><b>⏱ مدة الشحن من 2 لـ 4 أيام</b> حسب الفرع. منشحن الطلب فور استلامه، والتأخير بيكون من شركة الشحن حسب المحافظة والفرع.</div></div>
         <div class="field" data-branch-field hidden><label data-branch-label>فرع القدموس للشحن</label><select id="f-branch" name="branch" hidden tabindex="-1" aria-hidden="true"></select><button type="button" class="qb-pick" data-branch-pick></button><div class="msg"></div></div>` : ""}
         ${YG ? `<div class="note ship-note" data-yg-note hidden>🚀 <b>يلا غو داخل دمشق:</b> التوصيل فوري بنفس اليوم.</div>` : ""}
-        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">وين بدك ياه يوصل؟</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark sm" data-yg-gps>📍 موقعي الحالي</button></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
+        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">وين بدك ياه يوصل؟</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark sm" data-yg-gps>📍 موقعي الحالي</button><button type="button" class="btn btn-ghost sm" data-yg-map>🗺 حدّد عالخريطة</button></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
         ${YG ? `<label class="yg-opt" data-yg-card hidden><input type="checkbox" name="yalla" ${saved.yalla ? "checked" : ""}><span class="yg-ic">⚡</span><span><small class="yg-or">أو بدل الشحن بالقدموس:</small><b>توصيل سريع لباب البيت عن طريق يلا غو (ضمن دمشق)</b><small>${esc(YG.note || "اختاره إذا كنت بدمشق، والطلب بيوصل لعندك عالبيت")}</small></span></label>` : ""}
-        <div class="field" data-door><label for="f-addr">العنوان (اختياري)</label><input id="f-addr" name="address" placeholder="المنطقة، الشارع، البناء، أقرب نقطة دالة" value="${esc(saved.address)}"><small>إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك</small><div class="msg"></div></div>
+        <div class="field" data-door><label for="f-addr">العنوان (اختياري)</label><input id="f-addr" name="address" placeholder="المنطقة، الشارع، البناء، أقرب نقطة دالة" value="${esc(saved.address)}"><small>إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك</small>
+          <div class="loc-box" data-loc-box><div class="loc-btns"><button type="button" class="btn btn-dark sm" data-loc-gps>📍 موقعي الحالي</button><button type="button" class="btn btn-ghost sm" data-loc-map>🗺 حدّد عالخريطة</button></div><div class="loc-res" data-loc-res hidden></div></div><div class="msg"></div></div>
         ${useCarriers ? "" : `<div class="field" data-qadmous><label for="f-center">اسم مركز القدموس</label><input id="f-center" name="center" value="${esc(saved.center)}"><div class="msg"></div></div>`}
         ${`<div class="field"><label for="f-notes">ملاحظة (اختياري)</label><textarea id="f-notes" name="notes" rows="2" placeholder="أي شي بدك تخبرنا فيه عن الطلب"></textarea></div>`}
         <h3 data-pay-title><span class="step">3</span> الدفع</h3>
@@ -3904,26 +4013,9 @@ ${trustH()}
       box.innerHTML = L.map(([, , i]) => `<button type="button" data-yg-pick="${i}">${esc(ygAreas[i][0])}<small> · ${ygAreas[i][2]} كم</small></button>`).join("");
     };
     const ygLoadAreas = () => { if (ygAreas) return; ygAreas = []; fetch("/api/yg").then((r) => r.json()).then((j) => { ygAreas = j.areas || []; ygSug(); }).catch(() => { ygAreas = null; }); };
-    const ygMap = () => {
-      const start = ygQ && ygQ.lat ? [ygQ.lat, ygQ.lng] : [33.513, 36.29];
-      openSheet("حدد موقعك عالخريطة", `<p class="sh-sub">كبسة عالمكان يلي بدك يوصل الطلب لعندو</p><div class="yg-map" data-yg-mapbox>عم تحمل الخريطة…</div><button type="button" class="btn btn-red" data-yg-ok disabled style="width:100%;margin-top:10px">اعتمد هالموقع</button>`, (body) => {
-        const go = () => {
-          const el = body.querySelector("[data-yg-mapbox]"); el.textContent = "";
-          const L = window.L, m = L.map(el, { zoomControl: true }).setView(start, ygQ && ygQ.lat ? 15 : 12);
-          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
-          let mk = ygQ && ygQ.lat ? L.marker(start).addTo(m) : null, pt = ygQ && ygQ.lat ? start : null;
-          const ok = body.querySelector("[data-yg-ok]"); ok.disabled = !pt;
-          m.on("click", (e) => { pt = [e.latlng.lat, e.latlng.lng]; if (mk) mk.setLatLng(e.latlng); else mk = L.marker(e.latlng).addTo(m); ok.disabled = false; });
-          ok.addEventListener("click", () => { if (!pt) return; closeSheet(); ygAsk({ lat: pt[0], lng: pt[1] }); });
-          setTimeout(() => m.invalidateSize(), 250);
-        };
-        if (window.L && window.L.map) return go();
-        const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/assets/leaflet/leaflet.css"; document.head.appendChild(css);
-        const sc = document.createElement("script"); sc.src = "/assets/leaflet/leaflet.js";
-        sc.onload = go; sc.onerror = () => { body.querySelector("[data-yg-mapbox]").textContent = "ما قدرنا نحمّل الخريطة، اكتب منطقتك أو استعمل «موقعي الحالي»"; };
-        document.head.appendChild(sc);
-      });
-    };
+    // (v552) خريطة يلا غو صارت نفس خريطة «📍 موقعي الحالي» (locMap)، والموقع يلي بيختارو الزبون بينحفظ لطلباتو الجاية
+    const ygAt = (l) => { if (document.contains(f)) ygAsk({ lat: l.lat, lng: l.lng }); };
+    const ygMap = () => locMap(ygAt, "", ygQ && ygQ.lat ? { lat: ygQ.lat, lng: ygQ.lng } : null);
     f.addEventListener("input", (e) => { if (e.target.matches("[data-yg-area]")) { ygLoadAreas(); ygSug(); if (ygQ && e.target.value.trim() !== ygQ.area) { ygQ = null; ygShow(); sync(); } } });
     f.addEventListener("focusin", (e) => { if (e.target.matches("[data-yg-area]")) ygLoadAreas(); });
     f.addEventListener("click", (e) => {
@@ -3931,11 +4023,29 @@ ${trustH()}
       if (pk) { const a = ygAreas[+pk.dataset.ygPick]; if (!a) return; f.querySelector("[data-yg-area]").value = a[0]; f.querySelector("[data-yg-sug]").hidden = true; ygAsk({ area: a[0], at: [a[3], a[4]] }); return; }
       if (e.target.closest("[data-yg-map]")) { ygMap(); return; }
       if (e.target.closest("[data-yg-gps]")) {
-        if (!navigator.geolocation) { ygShow("جهازك ما بيدعم تحديد الموقع، اكتب منطقتك"); return; }
-        ygShow(); const r = f.querySelector("[data-yg-res]"); r.hidden = false; r.className = "yg-res"; r.textContent = "عم نحدد موقعك…";
-        navigator.geolocation.getCurrentPosition((p) => ygAsk({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ygShow("ما قدرنا نعرف موقعك (اسمح بالموقع)، أو اكتب منطقتك"), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+        // (v552) بأي مكان: GPS، وإذا ما زبط (التطبيق أو الإذن) خريطة أو المتصفح (locate)
+        locate(ygAt, (m) => { const r = f.querySelector("[data-yg-res]"); if (!r) return; if (m) { r.hidden = false; r.className = "yg-res"; r.textContent = m; } else ygShow(); });
       }
     });
+    // (v552) «📍 موقعي الحالي» للتوصيل لباب البيت (غير يلا غو): بينحفظ بحساب الزبون وبيروح مع الطلب كرابط خريطة
+    const locShow = (msg) => {
+      const r = f.querySelector("[data-loc-res]"); if (!r) return;
+      if (msg) { r.hidden = false; r.className = "loc-res"; r.textContent = msg; return; }
+      const l = locGet(), mb = f.querySelector("[data-loc-map]");
+      if (mb) mb.textContent = l ? "🗺 عدّلو عالخريطة" : "🗺 حدّد عالخريطة";
+      r.hidden = !l; if (!l) return;
+      r.className = "loc-res ok";
+      r.innerHTML = `✅ موقعك محفوظ وبيوصل مع الطلب · <a href="https://maps.google.com/?q=${l.lat},${l.lng}" target="_blank" rel="noopener">شوفو</a> · <button type="button" class="link-btn" data-loc-clear>شيلو</button>`;
+    };
+    f.addEventListener("click", (e) => {
+      if (e.target.closest("[data-loc-gps]")) { locate(() => { if (document.contains(f)) locShow(); }, (m) => locShow(m)); return; }
+      if (e.target.closest("[data-loc-map]")) { locMap(() => { if (document.contains(f)) locShow(); }); return; }
+      if (e.target.closest("[data-loc-clear]")) { locClear(); locShow(); }
+    });
+    // (v552) الشحن على معلوماتي المسجّلة / معلومات جديدة (اسم ورقم المستلم)
+    const whoNew = () => (f.querySelector("[name=who]:checked") || {}).value === "new";
+    const whoSync = (focus) => { const b = f.querySelector("[data-who-new]"); if (!b) return; b.hidden = !whoNew(); if (focus && whoNew()) setTimeout(() => { try { (f.rname.value.trim() ? f.rphone : f.rname).focus({ preventScroll: true }); } catch {} }, 60); };
+    f.addEventListener("change", (e) => { if (e.target.matches("[name=who]")) whoSync(true); });
     f.addEventListener("change", (e) => { if (e.target.matches("[data-yg-area]")) { const v = e.target.value.trim(); if (v && (!ygQ || ygQ.area !== v)) setTimeout(() => { const b = f.querySelector("[data-yg-sug]"); if (b) b.hidden = true; if (!ygQ || ygQ.area !== f.querySelector("[data-yg-area]").value.trim()) ygAsk({ area: f.querySelector("[data-yg-area]").value.trim() }); }, 250); } });
     let lastGov;
     const sync = () => {
@@ -3984,7 +4094,8 @@ ${trustH()}
         if (z) { if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (z.fee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = z.fee; feeTxt = z.fee ? money(z.fee) : "مجاني"; } }
       }
       { const yb = ygBox(); if (yb) yb.hidden = !yg; if (yg) ygLoadAreas(); }
-      if (yg && !ygQ && !ygBusy) { const lq = store.get("ko_yg", null); if (lq && (lq.area || lq.lat)) { if (lq.area) f.querySelector("[data-yg-area]").value = lq.area; ygAsk(lq); } }
+      { const lb = f.querySelector("[data-loc-box]"); if (lb) lb.hidden = !!yg; } // يلا غو إلو أزرار الموقع تبعو
+      if (yg && !ygQ && !ygBusy) { const sl = locGet(), lq = store.get("ko_yg", null) || (sl ? { lat: sl.lat, lng: sl.lng } : null); if (lq && (lq.area || lq.lat)) { if (lq.area) f.querySelector("[data-yg-area]").value = lq.area; ygAsk(lq); } }
       if (yg && ready) {
         if (heavyCart) feeTxt = "بيتحدد عند التأكيد";
         else if (freeOver > 0 && sub >= freeOver) { fee = 0; feeTxt = "مجاني"; }
@@ -4015,7 +4126,15 @@ ${trustH()}
       if (e.target.matches("[name=governorate],[name=carrier]")) { const bf = f.querySelector("[data-branch-field]"), two = e.target.name === "governorate" && f.querySelector("[data-carriers].ship2"); if (bf && !bf.hidden && !f.branch.value && !two) setTimeout(openBranches, 200); }
       if (e.target.matches("[name=payment]")) showQr();
     });
-    showDisc(); sync();
+    showDisc(); sync(); locShow(); whoSync(false);
+    { // (v552) رجع من المتصفح (موقعي الحالي من التطبيق) والصفحة انعادت: منجيب الموقع مرة وحدة
+      let lc = ""; try { lc = sessionStorage.getItem("ko_locc") || ""; } catch (e) {}
+      const A1 = acct();
+      if (lc && A1 && !LOCP) fetch("/api/acct/loc-wait", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A1.token }, body: JSON.stringify({ c: lc }) }).then((r) => r.json()).then((j) => {
+        if (j && (j.loc || j.gone)) { try { sessionStorage.removeItem("ko_locc"); } catch (e) {} }
+        if (j && j.loc && locOk(j.loc)) { locSave(j.loc, false); if (document.contains(f)) { locShow(); if (ygOn() && !ygQ) ygAsk({ lat: +j.loc.lat, lng: +j.loc.lng }); } }
+      }).catch(() => {});
+    }
     f.addEventListener("input", (e) => { const fl = e.target.closest(".field.err"); if (fl) { fl.classList.remove("err"); fl.querySelector(".msg").textContent = ""; } });
     app.onclick = null; app.onchange = null;
     f.addEventListener("submit", async (e) => {
@@ -4036,6 +4155,16 @@ ${trustH()}
       else if (useCarriers && c.type === "branch" && !v.branch && ((c.govs || []).find((x) => x.name === v.governorate) || {}).branches?.length) errs.branch = isArea(((c.govs || []).find((x) => x.name === v.governorate) || {}).branches) ? "اختار المنطقة" : "اختار الفرع";
       if (!useCarriers && v.governorate && !door && (v.center || "").trim().length < 3) errs.center = "اكتب اسم مركز القدموس";
       if (ygOn() && !ygQ) errs.yg = "اكتب منطقتك واختارها من القائمة، أو حدد موقعك";
+      // (v552) معلومات جديدة: اسم ورقم المستلم. وإذا معلومات الحساب ناقصة (حسابات قديمة)، منطلب معلومات المستلم بدالها
+      if (!whoNew() && (errs.fullname || errs.phone)) { const nw0 = f.querySelector("[name=who][value=new]"); if (nw0) { nw0.checked = true; whoSync(false); } }
+      const nw = whoNew(); let rn = "", rp = "";
+      if (nw) {
+        delete errs.fullname; delete errs.phone;
+        rn = String(v.rname || "").trim().replace(/\s+/g, " "); rp = coPh(v.rphone);
+        if (rn.split(" ").filter((w) => w.length > 1).length < 3) errs.rname = "اكتب اسم المستلم الثلاثي متل الهوية";
+        else if (!/^[؀-ۿ\s]+$/.test(rn)) errs.rname = "اكتب الاسم بالعربي (متل الهوية)";
+        if (!/^(09\d{8}|\+[1-9]\d{9,14})$/.test(rp)) errs.rphone = String(v.rphone || "").trim() ? "رقم الموبايل مو صحيح (09xxxxxxxx أو مع رمز الدولة)" : "اكتب رقم موبايل المستلم";
+      }
       if (Object.keys(errs).length) {
         for (const [k, m] of Object.entries(errs)) {
           const el = k === "payment" ? f.querySelector("[data-pays]") : k === "carrier" ? f.querySelector("[data-carriers]") : k === "yg" ? f.querySelector("[data-yg-area]") : f[k];
@@ -4045,10 +4174,12 @@ ${trustH()}
         if (errs.branch && Object.keys(errs).length === 1) { f.querySelector("[data-branch-field]").scrollIntoView({ block: "center", behavior: "smooth" }); openBranches(); return; }
         if (first) first.focus(); return;
       }
-      store.set("ko_customer", { name: v.name, yalla: ygOn(), phone: v.phone, email: v.email, altPhone: v.altPhone, postal: v.postal, governorate: v.governorate, address: v.address, center: v.center, carrier: v.carrier, branch: v.branch, payment: v.payment });
+      { const old = store.get("ko_customer", {}) || {}; store.set("ko_customer", { ...old, name: v.name, yalla: ygOn(), phone: v.phone, email: v.email, altPhone: v.altPhone, postal: v.postal, governorate: v.governorate, address: v.address, center: v.center, carrier: v.carrier, branch: v.branch, payment: v.payment, ...(nw ? { recv: { name: rn, phone: rp } } : {}) }); } // (v552) الموقع (loc) والمستلم الأخير بيضلّو محفوظين
       const btn = $("[data-submit]"); btn.disabled = true; btn.textContent = "جاري الإرسال…";
+      const myLoc = door ? locGet() : null;
       const body = {
         customer: { name: v.name.trim(), phone: (v.phone || "").trim(), email: em, altPhone: (v.altPhone || "").trim(), postal: (v.postal || "").trim(), governorate: v.governorate, address: door ? (v.address || "").trim() : "", center: door ? "" : (v.center || "").trim(), notes: (v.notes || "").trim() },
+        ...(nw ? { recv: { name: rn, phone: rp } } : {}), ...(myLoc ? { loc: myLoc } : {}),
         carrier: v.carrier || "", branch: v.branch || "", payment: v.payment, sid, yg: ygOn() && ygQ ? (ygQ.gps ? { lat: ygQ.lat, lng: ygQ.lng } : { area: ygQ.area, at: ygQ.at }) : undefined, cur: FXR > 0 ? curMode() : "usd",
         coupon: coupon && curDisc() === coupon.discount ? coupon.code : "",
         items: lines.map((l) => ({ id: l.id, opt: l.opt, qty: l.qty, ...(l.ws ? { c: l.ws.c, s: l.ws.s } : {}) }))
@@ -4160,13 +4291,15 @@ ${trustH()}
     const o0 = store.get("ko_last_order", null), o = o0 && o0.id === id ? o0 : null;
     const m = oMoney(o);
     const msg = o
-      ? `مرحبا، عملت طلب من الموقع رقم ${o.id}\n` + o.items.map((i) => `- ${i.name}${i.opt ? " (" + i.opt + ")" : ""} × ${i.qty}`).join("\n") + `${o.discount ? `\nالحسم: ${o.discount.name}` : ""}\nالمجموع بدون توصيل: ${m(o.delivery && o.delivery.fee ? o.total - o.delivery.fee : o.total)}\nالاسم: ${o.customer.name}`
+      ? `مرحبا، عملت طلب من الموقع رقم ${o.id}\n` + o.items.map((i) => `- ${i.name}${i.opt ? " (" + i.opt + ")" : ""} × ${i.qty}`).join("\n") + `${o.discount ? `\nالحسم: ${o.discount.name}` : ""}\nالمجموع بدون توصيل: ${m(o.delivery && o.delivery.fee ? o.total - o.delivery.fee : o.total)}\nالاسم: ${o.customer.name}${o.recv ? `\nالشحن باسم: ${o.recv.name} · ${o.recv.phone}` : ""}`
       : `مرحبا، عملت طلب من الموقع رقم ${id}`;
     app.innerHTML = `<div class="done">
       ${o ? orderBox(o) : ""}
       <div class="ok">✓</div><h1>تم إرسال طلبك</h1><p class="done-msg">سوف نتواصل معك في أسرع وقت ممكن على واتساب</p>
       <div>رقم الطلب</div><div class="order-no">${esc(id)}</div>
       ${o && o.delivery && o.delivery.carrier ? `<div class="pay-info"><b>الشحن: ${esc(o.delivery.carrier)}</b>${o.delivery.branch ? `\nالفرع: ${esc(o.delivery.branch)}${o.delivery.branchAddress ? " — " + telLtr(o.delivery.branchAddress) : ""}` : ""}</div>` : ""}
+      ${o && o.recv ? `<div class="pay-info"><b>📦 الشحن باسم: ${esc(o.recv.name)}</b> · <bdi dir="ltr">${esc(o.recv.phone)}</bdi></div>` : ""}
+      ${o && o.loc ? `<div class="pay-info">📍 موقعك وصلنا مع الطلب</div>` : ""}
       <div class="pay-info"><b>طريقة الدفع: لم يتم التحديد بعد</b></div>
       <div class="buy-row" style="justify-content:center"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">أرسل الطلب على واتساب</a></div>
       <p class="hint" style="margin-top:16px">بعد ما يوصلك طلبك، رأيك بيفرق معنا كتير: <a href="/review" target="_blank" rel="noopener"><b>قيّمنا على جوجل ⭐</b></a></p></div>`;

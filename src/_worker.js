@@ -589,9 +589,19 @@ async function ordersPost(request, env, ctx) {
   };
   const settings = await getSettings(env, request);
   const CO = settings.checkout || {};
+  // (v552) «معلومات جديدة»: الطلب بيضل بحساب الزبون، والشحن باسم ورقم المستلم (recv)
+  let recv = null;
+  if (body.recv && typeof body.recv === "object") {
+    const rn = clip(body.recv.name, 80).replace(/\s+/g, " ").trim(), rp = syPhone(body.recv.phone);
+    if (rn.split(" ").filter((w) => w.length > 1).length < 3) return json({ error: "اكتب اسم المستلم الثلاثي" }, 400);
+    if (!rp) return json({ error: "رقم موبايل المستلم مو صحيح" }, 400);
+    if (rn !== customer.name || rp !== customer.phone) recv = { name: rn, phone: rp };
+  }
+  // (v552) «📍 موقعي الحالي»: رابط خريطة مع الطلب
+  const loc = body.loc && locValid(body.loc) ? locClean(body.loc) : null;
   const words = customer.name.split(/\s+/).filter(Boolean).length;
   const needWords = 3; // first name, father's name, family name
-  if (words < needWords) return json({ error: needWords === 3 ? "اكتب الاسم الثلاثي" : needWords === 2 ? "اكتب الاسم الأول والأخير" : "اكتب الاسم" }, 400);
+  if (words < needWords && !recv) return json({ error: needWords === 3 ? "اكتب الاسم الثلاثي" : needWords === 2 ? "اكتب الاسم الأول والأخير" : "اكتب الاسم" }, 400);
   const hasPhone = customer.phone.replace(/\D/g, "").length >= 9, hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email);
   if (customer.phone && !hasPhone) return json({ error: "رقم الموبايل مو صحيح" }, 400);
   if (customer.email && !hasEmail) return json({ error: "الإيميل مو صحيح" }, 400);
@@ -702,7 +712,7 @@ async function ordersPost(request, env, ctx) {
   catch { const d = new Date(ts + 3 * 3600e3); md = String(d.getUTCMonth() + 1).padStart(2, "0") + String(d.getUTCDate()).padStart(2, "0"); }
   const id = `KO-${md}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const order = {
-    id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, items, subtotal, total,
+    id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
     discount: disc ? { name: disc.name, code: disc.code, amount: disc.amount, freeShip: disc.freeShip } : null, tax,
     delivery: { method: zone.method, fee, carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
     payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual }, display,
@@ -752,7 +762,7 @@ async function ordersPost(request, env, ctx) {
   const mails = ((settings.notify && settings.notify.emails) || []).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 5);
   if (env.RESEND_API_KEY && mails.length) {
     const h = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px"><h2>🛒 طلب جديد ${h(id)}</h2><p><b>${h(customer.name)}</b> — ${h(customer.phone)}${customer.email ? " — " + h(customer.email) : ""}<br>${h(customer.governorate)} — ${h(carrier ? carrier.name : "")} ${h(branch ? branch.name : customer.address)}</p><table cellpadding="6" style="border-collapse:collapse">${items.map((i) => `<tr><td>${h(i.name)}${i.opt ? " (" + h(i.opt) + ")" : ""}</td><td>× ${i.qty}</td><td>${settings.currency}${i.price * i.qty}</td></tr>`).join("")}</table>${disc ? `<p>خصم: ${h(disc.name)} −${disc.amount}</p>` : ""}<p><b>المجموع: ${settings.currency}${total}${fee === null ? " + التوصيل" : ""}</b> — الدفع: ${h(pay.name)}</p>${customer.notes ? `<p>ملاحظات: ${h(customer.notes)}</p>` : ""}</div>`;
+    const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px"><h2>🛒 طلب جديد ${h(id)}</h2><p><b>${h(customer.name)}</b> — ${h(customer.phone)}${customer.email ? " — " + h(customer.email) : ""}${recv ? `<br>📦 الشحن باسم: ${h(recv.name)} — ${h(recv.phone)}` : ""}${loc ? `<br>📍 <a href="https://maps.google.com/?q=${loc.lat},${loc.lng}">اللوكيشن</a>` : ""}<br>${h(customer.governorate)} — ${h(carrier ? carrier.name : "")} ${h(branch ? branch.name : customer.address)}</p><table cellpadding="6" style="border-collapse:collapse">${items.map((i) => `<tr><td>${h(i.name)}${i.opt ? " (" + h(i.opt) + ")" : ""}</td><td>× ${i.qty}</td><td>${settings.currency}${i.price * i.qty}</td></tr>`).join("")}</table>${disc ? `<p>خصم: ${h(disc.name)} −${disc.amount}</p>` : ""}<p><b>المجموع: ${settings.currency}${total}${fee === null ? " + التوصيل" : ""}</b> — الدفع: ${h(pay.name)}</p>${customer.notes ? `<p>ملاحظات: ${h(customer.notes)}</p>` : ""}</div>`;
     ctx.waitUntil(fetch("https://api.resend.com/emails", {
       method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
       body: JSON.stringify({ from: env.MAIL_FROM || `${settings.store.name || "KO SPORT"} <onboarding@resend.dev>`, to: mails, subject: `طلب جديد ${id} — ${settings.currency}${total}`, html }),
@@ -1119,7 +1129,10 @@ const FAKE_PARTS = ["مالك اسم", "ما الك اسم", "مالك علاق�
 const isFakeName = (n) => { const x = normAr(n); return !!x && (FAKE_NAMES.some((f) => normAr(f) === x) || FAKE_PARTS.some((f) => (" " + x + " ").includes(" " + normAr(f) + " "))); };
 // 0 = ما في شي، 1 = لازم يكتب اسمو الحقيقي ويرفع الهوية، 2 = بعتهن وناطر تأكيد صاحب المتجر
 const idState = (a) => (a.idSub ? 2 : a.idReq || (!a.idOk && isFakeName(a.name)) ? 1 : 0);
-const acctOut = (a) => ({ name: a.name, phone: a.phone, governorate: a.governorate, at: a.at, av: a.av || "", id: idState(a), idRej: a.idRej ? 1 : 0 });
+const acctOut = (a) => ({ name: a.name, phone: a.phone, governorate: a.governorate, at: a.at, av: a.av || "", id: idState(a), idRej: a.idRej ? 1 : 0, ...(a.loc && locValid(a.loc) ? { loc: { lat: +a.loc.lat, lng: +a.loc.lng } } : {}) });
+// (v552) موقع الزبون المحفوظ (📍 موقعي الحالي): أرقام بس، وما في (0،0)
+const locValid = (l) => !!l && Number.isFinite(+l.lat) && Number.isFinite(+l.lng) && Math.abs(+l.lat) <= 90 && Math.abs(+l.lng) <= 180 && !(+l.lat === 0 && +l.lng === 0);
+const locClean = (l) => ({ lat: Math.round(+l.lat * 1e6) / 1e6, lng: Math.round(+l.lng * 1e6) / 1e6 });
 // إشعار لصاحب المتجر عالواتس (نفس أرقام إشعارات الطلبات) + إشعار لوحة التحكم
 async function ownerNotify(env, request, text, push) {
   const settings = await getSettings(env, request).catch(() => ({}));
@@ -2503,6 +2516,7 @@ async function acctApi(request, env, path, m, ctx) {
     if (m === "PUT") {
       const b = await request.json().catch(() => ({}));
       if (b.governorate) { if (!ACCT_GOVS.includes(b.governorate)) return json({ error: "اختار المحافظة" }, 400); a.governorate = b.governorate; }
+      if (b.loc === null) delete a.loc; else if (b.loc !== undefined) { if (!locValid(b.loc)) return json({ error: "الموقع مو صحيح" }, 400); a.loc = { ...locClean(b.loc), at: new Date().toISOString() }; } // (v552) «📍 موقعي الحالي»
       await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
       return json({ ok: true, account: acctOut(a) });
     }
@@ -2597,6 +2611,34 @@ async function acctApi(request, env, path, m, ctx) {
     await env.STORE.put(k, String(Date.now()), { expirationTtl: STK_TTL, metadata: { id, n: String(a.name || "").trim().split(/\s+/)[0].slice(0, 30) } });
     await env.STORE.put("stk:any", "1", { expirationTtl: STK_TTL });
     return json({ ok: true });
+  }
+  // (v552) «📍 موقعي الحالي» جوّا تطبيق الأندرويد (ما بيعطي الموقع): التطبيق بيفتح المتصفح على /loc.html?c=<رمز>، المتصفح بيبعت الموقع هون (loc-put)،
+  // والصفحة بالتطبيق بتسأل كل 3 ثواني (loc-wait). الرمز لمرة وحدة، 15 دقيقة، ومربوط بحساب الزبون. الموقع بينحفظ بحسابو كمان
+  if (path === "/api/acct/loc-req") {
+    const a = await acctFromReq(request, env); if (!a) return json({ error: "ادخل على حسابك من جديد" }, 401);
+    if (await throttle(request, "locreq", 40, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
+    const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c)) return json({ error: "ناقص" }, 400);
+    await env.STORE.put("locreq:" + c, JSON.stringify({ phone: a.phone, at: Date.now() }), { expirationTtl: 900 });
+    return json({ ok: true });
+  }
+  if (path === "/api/acct/loc-put") {
+    if (await throttle(request, "locput", 30, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
+    const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c) || !locValid(b)) return json({ error: "ناقص" }, 400);
+    const rq = await env.STORE.get("locreq:" + c, "json");
+    if (!rq || !rq.phone) return json({ error: "الرابط خلص وقتو. ارجع للتطبيق وكبس «📍 موقعي الحالي» من جديد" }, 410);
+    const l = locClean(b);
+    const a = await env.STORE.get("acct:" + rq.phone, "json").catch(() => null);
+    if (a) { a.loc = { ...l, at: new Date().toISOString() }; await env.STORE.put("acct:" + a.phone, JSON.stringify(a)); }
+    await env.STORE.put("locres:" + c, JSON.stringify(l), { expirationTtl: 900 });
+    return json({ ok: true });
+  }
+  if (path === "/api/acct/loc-wait") {
+    const a = await acctFromReq(request, env); if (!a) return json({ error: "ادخل على حسابك من جديد" }, 401);
+    const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c)) return json({ error: "ناقص" }, 400);
+    const rq = await env.STORE.get("locreq:" + c, "json");
+    if (!rq || rq.phone !== a.phone) return json({ gone: true });
+    const r = await env.STORE.get("locres:" + c, "json");
+    return json(r && locValid(r) ? { loc: r } : { wait: true });
   }
   if (path === "/api/acct/wa-start") {
     const login = !!b.login, nh = await waNh(b.n);
@@ -4490,7 +4532,9 @@ function orderText(o, origin, syp) {
   if (o.delivery.fee == null) tot.push("التوصيل: بيتحدد عند التأكيد");
   else if (dl.yg) tot.push(`التوصيل (يلا غو): ${dl.yg.syp.toLocaleString("en-US")} ل.س تقريباً${o.delivery.fee === 0 ? " — عالمتجر (مجاني للزبون)" : ""}`);
   else if (o.delivery.fee > 0) tot.push(`التوصيل: ${sy(o.delivery.fee) || usd(o.delivery.fee)}`);
-  const head = [c.notes ? `📝 ${c.notes}` : "", c.name, whereLine, c.phone, c.address ? "📍 " + c.address : "", dl.yg ? `🛵 ${dl.yg.area} · ~${dl.yg.km} كم من قدسيا` : "", dl.yg && dl.yg.lat ? `اللوكيشن: https://maps.google.com/?q=${dl.yg.lat},${dl.yg.lng}` : "", `الكود: ${o.id}`, `الطلب: ${origin}/ar/o/${encodeURIComponent(o.id)}`].filter(Boolean);
+  const rv = o.recv && o.recv.name ? `📦 الشحن باسم: ${o.recv.name} · ${o.recv.phone}` : ""; // (v552) المستلم إذا غير صاحب الحساب
+  const ll = dl.yg && dl.yg.lat ? `اللوكيشن: https://maps.google.com/?q=${dl.yg.lat},${dl.yg.lng}` : o.loc && o.loc.lat ? `اللوكيشن: https://maps.google.com/?q=${o.loc.lat},${o.loc.lng}` : "";
+  const head = [c.notes ? `📝 ${c.notes}` : "", c.name, whereLine, c.phone, rv, c.address ? "📍 " + c.address : "", dl.yg ? `🛵 ${dl.yg.area} · ~${dl.yg.km} كم من قدسيا` : "", ll, `الكود: ${o.id}`, `الطلب: ${origin}/ar/o/${encodeURIComponent(o.id)}`].filter(Boolean);
   const at = orderTime(o.createdAt);
   if (at) tot.push(`الوقت: ${at}`);
   const body = tot;

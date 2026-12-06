@@ -2662,3 +2662,20 @@ html[data-theme=dark] .stk-box.on b{color:#4ade80}
 .conv-up.kit .kit-pr s{color:var(--muted);font-weight:400;font-size:12px}
 .conv-up.kit .cu-i button{margin-top:auto;padding:8px 4px}
 .kit-opts{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 10px}
+/* (v552) إتمام الطلب: «الشحن على اسم مين؟» (معلوماتي المسجّلة / معلومات جديدة) و«📍 موقعي الحالي» */
+.who-opts small bdi{font-weight:700}
+.who-new{display:grid;gap:0;margin:-4px 0 8px;padding:12px 12px 2px;border:1.5px dashed var(--line);border-radius:var(--radius)}
+.loc-box{margin-top:10px}
+.loc-btns{display:flex;flex-wrap:wrap;gap:8px}
+.loc-btns .btn{flex:1 1 140px}
+.loc-res{margin-top:8px;font-size:14px;color:var(--muted);line-height:1.6}
+.loc-res.ok{color:var(--green);font-weight:700}
+.loc-res.ok a,.loc-res.ok .link-btn{font-weight:700}
+html[data-theme=dark] .loc-res.ok{color:#4ade80}
+.loc-note{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--yellow) 18%,transparent);font-size:14px;line-height:1.6}
+.loc-big{display:block;width:100%;margin-top:10px;padding:13px 14px;font-size:15px}
+.loc-hint{display:block;margin:6px 0 2px;color:var(--muted);font-size:13px;line-height:1.6;text-align:center}
+.loc-wait{padding:14px;border-radius:12px;background:color-mix(in srgb,var(--green) 10%,transparent);color:var(--green);font-weight:800;text-align:center;margin-bottom:8px}
+html[data-theme=dark] .loc-wait{color:#4ade80}
+.loc-map{height:min(46vh,400px);min-height:230px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:var(--line)}
+.loc-ok{position:sticky;bottom:0;z-index:2;display:block;width:100%;margin-top:10px;box-shadow:0 -12px 16px -4px var(--c-card-bg,#fff)}

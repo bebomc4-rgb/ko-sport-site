@@ -1730,6 +1730,8 @@
           <div>📍 ${esc(c.governorate)} — ${o.delivery && o.delivery.carrier ? esc(o.delivery.carrier) + " — " : ""}${c.address ? esc(c.address) : (o.delivery && o.delivery.carrier ? "" : "مركز القدموس: ") + esc(c.center)}${o.delivery && o.delivery.branchAddress ? ` <small>(${telLtr(o.delivery.branchAddress)})</small>` : ""}</div>
           ${c.email ? `<div>✉️ <span dir="ltr">${esc(c.email)}</span></div>` : ""}${c.altPhone ? `<div>☎️ <span dir="ltr">${esc(c.altPhone)}</span></div>` : ""}${c.postal ? `<div>📮 ${esc(c.postal)}</div>` : ""}
           ${c.notes ? `<div>📝 ${esc(c.notes)}</div>` : ""}
+          ${o.recv && o.recv.name ? `<div class="o-recv">📦 <b>الشحن باسم: ${esc(o.recv.name)}</b> · <a href="tel:${esc(o.recv.phone)}" dir="ltr">${esc(o.recv.phone)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${waNum(o.recv.phone)}">واتساب</a></div>` : ""}
+          ${(() => { const L = (o.delivery && o.delivery.yg && o.delivery.yg.lat ? o.delivery.yg : o.loc) || null; return L && L.lat ? `<div>🗺 <a target="_blank" rel="noopener" href="https://maps.google.com/?q=${+L.lat},${+L.lng}">موقع الزبون عالخريطة</a></div>` : ""; })()}
         </div>
         <div class="o-items">${o.items.map((i) => `<div><img src="${esc(img(i.image))}" alt="" loading="lazy"><span>${esc(i.name)}${i.opt ? ` · <b>${esc(i.opt)}</b>` : ""} × ${i.qty}</span><span style="margin-inline-start:auto">${money(i.price * i.qty)}</span></div>`).join("")}</div>
       </div>
