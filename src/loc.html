@@ -64,6 +64,17 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     document.getElementById("any").href = "intent://" + p + "#Intent;scheme=https;action=android.intent.action.VIEW;end";
     document.getElementById("ext").hidden = false;
   }
+  // (v555) صاحب المتجر: «بدي الصفحة تتسكّر لحالها بس تاخد الموقع، بدون ما الزبون يسكّر شي».
+  // التطبيق بيفتح هالصفحة بتبويب جديد بالمتصفح (أول صفحة فيه)، فالمتصفح بيسمح للصفحة تسكّر حالها (window.close)،
+  // وأندرويد بيرجّع الزبون للتطبيق يلي فتحها. إذا المتصفح ما سمح، بتبيّن رسالة «ارجع للتطبيق» بس.
+  function finish() {
+    go.hidden = true; how.hidden = true;
+    say("✅ انحفظ موقعك! عم نرجعك للتطبيق…", "ok");
+    setTimeout(function () {
+      try { window.close(); } catch (e) {}
+      setTimeout(function () { say("✅ انحفظ موقعك! ارجع لتطبيق KO SPORT، موقعك وصل لحالو.", "ok"); }, 800);
+    }, 600);
+  }
   var busy = false;
   function send(lat, lng) {
     say("⏳ عم نبعت موقعك…");
@@ -71,7 +82,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         busy = false;
-        if (x.ok && x.j && x.j.ok) { go.hidden = true; how.hidden = true; say("✅ انحفظ موقعك! سكّر هالصفحة وارجع لتطبيق KO SPORT، موقعك وصل لحالو.", "ok"); return; } // (v554) انشال الرجوع الأوتوماتيكي للتطبيق: كان يفتح Google Play بدل التطبيق
+        if (x.ok && x.j && x.j.ok) { finish(); return; } // (v554) بلا intent للتطبيق: كان يفتح Google Play
         go.disabled = false; say((x.j && x.j.error) || "صار خطأ، جرّب كمان مرة", "bad");
       })
       .catch(function () { busy = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
