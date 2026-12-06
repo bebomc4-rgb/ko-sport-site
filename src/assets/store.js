@@ -3848,8 +3848,8 @@ ${trustH()}
         if (IN_APP) { viaBrowser(); return; }
         const show = (r) => {
           if (shut) return;
-          const again = `<button type="button" class="btn btn-dark loc-big" data-lc-again>${r === "off" ? "شغّلتو، كمّل" : "جرّب كمان مرة"}</button>${manual}`;
-          if (r === "off") ui("📍", "الموقع مطفي بجهازك", "شغّلو (اسحب الشريط من فوق لتحت ← «الموقع»، أو من الإعدادات)، ومنكمّل لحالنا أول ما يشتغل.", again);
+          const again = `<button type="button" class="btn btn-dark loc-big" data-lc-again>${r === "off" ? "📍 شغّل الموقع" : "جرّب كمان مرة"}</button>${manual}`;
+          if (r === "off") ui("📍", "الموقع مطفي بجهازك", "كبسة «شغّل الموقع» والموبايل بيسألك: كبسة «تمام». ما سألك؟ اسحب الشريط من فوق لتحت ← «الموقع»، ومنكمّل لحالنا.", again);
           else if (r === "denied") ui("🔒", "الموقع مسكّر عن المتجر", "اسمحلو: كبسة عالقفل 🔒 جنب العنوان فوق ← الأذونات ← الموقع ← سماح، وبعدين «جرّب كمان مرة».", again);
           else ui("📍", "لازم تكبس «سماح»", "لما يسألك المتصفح عن الموقع كبسة «سماح». كبسة «جرّب كمان مرة».", again);
           if (r !== "ask" && !w._auto) {

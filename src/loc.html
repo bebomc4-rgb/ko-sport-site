@@ -48,9 +48,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       <li>وارجع كبسة «📍 حدّد موقعي».</li>
     </ol>
     <ol class="how" id="off" hidden>
-      <li>اسحب الشريط من فوق الشاشة لتحت.</li>
-      <li>كبسة على <b>«الموقع» 📍</b> لتشتغل.</li>
-      <li>ارجع لهون، ومنكمّل <b>لحالنا</b>.</li>
+      <li>كبسة الزر فوق، والموبايل بيسألك يشغّل الموقع: كبسة <b>«تمام»</b>.</li>
+      <li>ما سألك؟ اسحب الشريط من فوق الشاشة لتحت وكبسة <b>«الموقع» 📍</b>، ومنكمّل <b>لحالنا</b>.</li>
     </ol>
     <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
   </div>
@@ -81,17 +80,21 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     }, 600);
   }
   var busy = false;
+  var sending = false, done = false;
   function send(lat, lng) {
+    if (sending || done) return; sending = true;
     say("⏳ عم نبعت موقعك…");
     fetch("/api/acct/loc-put", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: c, lat: lat, lng: lng }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        busy = false;
-        if (x.ok && x.j && x.j.ok) { finish(); return; } // (v554) بلا intent للتطبيق: كان يفتح Google Play
+        busy = false; sending = false;
+        if (x.ok && x.j && x.j.ok) { done = true; finish(); return; } // (v554) بلا intent للتطبيق: كان يفتح Google Play
         go.disabled = false; say((x.j && x.j.error) || "صار خطأ، جرّب كمان مرة", "bad");
       })
-      .catch(function () { busy = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
+      .catch(function () { busy = false; sending = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
   }
+  // (v557) كروم بيطلّع لحالو نافذة «شغّل موقع الجهاز؟ تمام» بس إذا الطلب جاي من كبسة الزبون (user gesture)،
+  // فلما يكون الموقع مطفي منبيّن زر كبير «📍 شغّل الموقع»: الكبسة بتطلب الموقع فوراً ← الموبايل بيسأل ← «تمام» ← بيكمّل ويسكّر.
   // (v556) صاحب المتجر: الزبون كبس «سماح» بس الموقع مطفي بالموبايل، والصفحة قالتلو «روح عالقفل» (غلط).
   // هلق منسأل المتصفح شو وضع الإذن: مسموح ← يعني الموقع مطفي بالموبايل (منقلّو يشغّلو، ومنجرّب لحالنا كل 3 ثواني
   // وأول ما يرجع للصفحة، وبمجرد ما يشتغل منكمّل بلا كبس). ممنوع ← خطوات القفل. ما جاوب ← زر «جرّب كمان مرة» بيرجّع يسأل.
@@ -115,7 +118,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     cb(code === 1 ? "denied" : "off");
   }
   function locate(quiet) {
-    if (busy) return;
+    if (done || sending) return;
+    if (busy && quiet) return; // كبسة الزبون لازم توصل للمتصفح فوراً، حتى لو في محاولة صامتة شغّالة
     if (!navigator.geolocation) { say("المتصفح ما بيدعم تحديد الموقع. ارجع للتطبيق وحدّد مكانك عالخريطة.", "bad"); return; }
     busy = true; go.disabled = true;
     if (!quiet) { how.hidden = true; off.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)"); }
@@ -123,11 +127,11 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       busy = false; go.disabled = false;
       why(er, function (r) {
         if (r === "off") {
-          how.hidden = true; off.hidden = false; go.textContent = "📍 شغّلتو، كمّل";
-          say("📍 الموقع مطفي بالموبايل. شغّلو هيك:", "bad"); startAuto();
+          how.hidden = true; off.hidden = false; go.textContent = "📍 شغّل الموقع";
+          if (!quiet) say("📍 الموقع مطفي بالموبايل. كبسة «شغّل الموقع» ووافق:", "bad"); startAuto();
         } else if (r === "denied") {
           off.hidden = true; how.hidden = false; go.textContent = "📍 حدّد موقعي";
-          say("الموقع ممنوع عن هالمتصفح. اسمحلو هيك:", "bad"); startAuto();
+          if (!quiet) say("الموقع ممنوع عن هالمتصفح. اسمحلو هيك:", "bad"); startAuto();
         } else {
           stopAuto(); how.hidden = true; off.hidden = true; go.textContent = "📍 حدّد موقعي";
           say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
