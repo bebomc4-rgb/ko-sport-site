@@ -2753,3 +2753,15 @@ body.co2-on[data-page=cart] .summary .btn-red{display:none}
 .cart-wrap.co2>*,.co2-card{min-width:0}
 .co2-chips{max-width:100%}
 body.co2-on .pwa-bar,body.co2-on .app-bar{display:none!important}
+/* (v572) «تفاصيل العنوان» بالخريطة فوق أول شي (الواجهة الجديدة) */
+.co2-addr{padding-bottom:12px}
+.co2-map{height:170px;margin:0 0 12px;border-radius:16px}
+.co2-addr-row{display:flex;align-items:center;gap:12px}
+.co2-addr-ic{width:26px;height:26px;flex:none;color:var(--c-btn-bg,var(--red))}
+.co2-addr-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.45}
+.co2-addr-t b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co2-addr-t small{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co2-edit{flex:none;background:none;border:0;padding:8px 4px;font:inherit;font-weight:800;color:var(--c-card-fg,var(--ink));text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.co2-addr-none p{margin:0 0 10px;color:var(--muted);font-size:14px}
+.co2-addr-none .btn{width:100%}
+.cart-wrap.co2 [data-yg-prev],.cart-wrap.co2 .yg-loc .yg-btns,.cart-wrap.co2 [data-loc-box]{display:none!important}

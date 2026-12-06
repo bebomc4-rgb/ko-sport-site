@@ -3980,6 +3980,7 @@ ${trustH()}
     const f = $("[data-checkout]");
     // (v571) الواجهة الجديدة (لصاحب المتجر بس هلق): منرتّب نفس الخانات ببطاقات (ما في منطق جديد، نفس الأسماء والأزرار)
     const CO2 = co2(), co2Sel = new Set();
+    let co2Top = () => {}; // (v572) بطاقة «تفاصيل العنوان» بالخريطة فوق أول شي (بتنعرّف تحت بعد دوال الموقع)
     if (CO2) {
       const wrap = f.closest(".cart-wrap"), q = (x) => f.querySelector(x);
       wrap.classList.add("co2"); document.body.classList.add("co2-on");
@@ -3993,7 +3994,10 @@ ${trustH()}
       ins.insertAdjacentHTML("beforeend", `<div class="co2-chips">${CO2_INS.map(([k, t]) => `<button type="button" class="co2-chip" data-ins="${k}" aria-pressed="${co2Sel.has(k)}">${CO2_ICON[k]}<span>${t}</span></button>`).join("")}</div><label class="co2-keep"><input type="checkbox" data-ins-keep ${kept && kept.keep ? "checked" : ""}><span>احفظ التعليمات للمرات الجاية</span></label>`);
       const nt = mk("co2-note", "ملاحظة"); { const nf = (q("#f-notes") || {}).closest ? q("#f-notes").closest(".field") : null; if (nf) { const lb = nf.querySelector("label"); if (lb) lb.remove(); nt.appendChild(nf); } }
       const cp = mk("co2-cp", "عندك كود حسم؟"); { const cpn = document.querySelector(".co-sum .coupon"); if (cpn) cp.appendChild(cpn); }
-      f.prepend(who, dl, ins, nt, cp);
+      // (v572) صاحب المتجر: «ليش الخريطة ما حطّيتها فوق أول شي؟» ← بطاقة «تفاصيل العنوان» أول شي: خريطة صغيرة بموقعو المحفوظ + «تعديل»
+      const top = mk("co2-addr", "تفاصيل العنوان");
+      top.insertAdjacentHTML("beforeend", `<div class="loc-prev co2-map" data-co2-map hidden title="كبسة لتعدّل المكان"></div><div class="co2-addr-row" data-co2-row hidden><svg class="co2-addr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="co2-addr-t"><b data-co2-addr-t></b><small data-co2-addr-s></small></span><button type="button" class="co2-edit" data-co2-edit>تعديل</button></div><div class="co2-addr-none" data-co2-none hidden><p>حدّد موقعك مرة وحدة، وبينحفظ لطلباتك الجاية.</p><button type="button" class="btn btn-dark loc-one" data-co2-set>📍 حدّد موقعي الحالي على الخريطة</button></div>`);
+      f.prepend(top, who, dl, ins, nt, cp);
       const bar = document.createElement("div"); bar.className = "co2-bar"; bar.innerHTML = `<button type="button" class="btn btn-red co2-send" data-co2-send>أرسل الطلب</button>`; wrap.appendChild(bar);
       const sb = q("[data-submit]"), pb = bar.querySelector("[data-co2-send]");
       const mirror = () => { pb.textContent = String(sb.textContent || "").replace("تأكيد الطلب", "أرسل الطلب"); pb.disabled = sb.disabled; };
@@ -4093,7 +4097,7 @@ ${trustH()}
       const pv = f.querySelector("[data-yg-prev]"), box = ygBox(), pt = ygPt();
       locPreview(pv, pt && box && !box.hidden ? pt : null);
       const gb = f.querySelector("[data-yg-gps]"); if (gb) gb.textContent = pt ? "📍 غيّر الموقع (حدّد مكان تاني)" : "📍 حدّد موقعي الحالي على الخريطة";
-      addrHint();
+      addrHint(); co2Top();
     }
     const ygAsk = async (q) => {
       const n = ++ygBusy, r = f.querySelector("[data-yg-res]");
@@ -4148,6 +4152,25 @@ ${trustH()}
       h.classList.toggle("addr-hint-on", has);
       inp.placeholder = has ? "مثلاً: جنب جامع…، مقابل مشفى…، قرب مدرسة…" : "المنطقة، الشارع، البناء، أقرب نقطة دالة";
     }
+    if (CO2) {
+      const ar = (l) => { if (!document.contains(f)) return; locShow(); if (l && ygOn()) ygAsk({ lat: +l.lat, lng: +l.lng }); co2Top(); };
+      co2Top = () => {
+        const card = f.querySelector(".co2-addr"); if (!card) return;
+        const l = (ygOn() && ygPt()) || locGet(), mp = card.querySelector("[data-co2-map]");
+        card.querySelector("[data-co2-row]").hidden = !l; card.querySelector("[data-co2-none]").hidden = !!l;
+        locPreview(mp, l || null);
+        if (l) {
+          const area = ygOn() && ygQ && ygQ.area ? ygQ.area : "", gov = f.governorate.value || "", ad = (f.address && f.address.value.trim()) || "";
+          card.querySelector("[data-co2-addr-t]").textContent = area || ad || "موقعي المحفوظ";
+          card.querySelector("[data-co2-addr-s]").textContent = [gov, area && ad ? ad : ""].filter(Boolean).join(" · ") || "محدّد عالخريطة";
+        }
+      };
+      f.addEventListener("click", (e) => {
+        if (e.target.closest("[data-co2-edit]") || e.target.closest("[data-co2-set]")) { locCard(ar); return; }
+        if (e.target.closest("[data-co2-map]")) { const cur = (ygOn() && ygPt()) || locGet(); locMap(ar, "", cur || null); }
+      });
+      f.addEventListener("input", (e) => { if (e.target === f.address) co2Top(); });
+    }
     // (v552) «📍 موقعي الحالي» للتوصيل لباب البيت (غير يلا غو): بينحفظ بحساب الزبون وبيروح مع الطلب كرابط خريطة
     const locShow = (msg) => {
       const r = f.querySelector("[data-loc-res]"); if (!r) return;
@@ -4155,7 +4178,7 @@ ${trustH()}
       const l = locGet(), gb = f.querySelector("[data-loc-gps]");
       if (gb) gb.textContent = l ? "📍 حدّد موقعي الحالي من جديد" : "📍 حدّد موقعي الحالي على الخريطة";
       { const pv = f.querySelector("[data-loc-prev]"), box = f.querySelector("[data-loc-box]"); locPreview(pv, l && box && !box.hidden && !box.closest("[hidden]") ? l : null); }
-      addrHint();
+      addrHint(); co2Top();
       r.hidden = !l; if (!l) return;
       r.className = "loc-res ok";
       r.innerHTML = `✅ موقعك محفوظ وبيوصل مع الطلب · <button type="button" class="link-btn" data-loc-clear>شيلو</button>`;
