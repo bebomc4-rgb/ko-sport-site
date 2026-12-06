@@ -2991,9 +2991,12 @@ async function wholesaleApi(request, env, path, m) {
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === id); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
     if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
-    const ck = "wholesale:claim:" + id, c = await env.STORE.get(ck, "json").catch(() => null);
-    if (c && c.by !== by && now - (+c.at || 0) < 600000) return json({ ok: false, taken: true });
-    await env.STORE.put(ck, JSON.stringify({ by, at: now }), { expirationTtl: 600 });
+    // (v545) «لسا في صور عم تتكرر»: بروفايلين بنفس الرقم (by) كانو ياخدو نفس المنتج سوا، وبعد ما يخلص واحد، التاني كان يشوف نسخة قديمة (KV لسا ما تحدّث)
+    // فيعيدو. هلق القفل لكل نسخة إضافة لحالها (nonce)، والمنتج يلي خلص تعديلو بينقفل يوم كامل (done) حتى لو القائمة لسا قديمة
+    const nonce = String(b.nonce || by).slice(0, 60), ck = "wholesale:claim:" + id + (b.extra ? ":x" : ""), c = await env.STORE.get(ck, "json").catch(() => null);
+    if (c && c.done) return json({ ok: false, taken: true, done: true });
+    if (c && (c.nonce || c.by) !== nonce && now - (+c.at || 0) < 600000) return json({ ok: false, taken: true });
+    await env.STORE.put(ck, JSON.stringify({ by, nonce, at: now }), { expirationTtl: 900 });
     return json({ ok: true });
   }
   // (v523) صاحب المتجر: «صور أحدث المنتجات بتنبعت بمجموعة واتساب، بدي البوت يرفعها فوراً: إذا مكررة ما يضيفها، وإذا جديدة يضيفها ويعدّلها ويكتب الموديل والسعر والاسم».
@@ -3048,6 +3051,7 @@ async function wholesaleApi(request, env, path, m) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
       const x = all[i]; let res = { ok: true };
+      if (act === "redesign" || act === "redopic") { await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); await env.STORE.delete("wholesale:claim:" + id + ":x").catch(() => {}); }
       if (act === "move") { delete x.inbox; x.edAt = Date.now(); }
       else if (act === "delete") { all.splice(i, 1); res.deleted = true; }
       else if (act === "model") { x.model = String(b.model || "").trim().slice(0, 40); } // (v546) صاحب المتجر بيغيّر رقم الموديل
@@ -3068,6 +3072,8 @@ async function wholesaleApi(request, env, path, m) {
     return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
   }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
+    const _b0 = await request.clone().json().catch(() => ({}));
+    if (_b0 && _b0.id) await env.STORE.put("wholesale:claim:" + String(_b0.id).slice(0, 40) + (_b0.extra ? ":x" : ""), JSON.stringify({ done: true, at: Date.now() }), { expirationTtl: 86400 }).catch(() => {});
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
     const XK = ["img2", "img3", "img4"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية

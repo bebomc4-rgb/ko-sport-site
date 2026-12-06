@@ -1,3 +1,5 @@
+// (2.12.6) هوية لكل نسخة شغّالة من الإضافة: القفل على المنتج بيكون إلها هي بس (بروفايلين بنفس الرقم ما عادو ياخدو نفس المنتج)
+const NONCE = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
 // KO SPORT — تعديل صور الجملة بـ Gemini (2.0.0: انبنت من جديد)
 // لكل منتج: محادثة Gemini وحدة، والصور بترتفع فيها مرة وحدة بس (صورة المنتج + الشعار = صورتين).
 // 1) أول رسالة: السكربت ← الصورة الأساسية بخلفية لون خفيف حسب المنتج (منسحبها)
@@ -391,7 +393,7 @@ async function runBatch(S, tok, beat) {
   const doExtra = async (x, acct, who, k) => {
     const todo = need(x), got = {};
     try {
-      const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, extra: true }).catch(() => ({ ok: false }));
+      const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, extra: true }).catch(() => ({ ok: false }));
       if (!cl.ok) { doneIds.add(x.id); return; }
       const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88);
       const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat);
@@ -437,7 +439,7 @@ async function runBatch(S, tok, beat) {
       const { x, a: acct } = job, who = acct.email || "u/" + acct.u;
       if (job.extra) { await doExtra(x, acct, who, k); continue; }
       try {
-        const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by }).catch(() => ({ ok: false }));
+        const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE }).catch(() => ({ ok: false }));
         if (!cl.ok) { doneIds.add(x.id); continue; } // متصفح تاني أخدو أو انعدّل
         const from = x.orig || x.img, cs = cols(x);
         const src = await shrink(await asDataUrl(S + from), 1536, 0.88);
