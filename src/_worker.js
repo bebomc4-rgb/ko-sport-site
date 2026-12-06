@@ -2647,7 +2647,7 @@ async function acctApi(request, env, path, m, ctx) {
     if (await throttle(request, "locdiag", 40, 3600)) return json({ ok: false });
     const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c) || !(await env.STORE.get("locreq:" + c))) return json({ ok: false });
     const d = b.d && typeof b.d === "object" ? b.d : {}, cl = (x, n) => String(x == null ? "" : x).replace(/[^\w .:=\/\-+,()|\u0600-\u06FF]/g, "").slice(0, n);
-    const v = { at: new Date().toISOString(), v: cl(d.v, 8), step: cl(d.step, 20), code: cl(d.code, 4), msg: cl(d.msg, 80), p0: cl(d.p0, 10), p1: cl(d.p1, 10), ua: cl(d.ua, 40), and: cl(d.and, 12), act: cl(d.act, 6), ms: cl(d.ms, 8), vis: cl(d.vis, 8) };
+    const v = { at: new Date().toISOString(), v: cl(d.v, 8), step: cl(d.step, 20), code: cl(d.code, 4), msg: cl(d.msg, 80), p0: cl(d.p0, 10), p1: cl(d.p1, 10), ua: cl(d.ua, 40), and: cl(d.and, 12), act: cl(d.act, 6), ms: cl(d.ms, 8), vis: cl(d.vis, 8), pe: cl(d.pe, 16), ir: cl(d.ir, 30) };
     await env.STORE.put("locdiag:" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), JSON.stringify(v), { expirationTtl: 3 * 86400 });
     return json({ ok: true });
   }

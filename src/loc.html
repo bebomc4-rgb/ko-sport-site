@@ -28,6 +28,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
 .btn[disabled]{opacity:.6;cursor:default}
 .btn2{display:block;width:100%;margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:transparent;color:var(--mut);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .ask{margin:0 0 14px;font-size:17px;font-weight:700}
+/* (v564) زر الموقع تبع كروم نفسو (<geolocation>): كروم بيرفضو إذا شفاف أو صغير أو مغطّى، فلازم يضل واضح */
+geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;margin:0 auto;padding:14px 16px;border:0;border-radius:14px;background-color:var(--btn);color:var(--btnfg);font-family:inherit;font-size:17px;font-weight:800}
 #map{height:320px;margin-top:12px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
 .mapnote{margin:10px 0 0;color:var(--mut);font-size:14px}
 .msg{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--card2);font-size:15px}
@@ -45,11 +47,12 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   <p class="sub">موقعك بيوصل لحالو لطلبك بمتجر KO SPORT.</p>
   <div class="card">
     <p class="ask" id="ask" hidden>📍 منستعمل موقعك الحالي لنوصّلك طلبك؟</p>
+    <geolocation id="ge" accuracymode="precise" hidden></geolocation>
     <button type="button" class="btn" id="go">📍 حدّد موقعي</button>
     <button type="button" class="btn2" id="no" hidden>رفض</button>
     <div class="msg" id="m" hidden></div>
     <ol class="how" id="how" hidden>
-      <li>كبسة «📍 شغّل الموقع» فوق، وإذا الموبايل سألك كبسة <b>«تمام» / «سماح»</b>.</li>
+      <li>كبسة الزر الأسود فوق، وإذا الموبايل سألك كبسة <b>«تمام» / «سماح»</b>.</li>
       <li>ما صار شي؟ اسحب الشريط من فوق الشاشة لتحت، وتأكّد إنو <b>«الموقع» 📍</b> شغّال.</li>
       <li>لسا؟ إعدادات الموبايل ← التطبيقات ← <b>Chrome</b> ← الأذونات ← الموقع ← <b>سماح</b>.</li>
       <li>لسا؟ بكروم: <b>⋮</b> ← الإعدادات ← إعدادات المواقع ← الموقع ← <b>ko-sport.online</b> ← سماح.</li>
@@ -67,6 +70,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   "use strict";
   var q = new URLSearchParams(location.search), c = q.get("c") || "";
   var go = document.getElementById("go"), m = document.getElementById("m"), how = document.getElementById("how"), off = document.getElementById("off");
+  var ge = document.getElementById("ge"), PE = !!(window.HTMLGeolocationElement && ge instanceof window.HTMLGeolocationElement);
   var say = function (t, k) { m.hidden = !t; m.className = "msg" + (k ? " " + k : ""); m.textContent = t || ""; };
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(c)) { go.disabled = true; say("الرابط ناقص. ارجع للتطبيق وكبس «📍 موقعي الحالي» من جديد.", "bad"); return; }
   // انفتحت جوّا التطبيق نفسو (ما بيعطي الموقع): منطلب فتحها بالمتصفح
@@ -80,7 +84,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   // التطبيق بيفتح هالصفحة بتبويب جديد بالمتصفح (أول صفحة فيه)، فالمتصفح بيسمح للصفحة تسكّر حالها (window.close)،
   // وأندرويد بيرجّع الزبون للتطبيق يلي فتحها. إذا المتصفح ما سمح، بتبيّن رسالة «ارجع للتطبيق» بس.
   function finish() {
-    go.hidden = true; how.hidden = true; off.hidden = true; stopAuto(); mapb.hidden = true; mapw.hidden = true;
+    go.hidden = true; ge.hidden = true; how.hidden = true; off.hidden = true; stopAuto(); mapb.hidden = true; mapw.hidden = true;
     say("✅ انحفظ موقعك! عم نرجعك للتطبيق…", "ok");
     setTimeout(function () {
       try { window.close(); } catch (e) {}
@@ -126,7 +130,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     if (!rq || rq.step === "quiet") return;
     try {
       var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d]+/) || [""])[0], an = (ua.match(/Android [\d.]+/) || [""])[0];
-      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "561", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState } }) }).catch(function () {});
+      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "564", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
     } catch (e) {}
   }
   function why(er, cb) {
@@ -152,6 +156,10 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     if (!quiet) { how.hidden = true; off.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)"); }
     navigator.geolocation.getCurrentPosition(function (pos) { stopAuto(); send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
       busy = false; go.disabled = false;
+      onFail(er, quiet, tap);
+    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 15000 });
+  }
+  function onFail(er, quiet, tap) {
       if (!quiet) mapb.hidden = !mapw.hidden;
       // (v563) كروم رفض فوراً بعد كبسة حقيقية (بلا ما يطلّع نافذة «شغّل الموقع؟»): منفتح الخريطة على طول، والخطوات بتضل فوق
       if (tap && Date.now() - rq.t < 1500) setTimeout(openMap, 50);
@@ -168,8 +176,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
           stopAuto(); how.hidden = true; off.hidden = true; go.textContent = "📍 حدّد موقعي";
           say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
         }
+        if (PE && !done) { go.hidden = true; ge.hidden = false; } // الكبسة الجاية من زر كروم نفسو
       });
-    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 15000 });
   }
   // رجع للصفحة (من الإعدادات أو الشريط): منجرّب على طول
   document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) locate(true); });
@@ -205,11 +213,23 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   var ask = document.getElementById("ask"), no = document.getElementById("no");
   function askFirst() {
     ask.hidden = false; no.hidden = false; go.textContent = "✅ سماح"; say("");
+    if (PE) { go.hidden = true; ge.hidden = false; }
   }
   function hideAsk() { ask.hidden = true; no.hidden = true; }
   go.addEventListener("click", hideAsk);
+  // (v564) «حل المشكلة من العمق»: التشخيص بيّن إنو بتبويب كروم يلي بيفتحو التطبيق، كروم بيرفض navigator.geolocation خلال ~20ms
+  // حتى مع كبسة حقيقية وبلا ولا نافذة (أول فحص بكروم IsLocationAccessPossible بيرفض فوراً). زر كروم الجديد <geolocation>
+  // (كروم 144+، أندرويد كمان، مو WebView) طلبو بيتخطّى هالفحص: كروم نفسو بيطلّع نافذة الإذن وبعدها «شغّل موقع الجهاز؟».
+  // إذا المتصفح بيدعمو، هو الزر يلي بيكبسو الزبون؛ وإذا لا، زرّنا القديم متل قبل.
+  ge.addEventListener("location", function () {
+    hideAsk();
+    if (ge.position && ge.position.coords) { stopAuto(); send(ge.position.coords.latitude, ge.position.coords.longitude); return; }
+    rq = { t: Date.now(), step: "elem", act: "pe" }; // tap=false: ما منفتح الخريطة لحالها هون، الزبون كان شايف نافذة كروم
+    onFail(ge.error || { code: 2, message: "no position" }, false, false);
+  });
+  ge.addEventListener("promptdismiss", function () { hideAsk(); rq = { t: Date.now(), step: "elemdismiss", act: "pe" }; onFail({ code: 1, message: "prompt dismissed" }, false, false); });
   no.addEventListener("click", function () {
-    hideAsk(); go.hidden = true; stopAuto();
+    hideAsk(); go.hidden = true; ge.hidden = true; stopAuto();
     say("ما في مشكلة. ارجع لتطبيق KO SPORT وحدّد مكانك عالخريطة بإيدك.", "");
     setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);
   });
