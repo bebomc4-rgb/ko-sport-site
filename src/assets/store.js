@@ -3987,7 +3987,7 @@ ${trustH()}
       const mk = (cls, title) => { const sc = document.createElement("section"); sc.className = "co2-card " + cls; sc.innerHTML = `<h3 class="co2-h">${title}</h3>`; return sc; };
       f.querySelectorAll(":scope > h3:not([data-pay-title])").forEach((h) => h.remove());
       const who = mk("co2-who", "الشحن على اسم مين؟"); [".who-field", "[data-who-new]"].forEach((x) => { const n = q(x); if (n) who.appendChild(n); });
-      const dl = mk("co2-dlv", "التوصيل"); ["[data-gov-field]", "[data-heavy-note]", "[data-carrier-field]", "[data-branch-field]", "[data-yg-note]", "[data-yg-loc]", "[data-yg-card]", "[data-door]", "[data-qadmous]"].forEach((x) => { const n = q(x); if (n) dl.appendChild(n); });
+      const dl = mk("co2-dlv", "التوصيل"); ["[data-gov-field]", "[data-heavy-note]", "[data-carrier-field]", "[data-branch-field]", "[data-qadmous]"].forEach((x) => { const n = q(x); if (n) dl.appendChild(n); });
       const ins = mk("co2-ins", "تعليمات التوصيل"); ins.setAttribute("data-co2-ins", ""); ins.hidden = true;
       let kept = null; try { kept = JSON.parse(localStorage.getItem("ko_dlv_ins") || "null"); } catch (e) {}
       if (kept && Array.isArray(kept.sel)) kept.sel.forEach((k) => co2Sel.add(k));
@@ -3997,7 +3997,10 @@ ${trustH()}
       // (v572) صاحب المتجر: «ليش الخريطة ما حطّيتها فوق أول شي؟» ← بطاقة «تفاصيل العنوان» أول شي: خريطة صغيرة بموقعو المحفوظ + «تعديل»
       const top = mk("co2-addr", "تفاصيل العنوان");
       top.insertAdjacentHTML("beforeend", `<div class="loc-prev co2-map" data-co2-map hidden title="كبسة لتعدّل المكان"></div><div class="co2-addr-row" data-co2-row hidden><svg class="co2-addr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="co2-addr-t"><b data-co2-addr-t></b><small data-co2-addr-s></small></span><button type="button" class="co2-edit" data-co2-edit>تعديل</button></div><div class="co2-addr-none" data-co2-none hidden><p>حدّد موقعك مرة وحدة، وبينحفظ لطلباتك الجاية.</p><button type="button" class="btn btn-dark loc-one" data-co2-set>📍 حدّد موقعي الحالي على الخريطة</button></div>`);
-      f.prepend(top, who, dl, ins, nt, cp);
+      // (v573) صاحب المتجر: «حط فوق أول شي المحافظة، وإذا اختار دمشق وريفها وبعدها يلا غو، طالع الخريطة تحتهن»
+      ["[data-yg-note]", "[data-yg-loc]", "[data-yg-card]", "[data-door]"].forEach((x) => { const n = q(x); if (n) top.appendChild(n); });
+      top.hidden = true;
+      f.prepend(dl, top, ins, who, nt, cp);
       const bar = document.createElement("div"); bar.className = "co2-bar"; bar.innerHTML = `<button type="button" class="btn btn-red co2-send" data-co2-send>أرسل الطلب</button>`; wrap.appendChild(bar);
       const sb = q("[data-submit]"), pb = bar.querySelector("[data-co2-send]");
       const mirror = () => { pb.textContent = String(sb.textContent || "").replace("تأكيد الطلب", "أرسل الطلب"); pb.disabled = sb.disabled; };
@@ -4240,7 +4243,7 @@ ${trustH()}
         if (z) { if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (z.fee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = z.fee; feeTxt = z.fee ? money(z.fee) : "مجاني"; } }
       }
       { const yb = ygBox(); if (yb) yb.hidden = !yg; if (yg) ygLoadAreas(); if (YG) ygPrev(); }
-      { const ic = f.querySelector("[data-co2-ins]"); if (ic) ic.hidden = !yg; } // (v571) تعليمات التوصيل بس للتوصيل لباب البيت
+      { const ic = f.querySelector("[data-co2-ins]"); if (ic) ic.hidden = !yg; const tc = f.querySelector(".co2-addr"); if (tc) tc.hidden = !yg; } // (v571) تعليمات التوصيل بس للتوصيل لباب البيت
       { const lb = f.querySelector("[data-loc-box]"); if (lb) lb.hidden = !!yg; } // يلا غو إلو أزرار الموقع تبعو
       if (yg && !ygQ && !ygBusy) { const sl = locGet(), lq = store.get("ko_yg", null) || (sl ? { lat: sl.lat, lng: sl.lng } : null); if (lq && (lq.area || lq.lat)) { if (lq.area) f.querySelector("[data-yg-area]").value = lq.area; ygAsk(lq); } }
       if (yg && ready) {

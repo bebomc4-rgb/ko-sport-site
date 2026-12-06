@@ -2765,3 +2765,4 @@ body.co2-on .pwa-bar,body.co2-on .app-bar{display:none!important}
 .co2-addr-none p{margin:0 0 10px;color:var(--muted);font-size:14px}
 .co2-addr-none .btn{width:100%}
 .cart-wrap.co2 [data-yg-prev],.cart-wrap.co2 .yg-loc .yg-btns,.cart-wrap.co2 [data-loc-box]{display:none!important}
+.loc-prev{position:relative;z-index:0;isolation:isolate}
