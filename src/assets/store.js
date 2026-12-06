@@ -626,11 +626,114 @@
     const ok = sub >= fo;
     return `<div class="conv-ship${ok ? " ok" : ""}"><div class="cs-t">${ok ? "🎉 توصيلك مجاني!" : `🚚 ضيف بـ <b>${money(fo - sub)}</b> كمان وبيصير التوصيل مجاني`}</div><i><em style="width:${Math.min(100, Math.round((sub / fo) * 100))}%"></em></i></div>`;
   };
+  // (v551) «كمّل عدّتك» بالسلة (صاحب المتجر 6/12/2026): 2–3 أغراض بتكمّل يلي بالسلة (قفازات ← باندج وواقية أسنان وحبل…)، بتنضاف بكبسة.
+  // كلو بالجهاز من المنتجات المحمّلة أصلاً (بلا أي طلب للسيرفر)، وبيطلع بس بصفحة السلة. بينطفى من اللوحة (design.conv.kit = false).
+  // نوع كل منتج من اسمو (وإذا ما عرفنا، من قسمو). لتصليح نوع أو إضافة نوع: KIT_T، ولشو بيمشي مع شو: KIT_R
+  const KIT_T = [
+    ["gkspray", /بخاخ|سبراي|spray/], // بخاخ لاصق لكفوف الحراسة
+    ["gk", /(كف|كفوف|قفاز(ات)?) (ال)?(حارس|حراسه)|حارس (ال)?مرمي/], // كفوف حارس المرمى (قبل كفوف الجيم وكرة القدم)
+    ["acc", /حزام (ال)?كاحل|مقياس|خلاط|ميزان|قناع|مسند بايسبس|لوح خطه|مؤقت|تايمر|ميداليه|واقي (ال)?كوع/], // إكسسوارات ما إلها شي بيمشي معها
+    ["gbox", /قفاز(ات)? ?(ملاكمه|بوكس)|boxing ?glove/],
+    ["gmma", /قفاز(ات)? ?mma|mma ?glove/],
+    ["wrap", /باندج|لفاف(ات|ه)? (اليد|يد|ملاكمه)|hand ?wrap/],
+    ["mouth", /واقي(ه)? (ال)?اسنان|mouth ?guard/],
+    ["head", /واقي(ه)? (ال)?راس|head ?guard/],
+    ["shin", /واقي(ه)? (ال)?(قصبه|ساق)|shin ?guard/],
+    ["groin", /واقي(ه)? (ال)?مقتل|groin/],
+    ["bag", /كيس (ملاكمه|لكم)|دبل ?باغ|double ?end|punching ?bag/],
+    ["pads", /بادل|تار(غ|ج)ت|درع (ال)?لكم|وساده (ركل|لكم)|ادوات مدرب|focus ?mitt|kick ?pad/],
+    ["rope", /حبل (ال)?قفز|حبل نط|jump ?rope/],
+    ["shorts", /شورت/],
+    ["shoes", /حذاء (مصارعه|ملاكمه)|بوط (مصارعه|ملاكمه)/],
+    ["back", /حزام (ال)?ظهر|weight ?belt|lifting ?belt/],
+    ["mabelt", /حزام (احمر|ازرق|اسود|اصفر|اخضر|بني|ابيض|برتقالي|بنفسجي|كاراتيه|تايكواندو|جودو)|احزمه/],
+    ["suit", /بدله (جودو|كاراتيه|تايكواندو|جو ?جيتسو|جيو ?جيتسو|جيوجتسو|جوجتسو)|كيمونو|دوبوك|كيت تايكواندو/],
+    ["gymg", /كفوف (ال)?جيم|كف (ال)?جيم|كف gng|gym ?glove/],
+    ["straps", /سترابس|straps?\b/],
+    ["grip", /هاند ?غريب|hand ?grip|قوس تمرين المعصم|فات ?غريب|fat ?grip|تقويه الساعد|grip ?kit/],
+    ["chalk", /مغنيزوم|مغنيسيوم|مغنيزيوم|chalk/],
+    ["shaker", /شيكر|مطره|زمزميه|shaker/],
+    ["protein", /بروتين|whey/],
+    ["support", /مشد|knee/],
+    ["band", /مطاط/],
+    ["cali", /حلقات جمباز|عقله|متوازي|باراليت|parallet|كالستنكس/],
+    ["weights", /دامبل|دمبل|دنبل|طاره|طارات|اوزان|كيتل|dumbbell|kettlebell/],
+    ["pump", /منفاخ|نفاخ/], // قبل الكرات: «منفاخ كرة قدم» منفاخ مو كرة
+    ["ball", /كر(ه|ات) قدم|football|soccer/],
+    ["bball", /كر(ه|ات) سله|basketball/],
+    ["goggles", /نظار(ات|ه)/],
+    ["swcap", /(طاقيه|قبعه|غطاء راس) (ال)?سباحه|swim ?cap/],
+    ["plug", /سداد(ه|ات)/],
+    ["ppbat", /مضرب (ال)?(بينغ|بينج|طاوله|ping)/],
+    ["ppball", /كر(ات|ه) (ال)?(بينغ|بينج|طاوله|ping)/],
+    ["bdrack", /مضرب (ال)?(ريشه|طايره|badminton)/],
+    ["tbat", /مضرب (ال)?تنس|مضارب (ال)?تنس|tennis ?racket/],
+    ["tball", /كر(ات|ه) (ال)?تنس|tennis ?ball/],
+    ["shuttle", /ريشه|ريش طايره|shuttle/],
+  ];
+  const KIT_R = {
+    gbox: ["wrap", "mouth", "rope", "head", "shorts"], gmma: ["mouth", "shin", "shorts", "wrap"], wrap: ["gbox", "mouth", "rope"],
+    mouth: ["wrap", "head", "groin"], head: ["mouth", "gbox", "groin"], shin: ["mouth", "groin", "shorts"], groin: ["mouth", "shin", "head"],
+    shorts: ["wrap", "mouth", "gbox"], shoes: ["shorts", "mouth", "wrap"], bag: ["gbox", "wrap", "rope"], pads: ["gbox", "wrap", "mouth"], rope: ["wrap", "shaker", "gbox"],
+    suit: ["mabelt", "mouth"], mabelt: ["suit", "mouth"],
+    weights: ["gymg", "straps", "back", "chalk", "shaker"], gymg: ["straps", "shaker", "back"], straps: ["gymg", "back", "chalk"], back: ["straps", "gymg", "support"],
+    grip: ["straps", "chalk", "gymg"], chalk: ["straps", "gymg", "grip"], shaker: ["protein", "gymg", "straps"], protein: ["shaker", "gymg"], support: ["back", "straps", "gymg"], band: ["rope", "shaker", "gymg"], cali: ["band", "chalk", "gymg"],
+    ball: ["gk", "pump", "shaker"], gk: ["gkspray", "ball", "shaker"], gkspray: ["gk", "ball"], bball: ["pump", "shaker"],
+    goggles: ["swcap", "plug"], swcap: ["goggles", "plug"], plug: ["goggles", "swcap"], ppbat: ["ppball"], ppball: ["ppbat"], bdrack: ["shuttle"], shuttle: ["bdrack"], tbat: ["tball"], tball: ["tbat"],
+  };
+  const KIT_TC = new WeakMap();
+  const kitType = (p) => {
+    if (KIT_TC.has(p)) return KIT_TC.get(p);
+    const a = norm(p.name), b = norm(p.category); let t = null;
+    for (const [k, re] of KIT_T) if (re.test(a)) { t = k; break; }
+    if (!t) for (const [k, re] of KIT_T) if (re.test(b)) { t = k; break; }
+    KIT_TC.set(p, t); return t;
+  };
+  const kitKid = (p) => /ولادي|اطفال|للصغار/.test(norm(p.name)); // غراض الولاد بتنقترح بس مع غراض ولاد
+  const kitBrands = (p) => (String(p.name || "").match(/[A-Za-z]{3,}/g) || []).map((x) => x.toLowerCase()).filter((x) => !["mma", "ufc", "pro", "new", "the", "and", "for", "set"].includes(x));
+  function kitPicks(lines, max) {
+    const retail = lines.filter((l) => l.p && !l.p.ws);
+    if (!retail.length) return [];
+    const inCart = new Set(retail.map((l) => l.p.id)), have = new Set(retail.map((l) => kitType(l.p)).filter(Boolean));
+    // الغرض الأغلى بالسلة هو الأساس، وبعدين الباقي بالدور
+    const lists = retail.slice().sort((a, b) => b.p.price * b.qty - a.p.price * a.qty).map((l) => (KIT_R[kitType(l.p)] || []).filter((t) => !have.has(t)).map((t) => [t, l.p]));
+    const want = [];
+    for (let i = 0; i < 6; i++) for (const L of lists) if (L[i] && !want.some((w) => w[0] === L[i][0])) want.push(L[i]);
+    const out = [];
+    for (const [t, src] of want) {
+      if (out.length >= max) break;
+      const bs = new Set(kitBrands(src)), kid = kitKid(src); let best = null, top = -1;
+      for (const p of products) {
+        if (!p.inStock || inCart.has(p.id) || out.includes(p) || !(+p.price > 0) || kitType(p) !== t || (kitKid(p) && !kid)) continue;
+        const sc = (+p.sold || 0) + (bs.size && kitBrands(p).some((x) => bs.has(x)) ? 1000 : 0) + (kid && kitKid(p) ? 2000 : 0) + (p.price <= src.price ? 50 : 0) + (p.image || p.thumb ? 5 : 0);
+        if (sc > top) { top = sc; best = p; }
+      }
+      if (best) out.push(best);
+    }
+    return out;
+  }
   function upsellH(lines) {
-    if (!CV().upsell) return "";
-    const inCart = new Set(lines.map((l) => l.id)), cs = new Set(lines.map((l) => (byId.get(l.id) || {}).category));
-    const items = products.filter((p) => p.inStock && !inCart.has(p.id) && !(p.options || []).length && cs.has(p.category)).sort((a, b) => (b.sold || 0) - (a.sold || 0)).slice(0, 4);
-    return items.length ? `<section class="conv-up"><h3>ناسبهم مع طلبك 👌</h3><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" src="${esc(img(p.thumb || p.image))}" alt=""></a><b>${esc(p.name)}</b><span>${money(p.price)}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>` : "";
+    try {
+      if (CV().kit === false) return "";
+      const items = kitPicks(lines, 3);
+      if (!items.length) return "";
+      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
+    } catch { return ""; } // أي غلط هون ما بيخرّب السلة: القسم بيختفي بس
+  }
+  // «+ أضف» من «كمّل عدّتك»: إذا المنتج إلو قياسات/ألوان بتطلع نافذة صغيرة يختار منها، وبعدين بينضاف. الصفحة ما بتنط (منرجّع مكان القسم)
+  function kitAdd(id) {
+    const p = byId.get(id); if (!p) return;
+    const done = (opt) => {
+      const s0 = app.querySelector(".conv-up"), y0 = s0 ? s0.getBoundingClientRect().top : null;
+      addToCart(p.id, opt || "", 1, true);
+      cartView();
+      const s2 = app.querySelector(".conv-up"); if (y0 != null && s2) window.scrollBy(0, s2.getBoundingClientRect().top - y0);
+      toast(`✅ انضاف «${esc(p.name)}» للسلة`);
+    };
+    if (!(p.options || []).length) { done(""); return; }
+    openSheet("اختار القياس أو اللون", `<p class="sh-sub">${esc(p.name)}</p><div class="opts kit-opts">${p.options.map((o) => `<button type="button" class="opt" data-kopt="${esc(o)}">${esc(o)}</button>`).join("")}</div>`, (box) => {
+      box.addEventListener("click", (e) => { const b = e.target.closest("[data-kopt]"); if (!b) return; const o = b.dataset.kopt; closeSheet(); done(o); });
+    });
   }
   let cvT = 0;
   function renderTimer(d) {
@@ -1512,7 +1615,32 @@
     const optsH = (p.options || []).length ? `<div class="opt-label">اختار: <span data-optname style="color:var(--muted);font-weight:400"></span></div>
             <div class="opts">${p.options.map((o) => `<button class="opt" data-opt="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : "";
     const waBtn = `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${waText}">اسأل على واتساب</a>`;
-    const soldOut = `<div class="buy-row"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`مرحبا، إيمتى بيرجع يتوفر: ${p.name}؟\n${location.href}`)}">خبّرني لما يتوفر</a></div>`;
+    // (v551) «خبّرني لما يرجع» (صاحب المتجر 6/12/2026): بتوصل رسالة واتساب أوتوماتيك لما يرجع المنتج يتوفّر.
+    // الحالة من الجهاز (ko_stk)، فما في أي طلب زيادة وقت فتح الصفحة. الطلب للسيرفر بس لما الزبون يكبس
+    const stkL = () => { const L = store.get("ko_stk", []); return Array.isArray(L) ? L : []; };
+    if (p.inStock && stkL().includes(p.id)) store.set("ko_stk", stkL().filter((x) => x !== p.id)); // رجع توفّر: التنبيه خلص
+    const stkH = () => stkL().includes(p.id)
+      ? `<div class="stk-box on" data-stk><b>✅ رح نخبّرك عالواتساب أول ما يرجع</b><button type="button" class="link-btn" data-stk-off>إلغاء</button></div>`
+      : `<div class="stk-box" data-stk><button type="button" class="btn btn-dark stk-btn" data-stk-ask>🔔 خبّرني لما يرجع</button><small>بتوصلك رسالة واتساب أول ما يرجع يتوفّر.</small></div>`;
+    const soldOut = `${stkH()}<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`مرحبا، إيمتى بيرجع يتوفر: ${p.name}؟\n${location.href}`)}">💬 عندك سؤال؟ راسلنا على واتساب</a>`;
+    const stkGo = async (off, btn) => {
+      const A = acct();
+      if (!A) { authView(() => product(p.id), "لنخبّرك لما يرجع المنتج، ادخل على حسابك (مرة وحدة بس)."); return; }
+      if (btn.disabled) return; btn.disabled = true; const lbl = btn.textContent; btn.textContent = "لحظة…";
+      const back = (m) => { btn.disabled = false; btn.textContent = lbl; if (m) toast(m); };
+      try {
+        const r = await fetch("/api/acct/stock-ask", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ id: p.id, off: off ? 1 : 0 }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok) {
+          const L = stkL().filter((x) => x !== p.id); if (!off) L.unshift(p.id); store.set("ko_stk", L.slice(0, 200));
+          const box = app.querySelector("[data-stk]"); if (box) box.outerHTML = stkH(); // بس هالمربع بيتبدّل، الصفحة ما بتنرسم من جديد
+          if (!off) { try { soundOk(); } catch {} }
+          toast(off ? "انلغى التنبيه" : "✅ تمام! أول ما يرجع بنبعتلك واتساب");
+          return;
+        }
+        back(esc(j.error || "صار خطأ، جرّب كمان مرة"));
+      } catch { back("ما في اتصال، جرّب كمان مرة"); }
+    };
     const infoStore = `<h1>${esc(p.name)}</h1>
           ${revOn ? `<div class="rate-line">${stars(p.rt)}<span data-rate-txt>${rateTxt(p.rt, p.rc)}</span></div>` : ""}
           <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>
@@ -1560,7 +1688,7 @@
           ${p.inStock ? `<div class="opt-label">الكمية</div>
           <div class="qty"><button data-q="1" aria-label="زيادة">+</button><input data-qty value="1" inputmode="numeric" aria-label="الكمية"><button data-q="-1" aria-label="إنقاص">−</button></div>
           <div class="buy-row"><button class="btn btn-red" data-buy>أضف للسلة</button>${S.design.buyNow ? '<button class="btn btn-dark" data-buy data-now>اشتري الآن</button>' : ""}<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${waText}">اسأل على واتساب</a></div>`
-          : `<div class="buy-row"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`مرحبا، إيمتى بيرجع يتوفر: ${p.name}؟\n${location.href}`)}">خبّرني لما يتوفر</a></div>`}
+          : soldOut}
           <div class="pdp-desc" data-desc hidden></div>
           <div class="info-list">
             <div>🚚 داخل دمشق توصيل لباب البيت، وباقي المحافظات شحن عن طريق القدموس</div>
@@ -1698,6 +1826,8 @@
       const q = e.target.closest("[data-q]");
       if (q) { qty = Math.max(1, Math.min(99, qty + Number(q.dataset.q))); $("[data-qty]").value = qty; }
       if (e.target.closest("[data-buy]")) doBuy(!!e.target.closest("[data-now]"));
+      const sk = e.target.closest("[data-stk-ask],[data-stk-off]");
+      if (sk) stkGo(sk.hasAttribute("data-stk-off"), sk);
     };
     app.onchange = null;
   }
@@ -3588,7 +3718,7 @@ ${trustH()}
       if (r) { const l = cart[Number(r.dataset.rm)], p = l && (byId.get(l.id) || wsProd(l)); askConfirm(`بدك تحذف «${p ? p.name : "المنتج"}» من السلة؟`).then((y) => { if (y) { cart.splice(Number(r.dataset.rm), 1); saveCart(); cartView(); } }); return; }
       if (e.target.closest("[data-clear-cart]")) { askConfirm(both ? `بدك تفضّي ${isW ? "سلة الجملة" : "سلة المفرق"}؟ السلة التانية بتضل متل ما هي.` : "بدك تفضّي السلة كلها؟ رح تنحذف كل المنتجات.", "نعم، فضّي السلة").then((y) => { if (y) { if (both) cart = cart.filter((l) => isWsL(l) !== isW); else cart = []; saveCart(); cartView(); } }); return; }
       const up = e.target.closest("[data-up]");
-      if (up) { addToCart(up.dataset.up, "", 1, true); cartView(); }
+      if (up) { kitAdd(up.dataset.up); return; }
     };
     app.onchange = null;
   }

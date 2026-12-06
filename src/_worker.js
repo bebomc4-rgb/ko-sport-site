@@ -74,6 +74,7 @@ async function saveProducts(env, list) {
   await env.STORE.put("products", JSON.stringify(list));
   await purgeEdge("products");
   imgWarmList(env, list);
+  stockKick(env, list); // (v551) «خبّرني لما يرجع»: بالخلفية، ما بيأخّر الحفظ
 }
 // صاحب المتجر (17 تشرين التاني 2026): «السرعة أهم شي» — كل صورة جديدة بتتجهّز نسخها المصغّرة لحالها
 // (بالمقاسات يلي بيطلبها الموبايل) أول ما تنحفظ، فما في زبون بيستنّى تصغير بأول فتحة. أي طريقة رفع (اللوحة، البوت، GeminiKO) بتمرق من هون.
@@ -1179,9 +1180,68 @@ const otpHash = async (env, phone, code) => hmac(env, "otp|" + phone + "|" + cod
 async function botSign(env, kind, to, text) {
   const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
   const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const n = String(to).replace(/\D/g, "");
+  // (v551) الرقم بنفس شكل البوت (intl): 09… ← 9639…. قبل كان رقم الحساب السوري (09…) ينوقّع متل ما هو، والبوت بيتأكّد بـ 9639…،
+  // فرسالة «تأكّد حسابك» (welcome) كانت ترجع «توقيع غلط» للأرقام السورية وما توصل
+  let n = String(to).replace(/\D/g, ""); if (n.startsWith("00")) n = n.slice(2); if (n.startsWith("0")) n = "963" + n.slice(1);
   const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${kind}|${n}|${text}|${ts}|${nonce}`)));
   try { const r = await botPost("/api/otp/ko-" + kind, JSON.stringify({ to: n, text, ts, nonce, sig }), 8000); return !!(r && r.ok); } catch { return false; }
+}
+// ---------- «خبّرني لما يرجع» (صاحب المتجر 6/12/2026، v551) ----------
+// الزبون (حسابو متأكّد بالواتساب) بيكبس الزر على منتج خالص ← مفتاح stkw:<بصمة المنتج>:<رقمو> (metadata: {id, n}، 120 يوم).
+// لما المنتج يرجع «متوفر» (أي حفظ للمنتجات: اللوحة، زر ✏️ تعديل، البوت) ← stockRun بالخلفية: رسالة وحدة لكل زبون فيها كل يلي رجع من طلباتو،
+// موقّعة للبوت (/api/otp/ko-stock). البوت بيحطها بطابور وبيبعت على مهل (رسالة كل كم ثانية، ومو بالليل). مفتاح الزبون بينحذف بعد ما البوت يستلم.
+// كلشي هون بالخلفية (waitUntil) ومحمي بـ try/catch: ما بيأخّر حفظ المنتجات ولا بيأثّر على تصفح أو شراء أي زبون.
+const STK_TTL = 120 * 86400;
+const stkHash = async (id) => (await sha("stk|" + id)).slice(0, 16);
+function stockMsg(first, items) {
+  const many = items.length > 1;
+  const lines = items.map((p) => `• ${String(p.name || "").slice(0, 120)}\n${SITE}/s/${shortCode(p.id)}`).join("\n\n");
+  return `${first ? `أهلاً ${first} 👋` : "أهلاً 👋"}\n🔔 ${many ? "رجعو توفّرو المنتجات يلي طلبت نخبّرك عنهن" : "رجع توفّر المنتج يلي طلبت نخبّرك عنو"} بمتجر KO SPORT:\n\n${lines}\n\n${many ? "اطلبهن قبل ما يخلصو 😉" : "اطلبو قبل ما يخلص 😉"}\n\n(وصلتك هالرسالة لأنك كبست «خبّرني لما يرجع» بالموقع)`;
+}
+// بيلاقي كل زبون ناطر منتج صار متوفّر، وبيبعتلو رسالة وحدة. بيرجع {sent, fail, left}
+async function stockAlerts(env, list, deadline) {
+  const inS = new Map(); for (const p of list || []) if (p && p.id != null && p.inStock && !p.hidden) inS.set(String(p.id), p);
+  if (!inS.size) return { sent: 0, fail: 0, left: 0 };
+  const keys = []; let cursor;
+  do { const r = await env.STORE.list({ prefix: "stkw:", cursor, limit: 1000 }); keys.push(...r.keys); cursor = r.list_complete ? null : r.cursor; } while (cursor && keys.length < 20000);
+  const by = new Map(); // رقم الزبون ← { n: اسمو الأول، items: المنتجات، keys: مفاتيحو }
+  for (const k of keys) {
+    const md = k.metadata || {}, p = inS.get(String(md.id || "")); if (!p) continue;
+    const ph = k.name.split(":").slice(2).join(":"); if (!ACCT_PH.test(ph)) continue;
+    const g = by.get(ph) || { n: String(md.n || "").slice(0, 30), items: [], keys: [] };
+    if (!g.items.includes(p)) g.items.push(p); g.keys.push(k.name); by.set(ph, g);
+  }
+  let sent = 0, fail = 0, left = 0;
+  for (const [ph, g] of by) {
+    if (Date.now() > deadline) { left++; continue; }
+    const ok = await botSign(env, "stock", ph, stockMsg(g.n, g.items.slice(0, 6))).catch(() => false);
+    if (ok) { sent++; await Promise.all(g.keys.map((k) => env.STORE.delete(k).catch(() => {}))); } else fail++;
+  }
+  if (sent || fail || left) await env.STORE.put("stk:last", JSON.stringify({ at: new Date().toISOString(), sent, fail, left, waiting: keys.length })).catch(() => {});
+  return { sent, fail, left };
+}
+// دورة وحدة بالمرة (قفل دقيقة): إذا صاحب المتجر علّم كذا منتج ورا بعض، منستنى شوي ومنبعت دفعة وحدة
+async function stockRun(env, delay) {
+  if (!(await env.STORE.get("stk:any"))) return; // ما حدا طالب شي: ولا شغلة
+  if (delay) { await env.STORE.put("stk:due", Date.now() + "-" + Math.random().toString(36).slice(2, 8), { expirationTtl: 7 * 86400 }); await nap(delay); }
+  if (await env.STORE.get("stk:lock")) return; // في دورة شغّالة، وهي بتلحق «due»
+  await env.STORE.put("stk:lock", String(Date.now()), { expirationTtl: 60 });
+  const t0 = Date.now();
+  try {
+    for (let round = 0; round < 3; round++) {
+      const due = await env.STORE.get("stk:due"); if (!due) break;
+      const r = await stockAlerts(env, (await env.STORE.get("products", "json")) || [], t0 + 18000);
+      if (r.fail || r.left) break; // البوت ما ردّ أو خلص الوقت: «due» بيضل، وبتكمّل بالدورة الجاية (حتى لو الشغل انقطع بالنص)
+      if ((await env.STORE.get("stk:due")) === due) await env.STORE.delete("stk:due"); // إذا إجا حفظ جديد بالنص، منعيد دورة
+    }
+  } finally { await env.STORE.delete("stk:lock").catch(() => {}); }
+}
+function stockKick(env, list) {
+  try {
+    const ctx = globalThis.__koCtx; if (!ctx || !ctx.waitUntil || !env.STORE) return;
+    if (!(list || []).some((p) => p && p.inStock)) return;
+    ctx.waitUntil(stockRun(env, 6000).catch(() => {}));
+  } catch {}
 }
 // ---------- منتجات من الواتساب (صاحب المتجر، 10 تشرين التاني 2026) ----------
 // صاحب المتجر بيبعت للمجيب (صورة + اسم + سعر، أو «احذف…»، «غيّر سعر…»). المجيب بيحضّر «مهمة» وبيقلّنا رقمها،
@@ -2524,6 +2584,19 @@ async function acctApi(request, env, path, m, ctx) {
     if (!p) return json({ error: "المنتج مو موجود" }, 404);
     p.inStock = !!b.inStock; await saveProducts(env, list);
     return json({ ok: true, id, inStock: p.inStock });
+  }
+  // (v551) «خبّرني لما يرجع»: الزبون من حسابو على منتج خالص (أو إلغاء بـ off). الرسالة بتوصلو عالواتساب لما يرجع المنتج (stockRun)
+  if (path === "/api/acct/stock-ask") {
+    const a = await acctFromReq(request, env); if (!a) return json({ error: "ادخل على حسابك من جديد" }, 401);
+    if (await throttle(request, "stkask", 60, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
+    const id = String(b.id || "").slice(0, 200), list = await getProducts(env, request), p = list.find((x) => String(x.id) === id);
+    if (!p || p.hidden) return json({ error: "المنتج مو موجود" }, 404);
+    const k = `stkw:${await stkHash(id)}:${a.phone}`;
+    if (b.off) { await env.STORE.delete(k); return json({ ok: true, off: true }); }
+    if (p.inStock) return json({ ok: false, inStock: true, error: "المنتج رجع توفّر! حدّث الصفحة وفيك تطلبو هلق" });
+    await env.STORE.put(k, String(Date.now()), { expirationTtl: STK_TTL, metadata: { id, n: String(a.name || "").trim().split(/\s+/)[0].slice(0, 30) } });
+    await env.STORE.put("stk:any", "1", { expirationTtl: STK_TTL });
+    return json({ ok: true });
   }
   if (path === "/api/acct/wa-start") {
     const login = !!b.login, nh = await waNh(b.n);
@@ -7190,7 +7263,7 @@ const koMain = {
       if (path === "/api/settings") {
         // كل زيارة للموقع بتتأكّد إنو «آخر الدراسات» ماشية (إذا مرّ دقيقتين بلا دفعة، بتشغّل وحدة بالخلفية). قبل كانت معتمدة
         // على مؤقّت GitHub بس، ولما ما اشتغل ساعة ونص وقفت الدراسات (25/11/2026)
-        if (m === "GET") { if (ctx && ctx.waitUntil) { ctx.waitUntil(predTick(env).catch(() => {})); ctx.waitUntil((async () => { const at = Date.parse((await env.STORE.get("studies:at")) || 0) || 0; if (Date.now() - at > 2 * 60e3) await studiesTick(env, 22000); })().catch(() => {})); } return settingsGet(request, env, ctx); }
+        if (m === "GET") { if (ctx && ctx.waitUntil) { ctx.waitUntil(predTick(env).catch(() => {})); ctx.waitUntil((async () => { const at = Date.parse((await env.STORE.get("studies:at")) || 0) || 0; if (Date.now() - at > 2 * 60e3) await studiesTick(env, 22000); })().catch(() => {})); ctx.waitUntil((async () => { const now = Date.now(); if (now - (globalThis.__stkAt || 0) < 5 * 60e3) return; globalThis.__stkAt = now; if (await env.STORE.get("stk:due")) await stockRun(env, 0); })().catch(() => {})); /* (v551) «خبّرني لما يرجع»: إذا في رسائل ما لحقت تنبعت (البوت ما ردّ)، بتكمّل هون كل 5 دقايق بالأكتر */ } return settingsGet(request, env, ctx); }
         if (m === "PUT") return settingsPut(request, env);
         return json({ error: "Method not allowed" }, 405);
       }

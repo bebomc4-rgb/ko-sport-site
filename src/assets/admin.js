@@ -2714,7 +2714,7 @@
     if (/^design\.layout\.ann|^design\.announce|^store\.announcement/.test(k)) return { r: "#/", at: "top", flash: "[data-announce]" };
     if (/^design\.layout\.(hero|hdr|dens|title|price)|^design\.(slider|hero|showHeroStats|slideDir|logo)/.test(k)) return { r: "#/" };
     if (/^design\.conv\.shipBar/.test(k)) return { r: "#/cart", at: ".conv-ship" };
-    if (/^design\.conv\.upsell/.test(k)) return { r: "#/cart", at: ".conv-up" };
+    if (/^design\.conv\.(upsell|kit)/.test(k)) return { r: "#/cart", at: ".conv-up" };
     if (/^design\.conv\.timer/.test(k)) return { r: "#/", at: "top", flash: "[data-conv-timer]" };
     if (/^design\.conv\.trust/.test(k)) return { r: PROD, at: ".conv-trust" };
     if (/^design\.rowDir/.test(k)) return { r: "#/", at: ".hsec .row[data-auto],.hsec .car:not(.car-hero)" };
@@ -2882,7 +2882,7 @@
           D.open = { style: "none", speed: "normal", freq: "session", ...(D.open || {}) };
           D.bnav = { items: BN_DEFAULT.map(([label, icon, link]) => ({ label, icon, link })), height: 64, width: 100, bottom: 0, radius: 0, iconSize: 26, labelSize: 12, bg: "", fg: "", active: "", activeStyle: "color", showLabels: true, hideScroll: false, fx: "fire", fxOn: "main", menuTo: "browse", darkBtn: true, curBtn: true, ...(D.bnav || {}) }; if (!D.rowDir) D.rowDir = D.slideDir === "ltr" ? "ltr" : "rtl"; D.cu = { txt: "full", custom: "", pos: "beside", size: 55, oldUnit: false, ...(D.cu || {}) }; D.pz = { lay: "stack", al: "center", old: "left", off: "above", txt: "pct", ns: 100, os: 58, nc: "", oc: "", ob: "", of: "", ...(D.pz || {}) }; D.cd = { look: "", hover: "", accent: "", radius: "", nameSize: "", nameWeight: "", nameLines: "", nameAlign: "", nameColor: "", near: true, gap: 4, ...(D.cd || {}) }; D.pg = { tdir: "rtl", side: "left", thumbs: "wrap", tsize: "m", talign: "center", fx: "slide", dur: "normal", auto: false, speed: 4, arrows: true, ...(D.pg || {}) };
           if (!Array.isArray(D.bnav.items) || !D.bnav.items.length) D.bnav.items = BN_DEFAULT.map(([label, icon, link]) => ({ label, icon, link }));
-          D.conv = { timer: { on: false, text: "", endsAt: "", btn: "", link: "" }, shipBar: false, trust: false, trustItems: [{ i: "🚚", t: "توصيل لكل المحافظات" }, { i: "💬", t: "دعم مباشر عبر واتساب" }], upsell: false, ...(D.conv || {}) }; D.conv.timer = { on: false, text: "", endsAt: "", btn: "", link: "", ...(D.conv.timer || {}) };
+          D.conv = { timer: { on: false, text: "", endsAt: "", btn: "", link: "" }, shipBar: false, trust: false, trustItems: [{ i: "🚚", t: "توصيل لكل المحافظات" }, { i: "💬", t: "دعم مباشر عبر واتساب" }], upsell: false, kit: true, ...(D.conv || {}) }; /* (v551) «كمّل عدّتك» شغّال إلا إذا انطفى */ D.conv.timer = { on: false, text: "", endsAt: "", btn: "", link: "", ...(D.conv.timer || {}) };
           D.games = { on: false, title: "ألعاب", memory: true, tap: true, wheel: true, prizes: [{ label: "خصم 10%", code: "", w: 15 }, { label: "حظ أوفر", code: "", w: 40 }, { label: "شحن مجاني", code: "", w: 10 }, { label: "جرّب مرة ثانية", code: "", w: 35 }], ...(D.games || {}) };
           D.darkPal = { bg: "#0f0f13", card: "#1a1a20", hdr: "#16161c", ftr: "#0b0b0e", ...(D.darkPal || {}) }; }
         ST.fx = { mode: "usd", visitor: true, margin: 2, manual: "", ...(ST.fx || {}) };
