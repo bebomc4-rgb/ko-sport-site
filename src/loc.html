@@ -114,7 +114,45 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
   function stopAuto() { if (auto) { clearInterval(auto); auto = null; } }
   function startAuto() {
     if (auto) return; autoT0 = Date.now();
-    auto = setInterval(function () { if (Date.now() - autoT0 > 5 * 60e3) { stopAuto(); return; } if (!document.hidden) locate(true); }, 3000);
+    auto = setInterval(function () { if (Date.now() - autoT0 > 10 * 60e3) { stopAuto(); return; } if (!document.hidden) fastGet("tick"); }, 1500);
+    watchPerm();
+  }
+  // (v568) صاحب المتجر: «رحت شغّلت الموقع ولما رجعت طوّل كتير ليعرف». قبل: محاولة كل 3 ثواني بـ GPS دقيق (لحد 8 ثواني)، ومحاولة الرجوع
+  // كانت تنلغى إذا في محاولة ماشية. هلق:
+  //  - المتصفح بيخبّرنا لحالو أول ما يتغيّر الإذن/الموقع (PermissionStatus.onchange) ← منجرّب فوراً.
+  //  - رجع للصفحة (visibilitychange / focus / pageshow) ← فوراً، ومحاولتين سوا: سريعة (شبكة/واي فاي، بترجع بأقل من ثانية) ودقيقة (GPS).
+  //    منعتمد أول نتيجة دقّتها ≤150م، وإلا منستنى الدقيقة لحد 10 ثواني وبعدين منعتمد الأحسن يلي إجا.
+  //  - إذا الإذن صار «مسموح» (يعني الموقع اشتغل) بس كروم لسا عم يرفض فوراً (بيحفظ الرفض بالصفحة) ← منعيد تحميل الصفحة مرة وحدة، وهي بتاخدو لحالها.
+  var fastBusy = false, permW = null;
+  function watchPerm() {
+    if (permW) return; permW = 1;
+    try { navigator.permissions.query({ name: "geolocation" }).then(function (st) { permW = st; st.onchange = function () { if (st.state === "granted") fastGet("perm"); }; }, function () {}); } catch (e) {}
+  }
+  function reloadOnce() {
+    var k = "ko_locr:" + c, n = 0; try { n = +sessionStorage.getItem(k) || 0; } catch (e) {}
+    if (n >= 2) return false; try { sessionStorage.setItem(k, String(n + 1)); } catch (e) {}
+    location.reload(); return true;
+  }
+  function fastGet(src) {
+    if (done || sending || fastBusy || !navigator.geolocation) return;
+    fastBusy = true;
+    var fin = false, best = null, errs = 0, t0 = Date.now();
+    var use = function (p) { if (fin) return; fin = true; fastBusy = false; stopAuto(); hideAsk(); send(p.coords.latitude, p.coords.longitude); };
+    var got = function (p) { if (fin) return; if (!best || p.coords.accuracy < best.coords.accuracy) best = p; if (p.coords.accuracy <= 150) use(p); };
+    var bad = function (e) {
+      if (fin) return; errs++;
+      if (errs < 2) return;
+      if (best) { use(best); return; }
+      fin = true; fastBusy = false;
+      if (e && e.code === 1 && Date.now() - t0 < 300) { // رفض فوري: إذا الإذن صار مسموح (الموقع اشتغل) كروم حافظ الرفض القديم ← تحميل من جديد
+        try { navigator.permissions.query({ name: "geolocation" }).then(function (st) { if (st.state === "granted") reloadOnce(); }, function () {}); } catch (x) {}
+      }
+    };
+    try {
+      navigator.geolocation.getCurrentPosition(got, bad, { enableHighAccuracy: false, timeout: 5000, maximumAge: 30000 });
+      navigator.geolocation.getCurrentPosition(function (p) { got(p); if (!fin) use(p); }, bad, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    } catch (e) { fastBusy = false; }
+    setTimeout(function () { if (!fin && best) use(best); }, 10500);
   }
   // (v559) سطر صغير للتشخيص تحت (رقم الخطأ ونصّو، وضع الإذن، والمتصفح) لحتى صاحب المتجر يبعت صورة ونعرف السبب
   function diag(er, st) {
@@ -130,7 +168,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     if (!rq || rq.step === "quiet") return;
     try {
       var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d]+/) || [""])[0], an = (ua.match(/Android [\d.]+/) || [""])[0];
-      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "567", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
+      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "568", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
     } catch (e) {}
   }
   function why(er, cb) {
@@ -177,8 +215,9 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
       });
   }
   // رجع للصفحة (من الإعدادات أو الشريط): منجرّب على طول
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) locate(true); });
-  window.addEventListener("focus", function () { if (auto) locate(true); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) fastGet("vis"); });
+  window.addEventListener("focus", function () { if (auto) fastGet("focus"); });
+  window.addEventListener("pageshow", function () { if (auto) fastGet("show"); });
   go.addEventListener("click", function () { locate(false, true); });
   // (v561) بديل ما بيعلق فيه الزبون: إذا الموقع ما زبط، خريطة هون بيكبس عليها مكانو وبيعتمد
   var mapb = document.getElementById("mapb"), mapw = document.getElementById("mapw"), mapok = document.getElementById("mapok"), pick = null;

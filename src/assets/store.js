@@ -3866,7 +3866,7 @@ ${trustH()}
           if (r !== "ask" && !w._auto) {
             const t0 = Date.now();
             const retry = () => { if (shut || Date.now() - t0 > 5 * 60e3) { clearInterval(w._auto); document.removeEventListener("visibilitychange", w._vis); return; } if (!document.hidden && !w._busy) gps(true); };
-            w._auto = setInterval(retry, 3000); w._vis = retry; document.addEventListener("visibilitychange", retry);
+            w._auto = setInterval(retry, 1500); w._vis = retry; document.addEventListener("visibilitychange", retry);
           }
         };
         try {
