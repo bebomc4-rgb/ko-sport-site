@@ -2523,6 +2523,11 @@ async function acctApi(request, env, path, m, ctx) {
     return json({ error: "Method not allowed" }, 405);
   }
   if (path === "/api/acct/otp-key" && m === "GET") return json({ jwk: (await otpKeys(env)).pub });
+  // (v563) وسط الخريطة البديلة بصفحة الموقع: مدينة الزبون التقريبية من Cloudflare (من الـ IP، بلا حفظ). بس لنبلّش الخريطة قريب منو
+  if (path === "/api/acct/ipgeo" && m === "GET") {
+    const cf = request.cf || {}, lat = parseFloat(cf.latitude), lng = parseFloat(cf.longitude);
+    return json(isFinite(lat) && isFinite(lng) ? { lat, lng, city: String(cf.city || "").slice(0, 40), cc: String(cf.country || "") } : {}, 200, { "cache-control": "no-store" });
+  }
   // (v561) تشخيص صفحة الموقع: آخر 15 محاولة فاشلة (رقم الخطأ، وضع الإذن، الكبسة، الوقت، المتصفح ونسختو بس: بلا موقع ولا رقم ولا IP)
   if (path === "/api/acct/loc-diag" && m === "GET") {
     const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
