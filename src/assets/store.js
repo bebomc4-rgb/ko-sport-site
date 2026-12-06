@@ -3812,9 +3812,13 @@ ${trustH()}
       ui("🌐", "عم نفتح المتصفح…", "اسمحلو بالموقع، وارجع لهون. البطاقة بتسكّر لحالها أول ما يوصل موقعك.");
       const code = waNonce();
       try { sessionStorage.setItem("ko_locc", code); } catch (e) {}
-      try { const r = await fetch("/api/acct/loc-req", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ c: code }) }); if (!r.ok) throw new Error(); }
-      catch (e) { ui("📡", "ما في اتصال", "تأكّد من النت وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`); return; }
       const host = location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online", path = "/loc.html?c=" + code;
+      // (v565) صاحب المتجر: «بس يكبس، فوراً ينتقل لصفحة تحديد الموقع». منسجّل الرمز وبنفس اللحظة منفتح الصفحة (بلا ما نستنى السيرفر ولا 400ms)؛
+      // الصفحة بتاخد ثانية لتنفتح، والسيرفر بيستنى الرمز شوي إذا وصل الموقع قبلو (loc-put)
+      const reg = fetch("/api/acct/loc-req", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ c: code }) });
+      try { window.top.location.href = "https://" + host + path; } catch (e) { location.href = "https://" + host + path; }
+      try { const r = await reg; if (!r.ok) throw new Error(); }
+      catch (e) { ui("📡", "ما في اتصال", "تأكّد من النت وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`); return; }
       const intent = (pkg) => `intent://${host}${path}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`;
       ui("🌐", "ناطرين موقعك من المتصفح…", "اسمحلو بالموقع، وارجع لهون. البطاقة بتسكّر لحالها أول ما يوصل موقعك.", `<div class="loc-card-wait"></div><p class="loc-hint">ما انفتح المتصفح؟ <a href="${esc(intent("com.android.chrome"))}">افتحو بكروم</a> · <a href="${esc(intent(""))}">بأي متصفح</a></p>${manual}`);
       const t0 = Date.now();
@@ -3831,7 +3835,6 @@ ${trustH()}
       };
       locStop(); LOCP = { iv: setInterval(tick, 2500), vis: () => { tick(); } };
       document.addEventListener("visibilitychange", LOCP.vis);
-      setTimeout(() => { try { window.top.location.href = "https://" + host + path; } catch (e) { location.href = "https://" + host + path; } }, 400);
     };
     const gps = (quiet) => {
       if (quiet === true) {
@@ -3873,7 +3876,7 @@ ${trustH()}
           { enableHighAccuracy: true, timeout: IN_APP ? 6000 : 15000, maximumAge: 60000 });
       } catch (e) { if (!fin) { fin = true; clearTimeout(t); fail(false); } }
     };
-    gps();
+    if (IN_APP) viaBrowser(); else gps(); // (v565) جوّا التطبيق الموقع ما بيشتغل أصلاً: على طول لصفحة الموقع بلا 7 ثواني انتظار
   }
   // معاينة صغيرة عالخريطة تحت الزر بعد ما ينحفظ الموقع (Leaflet بيتحمّل بس هون). كبسة عليها بتفتح الخريطة الكبيرة للتعديل
   function locPreview(el, l) {

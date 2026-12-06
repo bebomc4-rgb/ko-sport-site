@@ -2635,7 +2635,8 @@ async function acctApi(request, env, path, m, ctx) {
   if (path === "/api/acct/loc-put") {
     if (await throttle(request, "locput", 30, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
     const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c) || !locValid(b)) return json({ error: "ناقص" }, 400);
-    const rq = await env.STORE.get("locreq:" + c, "json");
+    let rq = await env.STORE.get("locreq:" + c, "json");
+    if (!rq) { await nap(1500); rq = await env.STORE.get("locreq:" + c, "json"); } // (v565) التطبيق بيفتح الصفحة بنفس لحظة تسجيل الرمز
     if (!rq || !rq.phone) return json({ error: "الرابط خلص وقتو. ارجع للتطبيق وكبس «📍 موقعي الحالي» من جديد" }, 410);
     const l = locClean(b);
     const a = await env.STORE.get("acct:" + rq.phone, "json").catch(() => null);
@@ -7241,6 +7242,13 @@ const koMain = {
       }
       if (path === "/api/catalog" && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "json");
       if (path === "/api/catalog/search" && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "search");
+      if (path === "/wsdiag.txt" && m === "GET" && env.STORE) { // (v565) قياس حجم الجملة والمنتجات (أعداد وأحجام بس، بلا أي محتوى) لتشخيص البطء
+        const t0 = Date.now(), raw = (await env.STORE.get("wholesale:items")) || "[]", t1 = Date.now(); let L = []; try { L = JSON.parse(raw); } catch {}
+        const fk = new Map(); for (const x of L) for (const [k, v] of Object.entries(x || {})) { const n = JSON.stringify(v).length; const o = fk.get(k) || [0, 0]; o[0]++; o[1] += n; fk.set(k, o); }
+        const pr = (await env.STORE.get("products")) || "", st = (await env.STORE.get("settings")) || "";
+        const out = [`ws items=${L.length} inbox=${L.filter((x) => x.inbox).length} wa=${L.filter((x) => x.wa).length} bytes=${raw.length} kvms=${t1 - t0}`, `products bytes=${pr.length} settings bytes=${st.length}`, ...[...fk].sort((a, b) => b[1][1] - a[1][1]).slice(0, 30).map(([k, [c, n]]) => `${k} n=${c} bytes=${n}`)];
+        return new Response(out.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      }
       if (path === "/locdiag.txt" && m === "GET" && env.STORE) { // (v561) نفس /api/acct/loc-diag بنص عادي (المساعد بيقراه؛ /api/ ممنوعة عليه بـ robots)
         const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
         const ls = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) ls.push(Object.entries(v).map(([a, x]) => a + "=" + x).join(" | ")); }
