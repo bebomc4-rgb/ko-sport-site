@@ -50,6 +50,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       <li>أول ما يزبط منكمّل <b>لحالنا</b>، ما في داعي ترجع تكبس.</li>
     </ol>
     <ol class="how" id="off" hidden></ol>
+    <p class="links" id="dg" dir="ltr" hidden style="font-size:11px;opacity:.7;word-break:break-all"></p>
     <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
   </div>
 </main>
@@ -103,8 +104,17 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     if (auto) return; autoT0 = Date.now();
     auto = setInterval(function () { if (Date.now() - autoT0 > 5 * 60e3) { stopAuto(); return; } if (!document.hidden) locate(true); }, 3000);
   }
+  // (v559) سطر صغير للتشخيص تحت (رقم الخطأ ونصّو، وضع الإذن، والمتصفح) لحتى صاحب المتجر يبعت صورة ونعرف السبب
+  function diag(er, st) {
+    try {
+      var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d.]+/) || [""])[0];
+      var d = document.getElementById("dg"); d.hidden = false;
+      d.textContent = "code=" + (er && er.code) + " · " + String((er && er.message) || "").slice(0, 80) + " · perm=" + st + " · " + br + " · " + (window.isSecureContext ? "s" : "ns");
+    } catch (e) {}
+  }
   function why(er, cb) {
     var code = er && er.code;
+    var cb0 = cb; cb = function (r) { try { navigator.permissions.query({ name: "geolocation" }).then(function (st) { diag(er, st && st.state); }, function () { diag(er, "?"); }); } catch (e) { diag(er, "-"); } cb0(r); };
     try {
       if (navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: "geolocation" }).then(function (st) {
