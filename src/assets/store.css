@@ -2633,3 +2633,14 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 .wsx-ownbtns{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}.wsx-ownbtns .wsx-dupbtn{margin:0}.wsx-dupbtn.wa{background:#16a34a}.wsx-dupbtn.wa.on{background:#e11d48}
 
 .wsx-gone{display:flex;align-items:center;justify-content:center;opacity:.55;border:2px dashed var(--line,#ccc);background:transparent;box-shadow:none}
+/* (v550) زر «حسابي» بالهيدر: بالكمبيوتر بس (≥901px)، لأن الشريط تحت ما بيبيّن هناك */
+.acct-btn{display:none!important}
+@media (min-width:901px){
+  .top .acct-btn{display:inline-flex!important;align-items:center;gap:6px;width:auto;padding:0 12px;font-weight:700;font-size:14px;text-decoration:none;color:inherit;white-space:nowrap}
+  [data-l-hdr=center] .top .acct-btn{grid-area:cart;justify-self:end;margin-inline-end:50px}
+  [data-l-hdr=app] .top .acct-btn{grid-column:3;grid-row:1;justify-self:end;margin-inline-end:92px}
+  [data-l-hdr=inline]:not(.mob) .top .acct-btn{order:5}
+  html[data-hdr-start=cart][data-l-hdr=center] .top .acct-btn{margin-inline-end:0}
+  html[data-hdr-start=cart][data-l-hdr=app] .top .acct-btn{margin-inline-end:44px}
+  body.gated .top .acct-btn{display:none!important}
+}
