@@ -1815,7 +1815,12 @@
           ${wa ? `<a class="btn btn-wa-go" href="#" target="_blank" rel="noopener" data-wa-go>${WA_ICON}<span>أكّد رقمي بالواتساب وكمّل</span></a>
                   <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، اكبس <b>إرسال</b> بس. البوت بيردّ عليك «تأكّد حسابك» مع رابط بيفوّتك على حسابك، أو ارجع لهون وبتلاقي حسابك جاهز.</small>`
               : !reg ? `<a class="btn btn-wa-go" href="#" target="_blank" rel="noopener" data-wa-login>${WA_ICON}<span>ادخل على حسابي بالواتساب</span></a>
-                 <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، اكبس <b>إرسال</b> بس. البوت بيردّ عليك برابط بيفوّتك على حسابك، أو ارجع لهون وبتلاقي حالك داخل.</small>`
+                 <small class="auth-note">بينفتح الواتساب ومعو رسالة جاهزة، اكبس <b>إرسال</b> بس. البوت بيردّ عليك برابط بيفوّتك على حسابك، أو ارجع لهون وبتلاقي حالك داخل.</small>
+                 <!-- (6/12/2026 v549) صاحب المتجر: «حط أسفل زر الواتس: أو ابعت كود على رقمي، وحط مكان لوضع الرقم» -->
+                 <div class="auth-or"><span>أو</span></div>
+                 <div class="field ph-code"><label for="a-phone">📲 اكتب <b>رقم الواتساب</b> يلي سجّلت فيه، ومنبعتلك عليه كود</label><input id="a-phone" name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="09xxxxxxxx أو +90…" autocomplete="tel"><div class="msg"></div></div>
+                 <button class="btn btn-red auth-code-btn" data-auth-go>ابعتلي كود على رقمي</button>
+                 <small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبتفوت على حسابك.</small>`
               : `<button class="btn btn-red" data-auth-go>${vr ? "اعمل حسابي وكمّل ✓" : "ابعتلي كود عالواتساب وكمّل"}</button>
                  ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبينعمل حسابك.</small>`
                        : `<small class="auth-note">اكتب رقم الواتساب يلي سجّلت فيه، وبيوصلك كود من 6 أرقام عالواتساب.</small>`}`}

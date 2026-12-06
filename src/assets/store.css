@@ -1979,6 +1979,10 @@ html.sheet-lock,html.sheet-lock body{overflow:hidden}
 .auth-form .btn{width:100%;margin-top:6px}
 .auth-note{display:block;text-align:center;margin-top:10px;color:var(--muted)}
 .auth-note a{color:var(--c-link,var(--red));font-weight:700}
+/* (v549) «أو» بين زر الواتساب والدخول بكود على الرقم */
+.auth-or{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--muted);font-weight:700;font-size:14px}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line,rgba(0,0,0,.12))}
+.auth-form .field.ph-code{margin-bottom:4px}
 .field .msg a{color:inherit;font-weight:700;text-decoration:underline}
 .acc-me{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .acc-me div{display:grid;gap:2px}.acc-me b{font-size:17px}.acc-me small{color:var(--muted)}
