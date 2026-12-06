@@ -2523,6 +2523,12 @@ async function acctApi(request, env, path, m, ctx) {
     return json({ error: "Method not allowed" }, 405);
   }
   if (path === "/api/acct/otp-key" && m === "GET") return json({ jwk: (await otpKeys(env)).pub });
+  // (v561) تشخيص صفحة الموقع: آخر 15 محاولة فاشلة (رقم الخطأ، وضع الإذن، الكبسة، الوقت، المتصفح ونسختو بس: بلا موقع ولا رقم ولا IP)
+  if (path === "/api/acct/loc-diag" && m === "GET") {
+    const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
+    const out = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) out.push(v); }
+    return json({ list: out }, 200, { "cache-control": "no-store" });
+  }
   if (m !== "POST") return json({ error: "Method not allowed" }, 405);
   const b = await request.json().catch(() => ({}));
   // بطاقة «تأكيد الاسم»: الزبون بيبعت اسمو الحقيقي وصورة الهوية. الصورة بـ KV لحالها (acctid:<رمز>) وبتنحذف بعد ما يأكّد صاحب المتجر (أو بعد 7 أيام بأبعد تقدير)
@@ -2630,6 +2636,14 @@ async function acctApi(request, env, path, m, ctx) {
     const a = await env.STORE.get("acct:" + rq.phone, "json").catch(() => null);
     if (a) { a.loc = { ...l, at: new Date().toISOString() }; await env.STORE.put("acct:" + a.phone, JSON.stringify(a)); }
     await env.STORE.put("locres:" + c, JSON.stringify(l), { expirationTtl: 900 });
+    return json({ ok: true });
+  }
+  if (path === "/api/acct/loc-diag") {
+    if (await throttle(request, "locdiag", 40, 3600)) return json({ ok: false });
+    const c = String(b.c || ""); if (!/^[A-Za-z0-9_-]{16,40}$/.test(c) || !(await env.STORE.get("locreq:" + c))) return json({ ok: false });
+    const d = b.d && typeof b.d === "object" ? b.d : {}, cl = (x, n) => String(x == null ? "" : x).replace(/[^\w .:=\/\-+,()|\u0600-\u06FF]/g, "").slice(0, n);
+    const v = { at: new Date().toISOString(), v: cl(d.v, 8), step: cl(d.step, 20), code: cl(d.code, 4), msg: cl(d.msg, 80), p0: cl(d.p0, 10), p1: cl(d.p1, 10), ua: cl(d.ua, 40), and: cl(d.and, 12), act: cl(d.act, 6), ms: cl(d.ms, 8), vis: cl(d.vis, 8) };
+    await env.STORE.put("locdiag:" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), JSON.stringify(v), { expirationTtl: 3 * 86400 });
     return json({ ok: true });
   }
   if (path === "/api/acct/loc-wait") {

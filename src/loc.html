@@ -28,6 +28,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
 .btn[disabled]{opacity:.6;cursor:default}
 .btn2{display:block;width:100%;margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:transparent;color:var(--mut);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .ask{margin:0 0 14px;font-size:17px;font-weight:700}
+#map{height:320px;margin-top:12px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.mapnote{margin:10px 0 0;color:var(--mut);font-size:14px}
 .msg{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--card2);font-size:15px}
 .msg.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
 .msg.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);font-weight:800;font-size:17px}
@@ -54,6 +56,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       <li>أول ما يزبط منكمّل <b>لحالنا</b>، ما في داعي ترجع تكبس.</li>
     </ol>
     <ol class="how" id="off" hidden></ol>
+    <button type="button" class="btn2" id="mapb" hidden>🗺 أو حدّد مكانك عالخريطة بإيدك</button>
+    <div id="mapw" hidden><p class="mapnote">كبسة على مكانك بالزبط عالخريطة (فيك تكبّر بإصبعين).</p><div id="map"></div><button type="button" class="btn" id="mapok" style="margin-top:10px" disabled>✅ اعتمد هالمكان</button></div>
     <p class="links" id="dg" dir="ltr" hidden style="font-size:11px;opacity:.7;word-break:break-all"></p>
     <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
   </div>
@@ -76,7 +80,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   // التطبيق بيفتح هالصفحة بتبويب جديد بالمتصفح (أول صفحة فيه)، فالمتصفح بيسمح للصفحة تسكّر حالها (window.close)،
   // وأندرويد بيرجّع الزبون للتطبيق يلي فتحها. إذا المتصفح ما سمح، بتبيّن رسالة «ارجع للتطبيق» بس.
   function finish() {
-    go.hidden = true; how.hidden = true; off.hidden = true; stopAuto();
+    go.hidden = true; how.hidden = true; off.hidden = true; stopAuto(); mapb.hidden = true; mapw.hidden = true;
     say("✅ انحفظ موقعك! عم نرجعك للتطبيق…", "ok");
     setTimeout(function () {
       try { window.close(); } catch (e) {}
@@ -116,9 +120,18 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       d.textContent = "code=" + (er && er.code) + " · " + String((er && er.message) || "").slice(0, 80) + " · perm=" + st + " · " + br + " · " + (window.isSecureContext ? "s" : "ns");
     } catch (e) {}
   }
+  // (v561) نفس التشخيص بيروح للسيرفر (/api/acct/loc-diag، بلا موقع ولا رقم) لحتى نعرف السبب بلا صور
+  var p0 = "?", rq = null;
+  function report(er, st) {
+    if (!rq || rq.step === "quiet") return;
+    try {
+      var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d]+/) || [""])[0], an = (ua.match(/Android [\d.]+/) || [""])[0];
+      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "561", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState } }) }).catch(function () {});
+    } catch (e) {}
+  }
   function why(er, cb) {
     var code = er && er.code;
-    var cb0 = cb; cb = function (r) { try { navigator.permissions.query({ name: "geolocation" }).then(function (st) { diag(er, st && st.state); }, function () { diag(er, "?"); }); } catch (e) { diag(er, "-"); } cb0(r); };
+    var cb0 = cb; cb = function (r) { try { navigator.permissions.query({ name: "geolocation" }).then(function (st) { diag(er, st && st.state); report(er, st && st.state); }, function () { diag(er, "?"); report(er, "?"); }); } catch (e) { diag(er, "-"); report(er, "-"); } cb0(r); };
     try {
       if (navigator.permissions && navigator.permissions.query) {
         navigator.permissions.query({ name: "geolocation" }).then(function (st) {
@@ -130,14 +143,16 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     } catch (e) {}
     cb(code === 1 ? "denied" : "off");
   }
-  function locate(quiet) {
+  function locate(quiet, tap) {
     if (done || sending) return;
     if (busy && quiet) return; // كبسة الزبون لازم توصل للمتصفح فوراً، حتى لو في محاولة صامتة شغّالة
     if (!navigator.geolocation) { say("المتصفح ما بيدعم تحديد الموقع. ارجع للتطبيق وحدّد مكانك عالخريطة.", "bad"); return; }
     busy = true; go.disabled = true;
+    var ua0 = navigator.userActivation; rq = { t: Date.now(), step: quiet ? "quiet" : tap ? "tap" : "auto", act: ua0 ? String(!!ua0.isActive) : "na" };
     if (!quiet) { how.hidden = true; off.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)"); }
     navigator.geolocation.getCurrentPosition(function (pos) { stopAuto(); send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
       busy = false; go.disabled = false;
+      if (!quiet) mapb.hidden = !mapw.hidden;
       why(er, function (r) {
         if (r === "off") {
           off.hidden = true; how.hidden = false; go.textContent = "📍 شغّل الموقع";
@@ -157,7 +172,25 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   // رجع للصفحة (من الإعدادات أو الشريط): منجرّب على طول
   document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) locate(true); });
   window.addEventListener("focus", function () { if (auto) locate(true); });
-  go.addEventListener("click", function () { locate(false); });
+  go.addEventListener("click", function () { locate(false, true); });
+  // (v561) بديل ما بيعلق فيه الزبون: إذا الموقع ما زبط، خريطة هون بيكبس عليها مكانو وبيعتمد
+  var mapb = document.getElementById("mapb"), mapw = document.getElementById("mapw"), mapok = document.getElementById("mapok"), pick = null;
+  mapb.addEventListener("click", function () {
+    mapb.hidden = true; mapw.hidden = false;
+    var css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/assets/leaflet/leaflet.css"; document.head.appendChild(css);
+    var sc = document.createElement("script"); sc.src = "/assets/leaflet/leaflet.js";
+    sc.onload = function () {
+      var L = window.L; if (!L) return;
+      var mp = L.map("map", { zoomControl: true }).setView([34.8, 38.9], 7), mk = null;
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mp);
+      mp.on("click", function (e) { pick = e.latlng; if (mk) mk.setLatLng(pick); else mk = L.marker(pick).addTo(mp); mapok.disabled = false; });
+      setTimeout(function () { mp.invalidateSize(); }, 200);
+      mapw.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    sc.onerror = function () { say("ما انحمّلت الخريطة، تأكّد من النت وجرّب كمان مرة.", "bad"); mapw.hidden = true; mapb.hidden = false; };
+    document.head.appendChild(sc);
+  });
+  mapok.addEventListener("click", function () { if (!pick) return; stopAuto(); mapok.disabled = true; send(pick.lat, pick.lng); });
   // (v560) صاحب المتجر: «بدي كل ما يكبس موقعي يطلعلو سماح أو رفض، ولما يكبس سماح الموبايل يشغّل الموقع لحالو، الزبون ما بيعرف يدوّر بالإعدادات».
   // كروم ما بيطلّع نافذة «شغّل موقع الجهاز؟» إلا من كبسة الزبون، فأول ما تنفتح الصفحة:
   //  - الموقع شغّال ومسموح (perm=granted) ← منجيبو على طول بلا ما نسأل (أسرع للزبون).
@@ -176,6 +209,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   try {
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: "geolocation" }).then(function (st) {
+        p0 = (st && st.state) || "?";
         if (st && st.state === "granted") locate(false); else askFirst();
       }, askFirst);
     } else askFirst();
