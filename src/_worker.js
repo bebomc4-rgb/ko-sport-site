@@ -3004,6 +3004,14 @@ async function wholesaleApi(request, env, path, m) {
   }
   // (v523) صاحب المتجر: «صور أحدث المنتجات بتنبعت بمجموعة واتساب، بدي البوت يرفعها فوراً: إذا مكررة ما يضيفها، وإذا جديدة يضيفها ويعدّلها ويكتب الموديل والسعر والاسم».
   // البوت (Hetzner) بيبعت الصورة هون موقّعة بمفتاحو؛ منقارن بصمتها (نفس بصمة اللوحة، dHash 8×8) بالموجود، والجديدة بتنحط فوق ومعها job (القراءة والتعديل بيكمّلو بنفس طابور السيرفر)
+  // (v547) «بدي يشوف الصورة الأصلية كاملة، إذا موجودة لا ينقلها»: البوت بياخد روابط الصور الأصلية لكل الجملة، وبيحسب بصماتها هوي بنفس طريقتو
+  // (البصمة المحفوظة من اللوحة انحسبت بالمتصفح فبتطلع مختلفة شوي عن بصمة البوت، وكانت تفوّت المكرر)
+  if (path === "/api/wholesale/origs" && m === "GET") {
+    const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
+    if (!(await botVerify(env, `wsorigs|${ts}`, U.searchParams.get("sig") || "", ts))) return denied();
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    return json(all.map((x) => ({ id: x.id, u: x.orig || x.img, name: x.name || "", model: x.model || "", wa: x.wa ? 1 : 0 })).filter((x) => x.u), 200, { "cache-control": "no-store" });
+  }
   if (path === "/api/wholesale/bot-add" && m === "POST") {
     const b = await request.json().catch(() => ({})), ts = +b.ts || 0, ph = String(b.ph || "").toLowerCase();
     let buf; try { buf = Uint8Array.from(atob(String(b.img || "")), (c) => c.charCodeAt(0)); } catch { return json({ error: "صورة غلط" }, 400); }
@@ -7227,7 +7235,7 @@ const koMain = {
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/stats") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/stats" || path === "/api/wholesale/origs") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
