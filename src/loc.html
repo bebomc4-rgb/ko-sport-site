@@ -84,7 +84,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
   // التطبيق بيفتح هالصفحة بتبويب جديد بالمتصفح (أول صفحة فيه)، فالمتصفح بيسمح للصفحة تسكّر حالها (window.close)،
   // وأندرويد بيرجّع الزبون للتطبيق يلي فتحها. إذا المتصفح ما سمح، بتبيّن رسالة «ارجع للتطبيق» بس.
   function finish() {
-    go.hidden = true; ge.hidden = true; how.hidden = true; off.hidden = true; stopAuto(); mapb.hidden = true; mapw.hidden = true;
+    go.hidden = true; ge.hidden = true; how.hidden = true; off.hidden = true; stopAuto(); mapb.hidden = true; mapw.hidden = true; if (ask) ask.hidden = true;
     say("✅ انحفظ موقعك! عم نرجعك للتطبيق…", "ok");
     setTimeout(function () {
       try { window.close(); } catch (e) {}
@@ -120,7 +120,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
   function diag(er, st) {
     try {
       var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d.]+/) || [""])[0];
-      var d = document.getElementById("dg"); d.hidden = false;
+      var d = document.getElementById("dg"); // (v567) ما عاد بيبيّن للزبون؛ التشخيص بيروح للسيرفر بس
       d.textContent = "code=" + (er && er.code) + " · " + String((er && er.message) || "").slice(0, 80) + " · perm=" + st + " · " + br + " · " + (window.isSecureContext ? "s" : "ns");
     } catch (e) {}
   }
@@ -130,7 +130,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     if (!rq || rq.step === "quiet") return;
     try {
       var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d]+/) || [""])[0], an = (ua.match(/Android [\d.]+/) || [""])[0];
-      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "564", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
+      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "567", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
     } catch (e) {}
   }
   function why(er, cb) {
@@ -159,22 +159,19 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
       onFail(er, quiet, tap);
     }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 15000 });
   }
+  // (v567) صاحب المتجر: «شيل ما قدرنا نوصل لموقعك وكلشي تحتها مع الخريطة». هلق بالفشل سطر وحيد صغير بس (بلا خطوات إعدادات ولا خريطة)،
+  // والزر بيضل بمحلّو (ما منخبّي شي فوقو، لأن زر كروم بيوقف شوي إذا تحرّك)، ومنجرّب لحالنا كل 3 ثواني وأول ما يرجع للصفحة.
+  // ليش «بيشتغل مرة وحدة»: إذا الزبون كبس رجوع على نافذة كروم «شغّل الموقع؟»، كروم ما بيرجع يطلّعها أسبوع (backoff بكود كروم) لأي موقع؛
+  // وقتها الحل الوحيد بلا إعدادات: زر «الموقع» بالشريط فوق، والصفحة بتكمّل لحالها أول ما يشتغل.
   function onFail(er, quiet, tap) {
-      if (!quiet) mapb.hidden = !mapw.hidden;
-      // (v563) كروم رفض فوراً بعد كبسة حقيقية (بلا ما يطلّع نافذة «شغّل الموقع؟»): منفتح الخريطة على طول، والخطوات بتضل فوق
-      if (tap && Date.now() - rq.t < 1500) setTimeout(openMap, 50);
       why(er, function (r) {
-        if (r === "off") {
-          off.hidden = true; how.hidden = false; go.textContent = "📍 شغّل الموقع";
-          if (!quiet) say("📍 الموقع مطفي بالموبايل. جرّب هيك:", "bad"); startAuto();
-        } else if (r === "denied") {
-          // (v558) بكروم عالأندرويد «ممنوع» كمان بيطلع لما موقع الموبايل مطفي أو كروم نفسو ما معو إذن، وبالتبويب جوّا التطبيق ما في قفل 🔒،
-          // فمنعطي زر «شغّل الموقع» (كبسة = نافذة كروم) وكل الحلول بالترتيب، ومنكمّل لحالنا.
-          off.hidden = true; how.hidden = false; go.textContent = "📍 شغّل الموقع";
-          if (!quiet) say("ما قدرنا نوصل لموقعك. جرّب هيك:", "bad"); startAuto();
+        how.hidden = true; off.hidden = true; mapb.hidden = true;
+        if (r === "off" || r === "denied") {
+          go.textContent = "📍 شغّل الموقع";
+          if (!quiet) say("📍 شغّل «الموقع» من الشريط فوق ⬇️ ومنكمّل لحالنا.", ""); startAuto();
         } else {
-          stopAuto(); how.hidden = true; off.hidden = true; go.textContent = "📍 حدّد موقعي";
-          say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
+          stopAuto(); go.textContent = "📍 حدّد موقعي";
+          say("كبسة الزر كمان مرة ووافق.", "");
         }
         if (PE && !done) { go.hidden = true; ge.hidden = false; } // الكبسة الجاية من زر كروم نفسو
       });
@@ -215,7 +212,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     ask.hidden = false; no.hidden = false; go.textContent = "✅ سماح"; say("");
     if (PE) { go.hidden = true; ge.hidden = false; }
   }
-  function hideAsk() { ask.hidden = true; no.hidden = true; }
+  function hideAsk() { no.hidden = true; } // (v567) السؤال فوق الزر بيضل: إذا انشال، الزر بيتحرّك وكروم بيعتبرو مو صالح للحظة
   go.addEventListener("click", hideAsk);
   // (v564) «حل المشكلة من العمق»: التشخيص بيّن إنو بتبويب كروم يلي بيفتحو التطبيق، كروم بيرفض navigator.geolocation خلال ~20ms
   // حتى مع كبسة حقيقية وبلا ولا نافذة (أول فحص بكروم IsLocationAccessPossible بيرفض فوراً). زر كروم الجديد <geolocation>
@@ -229,7 +226,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
   });
   ge.addEventListener("promptdismiss", function () { hideAsk(); rq = { t: Date.now(), step: "elemdismiss", act: "pe" }; onFail({ code: 1, message: "prompt dismissed" }, false, false); });
   no.addEventListener("click", function () {
-    hideAsk(); go.hidden = true; ge.hidden = true; stopAuto();
+    hideAsk(); ask.hidden = true; go.hidden = true; ge.hidden = true; stopAuto();
     say("ما في مشكلة. ارجع لتطبيق KO SPORT وحدّد مكانك عالخريطة بإيدك.", "");
     setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);
   });
