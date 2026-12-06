@@ -3784,57 +3784,87 @@ ${trustH()}
       }).catch(() => { const el = body.querySelector("[data-loc-mapbox]"); if (el) el.textContent = "ما قدرنا نحمّل الخريطة. اكتب عنوانك بالخانة، أو جرّب كمان مرة."; });
     });
   }
-  function locate(cb, say) {
-    say = say || (() => {});
-    const fail = (why) => { say(""); locFallback(cb, why); };
-    if (!navigator.geolocation) { fail("nogeo"); return; }
-    say("⏳ عم نحدد موقعك…");
-    let fin = false;
-    const t = setTimeout(() => { if (!fin) { fin = true; fail("slow"); } }, IN_APP ? 9000 : 16000);
-    try {
-      navigator.geolocation.getCurrentPosition((p) => { if (fin) return; fin = true; clearTimeout(t); say(""); locDone({ lat: p.coords.latitude, lng: p.coords.longitude }, "gps", cb); },
-        (er) => { if (fin) return; fin = true; clearTimeout(t); fail(er && er.code === 1 ? "denied" : "error"); },
-        { enableHighAccuracy: true, timeout: IN_APP ? 8000 : 15000, maximumAge: 120000 });
-    } catch (e) { if (!fin) { fin = true; clearTimeout(t); fail("error"); } }
-  }
-  function locFallback(cb, why) {
-    if (IN_APP && acct()) {
-      openSheet("نحدد موقعك", `<p class="sh-sub">التطبيق ما عطانا موقعك. اختار طريقة:</p><button type="button" class="btn btn-dark loc-big" data-lf-br>🌐 حدّد موقعي بالمتصفح (أدق)</button><small class="loc-hint">بينفتح المتصفح، بتسمحلو بالموقع، وبترجع لهون: موقعك بيوصل لحالو.</small><button type="button" class="btn btn-ghost loc-big" data-lf-map>🗺 حدّد مكاني عالخريطة</button>`, (body) => {
-        body.addEventListener("click", (e) => { if (e.target.closest("[data-lf-br]")) locViaBrowser(cb); else if (e.target.closest("[data-lf-map]")) locMap(cb); });
-      });
-      return;
-    }
-    locMap(cb, why === "denied" ? "الموقع مسكّر عن متجرنا بالمتصفح. فيك تسمحلو من إعدادات المتصفح، أو حدّد مكانك هون عالخريطة:" : "ما قدرنا نجيب موقعك تلقائياً، حدّد مكانك هون عالخريطة:");
-  }
+  // (v553) صاحب المتجر: «خلّي بس زر واحد: حدّد موقعي الحالي على الخريطة. بس يكبس بتفتح بطاقة بنص الشاشة، لحالها بتطلب الـGPS،
+  // وبس يوافق بتاخد الموقع وبتسكّر لحالها وبترجع لصفحة إتمام الطلب». جوّا تطبيق الأندرويد (ما بيعطي الموقع للصفحة) البطاقة بتفتح المتصفح
+  // لحالها (صفحة /loc.html بتطلب الـGPS على طول)، وبتضل ناطرة، وأول ما يوصل الموقع بتسكّر لحالها.
   let LOCP = null;
   function locStop() { if (!LOCP) return; clearInterval(LOCP.iv); document.removeEventListener("visibilitychange", LOCP.vis); LOCP = null; }
-  async function locViaBrowser(cb) {
-    const A = acct(); if (!A) { locMap(cb); return; }
-    const code = waNonce();
-    try { sessionStorage.setItem("ko_locc", code); } catch (e) {} // إذا التطبيق فتح الصفحة جوّاه وضيّع هالصفحة، إتمام الطلب بيلاقي الموقع لما يرجع
-    try { const r = await fetch("/api/acct/loc-req", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ c: code }) }); if (!r.ok) throw new Error(); }
-    catch (e) { toast("ما في اتصال، جرّب كمان مرة"); return; }
-    // التطبيق بيفتح أي عنوان غير عنوانو بالمتصفح (ko-sport.pages.dev ↔ ko-sport.online)
-    const host = location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online", path = "/loc.html?c=" + code, url = "https://" + host + path;
-    const intent = (pkg) => `intent://${host}${path}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`;
-    openSheet("نحدد موقعك بالمتصفح", `<div class="loc-wait" data-loc-wait>⏳ ناطرين موقعك من المتصفح…</div><p class="sh-sub">بالمتصفح كبسة «حدّد موقعي» واسمحلو بالموقع، وبعدين ارجع لهون. موقعك بيوصل لحالو ✅</p><p class="loc-hint">ما انفتح المتصفح؟ <a href="${esc(intent("com.android.chrome"))}">افتحو بكروم</a> · <a href="${esc(intent(""))}">بأي متصفح</a></p><button type="button" class="btn btn-ghost loc-big" data-lf-map>🗺 أو حدّد مكاني عالخريطة</button>`, (body) => {
-      body.addEventListener("click", (e) => { if (e.target.closest("[data-lf-map]")) { locStop(); locMap(cb); } });
+  function locCard(cb) {
+    document.querySelectorAll("[data-loc-card]").forEach((x) => x.remove()); locStop();
+    const w = document.createElement("div"); w.className = "loc-card-wrap"; w.setAttribute("data-loc-card", "");
+    w.innerHTML = `<div class="loc-card" role="dialog" aria-label="تحديد موقعك"><button type="button" class="loc-card-x" data-lc-x aria-label="إغلاق">✕</button><div class="loc-card-ic" data-lc-ic>📍</div><b class="loc-card-t" data-lc-t>عم نحدد موقعك…</b><p class="loc-card-p" data-lc-p>إذا سألك الموبايل عن الموقع، كبسة «سماح».</p><div class="loc-card-do" data-lc-do></div></div>`;
+    document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
+    requestAnimationFrame(() => w.classList.add("open"));
+    let shut = false;
+    const close = () => { if (shut) return; shut = true; locStop(); w.classList.remove("open"); setTimeout(() => w.remove(), 220); if (!document.querySelector("[data-sheet]")) document.documentElement.classList.remove("sheet-lock"); ovShut("loccard"); };
+    ovOpen("loccard", close);
+    const ui = (ic, t, p, html) => { if (shut) return; w.querySelector("[data-lc-ic]").textContent = ic; w.querySelector("[data-lc-t]").textContent = t; w.querySelector("[data-lc-p]").textContent = p || ""; w.querySelector("[data-lc-do]").innerHTML = html || ""; };
+    const ok = (l, how) => { if (shut) return; ui("✅", "تم! انحفظ موقعك", "عم نرجعك لتكملة الطلب…"); setTimeout(() => { close(); locDone(l, how, cb); }, 900); };
+    const manual = `<button type="button" class="link-btn loc-card-man" data-lc-map>أو حدّد مكانك عالخريطة بإيدك</button>`;
+    w.addEventListener("click", (e) => {
+      if (e.target === w || e.target.closest("[data-lc-x]")) { close(); return; }
+      if (e.target.closest("[data-lc-map]")) { close(); setTimeout(() => locMap(cb), 230); return; }
+      if (e.target.closest("[data-lc-again]")) { gps(); return; }
     });
-    const t0 = Date.now();
-    const tick = async () => {
-      if (!LOCP || document.hidden) return;
-      if (Date.now() - t0 > 15 * 60e3) { locStop(); return; }
-      try {
-        const A2 = acct(); if (!A2) { locStop(); return; }
-        const r = await fetch("/api/acct/loc-wait", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A2.token }, body: JSON.stringify({ c: code }) });
-        const j = await r.json().catch(() => ({}));
-        if (j && j.loc && LOCP) { locStop(); try { sessionStorage.removeItem("ko_locc"); } catch (e) {} if (document.querySelector("[data-loc-wait]")) closeSheet(); locDone(j.loc, "browser", cb); }
-        else if (j && j.gone) locStop();
-      } catch (e) {}
+    // جوّا التطبيق: المتصفح لحالو (رمز لمرة وحدة ← /loc.html بالمتصفح ← الموقع بيوصل لهون)
+    const viaBrowser = async () => {
+      const A = acct(); if (!A) { ui("📍", "ما قدرنا نجيب موقعك", "", manual); return; }
+      ui("🌐", "عم نفتح المتصفح…", "اسمحلو بالموقع، وارجع لهون. البطاقة بتسكّر لحالها أول ما يوصل موقعك.");
+      const code = waNonce();
+      try { sessionStorage.setItem("ko_locc", code); } catch (e) {}
+      try { const r = await fetch("/api/acct/loc-req", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ c: code }) }); if (!r.ok) throw new Error(); }
+      catch (e) { ui("📡", "ما في اتصال", "تأكّد من النت وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`); return; }
+      const host = location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online", path = "/loc.html?c=" + code;
+      const intent = (pkg) => `intent://${host}${path}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`;
+      ui("🌐", "ناطرين موقعك من المتصفح…", "اسمحلو بالموقع، وارجع لهون. البطاقة بتسكّر لحالها أول ما يوصل موقعك.", `<div class="loc-card-wait"></div><p class="loc-hint">ما انفتح المتصفح؟ <a href="${esc(intent("com.android.chrome"))}">افتحو بكروم</a> · <a href="${esc(intent(""))}">بأي متصفح</a></p>${manual}`);
+      const t0 = Date.now();
+      const tick = async () => {
+        if (!LOCP || document.hidden || shut) return;
+        if (Date.now() - t0 > 15 * 60e3) { locStop(); return; }
+        try {
+          const A2 = acct(); if (!A2) { locStop(); return; }
+          const r = await fetch("/api/acct/loc-wait", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A2.token }, body: JSON.stringify({ c: code }) });
+          const j = await r.json().catch(() => ({}));
+          if (j && j.loc && LOCP) { locStop(); try { sessionStorage.removeItem("ko_locc"); } catch (e) {} ok(j.loc, "browser"); }
+          else if (j && j.gone) locStop();
+        } catch (e) {}
+      };
+      locStop(); LOCP = { iv: setInterval(tick, 2500), vis: () => { tick(); } };
+      document.addEventListener("visibilitychange", LOCP.vis);
+      setTimeout(() => { try { window.top.location.href = "https://" + host + path; } catch (e) { location.href = "https://" + host + path; } }, 400);
     };
-    locStop(); LOCP = { iv: setInterval(tick, 3000), vis: () => { tick(); } };
-    document.addEventListener("visibilitychange", LOCP.vis);
-    setTimeout(() => { try { window.top.location.href = url; } catch (e) { location.href = url; } }, 250);
+    const gps = () => {
+      ui("📍", "عم نحدد موقعك…", "إذا سألك الموبايل عن الموقع، كبسة «سماح».");
+      if (!navigator.geolocation) { if (IN_APP) viaBrowser(); else ui("📍", "جهازك ما بيدعم تحديد الموقع", "", manual); return; }
+      let fin = false;
+      const fail = (denied) => {
+        if (IN_APP) { viaBrowser(); return; }
+        ui("🔒", denied ? "الموقع مسكّر عن المتجر" : "ما قدرنا نجيب موقعك", denied ? "اسمحلو: كبسة عالقفل 🔒 جنب العنوان فوق ← الأذونات ← الموقع ← سماح، وبعدين «جرّب كمان مرة»." : "شغّل الموقع (GPS) بالموبايل وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`);
+      };
+      const t = setTimeout(() => { if (!fin) { fin = true; fail(false); } }, IN_APP ? 7000 : 16000);
+      try {
+        navigator.geolocation.getCurrentPosition((p) => { if (fin) return; fin = true; clearTimeout(t); ok({ lat: p.coords.latitude, lng: p.coords.longitude }, "gps"); },
+          (er) => { if (fin) return; fin = true; clearTimeout(t); fail(er && er.code === 1); },
+          { enableHighAccuracy: true, timeout: IN_APP ? 6000 : 15000, maximumAge: 60000 });
+      } catch (e) { if (!fin) { fin = true; clearTimeout(t); fail(false); } }
+    };
+    gps();
+  }
+  // معاينة صغيرة عالخريطة تحت الزر بعد ما ينحفظ الموقع (Leaflet بيتحمّل بس هون). كبسة عليها بتفتح الخريطة الكبيرة للتعديل
+  function locPreview(el, l) {
+    if (!el) return;
+    if (!l) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    if (el._ll === l.lat + "," + l.lng && el._m) return;
+    el._ll = l.lat + "," + l.lng; el.innerHTML = "";
+    leaflet().then((L) => {
+      if (!document.contains(el)) return;
+      if (el._m) { try { el._m.remove(); } catch (e) {} }
+      const m = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, tap: false, attributionControl: true }).setView([l.lat, l.lng], 16);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      L.marker([l.lat, l.lng]).addTo(m); el._m = m;
+      setTimeout(() => m.invalidateSize(), 200);
+    }).catch(() => { el.hidden = true; });
   }
   function checkout() {
     const lines = cartLines().filter((l) => l.p.inStock);
@@ -3876,10 +3906,10 @@ ${trustH()}
         ${useCarriers ? `<div class="field" data-carrier-field hidden><label>شركة الشحن</label><div class="pay-opts" data-carriers></div><div class="msg"></div><div class="note ship-note" data-ship-note><b>⏱ مدة الشحن من 2 لـ 4 أيام</b> حسب الفرع. منشحن الطلب فور استلامه، والتأخير بيكون من شركة الشحن حسب المحافظة والفرع.</div></div>
         <div class="field" data-branch-field hidden><label data-branch-label>فرع القدموس للشحن</label><select id="f-branch" name="branch" hidden tabindex="-1" aria-hidden="true"></select><button type="button" class="qb-pick" data-branch-pick></button><div class="msg"></div></div>` : ""}
         ${YG ? `<div class="note ship-note" data-yg-note hidden>🚀 <b>يلا غو داخل دمشق:</b> التوصيل فوري بنفس اليوم.</div>` : ""}
-        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">وين بدك ياه يوصل؟</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark sm" data-yg-gps>📍 موقعي الحالي</button><button type="button" class="btn btn-ghost sm" data-yg-map>🗺 حدّد عالخريطة</button></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
+        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">وين بدك ياه يوصل؟</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark loc-one" data-yg-gps>📍 حدّد موقعي الحالي على الخريطة</button></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
         ${YG ? `<label class="yg-opt" data-yg-card hidden><input type="checkbox" name="yalla" ${saved.yalla ? "checked" : ""}><span class="yg-ic">⚡</span><span><small class="yg-or">أو بدل الشحن بالقدموس:</small><b>توصيل سريع لباب البيت عن طريق يلا غو (ضمن دمشق)</b><small>${esc(YG.note || "اختاره إذا كنت بدمشق، والطلب بيوصل لعندك عالبيت")}</small></span></label>` : ""}
         <div class="field" data-door><label for="f-addr">العنوان (اختياري)</label><input id="f-addr" name="address" placeholder="المنطقة، الشارع، البناء، أقرب نقطة دالة" value="${esc(saved.address)}"><small>إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك</small>
-          <div class="loc-box" data-loc-box><div class="loc-btns"><button type="button" class="btn btn-dark sm" data-loc-gps>📍 موقعي الحالي</button><button type="button" class="btn btn-ghost sm" data-loc-map>🗺 حدّد عالخريطة</button></div><div class="loc-res" data-loc-res hidden></div></div><div class="msg"></div></div>
+          <div class="loc-box" data-loc-box><button type="button" class="btn btn-dark loc-one" data-loc-gps>📍 حدّد موقعي الحالي على الخريطة</button><div class="loc-prev" data-loc-prev hidden title="كبسة لتعدّل المكان"></div><div class="loc-res" data-loc-res hidden></div></div><div class="msg"></div></div>
         ${useCarriers ? "" : `<div class="field" data-qadmous><label for="f-center">اسم مركز القدموس</label><input id="f-center" name="center" value="${esc(saved.center)}"><div class="msg"></div></div>`}
         ${`<div class="field"><label for="f-notes">ملاحظة (اختياري)</label><textarea id="f-notes" name="notes" rows="2" placeholder="أي شي بدك تخبرنا فيه عن الطلب"></textarea></div>`}
         <h3 data-pay-title><span class="step">3</span> الدفع</h3>
@@ -4024,22 +4054,23 @@ ${trustH()}
       if (e.target.closest("[data-yg-map]")) { ygMap(); return; }
       if (e.target.closest("[data-yg-gps]")) {
         // (v552) بأي مكان: GPS، وإذا ما زبط (التطبيق أو الإذن) خريطة أو المتصفح (locate)
-        locate(ygAt, (m) => { const r = f.querySelector("[data-yg-res]"); if (!r) return; if (m) { r.hidden = false; r.className = "yg-res"; r.textContent = m; } else ygShow(); });
+        locCard(ygAt);
       }
     });
     // (v552) «📍 موقعي الحالي» للتوصيل لباب البيت (غير يلا غو): بينحفظ بحساب الزبون وبيروح مع الطلب كرابط خريطة
     const locShow = (msg) => {
       const r = f.querySelector("[data-loc-res]"); if (!r) return;
       if (msg) { r.hidden = false; r.className = "loc-res"; r.textContent = msg; return; }
-      const l = locGet(), mb = f.querySelector("[data-loc-map]");
-      if (mb) mb.textContent = l ? "🗺 عدّلو عالخريطة" : "🗺 حدّد عالخريطة";
+      const l = locGet(), gb = f.querySelector("[data-loc-gps]");
+      if (gb) gb.textContent = l ? "📍 حدّد موقعي الحالي من جديد" : "📍 حدّد موقعي الحالي على الخريطة";
+      { const pv = f.querySelector("[data-loc-prev]"), box = f.querySelector("[data-loc-box]"); locPreview(pv, l && box && !box.hidden && !box.closest("[hidden]") ? l : null); }
       r.hidden = !l; if (!l) return;
       r.className = "loc-res ok";
-      r.innerHTML = `✅ موقعك محفوظ وبيوصل مع الطلب · <a href="https://maps.google.com/?q=${l.lat},${l.lng}" target="_blank" rel="noopener">شوفو</a> · <button type="button" class="link-btn" data-loc-clear>شيلو</button>`;
+      r.innerHTML = `✅ موقعك محفوظ وبيوصل مع الطلب · <button type="button" class="link-btn" data-loc-clear>شيلو</button>`;
     };
     f.addEventListener("click", (e) => {
-      if (e.target.closest("[data-loc-gps]")) { locate(() => { if (document.contains(f)) locShow(); }, (m) => locShow(m)); return; }
-      if (e.target.closest("[data-loc-map]")) { locMap(() => { if (document.contains(f)) locShow(); }); return; }
+      if (e.target.closest("[data-loc-gps]")) { locCard(() => { if (document.contains(f)) locShow(); }); return; }
+      if (e.target.closest("[data-loc-prev]")) { locMap(() => { if (document.contains(f)) locShow(); }); return; }
       if (e.target.closest("[data-loc-clear]")) { locClear(); locShow(); }
     });
     // (v552) الشحن على معلوماتي المسجّلة / معلومات جديدة (اسم ورقم المستلم)
@@ -4104,6 +4135,7 @@ ${trustH()}
         else { fee = 0; feeTxt = `${ygQ.syp.toLocaleString("en-US")} ل.س تقريباً`; }
       }
       f.querySelector("[data-door]").hidden = !g || !door;
+      locShow(); // (v553) معاينة الخريطة بس لما خانة العنوان ظاهرة
       if (ready) renderPays();
       const pf = f.querySelector("[data-pay-field]"), many = +(pf.dataset.n || 0) > 1;
       pf.hidden = f.querySelector("[data-pay-title]").hidden = true; void many; // no payment question: the shop confirms on WhatsApp
