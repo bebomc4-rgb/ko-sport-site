@@ -7236,6 +7236,11 @@ const koMain = {
       }
       if (path === "/api/catalog" && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "json");
       if (path === "/api/catalog/search" && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "search");
+      if (path === "/locdiag.txt" && m === "GET" && env.STORE) { // (v561) نفس /api/acct/loc-diag بنص عادي (المساعد بيقراه؛ /api/ ممنوعة عليه بـ robots)
+        const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
+        const ls = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) ls.push(Object.entries(v).map(([a, x]) => a + "=" + x).join(" | ")); }
+        return new Response(ls.join("\n") || "empty", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      }
       if ((path === "/api/catalog.txt" || path === "/catalog.txt") && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "txt");
       if (path.startsWith("/id/") && m === "GET") return idReviewPage();
       if (path.startsWith("/fn/") && m === "GET") return susPage();
