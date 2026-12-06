@@ -47,6 +47,11 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       <li>الأذونات ← الموقع ← <b>سماح</b>.</li>
       <li>وارجع كبسة «📍 حدّد موقعي».</li>
     </ol>
+    <ol class="how" id="off" hidden>
+      <li>اسحب الشريط من فوق الشاشة لتحت.</li>
+      <li>كبسة على <b>«الموقع» 📍</b> لتشتغل.</li>
+      <li>ارجع لهون، ومنكمّل <b>لحالنا</b>.</li>
+    </ol>
     <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
   </div>
 </main>
@@ -54,7 +59,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
 (function () {
   "use strict";
   var q = new URLSearchParams(location.search), c = q.get("c") || "";
-  var go = document.getElementById("go"), m = document.getElementById("m"), how = document.getElementById("how");
+  var go = document.getElementById("go"), m = document.getElementById("m"), how = document.getElementById("how"), off = document.getElementById("off");
   var say = function (t, k) { m.hidden = !t; m.className = "msg" + (k ? " " + k : ""); m.textContent = t || ""; };
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(c)) { go.disabled = true; say("الرابط ناقص. ارجع للتطبيق وكبس «📍 موقعي الحالي» من جديد.", "bad"); return; }
   // انفتحت جوّا التطبيق نفسو (ما بيعطي الموقع): منطلب فتحها بالمتصفح
@@ -68,7 +73,7 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   // التطبيق بيفتح هالصفحة بتبويب جديد بالمتصفح (أول صفحة فيه)، فالمتصفح بيسمح للصفحة تسكّر حالها (window.close)،
   // وأندرويد بيرجّع الزبون للتطبيق يلي فتحها. إذا المتصفح ما سمح، بتبيّن رسالة «ارجع للتطبيق» بس.
   function finish() {
-    go.hidden = true; how.hidden = true;
+    go.hidden = true; how.hidden = true; off.hidden = true; stopAuto();
     say("✅ انحفظ موقعك! عم نرجعك للتطبيق…", "ok");
     setTimeout(function () {
       try { window.close(); } catch (e) {}
@@ -87,18 +92,54 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       })
       .catch(function () { busy = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
   }
-  function locate() {
+  // (v556) صاحب المتجر: الزبون كبس «سماح» بس الموقع مطفي بالموبايل، والصفحة قالتلو «روح عالقفل» (غلط).
+  // هلق منسأل المتصفح شو وضع الإذن: مسموح ← يعني الموقع مطفي بالموبايل (منقلّو يشغّلو، ومنجرّب لحالنا كل 3 ثواني
+  // وأول ما يرجع للصفحة، وبمجرد ما يشتغل منكمّل بلا كبس). ممنوع ← خطوات القفل. ما جاوب ← زر «جرّب كمان مرة» بيرجّع يسأل.
+  var auto = null, autoT0 = 0;
+  function stopAuto() { if (auto) { clearInterval(auto); auto = null; } }
+  function startAuto() {
+    if (auto) return; autoT0 = Date.now();
+    auto = setInterval(function () { if (Date.now() - autoT0 > 5 * 60e3) { stopAuto(); return; } if (!document.hidden) locate(true); }, 3000);
+  }
+  function why(er, cb) {
+    var code = er && er.code;
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: "geolocation" }).then(function (st) {
+          var s = st && st.state;
+          cb(s === "granted" ? "off" : s === "denied" ? "denied" : code === 1 ? "ask" : "off");
+        }, function () { cb(code === 1 ? "denied" : "off"); });
+        return;
+      }
+    } catch (e) {}
+    cb(code === 1 ? "denied" : "off");
+  }
+  function locate(quiet) {
     if (busy) return;
     if (!navigator.geolocation) { say("المتصفح ما بيدعم تحديد الموقع. ارجع للتطبيق وحدّد مكانك عالخريطة.", "bad"); return; }
-    busy = true; go.disabled = true; how.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)");
-    navigator.geolocation.getCurrentPosition(function (pos) { send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
+    busy = true; go.disabled = true;
+    if (!quiet) { how.hidden = true; off.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)"); }
+    navigator.geolocation.getCurrentPosition(function (pos) { stopAuto(); send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
       busy = false; go.disabled = false;
-      if (er && er.code === 1) { say("الموقع مسكّر عن المتصفح. اسمحلو وجرّب كمان مرة:", "bad"); how.hidden = false; }
-      else say("ما قدرنا نجيب موقعك. شغّل الموقع (GPS) بالموبايل وجرّب كمان مرة.", "bad");
-    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+      why(er, function (r) {
+        if (r === "off") {
+          how.hidden = true; off.hidden = false; go.textContent = "📍 شغّلتو، كمّل";
+          say("📍 الموقع مطفي بالموبايل. شغّلو هيك:", "bad"); startAuto();
+        } else if (r === "denied") {
+          off.hidden = true; how.hidden = false; go.textContent = "📍 حدّد موقعي";
+          say("الموقع ممنوع عن هالمتصفح. اسمحلو هيك:", "bad"); startAuto();
+        } else {
+          stopAuto(); how.hidden = true; off.hidden = true; go.textContent = "📍 حدّد موقعي";
+          say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
+        }
+      });
+    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 60000 });
   }
-  go.addEventListener("click", locate);
-  locate(); // أول ما تنفتح: منطلب الموقع على طول (بس كبسة «سماح» من الزبون)
+  // رجع للصفحة (من الإعدادات أو الشريط): منجرّب على طول
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) locate(true); });
+  window.addEventListener("focus", function () { if (auto) locate(true); });
+  go.addEventListener("click", function () { locate(false); });
+  locate(false); // أول ما تنفتح: منطلب الموقع على طول (بس كبسة «سماح» من الزبون)
 })();
 </script>
 </body>

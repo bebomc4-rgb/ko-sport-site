@@ -3796,10 +3796,10 @@ ${trustH()}
     document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
     requestAnimationFrame(() => w.classList.add("open"));
     let shut = false;
-    const close = () => { if (shut) return; shut = true; locStop(); w.classList.remove("open"); setTimeout(() => w.remove(), 220); if (!document.querySelector("[data-sheet]")) document.documentElement.classList.remove("sheet-lock"); ovShut("loccard"); };
+    const close = () => { if (shut) return; shut = true; locStop(); clearInterval(w._auto); if (w._vis) document.removeEventListener("visibilitychange", w._vis); w.classList.remove("open"); setTimeout(() => w.remove(), 220); if (!document.querySelector("[data-sheet]")) document.documentElement.classList.remove("sheet-lock"); ovShut("loccard"); };
     ovOpen("loccard", close);
     const ui = (ic, t, p, html) => { if (shut) return; w.querySelector("[data-lc-ic]").textContent = ic; w.querySelector("[data-lc-t]").textContent = t; w.querySelector("[data-lc-p]").textContent = p || ""; w.querySelector("[data-lc-do]").innerHTML = html || ""; };
-    const ok = (l, how) => { if (shut) return; ui("✅", "تم! انحفظ موقعك", "عم نرجعك لتكملة الطلب…"); setTimeout(() => { close(); locDone(l, how, cb); }, 900); };
+    const ok = (l, how) => { if (shut || w._done) return; w._done = true; clearInterval(w._auto); ui("✅", "تم! انحفظ موقعك", "عم نرجعك لتكملة الطلب…"); setTimeout(() => { close(); locDone(l, how, cb); }, 900); };
     const manual = `<button type="button" class="link-btn loc-card-man" data-lc-map>أو حدّد مكانك عالخريطة بإيدك</button>`;
     w.addEventListener("click", (e) => {
       if (e.target === w || e.target.closest("[data-lc-x]")) { close(); return; }
@@ -3833,13 +3833,38 @@ ${trustH()}
       document.addEventListener("visibilitychange", LOCP.vis);
       setTimeout(() => { try { window.top.location.href = "https://" + host + path; } catch (e) { location.href = "https://" + host + path; } }, 400);
     };
-    const gps = () => {
+    const gps = (quiet) => {
+      if (quiet === true) {
+        // محاولة صامتة (بعد ما قلنالو يشغّل الموقع): بلا ما نغيّر البطاقة إلا إذا نجحت
+        w._busy = true;
+        try { navigator.geolocation.getCurrentPosition((p) => { w._busy = false; if (shut) return; clearInterval(w._auto); document.removeEventListener("visibilitychange", w._vis); ok({ lat: p.coords.latitude, lng: p.coords.longitude }, "gps"); }, () => { w._busy = false; }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }); } catch (e) { w._busy = false; }
+        return;
+      }
       ui("📍", "عم نحدد موقعك…", "إذا سألك الموبايل عن الموقع، كبسة «سماح».");
       if (!navigator.geolocation) { if (IN_APP) viaBrowser(); else ui("📍", "جهازك ما بيدعم تحديد الموقع", "", manual); return; }
       let fin = false;
+      // (v556) «مسموح» بس فشل ← الموقع مطفي بالجهاز (مو القفل). منقلّو يشغّلو ومنجرّب لحالنا كل 3 ثواني وأول ما يرجع
       const fail = (denied) => {
         if (IN_APP) { viaBrowser(); return; }
-        ui("🔒", denied ? "الموقع مسكّر عن المتجر" : "ما قدرنا نجيب موقعك", denied ? "اسمحلو: كبسة عالقفل 🔒 جنب العنوان فوق ← الأذونات ← الموقع ← سماح، وبعدين «جرّب كمان مرة»." : "شغّل الموقع (GPS) بالموبايل وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`);
+        const show = (r) => {
+          if (shut) return;
+          const again = `<button type="button" class="btn btn-dark loc-big" data-lc-again>${r === "off" ? "شغّلتو، كمّل" : "جرّب كمان مرة"}</button>${manual}`;
+          if (r === "off") ui("📍", "الموقع مطفي بجهازك", "شغّلو (اسحب الشريط من فوق لتحت ← «الموقع»، أو من الإعدادات)، ومنكمّل لحالنا أول ما يشتغل.", again);
+          else if (r === "denied") ui("🔒", "الموقع مسكّر عن المتجر", "اسمحلو: كبسة عالقفل 🔒 جنب العنوان فوق ← الأذونات ← الموقع ← سماح، وبعدين «جرّب كمان مرة».", again);
+          else ui("📍", "لازم تكبس «سماح»", "لما يسألك المتصفح عن الموقع كبسة «سماح». كبسة «جرّب كمان مرة».", again);
+          if (r !== "ask" && !w._auto) {
+            const t0 = Date.now();
+            const retry = () => { if (shut || Date.now() - t0 > 5 * 60e3) { clearInterval(w._auto); document.removeEventListener("visibilitychange", w._vis); return; } if (!document.hidden && !w._busy) gps(true); };
+            w._auto = setInterval(retry, 3000); w._vis = retry; document.addEventListener("visibilitychange", retry);
+          }
+        };
+        try {
+          if (navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: "geolocation" }).then((st) => { const x = st && st.state; show(x === "granted" ? "off" : x === "denied" ? "denied" : denied ? "ask" : "off"); }, () => show(denied ? "denied" : "off"));
+            return;
+          }
+        } catch (e) {}
+        show(denied ? "denied" : "off");
       };
       const t = setTimeout(() => { if (!fin) { fin = true; fail(false); } }, IN_APP ? 7000 : 16000);
       try {
