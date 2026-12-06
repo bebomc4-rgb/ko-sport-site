@@ -2527,7 +2527,7 @@ async function acctApi(request, env, path, m, ctx) {
   if (path === "/api/acct/loc-diag" && m === "GET") {
     const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
     const out = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) out.push(v); }
-    return json({ list: out }, 200, { "cache-control": "no-store" });
+    return json({ list: out }, 200, { "cache-control": "no-store", "x-robots-tag": "noindex" });
   }
   if (m !== "POST") return json({ error: "Method not allowed" }, 405);
   const b = await request.json().catch(() => ({}));
@@ -4234,7 +4234,7 @@ async function siteFiles(request, env, path, ctx) {
   if (path === "/robots.txt") {
     if (st.robots && st.robots.trim()) return txt(st.robots.trim() + (/sitemap:/i.test(st.robots) ? "\n" : `\n\nSitemap: ${origin}/sitemap.xml\n`));
     // search engines and AI assistants are welcome everywhere except the dashboard, the API and private pages
-    return txt(`User-agent: *\nAllow: /\nAllow: /api/catalog\nAllow: /catalog.txt\nDisallow: /admin\nDisallow: /admin.html\nDisallow: /api/\nDisallow: /ar/cart\nDisallow: /ar/checkout\nDisallow: /ar/done\nDisallow: /ar/account\nDisallow: /ar/o/\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: ChatGPT-User\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
+    return txt(`User-agent: *\nAllow: /\nAllow: /api/catalog\nAllow: /catalog.txt\nAllow: /api/acct/loc-diag\nDisallow: /admin\nDisallow: /admin.html\nDisallow: /api/\nDisallow: /ar/cart\nDisallow: /ar/checkout\nDisallow: /ar/done\nDisallow: /ar/account\nDisallow: /ar/o/\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: ChatGPT-User\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /\n\nUser-agent: PerplexityBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
   }
   const data = await seoData(request, env, ctx).catch(() => ({ products: [], store: {} }));
   const list = data.products || [], cats = [...new Set(list.flatMap((x) => x.collections))];
