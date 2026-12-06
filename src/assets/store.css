@@ -2720,3 +2720,36 @@ html[data-theme=dark] .loc-wait{color:#4ade80}
 .pay-opt.co-car:active{transform:translateY(1px)}
 small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 [data-yg-prev]{margin-top:10px}
+/* (v571) واجهة إتمام الطلب والسلة الجديدة (فكرة تطبيقات التوصيل) — بس لرقم صاحب المتجر هلق (co2()). بطاقات، تعليمات التوصيل، زر ثابت تحت */
+body.co2-on [data-bnav],body.co2-on .wa-float{display:none!important}
+body.co2-on{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+.cart-wrap.co2 .form{background:transparent;border:0;box-shadow:none;padding:0}
+.co2-card{background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));border:1px solid var(--line);border-radius:20px;padding:16px 16px 6px;margin:0 0 14px;box-shadow:var(--shadow)}
+.co2-card[hidden]{display:none}
+.co2-h{font-family:var(--head);font-size:19px;margin:0 0 12px;line-height:1.3}
+.co2-card .field:last-child{margin-bottom:10px}
+.cart-wrap.co2 [data-submit]{display:none}
+.cart-wrap.co2 .co-sum{border-radius:20px}
+.co2-cp .coupon{margin:0 0 10px}
+.co2-bar{position:fixed;left:0;right:0;bottom:0;z-index:46;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--c-card-bg,var(--card));border-top:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.12)}
+@media (min-width:900px){.co2-bar{left:50%;right:auto;width:min(560px,100%);transform:translateX(-50%)}}
+.co2-send{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 18px;border-radius:18px;font-size:17px;font-weight:800;text-decoration:none}
+.co2-send[disabled]{opacity:.6}
+.co2-cart .co2-send{justify-content:space-between}
+.co2-n{min-width:38px;padding:5px 9px;border-radius:12px;background:color-mix(in srgb,var(--c-btn-fg,#fff) 22%,transparent);font-variant-numeric:tabular-nums}
+.co2-tot{font-weight:700;opacity:.95}
+.co2-chips{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.co2-chip{flex:none;width:112px;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 8px;border:1.5px solid var(--line);border-radius:18px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font:inherit;font-size:13.5px;font-weight:700;line-height:1.35;text-align:center;cursor:pointer;scroll-snap-align:start;transition:border-color .15s,background .15s}
+.co2-chip svg{width:26px;height:26px;flex:none}
+.co2-chip[aria-pressed=true]{border-color:var(--c-btn-bg,var(--red));background:color-mix(in srgb,var(--c-btn-bg,var(--red)) 10%,var(--c-card-bg,var(--card)));box-shadow:0 0 0 2px color-mix(in srgb,var(--c-btn-bg,var(--red)) 25%,transparent)}
+.co2-chip[aria-pressed=true] svg{color:var(--c-btn-bg,var(--red))}
+.co2-keep{display:flex;align-items:center;gap:10px;margin:10px 0 10px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--line) 40%,transparent);font-weight:600;font-size:14px;cursor:pointer}
+.co2-keep input{width:20px;height:20px;flex:none;accent-color:var(--c-btn-bg,var(--red))}
+/* السلة الجديدة: كل منتج ببطاقة، والكمية بحبّة */
+body.co2-on[data-page=cart] .lines{background:var(--c-card-bg,var(--card));border-radius:20px;border:1px solid var(--line);padding:4px 14px}
+body.co2-on[data-page=cart] .line img{border-radius:16px}
+body.co2-on[data-page=cart] .qty{border-radius:12px;background:color-mix(in srgb,var(--line) 35%,transparent);border:0}
+body.co2-on[data-page=cart] .summary .btn-red{display:none}
+.cart-wrap.co2>*,.co2-card{min-width:0}
+.co2-chips{max-width:100%}
+body.co2-on .pwa-bar,body.co2-on .app-bar{display:none!important}

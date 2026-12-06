@@ -3716,7 +3716,8 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
         <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
         <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
 ${trustH()}
-      </div></div>${upsellH(lines)}`;
+      </div></div>${upsellH(lines)}${co2() ? `<div class="co2-bar co2-cart"><a class="btn btn-red co2-send" href="#/checkout"><span class="co2-n">${lines.reduce((a, l) => a + l.qty, 0)}</span><b>متابعة</b><span class="co2-tot">${money(cartTotal())}</span></a></div>` : ""}`;
+    document.body.classList.toggle("co2-on", co2());
     app.onclick = (e) => {
       const cm = e.target.closest("[data-cmode]");
       if (cm) { setCartMode(cm.dataset.cmode); cartView(); return; }
@@ -3902,6 +3903,16 @@ ${trustH()}
       setTimeout(() => m.invalidateSize(), 200);
     }).catch(() => { el.hidden = true; });
   }
+  // (v571) صاحب المتجر بعت صور تطبيق توصيل: «خود الفكرة من هالواجهة، ولا تحطها للزباين، بس لرقمي 0938986875 لحتى أأكّد التصميم».
+  // الواجهة الجديدة لإتمام الطلب والسلة (بطاقات، تعليمات التوصيل، زر «أرسل الطلب» ثابت تحت) بتبيّن بس لهالرقم. الزباين متل ما هي
+  const co2 = () => { const a = acct(); return !!(a && a.account && /^0?938986875$/.test(String(a.account.phone || "").replace(/\D/g, "").replace(/^963/, ""))); };
+  const CO2_ICON = {
+    call: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M9 9.5c.3 1.6 1.9 3.4 3.6 4.2l1.2-1.1 2 .9-.6 1.8c-2.9.2-6.6-3.2-6.9-6l1.8-.7.9 2z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18.6 13A17.9 17.9 0 0 1 18 8"/><path d="M6.3 6.3A5.9 5.9 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M2 2l20 20"/></svg>',
+    door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v17"/><path d="M2 21h20"/><path d="M13 12h.01"/><path d="M17 7h3v14"/></svg>',
+  };
+  const CO2_INS = [["call", "اتصل فيني لما توصل"], ["wa", "تواصل معي واتساب"], ["bell", "لا تدق الجرس"], ["door", "اترك الطلب عند الباب"]];
   function checkout() {
     const lines = cartLines().filter((l) => l.p.inStock);
     if (!lines.length) { navTo("#/cart"); return; }
@@ -3967,6 +3978,33 @@ ${trustH()}
         ${freeOver > 0 ? `<div class="note">${sub >= freeOver ? "🎉 توصيلك مجاني!" : `ضيف بـ ${money(freeOver - sub)} كمان وبيصير التوصيل مجاني`}</div>` : ""}
       </div></div>`;
     const f = $("[data-checkout]");
+    // (v571) الواجهة الجديدة (لصاحب المتجر بس هلق): منرتّب نفس الخانات ببطاقات (ما في منطق جديد، نفس الأسماء والأزرار)
+    const CO2 = co2(), co2Sel = new Set();
+    if (CO2) {
+      const wrap = f.closest(".cart-wrap"), q = (x) => f.querySelector(x);
+      wrap.classList.add("co2"); document.body.classList.add("co2-on");
+      const mk = (cls, title) => { const sc = document.createElement("section"); sc.className = "co2-card " + cls; sc.innerHTML = `<h3 class="co2-h">${title}</h3>`; return sc; };
+      f.querySelectorAll(":scope > h3:not([data-pay-title])").forEach((h) => h.remove());
+      const who = mk("co2-who", "الشحن على اسم مين؟"); [".who-field", "[data-who-new]"].forEach((x) => { const n = q(x); if (n) who.appendChild(n); });
+      const dl = mk("co2-dlv", "التوصيل"); ["[data-gov-field]", "[data-heavy-note]", "[data-carrier-field]", "[data-branch-field]", "[data-yg-note]", "[data-yg-loc]", "[data-yg-card]", "[data-door]", "[data-qadmous]"].forEach((x) => { const n = q(x); if (n) dl.appendChild(n); });
+      const ins = mk("co2-ins", "تعليمات التوصيل"); ins.setAttribute("data-co2-ins", ""); ins.hidden = true;
+      let kept = null; try { kept = JSON.parse(localStorage.getItem("ko_dlv_ins") || "null"); } catch (e) {}
+      if (kept && Array.isArray(kept.sel)) kept.sel.forEach((k) => co2Sel.add(k));
+      ins.insertAdjacentHTML("beforeend", `<div class="co2-chips">${CO2_INS.map(([k, t]) => `<button type="button" class="co2-chip" data-ins="${k}" aria-pressed="${co2Sel.has(k)}">${CO2_ICON[k]}<span>${t}</span></button>`).join("")}</div><label class="co2-keep"><input type="checkbox" data-ins-keep ${kept && kept.keep ? "checked" : ""}><span>احفظ التعليمات للمرات الجاية</span></label>`);
+      const nt = mk("co2-note", "ملاحظة"); { const nf = (q("#f-notes") || {}).closest ? q("#f-notes").closest(".field") : null; if (nf) { const lb = nf.querySelector("label"); if (lb) lb.remove(); nt.appendChild(nf); } }
+      const cp = mk("co2-cp", "عندك كود حسم؟"); { const cpn = document.querySelector(".co-sum .coupon"); if (cpn) cp.appendChild(cpn); }
+      f.prepend(who, dl, ins, nt, cp);
+      const bar = document.createElement("div"); bar.className = "co2-bar"; bar.innerHTML = `<button type="button" class="btn btn-red co2-send" data-co2-send>أرسل الطلب</button>`; wrap.appendChild(bar);
+      const sb = q("[data-submit]"), pb = bar.querySelector("[data-co2-send]");
+      const mirror = () => { pb.textContent = String(sb.textContent || "").replace("تأكيد الطلب", "أرسل الطلب"); pb.disabled = sb.disabled; };
+      new MutationObserver(mirror).observe(sb, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+      pb.addEventListener("click", () => { if (!sb.disabled) f.requestSubmit(sb); });
+      const insSave = () => { const keep = !!(ins.querySelector("[data-ins-keep]") || {}).checked; try { if (keep) localStorage.setItem("ko_dlv_ins", JSON.stringify({ keep: true, sel: [...co2Sel] })); else localStorage.removeItem("ko_dlv_ins"); } catch (e) {} };
+      ins.addEventListener("click", (e) => { const c = e.target.closest("[data-ins]"); if (!c) return; const k = c.dataset.ins; co2Sel.has(k) ? co2Sel.delete(k) : co2Sel.add(k); c.setAttribute("aria-pressed", co2Sel.has(k)); insSave(); });
+      ins.addEventListener("change", (e) => { if (e.target.matches("[data-ins-keep]")) insSave(); });
+      setTimeout(mirror, 0);
+    }
+    const co2Notes = () => (CO2 && ygOn() && co2Sel.size ? "📋 تعليمات التوصيل: " + CO2_INS.filter(([k]) => co2Sel.has(k)).map(([, t]) => t).join("، ") : "");
     let coupon = null; // {code, discount} from the server
     const auto = autoDiscount(lines);
     const curDisc = () => (coupon && (!auto || coupon.discount.amount >= auto.amount || coupon.discount.freeShip) ? coupon.discount : auto);
@@ -4179,6 +4217,7 @@ ${trustH()}
         if (z) { if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (z.fee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = z.fee; feeTxt = z.fee ? money(z.fee) : "مجاني"; } }
       }
       { const yb = ygBox(); if (yb) yb.hidden = !yg; if (yg) ygLoadAreas(); if (YG) ygPrev(); }
+      { const ic = f.querySelector("[data-co2-ins]"); if (ic) ic.hidden = !yg; } // (v571) تعليمات التوصيل بس للتوصيل لباب البيت
       { const lb = f.querySelector("[data-loc-box]"); if (lb) lb.hidden = !!yg; } // يلا غو إلو أزرار الموقع تبعو
       if (yg && !ygQ && !ygBusy) { const sl = locGet(), lq = store.get("ko_yg", null) || (sl ? { lat: sl.lat, lng: sl.lng } : null); if (lq && (lq.area || lq.lat)) { if (lq.area) f.querySelector("[data-yg-area]").value = lq.area; ygAsk(lq); } }
       if (yg && ready) {
@@ -4307,7 +4346,7 @@ ${trustH()}
       const btn = $("[data-submit]"); btn.disabled = true; btn.textContent = "جاري الإرسال…";
       const myLoc = door ? locGet() : null;
       const body = {
-        customer: { name: v.name.trim(), phone: (v.phone || "").trim(), email: em, altPhone: (v.altPhone || "").trim(), postal: (v.postal || "").trim(), governorate: v.governorate, address: door ? (v.address || "").trim() : "", center: door ? "" : (v.center || "").trim(), notes: (v.notes || "").trim() },
+        customer: { name: v.name.trim(), phone: (v.phone || "").trim(), email: em, altPhone: (v.altPhone || "").trim(), postal: (v.postal || "").trim(), governorate: v.governorate, address: door ? (v.address || "").trim() : "", center: door ? "" : (v.center || "").trim(), notes: [co2Notes(), (v.notes || "").trim()].filter(Boolean).join("\n") },
         ...(nw ? { recv: { name: rn, phone: rp } } : {}), ...(myLoc ? { loc: myLoc } : {}),
         carrier: v.carrier || "", branch: v.branch || "", payment: v.payment, sid, yg: ygOn() && ygQ ? (ygQ.gps ? { lat: ygQ.lat, lng: ygQ.lng } : { area: ygQ.area, at: ygQ.at }) : undefined, cur: FXR > 0 ? curMode() : "usd",
         coupon: coupon && curDisc() === coupon.discount ? coupon.code : "",
@@ -4648,7 +4687,7 @@ ${trustH()}
     if (keepY) app.style.minHeight = app.offsetHeight + "px";
     // jump to the top BEFORE the new page is drawn (instantly, even if smooth scrolling is on), so it opens in place
     if (!keepScroll && !revisit) toTop();
-    document.body.classList.remove("has-sticky"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
+    document.body.classList.remove("has-sticky", "co2-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
     const navKey = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
