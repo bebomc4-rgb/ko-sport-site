@@ -2696,3 +2696,27 @@ html[data-theme=dark] .loc-wait{color:#4ade80}
 /* (v565) الجملة: علامة «جيب أكتر» آخر الشبكة، والبطاقات يلي برّا الشاشة ما بتنرسم لحتى توصلها */
 .wsx-more{grid-column:1/-1;height:1px}
 .wsx-card{content-visibility:auto;contain-intrinsic-size:auto 380px}
+/* (v570) إتمام الطلب: «معلوماتي المسجّلة» و«معلومات جديدة» جنب بعض كأزرار */
+.pay-opts.who2{grid-template-columns:1fr 1fr}
+.pay-opts.who2 .pay-opt{position:relative;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 8px;transition:opacity .2s,border-color .2s,background .2s}
+.pay-opts.who2 .pay-opt input{position:absolute;opacity:0;pointer-events:none}
+.pay-opts.who2 .pay-opt b{font-size:14.5px}
+.pay-opts.who2 .pay-opt small{font-size:12px;line-height:1.5;word-break:break-word}
+.pay-opts.who2 .pay-opt:has(input:checked){border-color:var(--c-btn-bg,var(--red));background:color-mix(in srgb,var(--c-btn-bg,var(--red)) 9%,var(--c-card-bg,#fff));box-shadow:0 0 0 2px color-mix(in srgb,var(--c-btn-bg,var(--red)) 28%,transparent)}
+.pay-opts.who2:has(input:checked) .pay-opt:not(:has(input:checked)){opacity:.6}
+.who-save-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+.who-save-row small{color:var(--muted)}.who-save-row small.ok{color:#16a34a;font-weight:700}
+/* (v570) أزرار شركات الشحن ملوّنة (لحتى الزائر يعرف إنها أزرار): القدموس أزرق، يلا غو برتقالي */
+.pay-opt.co-car{--cc:#2563eb;border-color:color-mix(in srgb,var(--cc) 55%,transparent);background:color-mix(in srgb,var(--cc) 8%,var(--c-card-bg,#fff));box-shadow:0 2px 0 color-mix(in srgb,var(--cc) 35%,transparent)}
+.pay-opt.co-car[data-cid=yallago]{--cc:#ea7a00}
+.pay-opt.co-car[data-cid=awda]{--cc:#0f9d76}
+.pay-opt.co-car[data-cid=masarat]{--cc:#7c3aed}
+.pay-opt.co-car b{color:color-mix(in srgb,var(--cc) 75%,var(--c-card-fg,#111))}
+.pay-opt.co-car .co-car-ic{font-style:normal;font-size:22px;line-height:1;display:block;margin-bottom:2px}
+.pay-opts:not(.ship2) .pay-opt.co-car .co-car-ic{display:inline;font-size:16px;margin-left:6px}
+.pay-opts:not(.ship2) .pay-opt.co-car b{display:inline}
+.pay-opt.co-car:has(input:checked),.pay-opts.ship2 .pay-opt.co-car:has(input:checked){border-color:var(--cc);background:color-mix(in srgb,var(--cc) 16%,var(--c-card-bg,#fff));box-shadow:0 0 0 3px color-mix(in srgb,var(--cc) 30%,transparent)}
+.pay-opts.ship2 .pay-opt.co-car:has(input:checked) b::before{content:"✓ "}
+.pay-opt.co-car:active{transform:translateY(1px)}
+small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
+[data-yg-prev]{margin-top:10px}
