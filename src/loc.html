@@ -26,6 +26,8 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
 .card{background:var(--card);border:1px solid rgba(201,164,92,.55);border-radius:var(--r);padding:18px 16px;box-shadow:var(--shadow)}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 16px;background:var(--btn);color:var(--btnfg);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
 .btn[disabled]{opacity:.6;cursor:default}
+.btn2{display:block;width:100%;margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:transparent;color:var(--mut);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.ask{margin:0 0 14px;font-size:17px;font-weight:700}
 .msg{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--card2);font-size:15px}
 .msg.bad{background:color-mix(in srgb,var(--bad) 10%,transparent);color:var(--bad)}
 .msg.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);font-weight:800;font-size:17px}
@@ -40,7 +42,9 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
   <h1>📍 تحديد موقعك</h1>
   <p class="sub">موقعك بيوصل لحالو لطلبك بمتجر KO SPORT.</p>
   <div class="card">
+    <p class="ask" id="ask" hidden>📍 منستعمل موقعك الحالي لنوصّلك طلبك؟</p>
     <button type="button" class="btn" id="go">📍 حدّد موقعي</button>
+    <button type="button" class="btn2" id="no" hidden>رفض</button>
     <div class="msg" id="m" hidden></div>
     <ol class="how" id="how" hidden>
       <li>كبسة «📍 شغّل الموقع» فوق، وإذا الموبايل سألك كبسة <b>«تمام» / «سماح»</b>.</li>
@@ -148,13 +152,34 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
           say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
         }
       });
-    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 60000 });
+    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 15000 });
   }
   // رجع للصفحة (من الإعدادات أو الشريط): منجرّب على طول
   document.addEventListener("visibilitychange", function () { if (!document.hidden && auto) locate(true); });
   window.addEventListener("focus", function () { if (auto) locate(true); });
   go.addEventListener("click", function () { locate(false); });
-  locate(false); // أول ما تنفتح: منطلب الموقع على طول (بس كبسة «سماح» من الزبون)
+  // (v560) صاحب المتجر: «بدي كل ما يكبس موقعي يطلعلو سماح أو رفض، ولما يكبس سماح الموبايل يشغّل الموقع لحالو، الزبون ما بيعرف يدوّر بالإعدادات».
+  // كروم ما بيطلّع نافذة «شغّل موقع الجهاز؟» إلا من كبسة الزبون، فأول ما تنفتح الصفحة:
+  //  - الموقع شغّال ومسموح (perm=granted) ← منجيبو على طول بلا ما نسأل (أسرع للزبون).
+  //  - غير هيك (مطفي، أو أول مرة) ← منسألو «سماح / رفض»: كبسة «سماح» بتطلب الموقع من كبستو ← كروم بيسأل الإذن و/أو «شغّل الموقع؟» ← «تمام» ← بياخد الموقع الجديد.
+  var ask = document.getElementById("ask"), no = document.getElementById("no");
+  function askFirst() {
+    ask.hidden = false; no.hidden = false; go.textContent = "✅ سماح"; say("");
+  }
+  function hideAsk() { ask.hidden = true; no.hidden = true; }
+  go.addEventListener("click", hideAsk);
+  no.addEventListener("click", function () {
+    hideAsk(); go.hidden = true; stopAuto();
+    say("ما في مشكلة. ارجع لتطبيق KO SPORT وحدّد مكانك عالخريطة بإيدك.", "");
+    setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);
+  });
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: "geolocation" }).then(function (st) {
+        if (st && st.state === "granted") locate(false); else askFirst();
+      }, askFirst);
+    } else askFirst();
+  } catch (e) { askFirst(); }
 })();
 </script>
 </body>
