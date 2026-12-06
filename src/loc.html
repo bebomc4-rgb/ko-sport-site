@@ -43,14 +43,13 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
     <button type="button" class="btn" id="go">📍 حدّد موقعي</button>
     <div class="msg" id="m" hidden></div>
     <ol class="how" id="how" hidden>
-      <li>كبسة عالقفل 🔒 جنب العنوان فوق.</li>
-      <li>الأذونات ← الموقع ← <b>سماح</b>.</li>
-      <li>وارجع كبسة «📍 حدّد موقعي».</li>
+      <li>كبسة «📍 شغّل الموقع» فوق، وإذا الموبايل سألك كبسة <b>«تمام» / «سماح»</b>.</li>
+      <li>ما صار شي؟ اسحب الشريط من فوق الشاشة لتحت، وتأكّد إنو <b>«الموقع» 📍</b> شغّال.</li>
+      <li>لسا؟ إعدادات الموبايل ← التطبيقات ← <b>Chrome</b> ← الأذونات ← الموقع ← <b>سماح</b>.</li>
+      <li>لسا؟ بكروم: <b>⋮</b> ← الإعدادات ← إعدادات المواقع ← الموقع ← <b>ko-sport.online</b> ← سماح.</li>
+      <li>أول ما يزبط منكمّل <b>لحالنا</b>، ما في داعي ترجع تكبس.</li>
     </ol>
-    <ol class="how" id="off" hidden>
-      <li>كبسة الزر فوق، والموبايل بيسألك يشغّل الموقع: كبسة <b>«تمام»</b>.</li>
-      <li>ما سألك؟ اسحب الشريط من فوق الشاشة لتحت وكبسة <b>«الموقع» 📍</b>، ومنكمّل <b>لحالنا</b>.</li>
-    </ol>
+    <ol class="how" id="off" hidden></ol>
     <div class="links" id="ext" hidden>هالصفحة لازم تنفتح بالمتصفح: <a id="ch" href="#">افتحها بكروم</a> · <a id="any" href="#">بأي متصفح</a></div>
   </div>
 </main>
@@ -127,11 +126,13 @@ h1{margin:4px 0 6px;font-size:26px;font-weight:800}
       busy = false; go.disabled = false;
       why(er, function (r) {
         if (r === "off") {
-          how.hidden = true; off.hidden = false; go.textContent = "📍 شغّل الموقع";
-          if (!quiet) say("📍 الموقع مطفي بالموبايل. كبسة «شغّل الموقع» ووافق:", "bad"); startAuto();
+          off.hidden = true; how.hidden = false; go.textContent = "📍 شغّل الموقع";
+          if (!quiet) say("📍 الموقع مطفي بالموبايل. جرّب هيك:", "bad"); startAuto();
         } else if (r === "denied") {
-          off.hidden = true; how.hidden = false; go.textContent = "📍 حدّد موقعي";
-          if (!quiet) say("الموقع ممنوع عن هالمتصفح. اسمحلو هيك:", "bad"); startAuto();
+          // (v558) بكروم عالأندرويد «ممنوع» كمان بيطلع لما موقع الموبايل مطفي أو كروم نفسو ما معو إذن، وبالتبويب جوّا التطبيق ما في قفل 🔒،
+          // فمنعطي زر «شغّل الموقع» (كبسة = نافذة كروم) وكل الحلول بالترتيب، ومنكمّل لحالنا.
+          off.hidden = true; how.hidden = false; go.textContent = "📍 شغّل الموقع";
+          if (!quiet) say("ما قدرنا نوصل لموقعك. جرّب هيك:", "bad"); startAuto();
         } else {
           stopAuto(); how.hidden = true; off.hidden = true; go.textContent = "📍 حدّد موقعي";
           say("لازم تكبس «سماح» لما يسألك المتصفح عن الموقع. كبسة هون وجرّب كمان مرة:", "bad");
