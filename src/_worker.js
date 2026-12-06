@@ -2932,7 +2932,7 @@ async function wholesaleApi(request, env, path, m) {
     // (v546) «ما بدي نهائياً يستهلك حصتي على تعديل صور مكررة من الواتساب»: صور الواتساب ما بتتعدّل لحالها. بتضل بصندوق الواتساب بصورتها الأصلية،
     // وإنت بتقرّر: «📦 انقل وعدّل» = هلق بس بتوصل للإضافة وبتتعدّل وبتطلع للزباين؛ «🗑 احذف» للمكرر = ولا صورة انصرفت عليها
     const isExt = env.__role === "wsext";
-    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
+    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     return json({ items, own, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
@@ -3029,7 +3029,7 @@ async function wholesaleApi(request, env, path, m) {
     if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen", JSON.stringify(seen.slice(-8000))); }
     const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
-    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, wa: 1, inbox: 1, ...(valid ? { ph } : {}) }; // (v546) بلا jobE: بس قراءة الموديل، والتعديل بعد ما تنقلو // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
+    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }

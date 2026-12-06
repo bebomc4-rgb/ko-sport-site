@@ -3149,7 +3149,7 @@
     const b = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${t}</button>`;
     const st = x.job || x.jobE ? `<small class="wsx-ost">⏳ ${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</small>` : x.edw ? `<small class="wsx-ost">💳 ناطر رصيد التعديل</small>` : "";
     const cmp = x.cmp && x.cmp.old && x.ed ? `<div class="wsx-cmp"><b>قارن:</b><span><img src="${esc(imgW(x.cmp.old, 240))}" alt=""><small>القديمة</small></span><span><img src="${esc(imgW(x.img, 240))}" alt=""><small>الجديدة</small></span></div>${b("keepnew", "✅ خلّي الجديدة", "ok")}${b("keepold", "↩ رجّع القديمة")}` : "";
-    return `<div class="wsx-own">${x.inbox ? `<small class="wsx-ost" style="color:#16a34a">📥 من الواتساب (لسا مو بالجملة)${!x.ed && !x.job ? " — صورة أصلية، ما رح تتعدّل لحتى تنقلها" : ""}</small>` : ""}${st}${cmp}${x.inbox && !x.job ? b("move", x.ed ? "📦 انقل للجملة الأساسية" : "📦 انقل وعدّل", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("model", "#️⃣ الموديل")}${b("delete", "🗑 احذف", "del")}</div>`;
+    return `<div class="wsx-own">${x.inbox ? `<small class="wsx-ost" style="color:#16a34a">📥 من الواتساب (لسا مو بالجملة)${!x.ed && !x.job ? " — ⏳ ناطرة دورها بالتعديل" : ""}</small>` : ""}${st}${cmp}${x.inbox && !x.job ? b("move", x.ed ? "📦 انقل للجملة الأساسية" : "📦 انقل وعدّل", "ok") : ""}${x.ed && !x.job ? b("redesign", "🎨 أعد التصميم") : ""}${b("rename", "✏️ الاسم")}${b("model", "#️⃣ الموديل")}${b("delete", "🗑 احذف", "del")}</div>`;
   }
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-wsown]"); if (!t) return;
