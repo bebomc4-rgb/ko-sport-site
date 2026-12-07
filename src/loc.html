@@ -89,18 +89,24 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     setTimeout(function () {
       try { window.close(); } catch (e) {}
       setTimeout(function () { say("✅ انحفظ موقعك! ارجع لتطبيق KO SPORT، موقعك وصل لحالو.", "ok"); }, 800);
-    }, 600);
+    }, 250);
   }
   var busy = false;
   var sending = false, done = false;
+  // (v577) قياس السرعة: من فتحة الصفحة لحد ما انبعت الموقع (ودقّتو ومنين إجا)، بيروح للسيرفر (/locdiag.txt) بلا الموقع نفسو
+  var T0 = Date.now(), fixInfo = "";
+  function rpt(step, extra) {
+    try { fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "577", step: step, ms: Date.now() - T0, msg: (fixInfo + " " + (extra || "")).trim(), p0: p0, pe: PE ? "1" : "0" } }) }).catch(function () {}); } catch (e) {}
+  }
   function send(lat, lng) {
     if (sending || done) return; sending = true;
+    var tPut = Date.now();
     say("⏳ عم نبعت موقعك…");
     fetch("/api/acct/loc-put", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: c, lat: lat, lng: lng }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         busy = false; sending = false;
-        if (x.ok && x.j && x.j.ok) { done = true; finish(); return; } // (v554) بلا intent للتطبيق: كان يفتح Google Play
+        if (x.ok && x.j && x.j.ok) { done = true; rpt("ok", "put=" + (Date.now() - tPut)); finish(); return; } // (v554) بلا intent للتطبيق: كان يفتح Google Play
         go.disabled = false; say((x.j && x.j.error) || "صار خطأ، جرّب كمان مرة", "bad");
       })
       .catch(function () { busy = false; sending = false; go.disabled = false; say("ما في نت، جرّب كمان مرة", "bad"); });
@@ -137,7 +143,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     if (done || sending || fastBusy || !navigator.geolocation) return;
     fastBusy = true;
     var fin = false, best = null, errs = 0, t0 = Date.now();
-    var use = function (p) { if (fin) return; fin = true; fastBusy = false; stopAuto(); hideAsk(); send(p.coords.latitude, p.coords.longitude); };
+    var use = function (p) { if (fin) return; fin = true; fastBusy = false; stopAuto(); hideAsk(); fixInfo = "acc=" + Math.round(p.coords.accuracy) + " src=auto-" + src + " fix=" + (Date.now() - t0); send(p.coords.latitude, p.coords.longitude); };
     var got = function (p) { if (fin) return; if (!best || p.coords.accuracy < best.coords.accuracy) best = p; if (p.coords.accuracy <= 150) use(p); };
     var bad = function (e) {
       if (fin) return; errs++;
@@ -168,7 +174,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     if (!rq || rq.step === "quiet") return;
     try {
       var ua = navigator.userAgent || "", br = (ua.match(/(SamsungBrowser|MiuiBrowser|HeyTapBrowser|OPR|EdgA|Firefox|YaBrowser|UCBrowser|Chrome)\/[\d]+/) || [""])[0], an = (ua.match(/Android [\d.]+/) || [""])[0];
-      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "568", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
+      fetch("/api/acct/loc-diag", { method: "POST", headers: { "content-type": "application/json" }, keepalive: true, body: JSON.stringify({ c: c, d: { v: "577", step: rq.step, code: er && er.code, msg: er && er.message, p0: p0, p1: st, ua: br + (/; wv\)/.test(ua) ? " wv" : ""), and: an, act: rq.act, ms: Date.now() - rq.t, vis: document.visibilityState, pe: PE ? "1" + (ge.permissionStatus ? ":" + ge.permissionStatus : "") : "0", ir: PE ? (ge.isValid ? "valid" : String(ge.invalidReason || "invalid")) : "" } }) }).catch(function () {});
     } catch (e) {}
   }
   function why(er, cb) {
@@ -192,10 +198,27 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
     busy = true; go.disabled = true;
     var ua0 = navigator.userActivation; rq = { t: Date.now(), step: quiet ? "quiet" : tap ? "tap" : "auto", act: ua0 ? String(!!ua0.isActive) : "na" };
     if (!quiet) { how.hidden = true; off.hidden = true; say("⏳ عم نحدد موقعك… (اسمح للمتصفح بالموقع)"); }
-    navigator.geolocation.getCurrentPosition(function (pos) { stopAuto(); send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
+    quickFix(function (pos) { stopAuto(); send(pos.coords.latitude, pos.coords.longitude); }, function (er) {
       busy = false; go.disabled = false;
       onFail(er, quiet, tap);
-    }, { enableHighAccuracy: true, timeout: quiet ? 8000 : 20000, maximumAge: 15000 });
+    }, quiet ? 9000 : 20000);
+  }
+  // (v577) صاحب المتجر: «زر تحديد الموقع كتير بطيء مع إنو الموقع فاتح». قبل: طلب GPS دقيق جديد وحيد (لحد 20 ثانية).
+  // هلق طلبين سوا: سريع (آخر موقع بيعرفو الموبايل من 3 دقايق، أو واي فاي/شبكة) ودقيق (GPS متواصل)، ومنعتمد:
+  // دقّة ≤100م فوراً، ≤300م بعد ثانية ونص، وأحسن موقع إجا بعد 3 ثواني (الزبون بيشوف الدبوس عالخريطة وفيه يعدّلو). رفض الإذن بيرجع فوراً متل قبل.
+  function quickFix(ok, fail, maxMs) {
+    var fin = false, best = null, src = "", errs = 0, lastErr = null, wid = null, tm = [], t1 = Date.now();
+    var end = function () { fin = true; if (wid != null) { try { navigator.geolocation.clearWatch(wid); } catch (e) {} } tm.forEach(clearTimeout); };
+    var take = function (p, why) { if (fin || !p) return; end(); fixInfo = "acc=" + Math.round(p.coords.accuracy) + " src=" + src + " fix=" + (Date.now() - t1) + " by=" + why; ok(p); };
+    var got = function (tag) { return function (p) { if (fin) return; if (!best || p.coords.accuracy < best.coords.accuracy) { best = p; src = tag; } if (best.coords.accuracy <= 100) take(best, "100"); }; };
+    var bad = function (e) { if (fin) return; errs++; lastErr = e; if (e && e.code === 1) { end(); fail(e); return; } if (errs >= 2 && !best) { end(); fail(e); } };
+    var at = function (ms, acc, why) { tm.push(setTimeout(function () { if (!fin && best && best.coords.accuracy <= acc) take(best, why); }, ms)); };
+    try {
+      navigator.geolocation.getCurrentPosition(got("net"), bad, { enableHighAccuracy: false, timeout: 6000, maximumAge: 180000 });
+      wid = navigator.geolocation.watchPosition(got("gps"), bad, { enableHighAccuracy: true, timeout: maxMs, maximumAge: 0 });
+    } catch (e) { end(); fail({ code: 2, message: String(e && e.message || e) }); return; }
+    at(1500, 300, "1.5s"); at(3000, 1e9, "3s");
+    tm.push(setTimeout(function () { if (fin) return; if (best) { take(best, "max"); return; } end(); fail(lastErr || { code: 3, message: "timeout" }); }, maxMs + 500));
   }
   // (v567) صاحب المتجر: «شيل ما قدرنا نوصل لموقعك وكلشي تحتها مع الخريطة». هلق بالفشل سطر وحيد صغير بس (بلا خطوات إعدادات ولا خريطة)،
   // والزر بيضل بمحلّو (ما منخبّي شي فوقو، لأن زر كروم بيوقف شوي إذا تحرّك)، ومنجرّب لحالنا كل 3 ثواني وأول ما يرجع للصفحة.
@@ -259,7 +282,7 @@ geolocation#ge{display:block;box-sizing:border-box;width:100%;min-height:52px;ma
   // إذا المتصفح بيدعمو، هو الزر يلي بيكبسو الزبون؛ وإذا لا، زرّنا القديم متل قبل.
   ge.addEventListener("location", function () {
     hideAsk();
-    if (ge.position && ge.position.coords) { stopAuto(); send(ge.position.coords.latitude, ge.position.coords.longitude); return; }
+    if (ge.position && ge.position.coords) { stopAuto(); fixInfo = "acc=" + Math.round(ge.position.coords.accuracy) + " src=elem"; send(ge.position.coords.latitude, ge.position.coords.longitude); return; }
     rq = { t: Date.now(), step: "elem", act: "pe" }; // tap=false: ما منفتح الخريطة لحالها هون، الزبون كان شايف نافذة كروم
     onFail(ge.error || { code: 2, message: "no position" }, false, false);
   });

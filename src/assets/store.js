@@ -3796,7 +3796,7 @@ ${trustH()}
   // وبس يوافق بتاخد الموقع وبتسكّر لحالها وبترجع لصفحة إتمام الطلب». جوّا تطبيق الأندرويد (ما بيعطي الموقع للصفحة) البطاقة بتفتح المتصفح
   // لحالها (صفحة /loc.html بتطلب الـGPS على طول)، وبتضل ناطرة، وأول ما يوصل الموقع بتسكّر لحالها.
   let LOCP = null;
-  function locStop() { if (!LOCP) return; clearInterval(LOCP.iv); document.removeEventListener("visibilitychange", LOCP.vis); LOCP = null; }
+  function locStop() { if (!LOCP) return; clearInterval(LOCP.iv); document.removeEventListener("visibilitychange", LOCP.vis); window.removeEventListener("focus", LOCP.vis); window.removeEventListener("pageshow", LOCP.vis); LOCP = null; }
   function locCard(cb) {
     document.querySelectorAll("[data-loc-card]").forEach((x) => x.remove()); locStop();
     const w = document.createElement("div"); w.className = "loc-card-wrap"; w.setAttribute("data-loc-card", "");
@@ -3807,7 +3807,7 @@ ${trustH()}
     const close = () => { if (shut) return; shut = true; locStop(); clearInterval(w._auto); if (w._vis) document.removeEventListener("visibilitychange", w._vis); w.classList.remove("open"); setTimeout(() => w.remove(), 220); if (!document.querySelector("[data-sheet]")) document.documentElement.classList.remove("sheet-lock"); ovShut("loccard"); };
     ovOpen("loccard", close);
     const ui = (ic, t, p, html) => { if (shut) return; w.querySelector("[data-lc-ic]").textContent = ic; w.querySelector("[data-lc-t]").textContent = t; w.querySelector("[data-lc-p]").textContent = p || ""; w.querySelector("[data-lc-do]").innerHTML = html || ""; };
-    const ok = (l, how) => { if (shut || w._done) return; w._done = true; clearInterval(w._auto); ui("✅", "تم! انحفظ موقعك", "عم نرجعك لتكملة الطلب…"); setTimeout(() => { close(); locDone(l, how, cb); }, 900); };
+    const ok = (l, how) => { if (shut || w._done) return; w._done = true; clearInterval(w._auto); ui("✅", "تم! انحفظ موقعك", "عم نرجعك لتكملة الطلب…"); setTimeout(() => { close(); locDone(l, how, cb); }, 400); };
     const manual = `<button type="button" class="link-btn loc-card-man" data-lc-map>أو حدّد مكانك عالخريطة بإيدك</button>`;
     w.addEventListener("click", (e) => {
       if (e.target === w || e.target.closest("[data-lc-x]")) { close(); return; }
@@ -3829,20 +3829,28 @@ ${trustH()}
       catch (e) { ui("📡", "ما في اتصال", "تأكّد من النت وجرّب كمان مرة.", `<button type="button" class="btn btn-dark loc-big" data-lc-again>جرّب كمان مرة</button>${manual}`); return; }
       const intent = (pkg) => `intent://${host}${path}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`;
       ui("🌐", "ناطرين موقعك من المتصفح…", "اسمحلو بالموقع، وارجع لهون. البطاقة بتسكّر لحالها أول ما يوصل موقعك.", `<div class="loc-card-wait"></div><p class="loc-hint">ما انفتح المتصفح؟ <a href="${esc(intent("com.android.chrome"))}">افتحو بكروم</a> · <a href="${esc(intent(""))}">بأي متصفح</a></p>${manual}`);
-      const t0 = Date.now();
+      // (v577) «زر تحديد الموقع كتير بطيء»: منسأل كل ثانية (أول 3 دقايق، بعدين كل 3 ثواني)، وفوراً أول ما يرجع الزبون للتطبيق،
+      // وما منبعت سؤالين سوا. وبعد ما يوصل الموقع منبعت للسيرفر قديش طوّل (لحتى نعرف وين البطء إذا ضل)
+      const t0 = Date.now(); let polls = 0;
       const tick = async () => {
-        if (!LOCP || document.hidden || shut) return;
-        if (Date.now() - t0 > 15 * 60e3) { locStop(); return; }
+        if (!LOCP || LOCP.busy || document.hidden || shut) return;
+        const el = Date.now() - t0;
+        if (el > 15 * 60e3) { locStop(); return; }
+        if (el > 3 * 60e3 && LOCP.slow++ % 3) return;
+        LOCP.busy = true; polls++;
         try {
           const A2 = acct(); if (!A2) { locStop(); return; }
           const r = await fetch("/api/acct/loc-wait", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A2.token }, body: JSON.stringify({ c: code }) });
           const j = await r.json().catch(() => ({}));
-          if (j && j.loc && LOCP) { locStop(); try { sessionStorage.removeItem("ko_locc"); } catch (e) {} ok(j.loc, "browser"); }
+          if (j && j.loc && LOCP) {
+            locStop(); try { sessionStorage.removeItem("ko_locc"); } catch (e) {} ok(j.loc, "browser");
+            try { fetch("/api/acct/loc-diag", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ c: code, d: { v: "577", step: "app", ms: Date.now() - t0, msg: "polls=" + polls } }) }).catch(() => {}); } catch (e) {}
+          }
           else if (j && j.gone) locStop();
-        } catch (e) {}
+        } catch (e) {} finally { if (LOCP) LOCP.busy = false; }
       };
-      locStop(); LOCP = { iv: setInterval(tick, 2500), vis: () => { tick(); } };
-      document.addEventListener("visibilitychange", LOCP.vis);
+      locStop(); LOCP = { iv: setInterval(tick, 1000), vis: () => { tick(); }, busy: false, slow: 0 };
+      document.addEventListener("visibilitychange", LOCP.vis); window.addEventListener("focus", LOCP.vis); window.addEventListener("pageshow", LOCP.vis);
     };
     const gps = (quiet) => {
       if (quiet === true) {
