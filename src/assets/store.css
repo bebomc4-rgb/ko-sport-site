@@ -2816,3 +2816,26 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 }
 .sum-row.disc b{unicode-bidi:isolate}
 .co-car b .nw{white-space:nowrap}
+/* (v579) ألوان ورموز بصفحة الدفع الهادية: أيقونة ملوّنة لكل قسم، ولكل شركة شحن لونها (يلا غو برتقالي، القدموس أزرق، العودة أخضر، مسارات بنفسجي — نفس ألوان v570 يلي طلبها صاحب المتجر) */
+.co3-h{display:flex;align-items:center;gap:10px}
+.co3-hic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-style:normal}
+.co3-hic svg{width:19px;height:19px;display:block}
+.co3-hic-me{background:color-mix(in srgb,#2563eb 14%,transparent);color:#2563eb}
+.co3-hic-ship{background:color-mix(in srgb,#ea7a00 16%,transparent);color:#ea7a00}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car{--cc:#2563eb}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car[data-cid=yallago]{--cc:#ea7a00}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car[data-cid=awda]{--cc:#0f9d76}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car[data-cid=masarat]{--cc:#7c3aed}
+.cart-wrap.co3 [data-carriers] .co3-cic,.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked) .co3-cic{display:grid!important;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--cc) 14%,transparent);color:var(--cc)}
+.cart-wrap.co3 [data-carriers] .co3-cic svg{width:24px;height:24px}
+@media (max-width:479px){
+  .cart-wrap.co3 [data-carriers] .pay-opt.co-car{grid-template-columns:auto auto minmax(0,1fr) auto}
+  .cart-wrap.co3 [data-carriers] .pay-opt.co-car>span{grid-column:3}
+  .cart-wrap.co3 [data-carriers] .co-car-fee{grid-column:4}
+  .cart-wrap.co3 [data-carriers] .co3-cic{width:36px;height:36px}
+}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked){border-color:var(--cc);box-shadow:inset 0 0 0 1px var(--cc);background:color-mix(in srgb,var(--cc) 6%,var(--c-card-bg,var(--card)))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:checked{border-color:var(--cc)}
+.cart-wrap.co3 [data-carriers] .co-car-fee{color:var(--cc)}
+.cart-wrap.co3 .co3-mini .co3-r.tot{color:var(--c-card-fg,var(--ink))}
+

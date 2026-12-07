@@ -3993,10 +3993,13 @@ ${trustH()}
       { const pt = app.querySelector(".page-title"); if (pt) pt.classList.add("co3-title"); }
       // العناوين: بلا أرقام دوائر وبلا أسئلة طويلة
       const hs = [...f.querySelectorAll(":scope > h3:not([data-pay-title])")];
-      if (hs[0]) hs[0].textContent = "المستلم"; if (hs[1]) hs[1].textContent = "التوصيل";
+      // (v579) صاحب المتجر: «حط رموز بالصفحة متل دراجة، لأنو كلو أبيض وأسود»: أيقونة ملوّنة جنب كل قسم
+      const hIc = (svg, k) => `<i class="co3-hic co3-hic-${k}" aria-hidden="true">${svg}</i>`;
+      if (hs[0]) hs[0].innerHTML = hIc('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>', "me") + "المستلم";
+      if (hs[1]) hs[1].innerHTML = hIc(CO3_IC.branch, "ship") + "التوصيل";
       hs.forEach((h) => h.classList.add("co3-h"));
       // المستلم: زرّين صغار جنب بعض (معلوماتي / شخص تاني)، وتحتهن سطر واحد مين المستلم
-      { const L = f.querySelectorAll(".who2 .pay-opt b"); if (L[0]) L[0].textContent = "على معلوماتي"; if (L[1]) L[1].textContent = "لشخص تاني"; }
+      { const L = f.querySelectorAll(".who2 .pay-opt b"); if (L[0]) L[0].textContent = "👤 على معلوماتي"; if (L[1]) L[1].textContent = "🎁 لشخص تاني"; }
       q(".who-field").insertAdjacentHTML("afterend", `<p class="co3-me" data-co3-me>بينشحن باسم ${fullName ? `<b>${esc(fullName)}</b> · ` : ""}<bdi dir="ltr">${esc(saved.phone)}</bdi></p>`);
       // مدة الشحن: صارت جنب اسم الشركة؛ هون بس جملة صغيرة بتطلع بعد ما يختار شركة بفروع
       { const sn = q("[data-ship-note]"); if (sn) sn.textContent = "منشحن الطلب فور استلامه، وأي تأخير بيكون من شركة الشحن حسب المحافظة والفرع."; }
