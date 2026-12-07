@@ -4731,6 +4731,7 @@ ${trustH()}
     if (keepY) app.style.minHeight = app.offsetHeight + "px";
     // jump to the top BEFORE the new page is drawn (instantly, even if smooth scrolling is on), so it opens in place
     if (!keepScroll && !revisit) toTop();
+    document.documentElement.classList.toggle("ko-own", co3()); // (v581) تجارب بتبيّن بس لصاحب المتجر قبل ما تنرفع للكل
     document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
@@ -4996,6 +4997,12 @@ ${trustH()}
       localStorage.setItem("ko_bnav", JSON.stringify({ html: nav.innerHTML.replace(/ class="on"/g, "").replace(/ on"/g, '"'), v, a, dk: de.getAttribute("data-theme") === "dark" }));
     } catch {}
   }
+  // (v581) صاحب المتجر: «الشريط يلي تحت لما اكبس في بطء، وفي إطار حوالين الرسمة»: الزر بيتعلّم فوراً عند اللمس (قبل ما تفتح الصفحة)، بلا مربع لمس رمادي. هلق لصاحب المتجر بس (html.ko-own)
+  document.addEventListener("pointerdown", (e) => {
+    if (!document.documentElement.classList.contains("ko-own")) return;
+    const it = e.target.closest && e.target.closest(".bnav [data-nav]"); if (!it || !it.dataset.nav) return;
+    it.parentNode.querySelectorAll("[data-nav].on").forEach((x) => x !== it && x.classList.remove("on")); it.classList.add("on");
+  }, { passive: true });
   function renderBnav(d) {
     const nav = document.querySelector("[data-bnav]"); if (!nav) return;
     const b = d.bnav || {}, root = document.documentElement.style, HX = /^#[0-9a-f]{6}$/i;

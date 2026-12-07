@@ -2842,4 +2842,11 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 div.co3-me{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:14.5px}
 div.co3-me[hidden]{display:none}
 .co3-edit{font-size:14px;padding:2px 0}
+/* (v581) الشريط تحت — لصاحب المتجر بس هلق: بلا مربع/إطار لمس، ضغطة بتبيّن فوراً، وحركة الدائرة سريعة */
+html.ko-own .bnav,html.ko-own .bnav *{-webkit-tap-highlight-color:transparent}
+html.ko-own .bnav a,html.ko-own .bnav button{outline:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+html.ko-own .bnav a:focus,html.ko-own .bnav button:focus{outline:none;box-shadow:none}
+html.ko-own .bnav a:focus-visible,html.ko-own .bnav button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:12px}
+html.ko-own .bnav a svg,html.ko-own .bnav button svg{transition:margin .16s ease,padding .16s ease,transform .12s ease}
+html.ko-own .bnav a:active svg,html.ko-own .bnav button:active svg{transform:scale(.9)}
 
