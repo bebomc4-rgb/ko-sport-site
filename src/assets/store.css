@@ -2849,9 +2849,3 @@ html.ko-own .bnav a:focus,html.ko-own .bnav button:focus{outline:none;box-shadow
 html.ko-own .bnav a:focus-visible,html.ko-own .bnav button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:12px}
 html.ko-own .bnav a svg,html.ko-own .bnav button svg{transition:margin .16s ease,padding .16s ease,transform .12s ease}
 html.ko-own .bnav a:active svg,html.ko-own .bnav button:active svg{transform:scale(.9)}
-/* (v583) صاحب المتجر: «رجّعو متل ما كان (لازق بالأرض) بس كبّرو شوي» — لصاحب المتجر بس هلق */
-@media (max-width:899px){
-  html.ko-own{--bn-h:78px!important;--bn-ic:31px!important;--bn-fs:12.5px!important}
-  html.ko-own[data-l-nav=on] .bnav span:not(.cart-count){font-size:12.5px}
-  html.ko-own[data-l-nav=on] .pwa-bar{bottom:calc(88px + env(safe-area-inset-bottom))}
-}
