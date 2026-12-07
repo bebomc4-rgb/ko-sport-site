@@ -3914,7 +3914,7 @@ ${trustH()}
   // واجهة هادية على طريقة صفحات الدفع العالمية (Shopify/Apple): قسمين بس، خيارات بشكل لائحة واضحة مع السعر، تفاصيل بتطلع بس وقت الحاجة،
   // الملاحظة وكود الحسم مطويين، ملخص الطلب مطوي فوق عالموبايل، والمجموع جنب زر التأكيد. نفس الخانات والمنطق (ما في شي جديد بالطلب).
   // متل المرة الماضية: بتبيّن بس لرقم صاحب المتجر لحتى يأكّد. للتعميم: خلّي co3() ترجّع true.
-  const co3 = () => { const a = acct(); return !!(a && a.account && /^0?938986875$/.test(String(a.account.phone || "").replace(/\D/g, "").replace(/^963/, ""))); };
+  const co3 = () => true; // (v585) صاحب المتجر: «رفاع التنين» — صفحة الدفع الهادية وتصليح الشريط صارو للكل
   const CO3_CHEV = '<svg class="co3-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const CO3_IC = {
     door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17h7M15 6h2.5l2.5 6.5M4 12.5h8.5l2.5-4.5M18 14.5V12"/></svg>',
