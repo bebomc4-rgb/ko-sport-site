@@ -18,6 +18,7 @@
 - `ko-catalog.js` — ربط مجيب الواتساب (K FAST AI) بـ `/api/catalog/search`.
 
 ## قواعد
+- **أي commit بيغيّر `HANDOFF.md` أو ملفات `.md` بس (بلا `src/`) لازم يكون فيه `[skip ci]` برسالتو.** كل push لـ master بيعمل نشر جديد للموقع على Cloudflare، وكل نشر بيبرّد الكاش وبيشغّل مزامنة كاملة (`predSync`) على أول زبون — 62 نشر بيوم واحد (8/12/2026) كانو عم يبطّئو الموقع عالزباين.
 - مع كل إصدار: زيد رقم `ko-vNN` بـ `src/sw.js` و `?v=NN` بـ `src/index.html` و `src/admin.html`.
 - بعد أي تعديل: `node build.mjs` لازم يمرق بلا أخطاء (`node --check`).
 - الرفع: `npx wrangler pages deploy dist --project-name ko-sport` (بيطلب تسجيل دخول Cloudflare أول مرة)، أو اضغط `dist/_worker.js` بملف zip وارفعه من لوحة Cloudflare: Create deployment ← Save and Deploy.
