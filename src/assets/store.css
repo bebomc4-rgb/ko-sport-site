@@ -2849,4 +2849,11 @@ html.ko-own .bnav a:focus,html.ko-own .bnav button:focus{outline:none;box-shadow
 html.ko-own .bnav a:focus-visible,html.ko-own .bnav button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:12px}
 html.ko-own .bnav a svg,html.ko-own .bnav button svg{transition:margin .16s ease,padding .16s ease,transform .12s ease}
 html.ko-own .bnav a:active svg,html.ko-own .bnav button:active svg{transform:scale(.9)}
+/* (v582) صاحب المتجر: «الشريط السفلي كبّرو شوي، صغير، وارفعو لفوق» — لصاحب المتجر بس هلق: أعلى وأيقونات وكتابة أكبر، ومرفوع عن حافة الشاشة كشريط عايم مدوّر */
+@media (max-width:899px){
+  html.ko-own{--bn-h:80px!important;--bn-ic:31px!important;--bn-fs:12.5px!important;--bn-b:12px!important;--bn-w:calc(100% - 20px)!important;--bn-r:24px!important}
+  html.ko-own[data-l-nav=on] .bnav{box-shadow:0 6px 24px rgba(0,0,0,.16);border:1px solid color-mix(in srgb,var(--bn-fg,var(--c-hdr-fg)) 10%,transparent);padding-bottom:6px;margin-bottom:env(safe-area-inset-bottom)}
+  html.ko-own[data-l-nav=on] .bnav span:not(.cart-count){font-size:12.5px}
+}
 
+@media (max-width:899px){html.ko-own[data-l-nav=on] .pwa-bar{bottom:calc(104px + env(safe-area-inset-bottom))}}
