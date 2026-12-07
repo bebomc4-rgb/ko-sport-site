@@ -2720,3 +2720,71 @@ html[data-theme=dark] .loc-wait{color:#4ade80}
 .pay-opt.co-car:active{transform:translateY(1px)}
 small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 [data-yg-prev]{margin-top:10px}
+/* (v575) صفحة إتمام الطلب الهادية على طريقة المواقع العالمية — بس لصاحب المتجر هلق (co3()). بالواجهة القديمة هالعناصر مخفية */
+.pay-opt .co-car-fee,.pay-opt .co-car-eta,.pay-opt .co3-cic{display:none}
+.co3-title{font-size:26px;margin-bottom:16px}
+.cart-wrap.co3{gap:20px}
+.cart-wrap.co3 .form{gap:12px;padding:20px;border-radius:16px;box-shadow:none}
+.cart-wrap.co3 .co3-h{font-family:var(--head);font-size:18px;margin:2px 0 0;line-height:1.3}
+.cart-wrap.co3 .co3-h~.co3-h{border-top:1px solid var(--line);padding-top:20px;margin-top:10px}
+.cart-wrap.co3 .field>label{font-size:13.5px;font-weight:700}
+.cart-wrap.co3 .field input:not([type=radio]):not([type=checkbox]),.cart-wrap.co3 .field select,.cart-wrap.co3 .field textarea{min-height:48px;border-radius:12px;border:1px solid var(--line)}
+.cart-wrap.co3 [data-yg-note],.cart-wrap.co3 [data-addr-hint]{display:none!important}
+.cart-wrap.co3 [data-ship-note]{margin:8px 2px 0;padding:0;border:0;background:none;font-size:13px;line-height:1.6;color:var(--muted)}
+.cart-wrap.co3 [data-ship-note][hidden]{display:none}
+/* المستلم: زرّين صغار جنب بعض */
+.cart-wrap.co3 .pay-opts.who2{grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--line) 35%,transparent)}
+.cart-wrap.co3 .pay-opts.who2 .pay-opt{padding:10px 8px;border:0;border-radius:9px;background:transparent;box-shadow:none;opacity:1}
+.cart-wrap.co3 .pay-opts.who2 .pay-opt small{display:none}
+.cart-wrap.co3 .pay-opts.who2 .pay-opt b{font-size:14.5px;font-weight:700}
+.cart-wrap.co3 .pay-opts.who2 .pay-opt:has(input:checked){background:var(--c-card-bg,var(--card));border:0;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.co3-me{margin:0;font-size:14px;color:var(--muted)}.co3-me b{color:var(--c-card-fg,var(--ink))}.co3-me[hidden]{display:none}
+.cart-wrap.co3 .who-save-row .btn{background:transparent;color:var(--c-card-fg,var(--ink));border:1px solid var(--line);box-shadow:none}
+/* شركات الشحن: لائحة وحدة، كل سطر فيه دائرة اختيار وأيقونة واسم وموعد وسعر */
+.cart-wrap.co3 [data-carriers]{display:grid;grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:12px;margin:0;padding:14px;border:0;border-radius:0;background:transparent;box-shadow:none;opacity:1!important;filter:none!important;transform:none;text-align:start}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car+.pay-opt.co-car{border-top:1px solid var(--line)}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input{position:static;opacity:1;pointer-events:auto;-webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;border:2px solid color-mix(in srgb,var(--c-card-fg,var(--ink)) 35%,transparent);border-radius:50%;background:transparent;transition:border .15s}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:checked{border:6px solid var(--c-btn-bg,var(--red))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:focus-visible{outline:2px solid var(--c-btn-bg,var(--red));outline-offset:2px}
+.cart-wrap.co3 [data-carriers] .co3-cic{display:block;grid-column:2;grid-row:1;width:26px;height:26px;color:var(--muted)}
+.cart-wrap.co3 [data-carriers] .co3-cic svg{width:26px;height:26px;display:block}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car>span{grid-column:3;grid-row:1;min-width:0}
+.cart-wrap.co3 [data-carriers] .co-car-fee{display:block;grid-column:4;grid-row:1;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap;color:var(--c-card-fg,var(--ink))}
+.cart-wrap.co3 [data-carriers] .co-car .co-car-ic,.cart-wrap.co3 [data-carriers] .co-car small{display:none}
+.cart-wrap.co3 [data-carriers] .co-car small.co-car-eta{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car b{display:block;font-size:15px;color:var(--c-card-fg,var(--ink))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car b::before{content:none!important}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked){background:color-mix(in srgb,var(--c-btn-bg,var(--red)) 6%,transparent);box-shadow:inset 0 0 0 2px var(--c-btn-bg,var(--red));border-color:transparent}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked) .co3-cic{color:var(--c-btn-bg,var(--red))}
+/* تفاصيل بعد الاختيار (فرع القدموس / يلا غو): هادية */
+.cart-wrap.co3 .qb-pick{border:1px solid var(--line);border-radius:12px;background:transparent}
+.cart-wrap.co3 .qb-pick.on{border-color:var(--line)}
+.cart-wrap.co3 .qb-chg,.cart-wrap.co3 .qb-pick.on .qb-chg{background:transparent;color:var(--c-link,var(--c-card-fg));border:0;padding:6px 4px;text-decoration:underline;text-underline-offset:4px}
+.cart-wrap.co3 .yg-btns .btn{background:transparent;color:var(--c-card-fg,var(--ink));border:1px solid var(--line);box-shadow:none}
+.cart-wrap.co3 .loc-prev{height:140px}
+.cart-wrap.co3 .yg-res.ok{background:transparent;border:0;padding:4px 0 0;color:var(--c-card-fg,var(--ink))}
+/* روابط «أضف ملاحظة» و«عندك كود حسم؟» */
+.co3-link{justify-self:start;background:none;border:0;padding:4px 0;font:inherit;font-size:14.5px;font-weight:700;color:var(--c-link,var(--c-card-fg));text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.co3-link[hidden]{display:none}
+.cart-wrap.co3 .co-sum .co3-link{margin-top:12px}
+.cart-wrap.co3 .coupon-in{display:grid;grid-template-columns:1fr auto;gap:8px}
+/* المجموع جنب زر التأكيد */
+.co3-mini{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px}
+.co3-r{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;color:var(--muted)}
+.co3-r.disc span:last-child{color:#16a34a;font-weight:700}
+.co3-r.tot{margin-top:4px;color:var(--c-card-fg,var(--ink));font-weight:800;font-size:18px}
+.cart-wrap.co3 [data-submit]{min-height:54px;font-size:17px;border-radius:12px}
+@media (min-width:861px){.co3-mini{display:none}.cart-wrap.co3 [data-submit]{margin-top:6px}}
+/* ملخص الطلب: مطوي فوق عالموبايل */
+.cart-wrap.co3 .co-sum{border-radius:16px}
+.co3-sumbar{display:none}
+@media (max-width:860px){
+  .cart-wrap.co3 .co3-sumbar{order:-2;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+  .co3-sumbar span{display:flex;align-items:center;gap:6px;color:var(--c-link,inherit)}
+  .co3-sumbar b{font-size:17px}
+  .co3-chev{width:18px;height:18px;transition:transform .2s}
+  .cart-wrap.co3.sum-open .co3-chev{transform:rotate(180deg)}
+  .cart-wrap.co3 .co-sum{order:-1;display:none}
+  .cart-wrap.co3.sum-open .co-sum{display:block}
+}

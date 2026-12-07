@@ -3902,6 +3902,16 @@ ${trustH()}
       setTimeout(() => m.invalidateSize(), 200);
     }).catch(() => { el.hidden = true; });
   }
+  // (v575) صاحب المتجر: «حسّن النسخة متل المواقع العالمية، لأنو كتير معجوقة ومشتّتة للنظر ومو سهلة للعميل».
+  // واجهة هادية على طريقة صفحات الدفع العالمية (Shopify/Apple): قسمين بس، خيارات بشكل لائحة واضحة مع السعر، تفاصيل بتطلع بس وقت الحاجة،
+  // الملاحظة وكود الحسم مطويين، ملخص الطلب مطوي فوق عالموبايل، والمجموع جنب زر التأكيد. نفس الخانات والمنطق (ما في شي جديد بالطلب).
+  // متل المرة الماضية: بتبيّن بس لرقم صاحب المتجر لحتى يأكّد. للتعميم: خلّي co3() ترجّع true.
+  const co3 = () => { const a = acct(); return !!(a && a.account && /^0?938986875$/.test(String(a.account.phone || "").replace(/\D/g, "").replace(/^963/, ""))); };
+  const CO3_CHEV = '<svg class="co3-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const CO3_IC = {
+    door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17h7M15 6h2.5l2.5 6.5M4 12.5h8.5l2.5-4.5M18 14.5V12"/></svg>',
+    branch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4.5L21 12.5V16h-8"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>',
+  };
   function checkout() {
     const lines = cartLines().filter((l) => l.p.inStock);
     if (!lines.length) { navTo("#/cart"); return; }
@@ -3967,6 +3977,51 @@ ${trustH()}
         ${freeOver > 0 ? `<div class="note">${sub >= freeOver ? "🎉 توصيلك مجاني!" : `ضيف بـ ${money(freeOver - sub)} كمان وبيصير التوصيل مجاني`}</div>` : ""}
       </div></div>`;
     const f = $("[data-checkout]");
+    const CO3 = co3();
+    let co3Mini = () => {};
+    if (CO3) {
+      const wrap = f.closest(".cart-wrap"), q = (x) => f.querySelector(x), sumEl = wrap.querySelector(".co-sum");
+      wrap.classList.add("co3"); document.body.classList.add("co3-on");
+      { const pt = app.querySelector(".page-title"); if (pt) pt.classList.add("co3-title"); }
+      // العناوين: بلا أرقام دوائر وبلا أسئلة طويلة
+      const hs = [...f.querySelectorAll(":scope > h3:not([data-pay-title])")];
+      if (hs[0]) hs[0].textContent = "المستلم"; if (hs[1]) hs[1].textContent = "التوصيل";
+      hs.forEach((h) => h.classList.add("co3-h"));
+      // المستلم: زرّين صغار جنب بعض (معلوماتي / شخص تاني)، وتحتهن سطر واحد مين المستلم
+      { const L = f.querySelectorAll(".who2 .pay-opt b"); if (L[0]) L[0].textContent = "على معلوماتي"; if (L[1]) L[1].textContent = "لشخص تاني"; }
+      q(".who-field").insertAdjacentHTML("afterend", `<p class="co3-me" data-co3-me>بينشحن باسم ${fullName ? `<b>${esc(fullName)}</b> · ` : ""}<bdi dir="ltr">${esc(saved.phone)}</bdi></p>`);
+      // مدة الشحن: صارت جنب اسم الشركة؛ هون بس جملة صغيرة بتطلع بعد ما يختار شركة بفروع
+      { const sn = q("[data-ship-note]"); if (sn) sn.textContent = "منشحن الطلب فور استلامه، وأي تأخير بيكون من شركة الشحن حسب المحافظة والفرع."; }
+      // الملاحظة: مطوية لحتى يكبس «أضف ملاحظة»
+      const nf = q("#f-notes").closest(".field"); nf.classList.add("co3-note"); nf.hidden = true;
+      nf.insertAdjacentHTML("beforebegin", `<button type="button" class="co3-link" data-co3-note>＋ أضف ملاحظة للطلب</button>`);
+      const showNote = (focus) => { nf.hidden = false; const b = q("[data-co3-note]"); if (b) b.hidden = true; if (focus) setTimeout(() => { try { f.notes.focus(); } catch (e) {} }, 30); };
+      // المجموع جنب زر التأكيد
+      q("[data-submit]").insertAdjacentHTML("beforebegin", `<div class="co3-mini" data-co3-mini></div>`);
+      // ملخص الطلب: مطوي فوق عالموبايل (كبسة بتفتحو)، وكود الحسم مطوي
+      wrap.insertAdjacentHTML("afterbegin", `<button type="button" class="co3-sumbar" data-co3-sumbar aria-expanded="false"><span>ملخص الطلب (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)${CO3_CHEV}</span><b data-co3-bartot></b></button>`);
+      { const h = sumEl.querySelector("h3"); if (h) h.textContent = `ملخص الطلب (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)`; }
+      const cpn = sumEl.querySelector(".coupon"); cpn.hidden = true;
+      cpn.insertAdjacentHTML("beforebegin", `<button type="button" class="co3-link" data-co3-cp>عندك كود حسم؟</button>`);
+      const showCp = (focus) => { cpn.hidden = false; const b = sumEl.querySelector("[data-co3-cp]"); if (b) b.hidden = true; if (focus) setTimeout(() => { try { $("[data-coupon]").focus(); } catch (e) {} }, 30); };
+      wrap.addEventListener("click", (e) => {
+        if (e.target.closest("[data-co3-note]")) { showNote(true); return; }
+        if (e.target.closest("[data-co3-cp]")) { showCp(true); return; }
+        const sb = e.target.closest("[data-co3-sumbar]");
+        if (sb) { const o = !wrap.classList.contains("sum-open"); wrap.classList.toggle("sum-open", o); sb.setAttribute("aria-expanded", o); }
+      });
+      f.addEventListener("change", (e) => { if (e.target.matches("[name=who]")) { const me = q("[data-co3-me]"); if (me) me.hidden = (f.querySelector("[name=who]:checked") || {}).value === "new"; } });
+      co3Mini = () => {
+        const box = q("[data-co3-mini]"); if (!box) return;
+        const row = (k, v, cls) => `<div class="co3-r ${cls || ""}"><span>${k}</span><span>${v}</span></div>`;
+        const dr = $("[data-disc-row]"), tot = $("[data-total]"), totTxt = tot ? (tot.firstChild && tot.firstChild.nodeType === 3 ? tot.firstChild.textContent : tot.textContent) : "";
+        box.innerHTML = row("المنتجات", money(sub)) + (dr && !dr.hidden ? row(esc($("[data-disc-name]").textContent.replace(/^🏷\s*/, "")), esc($("[data-disc-amt]").textContent), "disc") : "") + row("التوصيل", esc($("[data-fee]").textContent)) + row("الإجمالي", esc(totTxt), "tot");
+        const bt = wrap.querySelector("[data-co3-bartot]"); if (bt) bt.textContent = totTxt;
+        const sn = q("[data-ship-note]"), ck = f.querySelector("[name=carrier]:checked");
+        if (sn) sn.hidden = !ck || !!(YG && ck.value === YG.id);
+      };
+      setTimeout(() => { if (f.notes && f.notes.value.trim()) showNote(false); const ci = $("[data-coupon]"); if (ci && ci.value.trim()) showCp(false); co3Mini(); }, 0);
+    }
     let coupon = null; // {code, discount} from the server
     const auto = autoDiscount(lines);
     const curDisc = () => (coupon && (!auto || coupon.discount.amount >= auto.amount || coupon.discount.freeShip) ? coupon.discount : auto);
@@ -4087,7 +4142,7 @@ ${trustH()}
       box.hidden = !L.length;
       box.innerHTML = L.map(([, , i]) => `<button type="button" data-yg-pick="${i}">${esc(ygAreas[i][0])}<small> · ${ygAreas[i][2]} كم</small></button>`).join("");
     };
-    const ygLoadAreas = () => { if (ygAreas) return; ygAreas = []; fetch("/api/yg").then((r) => r.json()).then((j) => { ygAreas = j.areas || []; ygSug(); }).catch(() => { ygAreas = null; }); };
+    const ygLoadAreas = () => { if (ygAreas) return; ygAreas = []; fetch("/api/yg").then((r) => r.json()).then((j) => { ygAreas = j.areas || []; if (document.activeElement === f.querySelector("[data-yg-area]")) ygSug(); }).catch(() => { ygAreas = null; }); };
     // (v552) خريطة يلا غو صارت نفس خريطة «📍 موقعي الحالي» (locMap)، والموقع يلي بيختارو الزبون بينحفظ لطلباتو الجاية
     const ygAt = (l) => { if (document.contains(f)) ygAsk({ lat: l.lat, lng: l.lng }); };
     const ygMap = () => locMap(ygAt, "", ygQ && ygQ.lat ? { lat: ygQ.lat, lng: ygQ.lng } : null);
@@ -4109,6 +4164,7 @@ ${trustH()}
       h.textContent = has ? "📍 موقعك محدّد عالخريطة. اكتب كمان أقرب مكان مشهور عليك (جامع، مشفى، مدرسة، كنيسة…) ليلاقيك المندوب أسرع." : "إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك";
       h.classList.toggle("addr-hint-on", has);
       inp.placeholder = has ? "مثلاً: جنب جامع…، مقابل مشفى…، قرب مدرسة…" : "المنطقة، الشارع، البناء، أقرب نقطة دالة";
+      if (CO3) { const al = f.querySelector("[data-door] > label"); if (al) al.textContent = has ? "أقرب مكان مشهور لعندك (اختياري)" : "العنوان (اختياري)"; }
     }
     // (v552) «📍 موقعي الحالي» للتوصيل لباب البيت (غير يلا غو): بينحفظ بحساب الزبون وبيروح مع الطلب كرابط خريطة
     const locShow = (msg) => {
@@ -4151,7 +4207,15 @@ ${trustH()}
         // a new governorate with two companies (Aleppo: Al-Qadmous / Masarat): the customer picks, nothing is chosen for him
         const prev = twoWay ? (gNew ? "" : ck || "") : multi && gNew ? (saved.governorate === g ? saved.carrier : "") : ck || saved.carrier;
         const places = (c) => { const L = ((c.govs || []).find((x) => x.name === g) || {}).branches || []; return multi && !twoWay && L.length && L.length <= 4 ? `<small class="co-places">📍 ${L.map((b) => esc(String(b.name).replace(/^فرع\s+/, ""))).join("، ")}</small>` : ""; };
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${(opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name)}</b>${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس)
+        const carFee = (c) => {
+          if (heavyCart) return "بيتحدد عند التأكيد"; if (freeOver > 0 && sub >= freeOver) return "مجاني";
+          if (c === YG || c.type === "door") return ygQ ? (FXR > 0 ? money(Math.round((ygQ.syp / FXR) * 100) / 100) : ygQ.syp.toLocaleString("en-US") + " ل.س") : "حسب منطقتك";
+          const gx = (c.govs || []).find((x) => x.name === (twoWay ? f.governorate.value : g));
+          const v = gx ? gx.fee ?? flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
+          return v == null ? "بيتحدد عند التأكيد" : v ? money(v) : "مجاني";
+        };
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${(opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i><em class="co-car-fee">${esc(carFee(c))}</em><span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name)}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع · 2–4 أيام"}</small>${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)
@@ -4205,6 +4269,7 @@ ${trustH()}
       const known = ready && fee > 0;
       $("[data-total]").innerHTML = known ? `${money(tot)}<small class="tot-split">${money(tot - fee)} + ${money(fee)} توصيل</small>` : money(tot);
       $("[data-submit]").textContent = `تأكيد الطلب · ${money(tot)}`;
+      co3Mini();
     };
     f.addEventListener("change", (e) => {
       if (e.target.matches("[name=governorate],[name=carrier],[name=branch],[name=yalla]")) sync();
@@ -4648,7 +4713,7 @@ ${trustH()}
     if (keepY) app.style.minHeight = app.offsetHeight + "px";
     // jump to the top BEFORE the new page is drawn (instantly, even if smooth scrolling is on), so it opens in place
     if (!keepScroll && !revisit) toTop();
-    document.body.classList.remove("has-sticky"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
+    document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
     const navKey = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
