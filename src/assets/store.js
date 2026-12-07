@@ -116,7 +116,7 @@
   const priceH = (p, qty = 1) => {
     const k = prodPct(p); if (!k) return moneyH(p.price * qty);
     const z = pzOf(), net = netPrice(p);
-    const off = z.txt === "minus" ? `-${k}%` : z.txt === "save" ? `وفّر ${money((p.price - net) * qty)}` : `خصم ${k}%`;
+    const off = z.txt === "minus" ? `<bdi>-${k}%</bdi>` : z.txt === "save" ? `وفّر ${money((p.price - net) * qty)}` : `خصم ${k}%`;
     return `<span class="pz"><span class="off-pill pz-off">${off}</span><span class="pz-row"><span class="new-price">${moneyH(net * qty)}</span><s class="old-price">${moneyH(p.price * qty)}</s></span></span>`;
   };
   // badge on a product card when an automatic discount covers it
@@ -3711,7 +3711,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
         <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`; }).join("")}</div>
       <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
         ${(() => { const d = autoDiscount(lines.filter((l) => l.p.inStock)), amt = d && !d.freeShip ? d.amount : 0;
-          return (amt ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div><div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b>−${money(amt)}</b></div>` : "") +
+          return (amt ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div><div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(amt)}</b></div>` : "") +
             `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
         <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
         <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
@@ -3969,7 +3969,7 @@ ${trustH()}
       <div class="summary co-sum"><h3>🧾 طلبك (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)</h3>
         <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
         <div class="sum-row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>المجموع قبل الحسم</span><b>${money(sub)}</b></div>
-        <div class="sum-row disc" data-disc-row hidden><span data-disc-name></span><b data-disc-amt></b></div>
+        <div class="sum-row disc" data-disc-row hidden><span data-disc-name></span><b data-disc-amt dir="auto"></b></div>
         <div class="sum-row"><span>التوصيل</span><span data-fee>اختار المحافظة</span></div>
         <div class="sum-row" data-tax-row hidden><span data-tax-name></span><span data-tax-amt></span></div>
         <div class="sum-row total"><span>الإجمالي</span><span data-total>${money(sub)}</span></div>
@@ -4002,7 +4002,7 @@ ${trustH()}
       wrap.insertAdjacentHTML("afterbegin", `<button type="button" class="co3-sumbar" data-co3-sumbar aria-expanded="false"><span>ملخص الطلب (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)${CO3_CHEV}</span><b data-co3-bartot></b></button>`);
       { const h = sumEl.querySelector("h3"); if (h) h.textContent = `ملخص الطلب (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)`; }
       const cpn = sumEl.querySelector(".coupon"); cpn.hidden = true;
-      cpn.insertAdjacentHTML("beforebegin", `<button type="button" class="co3-link" data-co3-cp>عندك كود حسم؟</button>`);
+      cpn.insertAdjacentHTML("beforebegin", `<button type="button" class="co3-link" data-co3-cp>عندك كود خصم؟</button>`);
       const showCp = (focus) => { cpn.hidden = false; const b = sumEl.querySelector("[data-co3-cp]"); if (b) b.hidden = true; if (focus) setTimeout(() => { try { $("[data-coupon]").focus(); } catch (e) {} }, 30); };
       wrap.addEventListener("click", (e) => {
         if (e.target.closest("[data-co3-note]")) { showNote(true); return; }
@@ -4013,7 +4013,7 @@ ${trustH()}
       f.addEventListener("change", (e) => { if (e.target.matches("[name=who]")) { const me = q("[data-co3-me]"); if (me) me.hidden = (f.querySelector("[name=who]:checked") || {}).value === "new"; } });
       co3Mini = () => {
         const box = q("[data-co3-mini]"); if (!box) return;
-        const row = (k, v, cls) => `<div class="co3-r ${cls || ""}"><span>${k}</span><span>${v}</span></div>`;
+        const row = (k, v, cls) => `<div class="co3-r ${cls || ""}"><span>${k}</span><bdi>${v}</bdi></div>`;
         const dr = $("[data-disc-row]"), tot = $("[data-total]"), totTxt = tot ? (tot.firstChild && tot.firstChild.nodeType === 3 ? tot.firstChild.textContent : tot.textContent) : "";
         box.innerHTML = row("المنتجات", money(sub)) + (dr && !dr.hidden ? row(esc($("[data-disc-name]").textContent.replace(/^🏷\s*/, "")), esc($("[data-disc-amt]").textContent), "disc") : "") + row("التوصيل", esc($("[data-fee]").textContent)) + row("الإجمالي", esc(totTxt), "tot");
         const bt = wrap.querySelector("[data-co3-bartot]"); if (bt) bt.textContent = totTxt;
@@ -4164,7 +4164,7 @@ ${trustH()}
       h.textContent = has ? "📍 موقعك محدّد عالخريطة. اكتب كمان أقرب مكان مشهور عليك (جامع، مشفى، مدرسة، كنيسة…) ليلاقيك المندوب أسرع." : "إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك";
       h.classList.toggle("addr-hint-on", has);
       inp.placeholder = has ? "مثلاً: جنب جامع…، مقابل مشفى…، قرب مدرسة…" : "المنطقة، الشارع، البناء، أقرب نقطة دالة";
-      if (CO3) { const al = f.querySelector("[data-door] > label"); if (al) al.textContent = has ? "أقرب مكان مشهور لعندك (اختياري)" : "العنوان (اختياري)"; }
+      if (CO3) { const al = f.querySelector("[data-door] > label"); if (al) al.textContent = has ? "أقرب مكان مشهور لعندك (اختياري)" : "العنوان (اختياري)"; if (has) inp.placeholder = "مثلاً: جنب جامع…، مقابل مشفى…"; }
     }
     // (v552) «📍 موقعي الحالي» للتوصيل لباب البيت (غير يلا غو): بينحفظ بحساب الزبون وبيروح مع الطلب كرابط خريطة
     const locShow = (msg) => {
@@ -4208,14 +4208,16 @@ ${trustH()}
         const prev = twoWay ? (gNew ? "" : ck || "") : multi && gNew ? (saved.governorate === g ? saved.carrier : "") : ck || saved.carrier;
         const places = (c) => { const L = ((c.govs || []).find((x) => x.name === g) || {}).branches || []; return multi && !twoWay && L.length && L.length <= 4 ? `<small class="co-places">📍 ${L.map((b) => esc(String(b.name).replace(/^فرع\s+/, ""))).join("، ")}</small>` : ""; };
         // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس)
+        // [السعر بخانة السعر، أو جملة صغيرة تحت الاسم] — للأغراض التقيلة ما منكتب شي لأن الملاحظة فوق بتقول إنو السعر بيتحدد عند التأكيد
         const carFee = (c) => {
-          if (heavyCart) return "بيتحدد عند التأكيد"; if (freeOver > 0 && sub >= freeOver) return "مجاني";
-          if (c === YG || c.type === "door") return ygQ ? (FXR > 0 ? money(Math.round((ygQ.syp / FXR) * 100) / 100) : ygQ.syp.toLocaleString("en-US") + " ل.س") : "حسب منطقتك";
+          if (heavyCart) return ["", ""]; if (freeOver > 0 && sub >= freeOver) return ["مجاني", ""];
+          if (c === YG || c.type === "door") return ygQ ? [FXR > 0 ? money(Math.round((ygQ.syp / FXR) * 100) / 100) : ygQ.syp.toLocaleString("en-US") + " ل.س", ""] : ["", "السعر حسب منطقتك"];
           const gx = (c.govs || []).find((x) => x.name === (twoWay ? f.governorate.value : g));
           const v = gx ? gx.fee ?? flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
-          return v == null ? "بيتحدد عند التأكيد" : v ? money(v) : "مجاني";
+          return v == null ? ["", "السعر بيتحدد عند التأكيد"] : [v ? money(v) : "مجاني", ""];
         };
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${(opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i><em class="co-car-fee">${esc(carFee(c))}</em><span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name)}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع · 2–4 أيام"}</small>${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        const carRow = (c) => { const [fee, fn] = carFee(c); return { fee: fee ? `<em class="co-car-fee"><bdi>${esc(fee)}</bdi></em>` : "", fn: fn ? `<small class="co-car-eta co-car-fn">${esc(fn)}</small>` : "" }; };
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${(opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)

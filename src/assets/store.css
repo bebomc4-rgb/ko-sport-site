@@ -2740,23 +2740,32 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 .cart-wrap.co3 .pay-opts.who2 .pay-opt:has(input:checked){background:var(--c-card-bg,var(--card));border:0;box-shadow:0 1px 3px rgba(0,0,0,.14)}
 .co3-me{margin:0;font-size:14px;color:var(--muted)}.co3-me b{color:var(--c-card-fg,var(--ink))}.co3-me[hidden]{display:none}
 .cart-wrap.co3 .who-save-row .btn{background:transparent;color:var(--c-card-fg,var(--ink));border:1px solid var(--line);box-shadow:none}
-/* شركات الشحن: لائحة وحدة، كل سطر فيه دائرة اختيار وأيقونة واسم وموعد وسعر */
-.cart-wrap.co3 [data-carriers]{display:grid;grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:12px;margin:0;padding:14px;border:0;border-radius:0;background:transparent;box-shadow:none;opacity:1!important;filter:none!important;transform:none;text-align:start}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car+.pay-opt.co-car{border-top:1px solid var(--line)}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car input{position:static;opacity:1;pointer-events:auto;-webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;border:2px solid color-mix(in srgb,var(--c-card-fg,var(--ink)) 35%,transparent);border-radius:50%;background:transparent;transition:border .15s}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:checked{border:6px solid var(--c-btn-bg,var(--red))}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:focus-visible{outline:2px solid var(--c-btn-bg,var(--red));outline-offset:2px}
-.cart-wrap.co3 [data-carriers] .co3-cic{display:block;grid-column:2;grid-row:1;width:26px;height:26px;color:var(--muted)}
-.cart-wrap.co3 [data-carriers] .co3-cic svg{width:26px;height:26px;display:block}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car>span{grid-column:3;grid-row:1;min-width:0}
-.cart-wrap.co3 [data-carriers] .co-car-fee{display:block;grid-column:4;grid-row:1;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap;color:var(--c-card-fg,var(--ink))}
+/* شركات الشحن: كل شركة بطاقة لحال (دائرة اختيار، أيقونة، الاسم، المدة، السعر)، والمختارة إطارها أعرض.
+   السعر بس إذا رقم؛ أي جملة («السعر حسب منطقتك») بتنزل سطر صغير تحت الاسم لحتى ما ينعصر الاسم عالموبايل */
+.cart-wrap.co3 [data-carriers]{display:grid;grid-template-columns:1fr;gap:10px;border:0;border-radius:0;overflow:visible}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--c-card-bg,var(--card));box-shadow:none;opacity:1!important;filter:none!important;transform:none;text-align:start;transition:border-color .15s,background .15s}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input{grid-column:1;grid-row:1;position:static;opacity:1;pointer-events:auto;-webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;border:2px solid color-mix(in srgb,var(--c-card-fg,var(--ink)) 35%,transparent);border-radius:50%;background:transparent;transition:border .15s}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:checked{border:6px solid var(--c-card-fg,var(--ink))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car input:focus-visible{outline:2px solid var(--c-card-fg,var(--ink));outline-offset:2px}
+.cart-wrap.co3 [data-carriers] .co3-cic{display:block;grid-column:2;grid-row:1;width:24px;height:24px;color:var(--muted)}
+.cart-wrap.co3 [data-carriers] .co3-cic svg{width:24px;height:24px;display:block}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car>span{grid-column:3;grid-row:1;min-width:0;display:grid;gap:2px}
+.cart-wrap.co3 [data-carriers] .co-car-fee{display:block;grid-column:4;grid-row:1;font-style:normal;font-weight:700;font-size:15px;white-space:nowrap;color:var(--c-card-fg,var(--ink))}
 .cart-wrap.co3 [data-carriers] .co-car .co-car-ic,.cart-wrap.co3 [data-carriers] .co-car small{display:none}
-.cart-wrap.co3 [data-carriers] .co-car small.co-car-eta{display:block;color:var(--muted);font-size:13px;margin-top:2px}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car b{display:block;font-size:15px;color:var(--c-card-fg,var(--ink))}
+.cart-wrap.co3 [data-carriers] .co-car small.co-car-eta{display:block;margin:0;color:var(--muted);font-size:13px;line-height:1.45;white-space:normal}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car b{display:block;font-size:15px;line-height:1.4;font-weight:700;color:var(--c-card-fg,var(--ink))}
 .cart-wrap.co3 [data-carriers] .pay-opt.co-car b::before{content:none!important}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked){background:color-mix(in srgb,var(--c-btn-bg,var(--red)) 6%,transparent);box-shadow:inset 0 0 0 2px var(--c-btn-bg,var(--red));border-color:transparent}
-.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked) .co3-cic{color:var(--c-btn-bg,var(--red))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked){border-color:var(--c-card-fg,var(--ink));box-shadow:inset 0 0 0 1px var(--c-card-fg,var(--ink));background:color-mix(in srgb,var(--c-card-fg,var(--ink)) 4%,var(--c-card-bg,var(--card)))}
+.cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked) .co3-cic{color:var(--c-card-fg,var(--ink))}
+@media (max-width:479px){
+  .cart-wrap.co3 [data-carriers] .pay-opt.co-car{grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;padding:13px 12px}
+  .cart-wrap.co3 [data-carriers] .co3-cic{display:none}
+  .cart-wrap.co3 [data-carriers] .pay-opt.co-car>span{grid-column:2}
+  .cart-wrap.co3 [data-carriers] .co-car-fee{grid-column:3}
+}
+/* ملاحظة الأغراض التقيلة: صندوق صغير هادي */
+.cart-wrap.co3 [data-heavy-note]{margin:0;padding:10px 12px;border:0;border-radius:10px;background:color-mix(in srgb,var(--line) 45%,transparent);color:var(--c-card-fg,var(--ink));font-size:13.5px;line-height:1.6}
+.cart-wrap.co3 [data-heavy-note][hidden]{display:none}
 /* تفاصيل بعد الاختيار (فرع القدموس / يلا غو): هادية */
 .cart-wrap.co3 .qb-pick{border:1px solid var(--line);border-radius:12px;background:transparent}
 .cart-wrap.co3 .qb-pick.on{border-color:var(--line)}
@@ -2768,14 +2777,15 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 .co3-link{justify-self:start;background:none;border:0;padding:4px 0;font:inherit;font-size:14.5px;font-weight:700;color:var(--c-link,var(--c-card-fg));text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .co3-link[hidden]{display:none}
 .cart-wrap.co3 .co-sum .co3-link{margin-top:12px}
-.cart-wrap.co3 .coupon-in{display:grid;grid-template-columns:1fr auto;gap:8px}
+.cart-wrap.co3 .coupon-in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 /* المجموع جنب زر التأكيد */
 .co3-mini{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px}
 .co3-r{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;color:var(--muted)}
-.co3-r.disc span:last-child{color:#16a34a;font-weight:700}
+.co3-r.disc bdi{color:#16a34a;font-weight:700}
 .co3-r.tot{margin-top:4px;color:var(--c-card-fg,var(--ink));font-weight:800;font-size:18px}
 .cart-wrap.co3 [data-submit]{min-height:54px;font-size:17px;border-radius:12px}
 @media (min-width:861px){.co3-mini{display:none}.cart-wrap.co3 [data-submit]{margin-top:6px}}
+@media (max-width:479px){.cart-wrap.co3 .form{padding:16px}.co3-title{font-size:24px}}
 /* ملخص الطلب: مطوي فوق عالموبايل */
 .cart-wrap.co3 .co-sum{border-radius:16px}
 .co3-sumbar{display:none}
@@ -2788,3 +2798,16 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
   .cart-wrap.co3 .co-sum{order:-1;display:none}
   .cart-wrap.co3.sum-open .co-sum{display:block}
 }
+/* (v576) صفحة السلة عالموبايل: المحتوى كان أعرض من الشاشة (البطاقات مقصوصة من اليسار، و«حذف» نازلة تحت الصورة). هلق كلشي بيصغر جوّا عرض الشاشة */
+.cart-wrap>*,.coupon>*{min-width:0}
+.line{grid-template-columns:76px minmax(0,1fr) auto}
+.line>div{min-width:0}
+.line .ctrl{flex-wrap:wrap;row-gap:6px}
+.line .rm{white-space:nowrap}
+@media (max-width:479px){
+  .line{grid-template-columns:64px minmax(0,1fr) auto;gap:10px;padding:12px 10px}
+  .line img{width:64px;height:64px}
+  .line .pz{flex-direction:column;align-items:flex-end;gap:2px}
+}
+.sum-row.disc b{unicode-bidi:isolate}
+.co-car b .nw{white-space:nowrap}
