@@ -3961,7 +3961,7 @@ ${trustH()}
         ${useCarriers ? `<div class="field" data-carrier-field hidden><label>شركة الشحن</label><div class="pay-opts" data-carriers></div><div class="msg"></div><div class="note ship-note" data-ship-note><b>⏱ مدة الشحن من 2 لـ 4 أيام</b> حسب الفرع. منشحن الطلب فور استلامه، والتأخير بيكون من شركة الشحن حسب المحافظة والفرع.</div></div>
         <div class="field" data-branch-field hidden><label data-branch-label>فرع القدموس للشحن</label><select id="f-branch" name="branch" hidden tabindex="-1" aria-hidden="true"></select><button type="button" class="qb-pick" data-branch-pick></button><div class="msg"></div></div>` : ""}
         ${YG ? `<div class="note ship-note" data-yg-note hidden>🚀 <b>يلا غو داخل دمشق:</b> التوصيل فوري بنفس اليوم.</div>` : ""}
-        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">وين بدك ياه يوصل؟</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark loc-one" data-yg-gps>📍 حدّد موقعي الحالي على الخريطة</button></div><div class="loc-prev" data-yg-prev hidden title="كبسة لتعدّل المكان"></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
+        ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">مكان الاستلام</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark loc-one" data-yg-gps>📍 حدّد موقعي الحالي على الخريطة</button></div><div class="loc-prev" data-yg-prev hidden title="كبسة لتعدّل المكان"></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
         ${YG ? `<label class="yg-opt" data-yg-card hidden><input type="checkbox" name="yalla" ${saved.yalla ? "checked" : ""}><span class="yg-ic">⚡</span><span><small class="yg-or">أو بدل الشحن بالقدموس:</small><b>توصيل سريع لباب البيت عن طريق يلا غو (ضمن دمشق)</b><small>${esc(YG.note || "اختاره إذا كنت بدمشق، والطلب بيوصل لعندك عالبيت")}</small></span></label>` : ""}
         <div class="field" data-door hidden><label for="f-addr">العنوان (اختياري)</label><input id="f-addr" name="address" placeholder="المنطقة، الشارع، البناء، أقرب نقطة دالة" value="${esc(saved.address)}"><small data-addr-hint>إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك</small>
           <div class="loc-box" data-loc-box><button type="button" class="btn btn-dark loc-one" data-loc-gps>📍 حدّد موقعي الحالي على الخريطة</button><div class="loc-prev" data-loc-prev hidden title="كبسة لتعدّل المكان"></div><div class="loc-res" data-loc-res hidden></div></div><div class="msg"></div></div>
@@ -4000,7 +4000,8 @@ ${trustH()}
       hs.forEach((h) => h.classList.add("co3-h"));
       // المستلم: زرّين صغار جنب بعض (معلوماتي / شخص تاني)، وتحتهن سطر واحد مين المستلم
       { const L = f.querySelectorAll(".who2 .pay-opt b"); if (L[0]) L[0].textContent = "👤 على معلوماتي"; if (L[1]) L[1].textContent = "🎁 لشخص تاني"; }
-      q(".who-field").insertAdjacentHTML("afterend", `<p class="co3-me" data-co3-me>بينشحن باسم ${fullName ? `<b>${esc(fullName)}</b> · ` : ""}<bdi dir="ltr">${esc(saved.phone)}</bdi></p>`);
+      q(".who-field").hidden = true; // (v580) صاحب المتجر: «خلص معلوماتي خليها، وحط زر تعديل معلوماتي إذا حب يعدّل»
+      q(".who-field").insertAdjacentHTML("afterend", `<div class="co3-me" data-co3-me><span>بينشحن باسم ${fullName ? `<b>${esc(fullName)}</b> · ` : ""}<bdi dir="ltr">${esc(saved.phone)}</bdi></span><button type="button" class="co3-link co3-edit" data-co3-edit>✏️ تعديل معلوماتي</button></div><button type="button" class="co3-link" data-co3-back hidden>↩︎ رجّع معلوماتي المسجّلة</button>`);
       // مدة الشحن: صارت جنب اسم الشركة؛ هون بس جملة صغيرة بتطلع بعد ما يختار شركة بفروع
       { const sn = q("[data-ship-note]"); if (sn) sn.textContent = "منشحن الطلب فور استلامه، وأي تأخير بيكون من شركة الشحن حسب المحافظة والفرع."; }
       // الملاحظة: مطوية لحتى يكبس «أضف ملاحظة»
@@ -4021,7 +4022,11 @@ ${trustH()}
         const sb = e.target.closest("[data-co3-sumbar]");
         if (sb) { const o = !wrap.classList.contains("sum-open"); wrap.classList.toggle("sum-open", o); sb.setAttribute("aria-expanded", o); }
       });
-      f.addEventListener("change", (e) => { if (e.target.matches("[name=who]")) { const me = q("[data-co3-me]"); if (me) me.hidden = (f.querySelector("[name=who]:checked") || {}).value === "new"; } });
+      const setWho = (v) => { const r = f.querySelector(`[name=who][value=${v}]`); if (!r) return; if (v === "new") { if (f.rname && !f.rname.value.trim()) f.rname.value = fullName; if (f.rphone && !f.rphone.value.trim()) f.rphone.value = saved.phone || ""; } r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); if (v === "new") setTimeout(() => { try { f.rname.focus(); } catch (x) {} }, 30); };
+      f.addEventListener("click", (e) => { if (e.target.closest("[data-co3-edit]")) setWho("new"); else if (e.target.closest("[data-co3-back]")) setWho("me"); });
+      const whoUi = () => { const nw = (f.querySelector("[name=who]:checked") || {}).value === "new", me = q("[data-co3-me]"), bk = q("[data-co3-back]"); if (me) me.hidden = nw; if (bk) bk.hidden = !nw; };
+      setTimeout(whoUi, 0);
+      f.addEventListener("change", (e) => { if (e.target.matches("[name=who]")) whoUi(); });
       co3Mini = () => {
         const box = q("[data-co3-mini]"); if (!box) return;
         const row = (k, v, cls) => `<div class="co3-r ${cls || ""}"><span>${k}</span><bdi>${v}</bdi></div>`;

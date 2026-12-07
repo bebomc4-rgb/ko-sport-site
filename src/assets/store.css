@@ -2838,4 +2838,8 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 .cart-wrap.co3 [data-carriers] .pay-opt.co-car input:checked{border-color:var(--cc)}
 .cart-wrap.co3 [data-carriers] .co-car-fee{color:var(--cc)}
 .cart-wrap.co3 .co3-mini .co3-r.tot{color:var(--c-card-fg,var(--ink))}
+/* (v580) سطر «بينشحن باسم…» مع زر «✏️ تعديل معلوماتي» */
+div.co3-me{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:14.5px}
+div.co3-me[hidden]{display:none}
+.co3-edit{font-size:14px;padding:2px 0}
 
