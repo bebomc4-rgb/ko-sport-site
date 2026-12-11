@@ -2236,6 +2236,18 @@ async function botContacts(env, list) {
   const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`contacts|${text}|${ts}|${nonce}`)));
   try { const r = await botPost("/api/otp/ko-contacts", JSON.stringify({ text, ts, nonce, sig }), 15000); return !!(r && r.ok); } catch { return false; }
 }
+// (v587، 11/12/2026) صاحب المتجر: «ناس عم تسجّل بالموقع واسمها زبون، وبعد ما تكتب اسمها الحقيقي ما عم يتغيّر». السبب من العمق:
+// الاسم كان ينبعت للبوت بس من طريقين (كتابة الكود، وتسجيل الواتساب)، والتسجيل بـ«رابط التأكيد» أو لحالو لما توصل رسالة الكود (deliv:reg)
+// ما كان يبعتو أبداً، فالرقم يضل «زبون XXXX» (البوت بيحفظو هيك أول ما يبعتلو الكود). وكمان إذا البوت كان عم يعيد تشغيل، الاسم كان يضيع.
+// هلق: كل حساب بينعمل أو بيتصلّح اسمو بيمرق من هون (مكان واحد)، بينبعت للبوت، وبينحفظ بقائمة «acct:recent» يلي البوت بيسحبها كل كم دقيقة كشبكة أمان
+async function acctNamed(env, ctx, a, fix) {
+  if (!a || !a.phone) return;
+  later(ctx, botContacts(env, [fix ? { ...a, fix: 1 } : a]));
+  later(ctx, (async () => {
+    const L = ((await env.STORE.get("acct:recent", "json").catch(() => null)) || []).filter((x) => Array.isArray(x) && x[0] !== a.phone && Date.now() - (+x[1] || 0) < 7 * 864e5);
+    L.push([a.phone, Date.now(), fix ? 1 : 0]); await env.STORE.put("acct:recent", JSON.stringify(L.slice(-600)));
+  })().catch(() => {}));
+}
 // مرة وحدة: كل الحسابات الموجودة لجهات الاتصال (يلي إلو اسم حقيقي محفوظ ما بيتغيّر). waNames3 (23/11/2026): انبعتو من جديد بعد ما ضاعت أسماء عند البوت
 async function contactsBackfill(env) {
   const st4 = (await env.STORE.get("acct:waNames4", "json").catch(() => null)) || {}; if (st4.done) return; // (v549) waNames4: كل الأسماء من جديد، بدفعات (حد طلبات الـ Worker)
@@ -2480,7 +2492,7 @@ async function waFinish(env, request, ctx, t, pend, phone, push) {
     const a = { name: pend.name, phone, governorate: pend.governorate, salt: pend.salt, hash: pend.hash, verified: true, via: "whatsapp", at: now, ...(dv ? { dev: dv, dev0: dv } : {}), seen: now };
     await env.STORE.put("acct:" + phone, JSON.stringify(a));
     try { const all = (await env.STORE.get("customers", "json")) || {}, k = custKey(phone); all[k] = { ...cleanCust({ name: a.name, phone, gov: a.governorate, tags: ["حساب بالموقع"] }), ...(all[k] || {}), name: a.name, phone, gov: a.governorate, account: true }; await env.STORE.put("customers", JSON.stringify(all)); } catch {}
-    later(ctx, botContacts(env, [a])); later(ctx, susNotify(env, request, [a]));
+    await acctNamed(env, ctx, a); later(ctx, susNotify(env, request, [a]));
     d = { phone, acct: a, created: 1 };
   }
   stat(env, ctx, "wa:" + (push ? "push-" : "page-") + (d.created ? "created" : d.existed ? "in" : d.missing ? "missing" : "blocked"));
@@ -2594,7 +2606,7 @@ async function acctApi(request, env, path, m, ctx) {
     else { delete a.idSub; a.idRej = { at: now }; if (!a.idReq) a.idReq = { at: now, why: "owner" }; }
     await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
     await env.STORE.delete("acctid:" + tok); // صورة الهوية انحذفت
-    if (ok) later(ctx, botContacts(env, [{ phone: a.phone, name: a.name, fix: 1 }])); // الاسم الصح لجهات اتصال واتساب المتجر (بيكتب فوق الاسم الوهمي)
+    if (ok) await acctNamed(env, ctx, { phone: a.phone, name: a.name }, true); // الاسم الصح لجهات اتصال واتساب المتجر (بيكتب فوق الاسم الوهمي)
     return json({ ok: true, name: a.name });
   }
   // «سجّل / ادخل بالواتساب»: الزبون بيبعت KO-XXXXXX من واتسابو لرقم المتجر، وهيك بيتأكّد رقمو.
@@ -2758,6 +2770,7 @@ async function acctApi(request, env, path, m, ctx) {
     await env.STORE.put("acct:" + phone, JSON.stringify(a));
     try { const all = (await env.STORE.get("customers", "json")) || {}, k = custKey(phone); all[k] = { ...cleanCust({ name: a.name, phone, gov: a.governorate, tags: ["حساب بالموقع"] }), ...(all[k] || {}), name: a.name, phone, gov: a.governorate, account: true }; await env.STORE.put("customers", JSON.stringify(all)); } catch {}
     // (1/12/2026 v488) صاحب المتجر: «لما يسجّل ينبعت على رقمو الواتس رسالة التأكيد»: بس إذا الرقم تأكّد بالكود (يعني عليه واتساب وهوي صاحبو)
+    await acctNamed(env, ctx, a); later(ctx, susNotify(env, request, [a])); // كل طرق التسجيل بالفورم (الكود، الرابط، وصول الرسالة) بتمرق من هون
     if (verified) ctx.waitUntil(botSign(env, "welcome", phone, `✅ أهلاً ${a.name.split(" ")[0]}، تأكّد حسابك بمتجر KO SPORT 🎉\n\nصار فيك تطلب وتتابع طلباتك من حسابك:\n${new URL(request.url).origin}/#/account\n\nلأي سؤال راسلنا هون عالواتساب 👋`).catch(() => {}));
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   };
@@ -7374,11 +7387,21 @@ const koMain = {
         return json({ error: "Method not allowed" }, 405);
       }
       if (path.startsWith("/api/exlib/")) return exlibApi(request, env, path, m);
+      // شبكة الأمان: البوت بيسحب كل كم دقيقة أسماء الحسابات الجديدة (آخر 3 أيام)، فلو ضاع إرسال اسم ما بيضل الرقم «زبون»
+      if (path === "/api/acct/recent-names" && m === "GET") {
+        const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
+        if (!(await botVerify(env, `acctrecent|${ts}`, U.searchParams.get("sig") || "", ts))) return json({ error: "forbidden" }, 403);
+        const L = ((await env.STORE.get("acct:recent", "json").catch(() => null)) || []).filter((x) => Array.isArray(x) && Date.now() - (+x[1] || 0) < 3 * 864e5).slice(-300);
+        const out = [];
+        for (let i = 0; i < L.length; i += 25) { const v = await Promise.all(L.slice(i, i + 25).map(([ph]) => env.STORE.get("acct:" + ph, "json").catch(() => null)));
+          v.forEach((a, k) => { if (a && a.phone && !a.blocked && waName(a)) out.push({ phone: a.phone, name: waName(a), ...(L[i + k][2] ? { fix: 1 } : {}) }); }); }
+        return json({ ok: true, list: out }, 200, { "cache-control": "no-store" });
+      }
       if (path.startsWith("/api/acct/")) {
         if (path === "/api/acct/logout" && m === "POST") { const r = json({ ok: true }); r.headers.append("set-cookie", sessCookie("")); return r; }
         const r = await acctApi(request, env, path, m, ctx);
         if (r.status === 200 && (r.headers.get("content-type") || "").includes("json")) { try { const j = await r.clone().json(); if (j && j.token) {
-              if (j.account && !j.existed && ["/api/acct/verify", "/api/acct/register"].includes(path) && ctx && ctx.waitUntil) { ctx.waitUntil(botContacts(env, [j.account]).catch(() => {})); ctx.waitUntil(susNotify(env, request, [j.account]).catch(() => {})); } const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j.token)); r2.headers.set("cache-control", "no-store"); return r2; } } catch {} }
+const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j.token)); r2.headers.set("cache-control", "no-store"); return r2; } } catch {} }
         if (r.status === 401) { try { const j = await r.clone().json(); if (j && j.logout) { const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie("")); return r2; } } catch {} }
         return r;
       }
