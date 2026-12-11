@@ -2250,13 +2250,13 @@ async function acctNamed(env, ctx, a, fix) {
 }
 // مرة وحدة: كل الحسابات الموجودة لجهات الاتصال (يلي إلو اسم حقيقي محفوظ ما بيتغيّر). waNames3 (23/11/2026): انبعتو من جديد بعد ما ضاعت أسماء عند البوت
 async function contactsBackfill(env) {
-  const st4 = (await env.STORE.get("acct:waNames4", "json").catch(() => null)) || {}; if (st4.done) return; // (v549) waNames4: كل الأسماء من جديد، بدفعات (حد طلبات الـ Worker)
+  const st4 = (await env.STORE.get("acct:waNames5", "json").catch(() => null)) || {}; if (st4.done) return; // (v549) waNames4، و(v588، 11/12/2026) waNames5: كل الأسماء من جديد بدفعات، لأن حسابات «رابط التأكيد» والتأكيد التلقائي ما كانت تبعت اسمها وضلت «زبون»
   const keys = [];
   for (const pre of ["acct:09", "acct:+"]) { let cursor; do { const r = await env.STORE.list({ prefix: pre, limit: 1000, cursor }); for (const k of r.keys) if (ACCT_PH.test(k.name.slice(5))) keys.push(k.name); cursor = r.list_complete ? null : r.cursor; } while (cursor && keys.length < 3000); }
   const all = [];
   const off = +st4.off || 0, part = keys.slice(off, off + 800);
   for (let i = 0; i < part.length; i += 50) { const v = await Promise.all(part.slice(i, i + 50).map((k) => env.STORE.get(k, "json").catch(() => null))); for (const a of v) if (a && a.phone && !a.blocked) all.push(a); }
-  if (!all.length || await botContacts(env, all)) await env.STORE.put("acct:waNames4", JSON.stringify({ at: new Date().toISOString(), off: off + part.length, total: keys.length, done: off + part.length >= keys.length }));
+  if (!all.length || await botContacts(env, all)) await env.STORE.put("acct:waNames5", JSON.stringify({ at: new Date().toISOString(), off: off + part.length, total: keys.length, done: off + part.length >= keys.length }));
   globalThis.__waNames = 0; // الدفعة الجاية مع أول طلب بعدها
 }
 
