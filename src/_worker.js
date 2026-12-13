@@ -684,6 +684,8 @@ async function ordersPost(request, env, ctx) {
   }
   const round = (n) => Math.round(n * 100) / 100;
   const subtotal = round(items.reduce((s, i) => s + i.price * i.qty, 0));
+  // (14/12/2026، صاحب المتجر) مسارات والعودة: مركز الشحن بعيد عن المحل، فلازم المشتريات 25$ أو أكتر
+  if (carrier && CARRIER_MIN[carrier.id] && subtotal < CARRIER_MIN[carrier.id]) return json({ error: `الشحن مع ${carrier.name} بدو مشتريات ${CARRIER_MIN[carrier.id]}$ أو أكتر (مركز الشحن بعيد عن المحل). زيد عالسلة أو اختار شركة تانية.` }, 400);
   const custs = (await env.STORE.get("customers", "json").catch(() => null)) || {};
   const ck = custKey(customer.phone, customer.email);
   if (ck && custs[ck] && custs[ck].blocked) return json({ error: "ما فينا نستقبل طلبات من هالحساب حالياً، تواصل معنا على واتساب" }, 403);
@@ -1356,6 +1358,7 @@ async function botCall(env, kind, t) {
   } catch { return null; }
 }
 
+const CARRIER_MIN = { masarat: 25, awda: 25 }; // حد أدنى للمشتريات حسب شركة الشحن (14/12/2026)
 // ---------- الكاشير (صاحب المتجر 13/12/2026) ----------
 // «صوّر المنتج واكتب كم وحدة بعنا… مخزون جديد… يوم الجرد»: صفحة لحساب صاحب المتجر بس (#/cashier، وملف assets/cashier.js بيتحمّل
 // بس لما تنفتح، فما بيوصل شي للزباين) + نفس الشي بالواتساب لرقم البوت («بيع 2» / «وصل 20» / «جرد 5» مع صورة).
