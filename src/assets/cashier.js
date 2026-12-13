@@ -250,6 +250,7 @@
       S.items = items;
       if (!items.length) { box.innerHTML = photoHtml() + `<div class="empty" style="padding:24px 8px"><b>ما عرفت المنتج</b>صوّرو من قريب وبضو منيح، أو دوّر عليه بالاسم فوق.</div>`; return; }
       drawRes();
+      if (j.weak) root.querySelector("[data-items]").insertAdjacentHTML("afterbegin", `<p class="csh-sure lo" style="margin:0 0 8px">⚠️ التعرّف الدقيق مو متاح هلق (حصة Gemini المجانية)، فهي أقرب الأسماء بس: اختار المنتج الصح أو دوّر بالاسم.</p>`);
       const q = root.querySelector(".csh-it [data-qty]");
       if (q && (S.items.length === 1 || q.value === "")) { try { q.focus({ preventScroll: true }); q.select(); } catch (e) {} }
     } catch (e) {

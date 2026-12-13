@@ -1490,8 +1490,9 @@ async function cashierApi(request, env, path, m, ctx) {
     if (img.length < 1000 || img.length > 5e6 || !/^[A-Za-z0-9+/=]+$/.test(img.slice(0, 200))) return json({ error: "الصورة مو واضحة، صوّر كمان مرة" }, 400);
     const mode = CASH_MODES.includes(b.mode) ? b.mode : "sell", hint = clip(b.hint, 200).replace(/\|/g, " ");
     const r = await botCashScan(env, img, mode, hint);
-    if (!r || r.error || !Array.isArray(r.items)) return json({ error: (r && r.error) || "البوت ما ردّ هلق. جرّب كمان شوي، أو دوّر بالاسم" }, 502);
-    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
+    // (422 مو 502: Cloudflare بيبدّل أي 502 من الموقع بصفحة «Bad gateway» تبعو، فكانت رسالة الغلط ما توصل للصفحة)
+    if (!r || r.error || !Array.isArray(r.items)) return json({ error: (r && r.error) || "البوت ما ردّ هلق. جرّب كمان شوي، أو دوّر بالاسم" }, 422);
+    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, weak: r.weak ? 1 : 0, items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
   }
   if (path === "/api/cashier/apply" && m === "POST") {
     const b = await request.json().catch(() => ({}));
