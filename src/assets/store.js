@@ -2290,6 +2290,17 @@
       else if (d.koPredLock != null) document.documentElement.classList.toggle("sheet-lock", !!d.koPredLock);
     };
   }
+  // الكاشير (صاحب المتجر 13/12/2026): بيع / وصل مخزون / جرد بالكاميرا. لحساب صاحب المتجر بس، وملفو (assets/cashier.js) بيتحمّل بس لما تنفتح الصفحة
+  function cashierPage() {
+    document.title = "الكاشير | " + (C.name || "");
+    app.onclick = null; app.onchange = null;
+    const go = () => { if (window.KOCash && curRoute().indexOf("/cashier") === 0) window.KOCash.page(app, { toast, esc, imgW, askConfirm, acct }); };
+    if (window.KOCash) return go();
+    app.innerHTML = '<div class="loading">جاري التحميل…</div>';
+    const sc = document.createElement("script"); sc.src = "/assets/cashier.js?v=589"; sc.onload = go;
+    sc.onerror = () => { if (curRoute().indexOf("/cashier") === 0) app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; };
+    document.head.appendChild(sc);
+  }
   // «اعمل برنامجك» جوّا المتجر نفسو (22/11/2026): نفس صفحة المولّد بإطار، بدل ما تفتح برابط خارجي
   function buildPage() {
     document.title = "اعمل برنامجك | " + (C.name || "");
@@ -3627,6 +3638,7 @@
         <span class="qd-note"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10.5v6M12 7.4v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>لازم يكون التلغرام على نفس الرقم المسجّل على الوصل</span>
         <span class="qd-cta"><span>افتح البوت</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
+${koOwn() ? `<a class="acc-card acc-pred" href="#/cashier"><span class="apr-l"><b>🧾 الكاشير</b><small>بيع، وصل مخزون، وجرد بالكاميرا</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() || (acct() && acct().account && acct().account.ws) ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
@@ -4766,12 +4778,13 @@ ${trustH()}
     else if (a === "page") page(b || "");
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
-    else if (["predict", "me", "rank", "u", "exlib"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (["predict", "me", "rank", "u", "exlib", "cashier"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!(koOwn() || (acct() && acct().account && acct().account.ws))) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b ? "[data-wsi]" : "[data-wsx]")) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
     else if (a === "predict") predictPage();
+    else if (a === "cashier") cashierPage();
     else if (a === "build") buildPage();
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);

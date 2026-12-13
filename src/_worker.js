@@ -1356,6 +1356,165 @@ async function botCall(env, kind, t) {
   } catch { return null; }
 }
 
+// ---------- الكاشير (صاحب المتجر 13/12/2026) ----------
+// «صوّر المنتج واكتب كم وحدة بعنا… مخزون جديد… يوم الجرد»: صفحة لحساب صاحب المتجر بس (#/cashier، وملف assets/cashier.js بيتحمّل
+// بس لما تنفتح، فما بيوصل شي للزباين) + نفس الشي بالواتساب لرقم البوت («بيع 2» / «وصل 20» / «جرد 5» مع صورة).
+// التعرّف على الصورة عند البوت (مفاتيح Gemini المجانية، بلا مصروف): الموقع بيبعتلو الصورة موقّعة (cashscan).
+// المخزون بمفتاح لحالو (inv = {id: كمية}) مو جوّا قائمة المنتجات: البيع ما بيبرّد كاش المنتجات عند الزباين.
+// قائمة المنتجات بتتغيّر بس لما منتج محسوب يخلص (بيصير «خالص») أو يرجع (بيصير «متوفر»، وبتشتغل «خبّرني لما يرجع»).
+// السجل: inv:log (أحدث شي أول، لحد 1500 عملية). كل عملية إلها رقم (op)، ونفس الرقم مرتين ما بينحسب مرتين (inv:op:<رقم>).
+const CASH_MODES = ["sell", "in", "count"];
+const cashDay = (t) => new Date((+t || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10); // سوريا UTC+3
+const cashHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+async function cashIsOwner(request, env) {
+  if (isAdmin(request, env, "owner")) return true;
+  const a = await acctFromReq(request, env).catch(() => null);
+  return !!(a && PRED_TESTERS.includes(a.phone));
+}
+const cashImg = (p) => String(p.thumb || p.image || (Array.isArray(p.images) && p.images[0]) || "");
+async function cashState(env) {
+  const [inv, log] = await Promise.all([env.STORE.get("inv", "json").catch(() => null), env.STORE.get("inv:log", "json").catch(() => null)]);
+  return { inv: inv && typeof inv === "object" && !Array.isArray(inv) ? inv : {}, log: Array.isArray(log) ? log : [] };
+}
+async function cashApply(env, request, { mode, items, via, op }) {
+  if (!CASH_MODES.includes(mode)) return { error: "نوع العملية غلط" };
+  op = /^[A-Za-z0-9_-]{8,40}$/.test(op || "") ? op : newKey();
+  const done = await env.STORE.get("inv:op:" + op, "json").catch(() => null);
+  if (done) return done; // نفس العملية وصلت مرتين (البوت عاد المحاولة، أو كبسة مرتين): ما بتنحسب مرتين
+  const list = await getProducts(env, request), byId = new Map(list.map((p) => [String(p.id), p]));
+  const { inv, log } = await cashState(env);
+  const out = [], flips = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 30)) {
+    const p = byId.get(String(it && it.id)); if (!p) continue;
+    const q = Math.round(+it.qty);
+    if (!Number.isFinite(q) || q < 0 || q > 100000 || (mode !== "count" && q === 0)) continue;
+    const id = String(p.id), b = cashHas(inv, id) ? Math.max(0, +inv[id] || 0) : null;
+    const a = mode === "sell" ? (b == null ? null : Math.max(0, b - q)) : mode === "in" ? (b || 0) + q : q;
+    if (a != null) inv[id] = a;
+    if (a != null && a <= 0 && p.inStock) { p.inStock = false; flips.push({ id, name: p.name, s: 0 }); }
+    else if (a != null && a > 0 && !p.inStock && mode !== "sell") { p.inStock = true; flips.push({ id, name: p.name, s: 1 }); }
+    out.push({ id, name: p.name, q, b, a, ...(mode === "sell" && b != null && q > b ? { over: 1 } : {}) });
+  }
+  if (!out.length) return { error: "ما في ولا منتج بكمية صحيحة" };
+  log.unshift({ op, at: Date.now(), mode, via: via === "wa" ? "wa" : "site", items: out, ...(flips.length ? { flips } : {}) });
+  if (log.length > 1500) log.length = 1500;
+  await env.STORE.put("inv", JSON.stringify(inv));
+  await env.STORE.put("inv:log", JSON.stringify(log));
+  if (flips.length) await saveProducts(env, list);
+  const res = { ok: true, op, mode, items: out, flips };
+  await env.STORE.put("inv:op:" + op, JSON.stringify(res), { expirationTtl: 3 * 86400 }).catch(() => {});
+  return res;
+}
+// التراجع: الكمية بترجع بالفرق (حتى لو صار بعدها بيع تاني)، و«خالص/متوفر» يلي غيّرتو العملية بيرجع متل ما كان
+async function cashUndo(env, request, op) {
+  const { inv, log } = await cashState(env);
+  const e = log.find((x) => x && x.op === op);
+  if (!e) return { error: "ما لقيت العملية" };
+  if (e.u) return { error: "رجّعتها من قبل" };
+  const list = await getProducts(env, request), byId = new Map(list.map((p) => [String(p.id), p]));
+  const items = [];
+  for (const it of e.items.slice().reverse()) {
+    if (it.a == null) { items.push({ id: it.id, name: it.name, a: cashHas(inv, it.id) ? inv[it.id] : null }); continue; }
+    const cur = cashHas(inv, it.id) ? Math.max(0, +inv[it.id] || 0) : 0;
+    if (it.b == null && cur === it.a) delete inv[it.id];
+    else inv[it.id] = Math.max(0, cur - (it.a - (it.b == null ? 0 : it.b)));
+    items.push({ id: it.id, name: it.name, a: cashHas(inv, it.id) ? inv[it.id] : null });
+  }
+  const flips = [];
+  for (const f of e.flips || []) { const p = byId.get(f.id); if (p && !!p.inStock === !!f.s) { p.inStock = !f.s; flips.push({ id: f.id, name: p.name, s: f.s ? 0 : 1 }); } }
+  e.u = Date.now();
+  await env.STORE.put("inv", JSON.stringify(inv));
+  await env.STORE.put("inv:log", JSON.stringify(log));
+  if (flips.length) await saveProducts(env, list);
+  return { ok: true, op, items, flips };
+}
+function cashSum(log, byId) {
+  const d = cashDay(), L = log.filter((e) => e && !e.u && cashDay(e.at) === d);
+  let sold = 0, val = 0, inn = 0, cnt = 0;
+  for (const e of L) for (const it of e.items || []) {
+    if (e.mode === "sell") { sold += it.q; const p = byId.get(it.id); val += (p ? +p.price || 0 : 0) * it.q; }
+    else if (e.mode === "in") inn += it.q; else cnt++;
+  }
+  return { day: d, ops: L.length, sold, val: Math.round(val * 100) / 100, inn, cnt };
+}
+// الصورة للبوت ليتعرّف عليها: موقّعة بمفتاح الموقع (بصمة الصورة + نوع العملية + كلام صاحب المتجر)
+async function botCashScan(env, img, mode, hint) {
+  const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`cashscan|${await sha(img)}|${mode}|${hint}|${ts}|${nonce}`)));
+  const body = JSON.stringify({ img, mode, hint, ts, nonce, sig });
+  for (const h of OTP_HOSTS) {
+    try {
+      const r = await fetch(h + "/api/otp/ko-cashscan", { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(85000) });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j) return j;
+      if (r.status < 500) return { error: (j && j.error) || "البوت رفض (" + r.status + ")" };
+    } catch (e) { if (e && e.name === "TimeoutError") return { error: "التعرّف طوّل كتير، جرّب كمان مرة" }; }
+  }
+  return null;
+}
+async function botCashLearn(env, scan, picks) {
+  const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
+  const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const p = JSON.stringify({ scan, picks });
+  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`cashlearn|${p}|${ts}|${nonce}`)));
+  await botPost("/api/otp/ko-cashlearn", JSON.stringify({ p, ts, nonce, sig }), 10000).catch(() => null);
+}
+async function cashierApi(request, env, path, m, ctx) {
+  // ===== طلبات البوت (موقّعة بمفتاحو، /api/otp/bot-pub) =====
+  if (path === "/api/cashier/bot-list" && m === "GET") {
+    const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
+    if (!(await botVerify(env, `cashlist|${ts}`, U.searchParams.get("sig") || "", ts))) return json({ error: "forbidden" }, 403);
+    const list = await getProducts(env, request), { inv } = await cashState(env);
+    return json({ ok: true, at: Date.now(), list: list.map((p) => { const id = String(p.id); return { id, n: p.name, c: p.category || "", i: cashImg(p), p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }) });
+  }
+  if ((path === "/api/cashier/bot-apply" || path === "/api/cashier/bot-undo") && m === "POST") {
+    const b = await request.json().catch(() => ({})), ts = +b.ts || 0, p = String(b.p || ""), kind = path.endsWith("undo") ? "cashundo" : "cashapply";
+    if (p.length > 20000 || !(await botVerify(env, `${kind}|${ts}|${p}`, String(b.sig || ""), ts))) return json({ error: "forbidden" }, 403);
+    let x = null; try { x = JSON.parse(p); } catch {}
+    if (!x) return json({ error: "ناقص" }, 400);
+    const r = kind === "cashundo" ? await cashUndo(env, request, String(x.op || "")) : await cashApply(env, request, { mode: x.mode, items: x.items, via: "wa", op: x.op });
+    return json(r, r.error ? 400 : 200);
+  }
+  // ===== صفحة الكاشير (حساب صاحب المتجر بس) =====
+  if (!(await cashIsOwner(request, env))) return json({ error: "مو مسموح" }, 403);
+  if (path === "/api/cashier/list" && m === "GET") {
+    const list = await getProducts(env, request), { inv, log } = await cashState(env), byId = new Map(list.map((p) => [String(p.id), p]));
+    const d = cashDay();
+    return json({ ok: true, list: list.map((p) => { const id = String(p.id); return { id, n: p.name, c: p.category || "", i: cashImg(p), p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }),
+      log: log.filter((e, i) => e && (i < 30 || cashDay(e.at) === d)).slice(0, 200), sum: cashSum(log, byId) });
+  }
+  if (path === "/api/cashier/scan" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const img = String(b.img || "").replace(/^data:image\/[a-z]+;base64,/i, "");
+    if (img.length < 1000 || img.length > 5e6 || !/^[A-Za-z0-9+/=]+$/.test(img.slice(0, 200))) return json({ error: "الصورة مو واضحة، صوّر كمان مرة" }, 400);
+    const mode = CASH_MODES.includes(b.mode) ? b.mode : "sell", hint = clip(b.hint, 200).replace(/\|/g, " ");
+    const r = await botCashScan(env, img, mode, hint);
+    if (!r || r.error || !Array.isArray(r.items)) return json({ error: (r && r.error) || "البوت ما ردّ هلق. جرّب كمان شوي، أو دوّر بالاسم" }, 502);
+    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
+  }
+  if (path === "/api/cashier/apply" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const r = await cashApply(env, request, { mode: b.mode, items: b.items, via: "site", op: b.op });
+    if (r.error) return json(r, 400);
+    if (b.scan && Array.isArray(b.picks) && b.picks.length) later(ctx, botCashLearn(env, clip(b.scan, 40), b.picks.slice(0, 12).map((x) => ({ k: +x.k || 0, id: String(x.id || "") }))));
+    return json(r);
+  }
+  if (path === "/api/cashier/undo" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const r = await cashUndo(env, request, String(b.op || ""));
+    return json(r, r.error ? 400 : 200);
+  }
+  // رسالة واتساب وحدة لصاحب المتجر إنو الكاشير جاهز (مرة وحدة بس)
+  if (path === "/api/cashier/hello" && m === "POST") {
+    if (await env.STORE.get("note:cashier1")) return json({ ok: true, sent: 0 });
+    await env.STORE.put("note:cashier1", String(Date.now()));
+    later(ctx, ownerNotify(env, request, "✅ خلص الكاشير، وهو شغّال:\n\n1. بالموقع: حسابي ← «🧾 الكاشير» (لحسابك بس): بيع، وصل مخزون، وجرد. صوّر المنتج واكتب العدد، وبتطلعلك أقرب المنتجات لتأكد.\n2. بالواتساب لرقم البوت: صورة مع «بيع 2» أو «وصل 20» أو «جرد 5» (أو «جرد خالصة»). وصورة جماعية مع «بيع من اليمين 10، 5، 1». بيرد عليك بشو عرف، وإنت بتكتب «تم».\n3. غلط؟ «تراجع» بالواتساب، أو زر «↩️ تراجع» بالصفحة.\n4. كل ما تأكد صورة، البوت بيتعلّم المنتج أكتر. والتعرّف بمفاتيح Gemini المجانية، بلا مصروف."));
+    return json({ ok: true, sent: 1 });
+  }
+  return json({ error: "غير موجود" }, 404);
+}
+
 // ---------- الاشتراكات (صاحب المتجر، 9 تشرين التاني 2026): قائمة بلوحة التحكم + تذكير عالواتساب قبل التجديد بـ 3 أيام ----------
 const SUBS_TO = "963938986875";
 const SUBS_SEED = [
@@ -7369,6 +7528,7 @@ const koMain = {
         return json({ error: "Method not allowed" }, 405);
       }
       if (path === "/api/bot/job" && m === "POST") return botJob(request, env);
+      if (path.startsWith("/api/cashier/")) return cashierApi(request, env, path, m, ctx); // الكاشير (13/12/2026)
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
       if (path === "/api/pred-pics" && m === "GET") { const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
       if ((path === "/api/studies" || path === "/api/studies/tick" || path === "/api/studies/logo") && m === "GET") {
