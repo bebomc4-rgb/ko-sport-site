@@ -1466,7 +1466,8 @@ async function cashierApi(request, env, path, m, ctx) {
     const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
     if (!(await botVerify(env, `cashlist|${ts}`, U.searchParams.get("sig") || "", ts))) return json({ error: "forbidden" }, 403);
     const list = await getProducts(env, request), { inv } = await cashState(env);
-    return json({ ok: true, at: Date.now(), list: list.map((p) => { const id = String(p.id); return { id, n: p.name, c: p.category || "", i: cashImg(p), p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }) });
+    // im: لحد 3 صور للمنتج (البوت بيعمل «بصمة» لكل صورة، فبيعرف المنتج من أكتر من زاوية)
+    return json({ ok: true, at: Date.now(), list: list.map((p) => { const id = String(p.id); const im = [...new Set([p.image, ...(Array.isArray(p.images) ? p.images : [])].filter((u) => typeof u === "string" && u))].slice(0, 3); return { id, n: p.name, c: p.category || "", i: cashImg(p), im, p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }) });
   }
   if ((path === "/api/cashier/bot-apply" || path === "/api/cashier/bot-undo") && m === "POST") {
     const b = await request.json().catch(() => ({})), ts = +b.ts || 0, p = String(b.p || ""), kind = path.endsWith("undo") ? "cashundo" : "cashapply";
@@ -1507,7 +1508,7 @@ async function cashierApi(request, env, path, m, ctx) {
     const r = await botCashScan(env, img, mode, hint);
     // (422 مو 502: Cloudflare بيبدّل أي 502 من الموقع بصفحة «Bad gateway» تبعو، فكانت رسالة الغلط ما توصل للصفحة)
     if (!r || r.error || !Array.isArray(r.items)) return json({ error: (r && r.error) || "البوت ما ردّ هلق. جرّب كمان شوي، أو دوّر بالاسم" }, 422);
-    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, weak: r.weak ? 1 : 0, items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
+    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, weak: r.weak ? 1 : 0, ...(r.warm != null ? { warm: Math.max(0, Math.min(100, +r.warm || 0)) } : {}), items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
   }
   if (path === "/api/cashier/apply" && m === "POST") {
     const b = await request.json().catch(() => ({}));
