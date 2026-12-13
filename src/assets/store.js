@@ -2297,7 +2297,7 @@
     const go = () => { if (window.KOCash && curRoute().indexOf("/cashier") === 0) window.KOCash.page(app, { toast, esc, imgW, askConfirm, acct }); };
     if (window.KOCash) return go();
     app.innerHTML = '<div class="loading">جاري التحميل…</div>';
-    const sc = document.createElement("script"); sc.src = "/assets/cashier.js?v=592"; sc.onload = go;
+    const sc = document.createElement("script"); sc.src = "/assets/cashier.js?v=594"; sc.onload = go;
     sc.onerror = () => { if (curRoute().indexOf("/cashier") === 0) app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; };
     document.head.appendChild(sc);
   }

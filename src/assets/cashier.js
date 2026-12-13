@@ -93,6 +93,7 @@
 .csh-low div{display:flex;justify-content:space-between;gap:8px}
 .csh-low b{flex:none}
 .csh-wa p{margin:.3em 0;font-size:14px}
+.csh-gk{margin:10px 0 0;font-size:14px}.csh-gk summary{cursor:pointer;font-weight:600}.csh-gk small{color:var(--muted);font-weight:400}
 .csh-wa code{background:color-mix(in srgb,var(--c-card-fg,var(--ink)) 8%,var(--c-card-bg,var(--card)));border-radius:6px;padding:1px 6px;font-family:inherit;font-weight:600}
 @media (max-width:420px){.csh-pimg{width:72px;height:72px}.csh-q input{width:72px}}
 `;
@@ -114,6 +115,7 @@
           <label class="btn btn-red"><input type="file" accept="image/*" capture="environment" data-file>📷 صوّر المنتج</label>
           <label class="btn btn-ghost"><input type="file" accept="image/*" data-file>🖼️ من المعرض</label>
         </div>
+        <details class="csh-gk"><summary>🔑 مفتاح Gemini <small data-gks></small></summary><div class="field"><input data-gk type="password" autocomplete="off" placeholder="الصق مفتاح أو أكتر (بينهن فاصلة)"><small>بينحفظ بجهازك بس، والصورة بتروح لـ Gemini من جهازك مباشرة.</small><button type="button" class="btn btn-dark sm" data-gksave style="margin-top:6px">حفظ</button></div></details>
         <div class="field"><label for="csh-hint">صورة فيها كذا منتج؟ اكتب الكميات بالترتيب (اختياري)</label><input id="csh-hint" data-hint autocomplete="off" placeholder="مثلاً: من اليمين 10، 5، 1"></div>
         <div class="field"><label for="csh-q">أو دوّر على المنتج بالاسم</label><input id="csh-q" type="search" data-q autocomplete="off" placeholder="مثلاً: قفاز فينوم"><div class="csh-sr" data-sr></div></div>
         <div class="csh-res" data-res></div>
@@ -130,9 +132,10 @@
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
     root.addEventListener("input", onInput);
-    load();
+    gkStat(); load();
   }
   const alive = () => root && root.isConnected;
+  function gkStat() { const el = root && root.querySelector("[data-gks]"); if (el) el.textContent = gKeys().length ? "(" + gKeys().length + " محفوظ ✓)" : "(مو محطوط: العين المحلية)"; }
 
   async function load() {
     try {
@@ -187,6 +190,50 @@
     });
   }
 
+  // ===== Gemini من جهاز صاحب المتجر (13/12/2026): من السيرفر بأوروبا المجاني مرفوض، من جهازو بيشتغل =====
+  const gKeys = () => { try { return (localStorage.getItem("ko_cash_gk") || "").split(/[,\s]+/).filter((k) => k.length > 20); } catch (e) { return []; } };
+  let gI = 0;
+  async function gem(parts) {
+    const K = gKeys(); let last = "";
+    for (const m of ["gemini-flash-latest", "gemini-flash-lite-latest"]) for (let t = 0; t < K.length; t++) {
+      const k = K[(gI + t) % K.length];
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature: 0.1, responseMimeType: "application/json" } }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { last = r.status + " " + ((d.error && d.error.message) || "").slice(0, 80); continue; }
+        const tx = ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).filter((x) => !x.thought).map((x) => x.text || "").join("");
+        const j = JSON.parse(tx.slice(tx.indexOf("{"), tx.lastIndexOf("}") + 1)); gI = (gI + t) % K.length; return j;
+      } catch (e) { last = e.message; }
+    }
+    throw new Error("Gemini ما ردّ: " + last);
+  }
+  const b64 = (blob) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+  const imgPart = (data) => ({ inline_data: { mime_type: "image/jpeg", data } });
+  async function gemScan(ph, hint) {
+    const L = S.list, by = new Map();
+    L.forEach((p, i) => { const c = p.c || "بدون قسم"; if (!by.has(c)) by.set(c, []); by.get(c).push(i + 1 + " " + p.n); });
+    const cat = [...by].map(([c, a]) => "[" + c + "]\n" + a.join("\n")).join("\n");
+    const r1 = await gem([{ text: `إنت عين كاشير متجر أدوات رياضية. بالصورة منتج أو أكتر من منتجات المتجر (صوّرها صاحب المتجر بموبايلو).${hint ? ` كلامو: «${hint}».` : ""}
+لكل منتج مختلف ظاهر (القطع المتطابقة = منتج واحد): box_2d [ymin,xmin,ymax,xmax] من 0 لـ 1000، و cands = أرقام أقرب 8 منتجات من القائمة (الأقرب أول، اعتمد عالنوع واللون والماركة والكتابة)، و qty إذا حكى كمية لهالمنتج وإلا null.
+رجّع JSON بس: {"items":[{"box_2d":[0,0,0,0],"cands":[1],"qty":null}]}
+القائمة:
+${cat}` }, imgPart(ph.b64)]);
+    const im = new Image(); im.src = ph.url; await im.decode();
+    const items = (r1.items || []).slice(0, 8).map((x) => ({ box: Array.isArray(x.box_2d) && x.box_2d.length === 4 ? x.box_2d.map(Number) : null, cands: (x.cands || []).map(Number).filter((n) => n >= 1 && n <= L.length).slice(0, 8), qty: x.qty == null ? null : +x.qty })).filter((x) => x.cands.length);
+    await Promise.all(items.map(async (it) => {
+      let crop = ph.b64;
+      if (it.box) { const [y0, x0, y1, x1] = it.box, W = im.naturalWidth, Hh = im.naturalHeight, cv = document.createElement("canvas"), w = Math.max(16, (x1 - x0) / 1000 * W), h = Math.max(16, (y1 - y0) / 1000 * Hh); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(im, x0 / 1000 * W, y0 / 1000 * Hh, w, h, 0, 0, w, h); const d = cv.toDataURL("image/jpeg", 0.85); crop = d.slice(d.indexOf(",") + 1); }
+      const parts = [{ text: "أول صورة: المنتج يلي صوّرو صاحب المتجر. بعدها صور منتجات المتجر، كل وحدة برقمها. أي رقم هو نفس المنتج؟ قارن الشكل واللون والماركة والكتابة. رجّع JSON بس: {\"rank\":[أقرب 5 أرقام],\"sure\":0-100}" }, imgPart(crop)];
+      for (const n of it.cands) { const p = L[n - 1]; try { const bl = await fetch(pic(p, 240)).then((r) => r.blob()); parts.push({ text: "رقم " + n + ": " + p.n }, { inline_data: { mime_type: bl.type || "image/jpeg", data: await b64(bl) } }); } catch (e) {} }
+      try { const r2 = await gem(parts); const rk = (r2.rank || []).map(Number).filter((n) => it.cands.includes(n)); it.rank = [...new Set([...rk, ...it.cands])]; it.sure = Math.max(0, Math.min(100, +r2.sure || 0)); } catch (e) { it.rank = it.cands; it.sure = 0; }
+    }));
+    const h = arN(hint), nums = (h.match(/\d+/g) || []).map(Number), ltr = /(يسار|شمال)/.test(h) && !/^.*يمين.*(يسار|شمال)/.test(h);
+    items.sort((a, b) => { const ca = a.box ? (a.box[1] + a.box[3]) / 2 : 500, cb = b.box ? (b.box[1] + b.box[3]) / 2 : 500; return ltr ? ca - cb : cb - ca; });
+    if (items.length === 1 && nums.length === 1) items[0].qty = nums[0]; else if (nums.length === items.length && nums.length > 1) items.forEach((it, i) => { it.qty = nums[i]; });
+    if (S.mode === "count" && /خالص|خلص|صفر/.test(h) && items.length === 1 && !nums.length) items[0].qty = 0;
+    return items.map((it) => ({ box: it.box, qty: it.qty, sure: it.sure, rank: it.rank.map((n) => L[n - 1].id) }));
+  }
+
   // ===== النتايج =====
   function photoHtml() {
     if (!S.photo) return "";
@@ -238,7 +285,9 @@
       S.photo = ph; S.items = []; S.scan = ""; S.done = null; S.op = newOp();
       box.innerHTML = photoHtml() + `<div class="csh-wait"><i></i>عم أتعرّف على المنتج… (كم ثانية)</div>`;
       const hint = (root.querySelector("[data-hint]") || {}).value || "";
-      const j = await api("/api/cashier/scan", { img: ph.b64, mode: S.mode, hint });
+      let j = null;
+      if (gKeys().length) { try { j = { scan: "", items: await gemScan(ph, hint) }; if (!j.items.length) j = null; } catch (e) { H.toast("Gemini ما زبط، جرّبت العين المحلية"); j = null; } }
+      if (!j) j = await api("/api/cashier/scan", { img: ph.b64, mode: S.mode, hint });
       if (!alive() || seq !== S.seq) return;
       S.scan = j.scan || "";
       const items = [];
@@ -294,7 +343,7 @@
     if (bad.length) { H.toast(S.mode === "count" ? "اكتب العدد لكل منتج (أو «خالصة»)" : "اكتب الكمية لكل منتج"); const el = root.querySelector(`.csh-it[data-k="${S.items.indexOf(bad[0])}"] [data-qty]`); if (el) try { el.focus({ preventScroll: true }); } catch (e) {} return; }
     S.busy = true; btn.disabled = true; btn.textContent = "لحظة…";
     try {
-      const picks = live.filter((x) => x.k >= 0).map((x) => ({ k: x.k, id: x.id }));
+      const picks = !S.scan ? [] : live.filter((x) => x.k >= 0).map((x) => ({ k: x.k, id: x.id }));
       const r = await api("/api/cashier/apply", { mode: S.mode, op: S.op, items: live.map((x) => ({ id: x.id, qty: x.qty })), scan: S.scan, picks });
       if (!alive()) return;
       S.done = r;
@@ -363,6 +412,7 @@
       if (S.items.length && !S.done) { S.items.forEach((it) => { if (m === "sell" && it.qty == null && S.items.length === 1) it.qty = 1; }); const L = root.querySelector("[data-items]"); if (L) { L.innerHTML = S.items.map(itemHtml).join(""); const gb = root.querySelector("[data-gobox]"); if (gb) gb.innerHTML = goHtml(); } }
       return;
     }
+    if (t.closest("[data-gksave]")) { const v = (root.querySelector("[data-gk]").value || "").trim(); try { if (v) localStorage.setItem("ko_cash_gk", v); else localStorage.removeItem("ko_cash_gk"); } catch (y) {} root.querySelector("[data-gk]").value = ""; gkStat(); H.toast(v ? "✅ انحفظ المفتاح بجهازك" : "انشال المفتاح"); return; }
     let x;
     if (t.closest("[data-go]")) { confirmGo(t.closest("[data-go]")); return; }
     const ub = t.closest("[data-undo]"); if (ub) { undo(ub.getAttribute("data-undo"), ub); return; }
