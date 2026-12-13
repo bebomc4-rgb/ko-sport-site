@@ -286,7 +286,7 @@ ${cat}` }, imgPart(ph.b64)]);
       box.innerHTML = photoHtml() + `<div class="csh-wait"><i></i>عم أتعرّف على المنتج… (كم ثانية)</div>`;
       const hint = (root.querySelector("[data-hint]") || {}).value || "";
       let j = null;
-      if (gKeys().length) { try { j = { scan: "", items: await gemScan(ph, hint) }; if (!j.items.length) j = null; } catch (e) { H.toast("Gemini ما زبط، جرّبت العين المحلية"); j = null; } }
+      if (gKeys().length) { try { j = { scan: "", items: await gemScan(ph, hint) }; if (!j.items.length) j = null; } catch (e) { H.toast("Gemini ما زبط (" + esc(String(e.message || e).replace(/key=[^&\s]+/g, "").slice(0, 160)) + ")، جرّبت العين المحلية"); j = null; } }
       if (!j) j = await api("/api/cashier/scan", { img: ph.b64, mode: S.mode, hint });
       if (!alive() || seq !== S.seq) return;
       S.scan = j.scan || "";
