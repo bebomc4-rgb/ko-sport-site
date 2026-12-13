@@ -1476,6 +1476,21 @@ async function cashierApi(request, env, path, m, ctx) {
     const r = kind === "cashundo" ? await cashUndo(env, request, String(x.op || "")) : await cashApply(env, request, { mode: x.mode, items: x.items, via: "wa", op: x.op });
     return json(r, r.error ? 400 : 200);
   }
+  // (13/12/2026) Gemini المجاني ما بيقبل طلبات سيرفر البوت (كل المفاتيح العشرة: 429 «Request limit per minute for a region»)،
+  // فالبوت بيبعت طلب Gemini عن طريق الموقع (Cloudflare) وبيرجعلو الجواب متل ما هو. الطلب موقّع بمفتاح البوت (مو باب مفتوح لحدا)،
+  // والمفتاح بيمرق بالذاكرة بس: ما بينحفظ ولا بينكتب بأي مكان.
+  if (path === "/api/cashier/gem" && m === "POST") {
+    const raw = await request.text();
+    if (raw.length > 9e6) return json({ error: "كبير كتير" }, 413);
+    let b = null; try { b = JSON.parse(raw); } catch {}
+    const ts = +(b && b.ts) || 0, mdl = String((b && b.m) || ""), k = String((b && b.k) || ""), body = String((b && b.b) || "");
+    if (!/^[a-z0-9.\-]{3,60}$/.test(mdl) || !k || k.length > 200 || !body) return json({ error: "ناقص" }, 400);
+    if (!(await botVerify(env, `cashgem|${ts}|${await sha(mdl + "|" + k + "|" + body)}`, String(b.sig || ""), ts))) return json({ error: "forbidden" }, 403);
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(mdl) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": k }, body, signal: AbortSignal.timeout(55000) });
+      return json({ st: r.status, body: await r.text() }); // دايماً 200 (Cloudflare بيبدّل 502/503 بصفحتو)
+    } catch (e) { return json({ st: 0, body: String((e && e.message) || e).slice(0, 200) }); }
+  }
   // ===== صفحة الكاشير (حساب صاحب المتجر بس) =====
   if (!(await cashIsOwner(request, env))) return json({ error: "مو مسموح" }, 403);
   if (path === "/api/cashier/list" && m === "GET") {
