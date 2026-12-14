@@ -749,9 +749,9 @@
       const t = String(c.feeText || "").trim(), v = t ? null : flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null), k = t || (v == null ? "" : money(v));
       if (!k) continue;
       if (!by.has(k)) by.set(k, { n: [], v: v == null ? 1e9 : v });
-      by.get(k).n.push(carShort(c.name));
+      by.get(k).n.push(carShort(c.name)); by.get(k).o = Math.min(by.get(k).o ?? 9, ["qadmous", "masarat", "awda"].indexOf(c.id) + 1 || 9);
     }
-    return [...by.entries()].sort((a, b) => a[1].v - b[1].v).map(([k, x]) => `${x.n.join(" و")} ${k}`);
+    return [...by.entries()].sort((a, b) => a[1].v - b[1].v).map(([k, x]) => `${x.n.sort((a, b) => (/مسارات/.test(a) ? 0 : 1) - (/مسارات/.test(b) ? 0 : 1)).join(" و")} ${k}`);
   }
   function shipNote() { const ps = shipParts(); return ps.length ? `${hasDoor() ? "التوصيل داخل دمشق لباب البيت، وشحن لباقي" : "شحن لكل"} المحافظات: ${ps.join("، ")}.` : ""; }
   // (3) سطور ثقة تحت زر السلة بصفحة المنتج
@@ -2480,7 +2480,7 @@
     let t = document.querySelector(".own-tools");
     if (!koOwnRaw() || ipv()) { if (t) t.remove(); return; }
     const c = asCust(), key = c ? "c" : "o";
-    if (t && t.dataset.k === key) return;
+    if (t && t.dataset.k === key) { const h = document.querySelector(".hdr, header"); t.style.top = Math.max(56, Math.round((h ? h.getBoundingClientRect().bottom : 56) + 8)) + "px"; return; }
     if (!t) {
       t = document.createElement("div"); t.className = "own-tools"; document.body.appendChild(t);
       t.addEventListener("click", (e) => {
@@ -2490,9 +2490,11 @@
       });
     }
     t.dataset.k = key; t.classList.toggle("on", c);
+    { const h = document.querySelector(".hdr, header"); t.style.top = Math.max(56, Math.round((h ? h.getBoundingClientRect().bottom : 56) + 8)) + "px"; }
     t.innerHTML = `<button type="button" data-ot="cust">${c ? "👁 هلق متل الزبون · رجوع" : "👁 متل الزبون"}</button><button type="button" data-ot="ios">📱 آيفون</button>`;
   }
   setInterval(ownTools, 1500); setTimeout(ownTools, 300);
+  if (ipv()) document.documentElement.classList.add("ipv-in");
   // «📱 آيفون»: نفس الصفحة بإطار آيفون 15 (393×852) مع شريط الساعة وشريط سفاري تحت، والموقع جوّاه بيتصرّف متل آيفون (window.name = ko-ipv)
   function iphoneView() {
     if (document.querySelector(".ipv")) return;
