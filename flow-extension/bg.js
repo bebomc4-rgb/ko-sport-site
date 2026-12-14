@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.8.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.9.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -159,6 +159,28 @@ function ratioOf(text) {
 }
 const fitRatio = (pr, r) => (r === "1:1" ? pr : pr.replace("Return exactly ONE square image (1:1)", `Return exactly ONE image in ${r} aspect ratio (width:height)`).replace(/\bsquare\b/gi, (w) => w));
 
+// (0.9) كبسات «حقيقية» (isTrusted) عن طريق chrome.debugger: إيدج بيبيّن شريط «الإضافة عم تصحّح المتصفح» وقت الكبسة بس
+async function cdp(tabId, fn) {
+  const t = { tabId }; let att = false;
+  try { await chrome.debugger.attach(t, "1.3"); att = true; } catch (e) { if (!/already attached/i.test(String(e.message || e))) throw e; }
+  try { return await fn((m, p) => chrome.debugger.sendCommand(t, m, p)); } finally { if (att) await chrome.debugger.detach(t).catch(() => {}); }
+}
+async function realClick(tabId, x, y) {
+  if (!x && !y) return;
+  await cdp(tabId, async (S) => {
+    await S("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await S("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await sleep(60);
+    await S("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+  }).catch((e) => STEPDIAG && STEPDIAG({ step: "cdp-err", err: String(e.message || e).slice(0, 200) }));
+}
+async function realKey(tabId, key) {
+  await cdp(tabId, async (S) => {
+    const o = { key, code: key, windowsVirtualKeyCode: key === "Enter" ? 13 : 0, nativeVirtualKeyCode: key === "Enter" ? 13 : 0 };
+    await S("Input.dispatchKeyEvent", { type: "rawKeyDown", ...o }); await S("Input.dispatchKeyEvent", { type: "char", ...o, text: "\r" }); await S("Input.dispatchKeyEvent", { type: "keyUp", ...o });
+  }).catch((e) => STEPDIAG && STEPDIAG({ step: "cdp-err", err: String(e.message || e).slice(0, 200) }));
+}
+
 // ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
 async function gen(k, images, prompt, diag, ratio = "1:1") {
   prompt = fitRatio(prompt, ratio);
@@ -178,9 +200,17 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   await sleep(2500); await seen(); // المكوّنات بتبيّن بالمكتبة متأخّرة شوي
-  let sent = false;
-  for (let i = 0; i < 60 && !sent; i++) { sent = !!(await msg(tabId, { t: "submit" })).ok; if (!sent) await sleep(1000); } // زر الإنشاء بيتفعّل بعد ما يخلص رفع الصور
-  if (!sent) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
+  // (0.9) «ما عم يكبس السهم»: Flow ما بيقبل الكبسة المصطنعة على زر الإنشاء (فيه reCAPTCHA). هلق: ناطرين الزر يتفعّل، كبسة عادية،
+  // وإذا النص ضل بالخانة: كبسة حقيقية بالماوس (chrome.debugger) وبعدها Enter حقيقي. منتأكّد إنو انبعت من إنو الخانة فضيت أو الزر تعطّل
+  let sent = false, how = "", s0 = null;
+  for (let i = 0; i < 60; i++) { s0 = await msg(tabId, { t: "sub" }); if (s0.ok && !s0.dis) break; await sleep(1000); }
+  if (!s0 || !s0.ok || s0.dis) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
+  const gone = async () => { await sleep(2500); const s1 = await msg(tabId, { t: "sub" }); return !s1.ok || s1.len < Math.max(5, s0.len / 3) || s1.dis || s1.busy > s0.busy || s1.tiles > s0.tiles; }; // انبعت: الخانة فضيت، أو الزر تعطّل، أو بيّن تحميل أو مربّع جديد
+  await msg(tabId, { t: "submit" }); if (await gone()) { sent = true; how = "click"; }
+  if (!sent) { await realClick(tabId, s0.x, s0.y); if (await gone()) { sent = true; how = "mouse"; } }
+  if (!sent) { await realClick(tabId, s0.bx, s0.by); await realKey(tabId, "Enter"); if (await gone()) { sent = true; how = "enter"; } }
+  await diag({ step: "submit", how: how || "none", btn: s0.t, len: s0.len });
+  if (!sent) throw Object.assign(new Error("كبست زر الإنشاء بس Flow ما بلّش (ولا بالماوس ولا بـ Enter)"), { acct: true });
   await step("🎨 Flow عم يرسم…");
   const t0 = Date.now(), [rw0, rh0] = ratio.split(":").map(Number), want = rw0 / rh0, bad = new Set();
   const fits = (w, h) => w >= 500 && h >= 500 && Math.abs(Math.log((w / h) / want)) < 0.05; // النتيجة لازم تكون بالأبعاد المطلوبة (الشعار 512×183 والأصلية ما بيمرقو)

@@ -124,6 +124,11 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "attach") return attach(m.images);
     if (m.t === "type") return { ok: typeText(m.text) };
     if (m.t === "submit") { const b = submitBtn(); if (!b || b.disabled) return { ok: false }; press(b); return { ok: true }; }
+    if (m.t === "sub") { // (0.9) مكان زر الإنشاء وحالتو (للكبسة «الحقيقية» من bg.js) + طول النص بالخانة لنعرف إذا انبعت
+      const b = submitBtn(), box = promptBox(); if (b) b.scrollIntoView({ block: "nearest" });
+      const r = b && b.getBoundingClientRect(), rb = box && box.getBoundingClientRect();
+      return { ok: !!b, dis: !b || !!b.disabled || b.getAttribute("aria-disabled") === "true", x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, bx: rb ? rb.left + Math.min(40, rb.width / 2) : 0, by: rb ? rb.top + rb.height / 2 : 0, len: box ? (box.innerText || box.value || "").trim().length : 0, t: b ? txt(b) : "", busy: [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar, [class*=progress i], [class*=loading i], [class*=generating i]')].filter(vis).length, tiles: document.querySelectorAll("img, video, canvas").length };
+    }
     if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
     if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
