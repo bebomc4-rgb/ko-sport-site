@@ -3017,9 +3017,9 @@ async function acctApi(request, env, path, m, ctx) {
     if (!/^[A-Z0-9]{6}$/.test(t)) return json({ error: "الرابط ناقص" }, 400);
     const pend = await env.STORE.get("acct:wapend:" + t, "json");
     if (!pend || !pend.done || pend.done.missing) return json({ error: "الرابط انتهى، ارجع للموقع وادخل بالواتساب", expired: true }, 410);
-    if (pend.linkUsed) return json({ error: "الرابط انستعمل، ارجع للموقع وادخل بالواتساب", expired: true }, 410);
-    pend.linkUsed = Date.now();
-    await env.STORE.put("acct:wapend:" + t, JSON.stringify(pend), { expirationTtl: 3600 });
+    // (14/12/2026) «ما بدي أي مشاكل بتسجيل الدخول»: الرابط بيشتغل أكتر من مرة لساعتين (الزبون فتحو بمتصفح تاني، أو الصفحة سبقتو ودخلت)
+    if (pend.linkUsed && Date.now() - pend.linkUsed > 2 * 3600e3) return json({ error: "الرابط انتهى، ارجع للموقع وادخل بالواتساب", expired: true }, 410);
+    if (!pend.linkUsed) { pend.linkUsed = Date.now(); await env.STORE.put("acct:wapend:" + t, JSON.stringify(pend), { expirationTtl: 2 * 3600 + 600 }); }
     stat(env, ctx, "wa:link");
     return waLogin(env, request, ctx, pend.done);
   }

@@ -2058,6 +2058,30 @@
     return a && a.token && a.account ? a : null;
   };
   const acctSet = (j) => { const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); };
+  // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
+  // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
+  // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
+  let waResBusy = false;
+  function waResume() {
+    try {
+      if (waResBusy || (acct() || {}).token || document.visibilityState !== "visible" || app.querySelector("[data-wa-msg]")) return;
+      const pw = store.get("ko_wa_pending", null); if (!pw || !pw.t || !(Date.now() - (pw.at || 0) < 864e5) || pw.miss) return;
+      waResBusy = true;
+      fetch("/api/acct/wa-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: pw.t, n: pw.n }) })
+        .then((r) => r.json().then((j) => {
+          if (!(r.ok && j.token) || (acct() || {}).token) return;
+          try { localStorage.removeItem("ko_wa_pending"); sessionStorage.removeItem("ko_wa_pay"); } catch {}
+          acctSet(j); soundOk();
+          const old = store.get("ko_customer", {}) || {};
+          store.set("ko_customer", { ...old, name: j.account.name, phone: j.account.phone, governorate: old.governorate || j.account.governorate });
+          toast(j.existed ? "✓ أهلين " + esc(String(j.account.name || "").split(" ")[0]) + "، دخلت عحسابك" : "✓ تأكّد حسابك وصرت داخل");
+          if (/^#?\/?(account|login|auth)/.test(location.hash.replace(/^#\/?/, ""))) location.hash = "#/account"; else try { route(); } catch {}
+        })).catch(() => {}).finally(() => { waResBusy = false; });
+    } catch { waResBusy = false; }
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
+  addEventListener("pageshow", () => setTimeout(waResume, 600));
+  setTimeout(waResume, 1500);
   const acctOut = () => { try { localStorage.removeItem(ACK); } catch {} ckSet(null); fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
