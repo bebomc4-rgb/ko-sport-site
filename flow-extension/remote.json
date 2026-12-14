@@ -1,5 +1,5 @@
 {
-  "rev": 5,
+  "rev": 6,
   "probe": 0,
   "sel": {
     "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
@@ -20,5 +20,6 @@
       "wait": 400,
       "esc": true
     }
-  ]
+  ],
+  "stop": true
 }
