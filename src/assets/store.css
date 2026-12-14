@@ -2971,9 +2971,13 @@ html:has(.sx-on),html:has(.sx-on) body{overscroll-behavior-y:none}
 .wsx-secchips a.on{background:#111;color:#fff;border-color:#111;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 html[data-theme=dark] .wsx-secchips a{background:#1a1a20;border-color:#333}
 html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-color:#c9a45c}
-/* (14/12/2026) العملة والليلي فوق بعض بخانة وحدة، لحتى «متجر» يضل بالنص */
-[data-l-nav=on] .bnav .bn-stack{display:flex;flex-direction:column;justify-content:center;align-items:stretch;height:100%;min-width:0;gap:2px;padding:3px 0}
-[data-l-nav=on] .bnav .bn-stack>button{flex:1 1 0;min-height:0;flex-direction:row;gap:4px;padding:0;font-size:calc(var(--bn-fs,12px) * .9)}
-[data-l-nav=on] .bnav .bn-stack>button svg{width:calc(var(--bn-ic,26px) * .66);height:calc(var(--bn-ic,26px) * .66)}
-[data-l-nav=on] .bnav .bn-stack .bn-cur-ic{width:calc(var(--bn-ic,26px) * .66);height:calc(var(--bn-ic,26px) * .66);border-width:1.5px}
-[data-l-nav=on] .bnav .bn-stack .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .3)}
+/* (14/12/2026) زر «المزيد» (3 نقاط) بالشريط تحت: بيفتح نافذة صغيرة فوقو فيها العملة والليلي بحجم كبير وواضح */
+[data-l-nav=on] .bnav .bn-more{position:relative;height:100%;min-width:0;display:flex}
+[data-l-nav=on] .bnav .bn-more>.bn-more-btn{flex:1}
+.bnav .bn-more-pop{position:absolute;bottom:calc(100% + 12px);inset-inline-end:6px;display:flex;flex-direction:column;gap:8px;min-width:150px;padding:10px;border-radius:18px;background:var(--bn-bg,#121212);color:var(--bn-fg,#fff);box-shadow:0 14px 34px rgba(0,0,0,.35);z-index:5;animation:bnPop .18s ease-out}
+.bnav .bn-more-pop[hidden]{display:none}
+@keyframes bnPop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+[data-l-nav=on] .bnav .bn-more-pop>button{flex-direction:row!important;justify-content:flex-start!important;gap:12px!important;width:100%;height:auto!important;padding:12px 14px!important;border-radius:12px!important;background:rgba(255,255,255,.08)!important;font-size:15px!important;font-weight:700}
+[data-l-nav=on] .bnav .bn-more-pop>button svg,[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic{width:26px!important;height:26px!important}
+[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic b{font-size:12px}
+[data-l-nav=on] .bnav .bn-more-pop>button.bn-cur>span{display:inline!important}

@@ -5398,7 +5398,10 @@ ${trustH()}
     const it = e.target.closest && e.target.closest(".bnav [data-nav]"); if (!it || !it.dataset.nav) return;
     it.parentNode.querySelectorAll("[data-nav].on").forEach((x) => x !== it && x.classList.remove("on")); it.classList.add("on");
   }, { passive: true });
-  const bnStack = (a, b) => (a && b ? `<div class="bn-stack">${a}${b}</div>` : a + b);
+  // (14/12/2026) صاحب المتجر: «حط زر 3 نقاط، ولما يكبس يطلعو زر العملة والليلي، لأنو كانو كتير صغار»: خانة «المزيد» بتفتح نافذة صغيرة فيها الزرين بحجم كبير
+  const bnStack = (a, b) => (a && b ? `<div class="bn-more"><button type="button" class="bn-more-btn" data-action="more" aria-label="المزيد" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg><span>المزيد</span></button><div class="bn-more-pop" data-bn-pop hidden>${a}${b}</div></div>` : a + b);
+  const bnPop = (open) => { const p = document.querySelector(".bnav [data-bn-pop]"), b = document.querySelector(".bnav .bn-more-btn"); if (!p) return; p.hidden = !open; if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.classList.toggle("on", open); } };
+  document.addEventListener("click", (e) => { const p = document.querySelector(".bnav [data-bn-pop]"); if (p && !p.hidden && !e.target.closest(".bn-more")) bnPop(false); }, true);
   function renderBnav(d) {
     const nav = document.querySelector("[data-bnav]"); if (!nav) return;
     const b = d.bnav || {}, root = document.documentElement.style, HX = /^#[0-9a-f]{6}$/i;
@@ -5624,8 +5627,9 @@ ${trustH()}
   addEventListener("keydown", (e) => { if (e.key === "Escape" && kx) closeExplorer(); });
   addEventListener("hashchange", () => { if (kx) closeExplorer(); });
   document.addEventListener("click", (e) => {
-    if (e.target.closest("[data-action=dark]")) { if (window.KOFx) KOFx.toggle(); return; }
-    if (e.target.closest("[data-action=cur]")) { toggleCur(); return; }
+    if (e.target.closest("[data-action=more]")) { const p = document.querySelector(".bnav [data-bn-pop]"); bnPop(!!(p && p.hidden)); return; }
+    if (e.target.closest("[data-action=dark]")) { if (window.KOFx) KOFx.toggle(); setTimeout(() => bnPop(false), 450); return; }
+    if (e.target.closest("[data-action=cur]")) { toggleCur(); setTimeout(() => bnPop(false), 450); return; }
     if (e.target.closest(".bnav [data-action=menu]") && bnMenuTo() === "browse") { e.preventDefault(); if (kx) closeExplorer(true); closeMenu(); navTo("#/browse"); return; }
     if (e.target.closest(".bnav [data-action=menu]") && bnMenuTo() === "drawer") { e.preventDefault(); if (kx) closeExplorer(true); $("[data-drawer]").hidden = false; return; }
     if (e.target.closest("[data-action=explore]") || (e.target.closest("[data-action=menu]") && (S.design.kx || {}).on !== false)) { e.preventDefault(); openExplorer(); return; }
