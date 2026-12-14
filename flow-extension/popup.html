@@ -1,0 +1,19 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
+body{font:14px system-ui,sans-serif;width:340px;margin:12px;color:#111}h3{margin:0 0 8px;font-size:16px}
+button{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid #ccc;background:#fff;cursor:pointer;margin:3px 0;width:100%}
+.p{background:#111;color:#fff;border-color:#111}.row{display:flex;gap:6px}.row button{flex:1}
+textarea{width:100%;box-sizing:border-box;height:70px;font:12px monospace;direction:ltr;border-radius:8px;border:1px solid #ccc;padding:6px}
+#msg{background:#f4f4f4;border-radius:8px;padding:8px;margin:8px 0;min-height:18px}#log{font-size:12px;color:#444;max-height:180px;overflow:auto;white-space:pre-line}
+small{color:#666}
+</style></head><body>
+<h3>📸 صور الجملة بـ Google Flow</h3>
+<div class="row"><button id="go" class="p">▶ ابدأ</button><button id="stop">⏸ وقّف</button></div>
+<button id="proj">📌 استعمل مشروع Flow المفتوح هلق</button>
+<button id="probe">🔎 افحص واجهة Flow (وابعت الفحص للموقع)</button>
+<div id="msg"></div>
+<b>حسابات Flow</b> <small>(إيميل بكل سطر، بالترتيب. لما تخلص Nano Banana 3 وبعدها 2.1 بحساب، بينقل عاللي بعدو)</small>
+<textarea id="acc" placeholder="name1@gmail.com&#10;name2@gmail.com"></textarea>
+<div class="row"><button id="save">💾 احفظ الحسابات</button><button id="reset">↺ صفّر الحصص</button></div>
+<div id="acs"></div>
+<div id="log"></div>
+<script src="popup.js"></script></body></html>
