@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.3.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.4.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -14,7 +14,38 @@ const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }
 const log = async (line) => { const v = await st(); await setSt({ log: [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 50) }); };
 // (0.3) كل خطوة بتبيّن بالإضافة وبتنبعت لسجل الموقع، لحتى نعرف وين علقت
 let STEPDIAG = null;
-const step = async (t) => { await setSt({ msg: t }); if (STEPDIAG) STEPDIAG({ step: "s", t }); };
+const step = async (t) => { await setSt({ msg: t, stepAt: Date.now() }); if (STEPDIAG) STEPDIAG({ step: "s", t }); };
+
+// ===== (0.4) تشخيص من بعيد: صاحب المتجر طلب «حط شي تعرف فيه سبب الخطأ بلا ما كل شوي ننزّل إضافة جديدة» =====
+// 1) نبضة لسجل الموقع (extlog، step: hb) أول ما تصحى الإضافة، وكل ما تغيّرت الحالة، وكل 5 دقايق: النسخة، الحالة، الحساب، نافذة Flow ورابطها، آخر خطأ
+// 2) أي خطأ بالإضافة (حتى يلي ما انمسك) بينبعت للسجل مع مكانو
+// 3) remote.json بالريبو (raw.githubusercontent.com، الإضافة بتقراه كل دقيقة): أنماط الأزرار (sel) بتنعدّل من بعيد، و«probe» بيطلب فحص الواجهة
+const REMOTE = "https://raw.githubusercontent.com/bebomc4-rgb/ko-sport-site/master/flow-extension/remote.json";
+let RC = {};
+async function remote() {
+  try { const r = await fetch(REMOTE + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }); if (r.ok) { RC = await r.json(); await chrome.storage.local.set({ rc: RC }); } }
+  catch { if (!RC.rev) RC = (await L("rc")).rc || {}; }
+  return RC;
+}
+async function report(o) {
+  const A = await auth().catch(() => null); if (!A) return;
+  await fetch(A.site + "/api/wholesale/extlog", { method: "POST", headers: { authorization: "Bearer " + A.tok, "content-type": "application/json" }, body: JSON.stringify({ v: chrome.runtime.getManifest().version, flow: 1, ...o }) }).catch(() => {});
+}
+async function snapshot() {
+  const { on, cur, project, tabId, st: S0 = {} } = await L(["on", "cur", "project", "tabId", "st"]);
+  let tab = null; if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t) { const w = await chrome.windows.get(t.windowId).catch(() => ({})); tab = { url: (t.url || t.pendingUrl || "").slice(0, 160), status: t.status, discarded: t.discarded, win: w.type, min: w.state }; } }
+  const { lockAt = 0 } = await SS("lockAt");
+  return { on: !!on, msg: S0.msg || "", age: S0.stepAt ? Math.round((Date.now() - S0.stepAt) / 1000) : null, cur: cur || "", project: (project || "").slice(0, 160), tab, lock: lockAt ? Math.round((Date.now() - lockAt) / 1000) : 0, rc: RC.rev || 0, log: (S0.log || []).slice(0, 4) };
+}
+async function beat(why) {
+  const s = await snapshot(), key = s.on + "|" + s.msg + "|" + (s.tab && s.tab.url), { hb = {} } = await L("hb");
+  if (why === "tick" && hb.key === key && Date.now() - (hb.at || 0) < 5 * 60_000) return;
+  await chrome.storage.local.set({ hb: { key, at: Date.now() } });
+  await report({ step: "hb", why, ...s });
+}
+self.addEventListener("error", (e) => { report({ step: "err", err: String(e.message || e.error || e).slice(0, 300), where: (e.filename || "").split("/").pop() + ":" + (e.lineno || 0) }); });
+self.addEventListener("unhandledrejection", (e) => { const r = e.reason; report({ step: "err", err: String((r && r.message) || r).slice(0, 300), stack: String((r && r.stack) || "").slice(0, 400) }); });
+
 const hhmm = (t) => new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
 let PROF = "";
 const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("prof"); PROF = p || "flow-" + Math.random().toString(36).slice(2, 8); if (!p) await chrome.storage.local.set({ prof: PROF }); return PROF; };
@@ -103,7 +134,7 @@ async function newProject(tabId) {
 function waitReady(tabId, ms) { return new Promise((res) => { const to = setTimeout(() => { readyWait.delete(tabId); res(false); }, ms); readyWait.set(tabId, () => { clearTimeout(to); res(true); }); }); }
 async function msg(tabId, m, tries = 3) {
   for (let i = 0; i < tries; i++) {
-    try { const r = await Promise.race([chrome.tabs.sendMessage(tabId, m), sleep(90_000).then(() => null)]); if (r) return r; } catch {}
+    try { const r = await Promise.race([chrome.tabs.sendMessage(tabId, { ...m, sel: RC.sel || {} }), sleep(90_000).then(() => null)]); if (r) return r; } catch {}
     await sleep(1500);
   }
   throw Object.assign(new Error("صفحة Flow ما عم ترد"), { acct: true });
@@ -167,6 +198,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
   if (m.t === "chooser") { log(m.ok ? `✅ اخترت ${m.email} بصفحة غوغل` : `⚠️ ${m.why} — بدّل الحساب بإيدك`); return; }
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => setSt({ pauseUntil: 0, msg: "▶️ بلّشت…" })).then(() => run(true)); return; }
+  if (m.t === "report") { remote().then(() => beat("button")).then(() => probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) }))).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "project") { chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => { if (t && /^https:\/\/labs\.google\//.test(t.url || "")) { chrome.storage.local.set({ project: t.url, tabId: t.id }); log("📌 المشروع: " + t.url); reply({ ok: true }); } else reply({ ok: false }); }); return true; }
   if (m.t === "accts") { setAccts(m.list.map((e) => ({ email: e, on: true, lim: {} }))).then(() => reply({ ok: true })); return true; }
@@ -180,7 +212,14 @@ async function probeNow() {
   return { ok: true, n: p.buttons.length };
 }
 chrome.alarms.create("tick", { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(() => run());
+chrome.alarms.onAlarm.addListener(async () => {
+  await remote();
+  const { probeDone = 0 } = await L("probeDone");
+  if (RC.probe && RC.probe !== probeDone) { await chrome.storage.local.set({ probeDone: RC.probe }); await probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) })); }
+  await beat("tick").catch(() => {});
+  run();
+});
+remote().then(() => beat("start")).catch(() => {});
 chrome.runtime.onStartup.addListener(() => run());
 
 async function run(force) {
@@ -189,7 +228,7 @@ async function run(force) {
   const v = await st(); if (!force && v.pauseUntil > now) return;
   await chrome.storage.session.set({ lockAt: now });
   const beat = setInterval(() => chrome.storage.session.set({ lockAt: Date.now() }), 20_000);
-  try { await loop(); } catch (e) { await setSt({ msg: "⚠️ " + String(e.message || e) }); if (e && e.stop) await chrome.storage.local.set({ on: false }); }
+  try { await loop(); } catch (e) { await setSt({ msg: "⚠️ " + String(e.message || e) }); await report({ step: "err", where: "loop", err: String((e && e.message) || e).slice(0, 300), stack: String((e && e.stack) || "").slice(0, 500) }); if (e && e.stop) await chrome.storage.local.set({ on: false }); }
   finally { clearInterval(beat); await chrome.storage.session.set({ lockAt: 0 }); }
 }
 

@@ -12,7 +12,7 @@ async function draw() {
 $("#go").onclick = () => { send({ t: "start" }); setTimeout(draw, 300); };
 $("#stop").onclick = () => { send({ t: "stop" }); setTimeout(draw, 300); };
 $("#proj").onclick = async () => { const r = await send({ t: "project" }); $("#msg").textContent = r && r.ok ? "📌 تمام، هاد المشروع صار للإضافة" : "افتح مشروع بـ Google Flow بهالتبويب وبعدين اكبس"; };
-$("#probe").onclick = async () => { $("#msg").textContent = "🔎 عم افحص…"; const r = await send({ t: "probe" }); $("#msg").textContent = r && r.ok ? `🔎 خلص الفحص (${r.n} زر) وانبعت للموقع. قول لـ Claude «فحصت»` : "⚠️ " + ((r && r.err) || "ما زبط"); };
+$("#probe").onclick = async () => { $("#msg").textContent = "📨 عم ابعت…"; const r = await send({ t: "report" }); $("#msg").textContent = r && r.ok ? "📨 انبعت. قول لـ Claude «بعتت تقرير»" : "⚠️ ما انبعت كامل، قول لـ Claude"; };
 $("#save").onclick = async () => { const list = $("#acc").value.split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter((s) => /@/.test(s)); await send({ t: "accts", list }); draw(); };
 $("#reset").onclick = async () => { await send({ t: "reset" }); draw(); };
 draw(); setInterval(draw, 1500);

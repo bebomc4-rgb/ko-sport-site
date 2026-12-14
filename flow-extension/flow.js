@@ -6,6 +6,9 @@ chrome.runtime.sendMessage({ t: "fready", url: location.href }).catch(() => {});
 const vis = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity !== 0; };
 const txt = (e) => ((e.innerText || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-tooltip") || "")).replace(/\s+/g, " ").trim();
 const clickable = () => [...document.querySelectorAll('button, [role=button], [role=option], [role=menuitem], [role=menuitemradio], [role=combobox], [role=tab], li, a, label')].filter(vis);
+// (0.4) الأنماط بتنعدّل من بعيد (remote.json بالريبو، بيوصل مع كل أمر كـ m.sel) بلا ما تنزّل إضافة جديدة. هي نصوص بحث بس، مو كود
+let SEL = {};
+const R = (k, d) => { try { return SEL[k] ? new RegExp(SEL[k], "i") : d; } catch { return d; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function press(el) { // كبسة كاملة (بعض القوائم بتسمع لـ pointerdown مو click)
   const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: "mouse", isPrimary: true };
@@ -15,13 +18,13 @@ function press(el) { // كبسة كاملة (بعض القوائم بتسمع ل
 
 // ===== خانة الكتابة وزر الإنشاء =====
 function promptBox() {
-  const L = [...document.querySelectorAll('textarea, [contenteditable="true"], [role=textbox]')].filter(vis);
+  const L = [...document.querySelectorAll(SEL.box || 'textarea, [contenteditable="true"], [role=textbox]')].filter(vis);
   return L.sort((a, b) => (b.getBoundingClientRect().width * (b.tagName === "TEXTAREA" ? 2 : 1)) - (a.getBoundingClientRect().width * (a.tagName === "TEXTAREA" ? 2 : 1)))[0] || null;
 }
 const SUBMIT_RE = /^(arrow_forward|arrow_upward|send|north|إنشاء|أنشئ|إرسال|create|generate|submit|run)$|\b(create|generate|send|submit)\b|إنشاء|إرسال/i;
 function submitBtn() {
   const box = promptBox(); const br = box && box.getBoundingClientRect();
-  const L = [...document.querySelectorAll("button, [role=button]")].filter(vis).filter((b) => SUBMIT_RE.test(txt(b)) && !/cancel|إلغاء|close|إغلاق|delete|حذف/i.test(txt(b)));
+  const L = [...document.querySelectorAll("button, [role=button]")].filter(vis).filter((b) => R("submit", SUBMIT_RE).test(txt(b)) && !/cancel|إلغاء|close|إغلاق|delete|حذف/i.test(txt(b)));
   if (!br) return L[0] || null;
   const d = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - (br.right), r.top + r.height / 2 - (br.bottom)); };
   return L.sort((a, b) => d(a) - d(b))[0] || null;
@@ -38,15 +41,15 @@ function typeText(text) {
 
 // ===== الموديل: Nano Banana 3 / Nano Banana 2.1 =====
 const MODEL_RE = { nb3: /nano\s*banana\s*3(?![\d.])/i, nb21: /nano\s*banana\s*2\.1/i, any: /nano\s*banana/i };
-function modelNow() { const b = clickable().find((e) => MODEL_RE.any.test(txt(e)) && txt(e).length < 60); return b ? txt(b) : ""; }
+function modelNow() { const b = clickable().find((e) => R("modelNow", MODEL_RE.any).test(txt(e)) && txt(e).length < 60); return b ? txt(b) : ""; }
 async function pickModel(k) {
-  const want = MODEL_RE[k]; if (want.test(modelNow())) return { ok: true, now: modelNow() };
-  const opener = clickable().find((e) => MODEL_RE.any.test(txt(e)) && txt(e).length < 60) || clickable().find((e) => /^(tune|settings|الإعدادات|model|النموذج)$/i.test(txt(e)));
+  const want = R(k, MODEL_RE[k]); if (want.test(modelNow())) return { ok: true, now: modelNow() };
+  const opener = clickable().find((e) => R("modelOpener", MODEL_RE.any).test(txt(e)) && txt(e).length < 60) || clickable().find((e) => R("settings", /^(tune|settings|الإعدادات|model|النموذج)$/i).test(txt(e)));
   if (!opener) return { ok: false, why: "ما لقيت زر الموديل" };
   press(opener); await sleep(700);
   let opt = clickable().find((e) => want.test(txt(e)) && e !== opener);
   if (!opt) { // يمكن الموديلات بقائمة تانية جوّا الإعدادات
-    const sub = clickable().find((e) => /model|النموذج|الموديل/i.test(txt(e)) && e !== opener); if (sub) { press(sub); await sleep(700); }
+    const sub = clickable().find((e) => R("modelSub", /model|النموذج|الموديل/i).test(txt(e)) && e !== opener); if (sub) { press(sub); await sleep(700); }
     opt = clickable().find((e) => want.test(txt(e)));
   }
   if (!opt) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok: false, why: "ما لقيت " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1") + " بالقائمة", menu: clickable().map(txt).filter((t) => t && t.length < 50).slice(0, 40) }; }
@@ -61,10 +64,10 @@ async function attach(list) {
   const files = await Promise.all(list.map(async (d, i) => { const b = await (await fetch(d)).blob(); return new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" }); }));
   let inp = fileInput();
   if (!inp) { // زر إضافة صورة (بيفتح القائمة أو بيرسم input)
-    const add = clickable().find((e) => /^(add|add_photo_alternate|add_a_photo|image|attach_file|upload|إضافة|أضف|رفع)$|add image|upload|ingredient|مكوّن|إضافة صورة|رفع صورة/i.test(txt(e)));
+    const add = clickable().find((e) => R("add", /^(add|add_photo_alternate|add_a_photo|image|attach_file|upload|إضافة|أضف|رفع)$|add image|upload|ingredient|مكوّن|إضافة صورة|رفع صورة/i).test(txt(e)));
     if (add) { const orig = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === "file") { inp = this; return; } return orig.call(this); };
       try { press(add); await sleep(800); } finally { HTMLInputElement.prototype.click = orig; }
-      if (!inp) { const up = clickable().find((e) => /upload|رفع|from (your )?(computer|device)|من جهازك/i.test(txt(e))); if (up) { HTMLInputElement.prototype.click = function () { if (this.type === "file") { inp = this; return; } return orig.call(this); }; try { press(up); await sleep(800); } finally { HTMLInputElement.prototype.click = orig; } } }
+      if (!inp) { const up = clickable().find((e) => R("upload", /upload|رفع|from (your )?(computer|device)|من جهازك/i).test(txt(e))); if (up) { HTMLInputElement.prototype.click = function () { if (this.type === "file") { inp = this; return; } return orig.call(this); }; try { press(up); await sleep(800); } finally { HTMLInputElement.prototype.click = orig; } } }
       inp = inp || fileInput(); }
   }
   if (inp) {
@@ -101,15 +104,16 @@ function probe() {
 }
 
 async function signOut() { // قائمة الحساب ← تسجيل الخروج
-  const av = clickable().find((e) => /account|الحساب|profile|الملف الشخصي|@/i.test(txt(e)) || e.querySelector('img[src*="googleusercontent"]'));
+  const av = clickable().find((e) => R("account", /account|الحساب|profile|الملف الشخصي|@/i).test(txt(e)) || e.querySelector('img[src*="googleusercontent"]'));
   if (av) { press(av); await sleep(800); }
-  const out = clickable().find((e) => /^(sign out|log out|تسجيل الخروج|خروج)$/i.test(txt(e)) || /sign out|تسجيل الخروج/i.test(txt(e)));
+  const out = clickable().find((e) => R("signout", /^(sign out|log out|تسجيل الخروج|خروج)$|sign out|تسجيل الخروج/i).test(txt(e)));
   if (!out) return { ok: false, why: "ما لقيت «تسجيل الخروج»" };
   press(out); return { ok: true };
 }
-async function signIn() { const b = clickable().find((e) => /^(sign in|log in|تسجيل الدخول|ابدأ|get started|try flow|create with flow)$/i.test(txt(e)) || /sign in|تسجيل الدخول/i.test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true }; }
+async function signIn() { const b = clickable().find((e) => R("signin", /^(sign in|log in|تسجيل الدخول|ابدأ|get started|try flow|create with flow)$|sign in|تسجيل الدخول/i).test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true }; }
 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (m.sel && typeof m.sel === "object") SEL = m.sel;
   (async () => {
     if (m.t === "state") return state();
     if (m.t === "probe") return probe();
@@ -117,12 +121,12 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "attach") return attach(m.images);
     if (m.t === "type") return { ok: typeText(m.text) };
     if (m.t === "submit") { const b = submitBtn(); if (!b || b.disabled) return { ok: false }; press(b); return { ok: true }; }
-    if (m.t === "check") { const n = notes(); return { limit: LIMIT_RE.test(n) ? n : "", fail: FAIL_RE.test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src) }; }
+    if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src) }; }
     if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
-    if (m.t === "newproject") { const b = clickable().find((e) => /^(add_2|add)?\s*(new project|مشروع جديد|إنشاء مشروع|create project|start new project)$/i.test(txt(e)) || /new project|مشروع جديد/i.test(txt(e))) || clickable().find((e) => /^(get started|try (in )?flow|create with flow|ابدأ|create|إنشاء)$/i.test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true, t: txt(b) }; }
+    if (m.t === "newproject") { const b = clickable().find((e) => R("newproject", /new project|مشروع جديد|إنشاء مشروع|create project/i).test(txt(e))) || clickable().find((e) => R("start", /^(get started|try (in )?flow|create with flow|ابدأ|create|إنشاء)$/i).test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true, t: txt(b) }; }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
   return true;
