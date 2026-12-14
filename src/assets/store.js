@@ -2469,6 +2469,8 @@
     if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "own-fab"; document.body.appendChild(b);
       b.onclick = () => { try { localStorage.setItem("ko_ownedit", ownEdit() ? "0" : "1"); } catch {} ownFab(); document.querySelectorAll(".card[data-pid]").forEach((c) => { const p = products.find((x) => x.id === c.dataset.pid); if (p) c.outerHTML = card(p); }); toast(ownEdit() ? "✏️ وضع التعديل شغّال: اكبس موجود/خالص عأي منتج" : "انسكّر وضع التعديل"); }; }
     b.classList.toggle("on", ownEdit()); b.textContent = ownEdit() ? "✏️ إنهاء التعديل" : "✏️ تعديل";
+    // (14/12/2026) صاحب المتجر: «زر التعديل خليه فوق» — تحت الهيدر على اليسار
+    { const h = document.querySelector(".hdr, header"); b.style.top = Math.max(56, (h ? h.offsetHeight : 56) + 8) + "px"; }
   }
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-ownst]"); if (!t) return;

@@ -2602,7 +2602,7 @@ html[data-theme=dark] .wsx-qi.on{border-color:var(--yellow);box-shadow:0 0 0 1px
 html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 
 /* v481 وضع تعديل صاحب المتجر */
-.own-fab{position:fixed;left:14px;bottom:86px;z-index:90;border:0;border-radius:999px;padding:10px 16px;font:700 14px inherit;font-family:inherit;background:#111;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
+.own-fab{position:fixed;left:14px;top:72px;bottom:auto;z-index:90;border:0;border-radius:999px;padding:10px 16px;font:700 14px inherit;font-family:inherit;background:#111;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
 .own-fab.on{background:#e11d48}
 .card{position:relative}
 .own-st{position:absolute;top:8px;right:8px;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:700 13px inherit;font-family:inherit;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
