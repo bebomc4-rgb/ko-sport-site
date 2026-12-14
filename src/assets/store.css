@@ -2943,3 +2943,8 @@ html.ipv-in .sl-nav{display:none!important}
 .wsp-thumbs.wsd{overflow:visible}
 .wsp-thumbs .wsd-on{position:relative;z-index:5;transform-origin:center;box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:.9;transition:none!important}
 .wsp-thumbs .wsd-tg{outline:3px solid #16a34a;outline-offset:2px}
+/* (14/12/2026) «🗑 المحذوف» بالجملة */
+.wsx-tr{display:flex;flex-direction:column}
+.wsx-tr img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
+.wsx-trb{display:flex;flex-direction:column;gap:4px;padding:10px}
+.wsx-trb small{opacity:.75;font-size:12px}

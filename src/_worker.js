@@ -1416,6 +1416,12 @@ function bundleCalc(items, disc, discounts) {
   const units = []; for (const it of items) for (let q = 0; q < it.qty; q++) units.push(it);
   return setsCalc(units, D || null);
 }
+// «🗑 المحذوف» بالجملة: بيضل يومين وبعدين بينمسح لحالو (14/12/2026)
+async function wsTrashGet(env) {
+  const tr = (await env.STORE.get("wholesale:trash", "json").catch(() => null)) || [], live = tr.filter((o) => o && o.x && Date.now() - (+o.at || 0) < 48 * 3600e3);
+  if (live.length !== tr.length) await env.STORE.put("wholesale:trash", JSON.stringify(live)).catch(() => {});
+  return live;
+}
 const CARRIER_MIN = { masarat: 25, awda: 25 }; // حد أدنى للمشتريات حسب شركة الشحن (14/12/2026)
 // ---------- الكاشير (صاحب المتجر 13/12/2026) ----------
 // «صوّر المنتج واكتب كم وحدة بعنا… مخزون جديد… يوم الجرد»: صفحة لحساب صاحب المتجر بس (#/cashier، وملف assets/cashier.js بيتحمّل
@@ -3446,17 +3452,40 @@ async function wholesaleApi(request, env, path, m) {
     const extDiag = { logN: XL.length, last: XL.slice(0, 12).map((e) => ({ at: e.at, step: e.step, id: e.id, err: String(e.err || e.m || "").slice(0, 70), v: e.v })), top: Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 10) };
     return json({ extDiag, dupDiag: { phItems: phs.length, phPairs, waPhPairs, sharedUrls: Object.values(urls).filter((n) => n > 1).length, sameInside, modelDup: all.filter((x) => x.dup).length }, mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
+  if (path === "/api/wholesale/trash" && m === "GET") {
+    const a = await acctFromReq(request, env).catch(() => null);
+    if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
+    return json({ items: await wsTrashGet(env) });
+  }
   if (path === "/api/wholesale/own" && m === "POST") {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
     const b = await request.json().catch(() => ({})), id = String(b.id || ""), act = String(b.act || "");
+    // (14/12/2026) صاحب المتجر حذف منتجات بالغلط: الحذف بيروح لـ «🗑 المحذوف» يومين (wholesale:trash)، ومنو بيرجع بكبسة
+    if (act === "restore") {
+      const tr = await wsTrashGet(env), k = tr.findIndex((o) => o.x && o.x.id === id); if (k < 0) return json({ error: "مو موجود بالمحذوف" }, 404);
+      for (let t = 0; t < 4; t++) {
+        const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+        if (!all.some((o) => o.id === id)) { all.unshift({ ...tr[k].x, edAt: Date.now() }); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+        await new Promise((r) => setTimeout(r, 250 + Math.random() * 300));
+        if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === id)) { await env.STORE.put("wholesale:trash", JSON.stringify((await wsTrashGet(env)).filter((o) => o.x.id !== id))); return json({ ok: true }); }
+      }
+      return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
+    }
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
       const x = all[i]; let res = { ok: true };
       if (act === "redesign" || act === "redopic") { await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); await env.STORE.delete("wholesale:claim:" + id + ":x").catch(() => {}); }
       if (act === "move") { delete x.inbox; x.edAt = Date.now(); if (!x.ed) { res.queued = true; await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); } }
-      else if (act === "delete") { all.splice(i, 1); res.deleted = true; }
+      else if (act === "delete") { all.splice(i, 1); res.deleted = true; res.trash = x; }
+      else if (act === "delmain") { // (14/12/2026) «بدي احذف الصورة يلي كابس عليها بس»: الأساسية بتنحذف، ويلي بعدها بالترتيب بتصير الأساسية
+        const po = Array.isArray(x.po) ? x.po : [], cand = ["img4", "img2", "img3"].filter((k) => x[k]).sort((a, c) => ((po.indexOf(a) + 1 || 99) - (po.indexOf(c) + 1 || 99)));
+        const ci = (Array.isArray(x.colors) ? x.colors : []).findIndex((c) => c && c.img);
+        if (cand.length) { const k = cand[0]; x.img = x[k]; delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); nx.add(k); x.nox = [...nx]; }
+        else if (ci >= 0) x.img = x.colors[ci].img;
+        else return json({ error: "هي الصورة الوحيدة — إذا بدك احذف المنتج كلو من «⚙️ إعدادات المنتج»" }, 400);
+        if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
       else if (act === "model") { x.model = String(b.model || "").trim().slice(0, 40); } // (v546) صاحب المتجر بيغيّر رقم الموديل
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
@@ -3475,7 +3504,10 @@ async function wholesaleApi(request, env, path, m) {
       await env.STORE.put("wholesale:items", JSON.stringify(all));
       await new Promise((r) => setTimeout(r, 250 + Math.random() * 300));
       const chk = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id);
-      if (act === "delete" ? !chk : chk && JSON.stringify(chk) === JSON.stringify(x)) { if (act === "redesign") await wsPendSet(env, all); return json(res); }
+      if (act === "delete" ? !chk : chk && JSON.stringify(chk) === JSON.stringify(x)) {
+        if (act === "redesign") await wsPendSet(env, all);
+        if (res.trash) { const tr = await wsTrashGet(env); tr.unshift({ x: res.trash, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); delete res.trash; }
+        return json(res); }
     }
     return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
   }
