@@ -2953,3 +2953,21 @@ html.ipv-in .sl-nav{display:none!important}
 .sx-row{touch-action:pan-x;overscroll-behavior:contain}
 .sx{touch-action:pan-x pan-y}
 html:has(.sx-on),html:has(.sx-on) body{overscroll-behavior-y:none}
+/* (14/12/2026) أقسام الجملة: بطاقات كبيرة بصورة ولون غامق فوقها (سهل وفخم)، وبصفحة القسم شريط تنقّل بين الأقسام */
+.wsx-secs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+@media (min-width:760px){.wsx-secs{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+.wsx-sec{position:relative;display:block;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#1b1b1f,#2c2416);box-shadow:0 10px 26px rgba(0,0,0,.16);color:#fff;text-decoration:none;isolation:isolate;transition:transform .2s ease,box-shadow .2s ease}
+.wsx-sec:active{transform:scale(.98)}
+@media (hover:hover){.wsx-sec:hover{transform:translateY(-3px);box-shadow:0 16px 34px rgba(0,0,0,.22)}}
+.wsx-sec img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transform:scale(1.04)}
+.wsx-sec::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.05) 30%,rgba(0,0,0,.78))}
+.wsx-sec-t{position:absolute;inset-inline:12px;bottom:10px;display:flex;flex-direction:column;gap:2px}
+.wsx-sec-t b{font-size:16px;font-weight:800;line-height:1.25;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.wsx-sec-t small{font-size:12px;opacity:.9;color:#f3d27a;font-weight:700}
+.wsx-allh{font-size:17px;font-weight:800;margin:18px 2px 10px}
+.wsx-secchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 2px 12px;margin-bottom:4px;touch-action:pan-x;overscroll-behavior-x:contain}
+.wsx-secchips::-webkit-scrollbar{display:none}
+.wsx-secchips a{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line,#e5e5e5);background:var(--card,#fff);color:inherit;text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
+.wsx-secchips a.on{background:#111;color:#fff;border-color:#111;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+html[data-theme=dark] .wsx-secchips a{background:#1a1a20;border-color:#333}
+html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-color:#c9a45c}

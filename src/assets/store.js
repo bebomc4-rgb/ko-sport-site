@@ -3513,7 +3513,21 @@
   let WS_REGROUP = null;
   // بأي مجموعة المنتج: wa واتساب، np بلا سعر، ok تم التأكيد (لصاحب المتجر)، "" الكل
   const wsGrp = (x) => (x.inbox ? "wa" : wsMinPrice(x) == null ? "np" : WS_OWN && x.ok ? "ok" : "");
-  const wsViewNow = () => { const m = curRoute().match(/^\/wholesale\/~(\w+)/), v = m ? m[1] : ""; return v === "dup" ? null : v; };
+  const wsViewNow = () => { const m = curRoute().match(/^\/wholesale\/~([\w-]+)/), v = m ? m[1] : ""; return v === "dup" || /^sec-/.test(v) ? null : v; };
+  // (14/12/2026) صاحب المتجر: «بقسم الجملة حط قسم للملابس، وأدوات الجيم، وكرة القدم، وكرة السلة، والملاكمة — إنت قسّمهن، والتصميم سهل وفخم».
+  // التقسيم من اسم المنتج (أول قسم بينطبق بالترتيب)، وكل قسم إلو صفحة #/wholesale/~sec-<id>
+  const WS_SECS = [
+    { id: "misc", name: "منوعات", icon: "✨", re: /تنس|دارت|درتس|دارتس|سهام|كأس|ميدالية|حقيبة|سماعات|ريشة|badminton|سكوتر|تزلج|مضرب/i },
+    { id: "basket", name: "كرة السلة", icon: "🏀", re: /سلة|basket/i },
+    { id: "foot", name: "كرة القدم", icon: "⚽", re: /كرة قدم|طابة قدم|حارس مرمى|مرمى|حذاء كرة|تارتان|رايات زاوية|شارة كابتن|منتخب|نادي|مانشستر|برشلونة|بايرن|باريس|ريال|يونايتد|ميسي|رونالد|زيدان|جوارب كرة|صفارة|حكم|قمع تدريب|سلم رشاقة|حواجز تدريب|شبكة مرتدة|منفاخ|للكرة|ديربي|سبادين/i },
+    { id: "box", name: "ملاكمة وفنون قتالية", icon: "🥊", re: /ملاكمة|بوكس|كيك|باندج|بنداج|لفافات|واقي|واقية|ميوث|كيس|نجاصة|^كف|\sكف|كاراتيه|كارتيه|كونغ|تايكواندو|مصارعة|تيكيت|خوذة|فينوم|venum|mma|ايفرلاست|كرة سرعة|مخدة/i },
+    { id: "swim", name: "السباحة", icon: "🏊", re: /سباحة|مايوه|بوركيني|عوامات|بوري|طاقية سباحة/i },
+    { id: "wear", name: "الملابس", icon: "👕", re: /فيزون|بيجامة|جاكيت|كنزة|شورت|سكليس|بنطال|تيشرت|قمصان|قميص|طقم|مجموعة|seamless|صاندو|جوارب|عصابة|عصبة|منشفة|مناشف|حذاء|ملابس/i },
+    { id: "gym", name: "أدوات الجيم", icon: "🏋️", re: /دمبل|دامبل|بار|أوزان|اوزان|أثقال|اثقال|أقراص|طارة|كيتل|مطاط|مقاومة|حبل|حبلة|حزام|حمالة|قفازات|شيكر|بنش|بنص|عقلة|مشد|رول|يوجا|يوغا|بلاتيس|كرة طبية|قبضة|قبضات|مقبض|جهاز|حهاز|دولاب|حلقات|حلقة|فرشة|فوم|ميزان|مطرة|دواسة|قرص|تمارين|لياقة/i },
+  ];
+  const WS_SEC_ORDER = ["wear", "gym", "foot", "basket", "box", "swim", "misc"]; // ترتيب العرض
+  const wsSec = (x) => { const n = String(x.name || "") + " " + String(x.model || ""); for (const c of WS_SECS) if (c.re.test(n)) return c.id; return "misc"; };
+  const wsSecOf = (id) => WS_SECS.find((c) => c.id === id);
   const WS_VIEWS = { wa: "📥 واتساب", np: "💲 بلا سعر", ok: "✅ تم التأكيد", dup: "🔁 المنتجات المكررة", trash: "🗑 المحذوف" };
   // «🗑 المحذوف» (لصاحب المتجر): يلي انحذف من الجملة بيضل يومين، و«↩ رجّعو» بترجّعو
   async function wsTrash(g) {
@@ -3645,8 +3659,9 @@
   async function wholesalePage(id) {
     // (14/12/2026) صاحب المتجر: «لما اكبس المكررة أو بلا سعر أو تم التأكيد بدي انتقل لصفحة تانية فيها المنتجات المقصودة»: كل مجموعة إلها صفحة #/wholesale/~np|~ok|~wa|~dup
     const view = id && id[0] === "~" ? id.slice(1) : ""; if (view) id = "";
-    if (view && !WS_VIEWS[view]) { location.replace("#/wholesale"); return; }
-    if (view && view !== "np" && !koOwn()) { location.replace("#/wholesale"); return; }
+    const secId = /^sec-/.test(view) ? view.slice(4) : "";
+    if (view && !WS_VIEWS[view] && !wsSecOf(secId)) { location.replace("#/wholesale"); return; }
+    if (view && view !== "np" && !secId && !koOwn()) { location.replace("#/wholesale"); return; }
     if (id) {
       try { sessionStorage.setItem("ko_wsback", "1"); } catch {}
       const gl = app.querySelector("[data-wsx]");
@@ -3668,8 +3683,8 @@
     }
     WS_DIRTY.clear();
     app.onclick = null; app.onchange = null;
-    const vName = view ? WS_VIEWS[view] : "📦 الجملة"; document.title = (view ? vName.replace(/^\S+\s/, "") + " | الجملة" : "الجملة") + " | " + (C.name || "KO SPORT");
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>` : `<a href="#/account">حسابي</a>`}</div><h1 class="page-title">${vName}</h1>${view ? "" : `<p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p>`}<div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="${view ? "ابحث بهالمجموعة…" : "ابحث عن منتج جملة: الاسم أو رقم الموديل…"}" autocomplete="off"></div>${view ? "" : `${koOwn() ? `<div class="wsx-ownbtns"><a class="wsx-dupbtn" href="#/wholesale/~dup">🔁 المنتجات المكررة</a><a class="wsx-dupbtn wa" href="#/wholesale/~wa" data-wsx-v="wa" hidden>📥 واتساب</a><a class="wsx-dupbtn ok" href="#/wholesale/~ok" data-wsx-v="ok">✅ تم التأكيد</a><a class="wsx-dupbtn" href="#/wholesale/~trash">🗑 المحذوف</a></div>` : ""}<div class="wsx-ownbtns"><a class="wsx-dupbtn np" href="#/wholesale/~np" data-wsx-v="np" hidden>💲 بلا سعر</a></div>`}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
+    const vName = secId ? wsSecOf(secId).icon + " " + wsSecOf(secId).name : view ? WS_VIEWS[view] : "📦 الجملة"; document.title = (view ? vName.replace(/^\S+\s/, "") + " | الجملة" : "الجملة") + " | " + (C.name || "KO SPORT");
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>` : `<a href="#/account">حسابي</a>`}</div><h1 class="page-title">${vName}</h1>${view ? "" : `<p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p>`}<div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="${view ? "ابحث بهالمجموعة…" : "ابحث عن منتج جملة: الاسم أو رقم الموديل…"}" autocomplete="off"></div>${secId ? `<nav class="wsx-secchips">${WS_SEC_ORDER.map((k) => wsSecOf(k)).map((c) => `<a href="#/wholesale/~sec-${c.id}"${c.id === secId ? ' class="on" aria-current="page"' : ""}>${c.icon} ${esc(c.name)}</a>`).join("")}</nav>` : view ? "" : `<div class="wsx-secs" data-wsx-secs></div>`}${view ? "" : `${koOwn() ? `<div class="wsx-ownbtns"><a class="wsx-dupbtn" href="#/wholesale/~dup">🔁 المنتجات المكررة</a><a class="wsx-dupbtn wa" href="#/wholesale/~wa" data-wsx-v="wa" hidden>📥 واتساب</a><a class="wsx-dupbtn ok" href="#/wholesale/~ok" data-wsx-v="ok">✅ تم التأكيد</a><a class="wsx-dupbtn" href="#/wholesale/~trash">🗑 المحذوف</a></div>` : ""}<div class="wsx-ownbtns"><a class="wsx-dupbtn np" href="#/wholesale/~np" data-wsx-v="np" hidden>💲 بلا سعر</a></div>`}${view ? "" : `<h2 class="wsx-allh">كل منتجات الجملة</h2>`}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (view === "trash") return wsTrash(app.querySelector("[data-wsx]"));
     wsMigrate(); wsCartRender();
     let items = await wsFetch(true);
@@ -3684,6 +3699,7 @@
     // المجموعات: الكل (مسعّر ولسا ما تأكّد) · 💲 بلا سعر · ✅ تم التأكيد (لصاحب المتجر) · 📥 واتساب · 🔁 المكرر. regroup بتحسبهن من جديد بعد أي تعديل
     const allItems = items; let inb = [], np = [], okL = [];
     const lists = () => ({ wa: inb, np, ok: okL, dup: allItems });
+    const secList = () => allItems.filter((x) => (WSI || []).includes(x) && !x.inbox && wsMinPrice(x) != null && wsSec(x) === secId);
     const empt = { "": "لسا ما في منتجات جملة", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة ✅", ok: "لسا ما أكّدت ولا منتج — اكبس «✅ تمام، أكّد» على أي منتج" };
     const regroup = () => {
       const live = allItems.filter((x) => (WSI || []).includes(x));
@@ -3692,10 +3708,17 @@
       okL = WS_OWN ? pr.filter((x) => x.ok) : []; items = WS_OWN ? pr.filter((x) => !x.ok) : pr;
       const L = lists();
       app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV; b.textContent = `${WS_VIEWS[k]} (${L[k].length})`; b.hidden = k !== "ok" && !L[k].length; });
+      // بطاقات الأقسام: صورة أحدث منتج بالقسم، والاسم، وقديش فيه منتج (المسعّر بس)
+      const sb = app.querySelector("[data-wsx-secs]");
+      if (sb) {
+        const by = {}; for (const x of live) if (!x.inbox && wsMinPrice(x) != null) (by[wsSec(x)] = by[wsSec(x)] || []).push(x);
+        sb.innerHTML = WS_SEC_ORDER.map((k) => wsSecOf(k)).filter((c) => (by[c.id] || []).length).map((c) => { const a = by[c.id], cov = (a.find((x) => x.img) || {}).img || "";
+          return `<a class="wsx-sec" href="#/wholesale/~sec-${c.id}">${cov ? `<img loading="lazy" decoding="async" src="${esc(imgW(cov, 480))}" alt="">` : ""}<span class="wsx-sec-t"><b>${c.icon} ${esc(c.name)}</b><small>${a.length} منتج ←</small></span></a>`; }).join("");
+      }
     };
-    const cur = () => (view ? lists()[view] : items);
+    const cur = () => (secId ? secList() : view ? lists()[view] : items);
     WS_REGROUP = regroup; regroup();
-    if (view !== "dup") wsFill(g, cur(), `<div class="empty"><b>${empt[view]}</b></div>`);
+    if (view !== "dup") wsFill(g, cur(), `<div class="empty"><b>${secId ? "ما في منتجات بهالقسم لهلق" : empt[view]}</b></div>`);
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
