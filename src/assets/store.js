@@ -3581,7 +3581,7 @@
     WS_DIRTY.clear();
     document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button><button type="button" class="wsx-dupbtn wa" data-wsx-wa hidden>📥 واتساب</button></div>` : ""}<div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button><button type="button" class="wsx-dupbtn wa" data-wsx-wa hidden>📥 واتساب</button></div>` : ""}<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn np" data-wsx-np hidden>💲 بلا سعر</button></div><div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
     wsMigrate(); wsCartRender();
     let items = await wsFetch(true);
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
@@ -3592,19 +3592,28 @@
     // (v525) صندوق الواتساب لصاحب المتجر: الجديد من مجموعة الجملة بيضل هون لحتى ينقلو للأساسي
     // (v533) «بدي زر اسمو واتساب جنب المكرر»: صور الواتساب بقسمها (زر)، مو فوق الصفحة. والمكرر بيقارن الكل (الواتساب مع الجملة)
     const inb = items.filter((x) => x.inbox), allItems = items; items = items.filter((x) => !x.inbox);
+    // (14/12/2026) صاحب المتجر: «بقسم الجملة يلي مو مسعّر حطّو بقسم لحالو» — المنتجات بلا سعر بتطلع بزر «💲 بلا سعر» مو مع الباقي
+    const np = items.filter((x) => wsMinPrice(x) == null); items = items.filter((x) => wsMinPrice(x) != null);
+    const nb = app.querySelector("[data-wsx-np]");
+    if (nb) { nb.hidden = !np.length; nb.textContent = `💲 بلا سعر (${np.length})`;
+      nb.onclick = () => { const on = nb.classList.toggle("on"); try { on ? sessionStorage.setItem("ko_wsnp", "1") : sessionStorage.removeItem("ko_wsnp"); } catch {}
+        const w = app.querySelector("[data-wsx-wa].on"); if (on && w) { w.classList.remove("on"); w.textContent = `📥 واتساب (${inb.length})`; try { sessionStorage.removeItem("ko_wsview"); } catch {} }
+        nb.textContent = on ? "↩ رجّع الكل" : `💲 بلا سعر (${np.length})`; wsFill(g, on ? np : items, `<div class="empty"><b>كل منتجات الجملة مسعّرة</b></div>`); if (on) window.scrollTo(0, 0); };
+      let v = ""; try { v = sessionStorage.getItem("ko_wsnp") || ""; } catch {} if (v && np.length) setTimeout(() => nb.onclick(), 0); }
     const wb = app.querySelector("[data-wsx-wa]");
     if (wb) { wb.hidden = !inb.length; wb.textContent = `📥 واتساب (${inb.length})`;
       wb.onclick = () => { const on = wb.classList.toggle("on"); try { on ? sessionStorage.setItem("ko_wsview", "wa") : sessionStorage.removeItem("ko_wsview"); } catch {}
+        { const n2 = app.querySelector("[data-wsx-np].on"); if (on && n2) { n2.classList.remove("on"); n2.textContent = `💲 بلا سعر (${np.length})`; try { sessionStorage.removeItem("ko_wsnp"); } catch {} } }
         wb.textContent = on ? "↩ رجّع الكل" : `📥 واتساب (${inb.length})`; wsFill(g, on ? inb : items, `<div class="empty"><b>ما في صور جديدة من الواتساب</b></div>`); if (on) window.scrollTo(0, 0); };
       let v = ""; try { v = sessionStorage.getItem("ko_wsview") || ""; } catch {} if (v === "wa" && inb.length) setTimeout(() => wb.onclick(), 0); }
     wsFill(g, items, `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`);
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
-    const hay = new Map(items.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
+    const srch = items.concat(np), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
     q.oninput = () => {
       const w = nz(q.value).split(/\s+/).filter(Boolean);
-      const list = w.length ? items.filter((x) => w.every((t) => hay.get(x).includes(t))) : items;
+      const list = w.length ? srch.filter((x) => w.every((t) => hay.get(x).includes(t))) : items;
       wsFill(g, list, `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`);
     };
     if (q.value) q.oninput();
