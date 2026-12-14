@@ -85,6 +85,8 @@ async function attach(list) {
 
 // ===== النتيجة =====
 const imgs = () => [...document.querySelectorAll("img")].filter((x) => x.complete && x.naturalWidth >= 384 && (x.currentSrc || x.src));
+// (0.8) كل صورة بالصفحة مع حجمها الحقيقي وحجمها عالشاشة: لحتى ما ناخد الشعار أو صورة المنتج يلي رفعناهن (المكوّنات) كأنهن النتيجة
+const imgInfo = () => imgs().map((x) => { const r = x.getBoundingClientRect(); return { s: x.currentSrc || x.src, w: x.naturalWidth, h: x.naturalHeight, rw: Math.round(r.width), rh: Math.round(r.height) }; });
 const LIMIT_RE = /reached (?:your |the )?(?:daily )?limit|daily limit|quota|limit reached|out of (?:credits|generations)|try again (?:tomorrow|later)|الحد اليومي|وصلت (?:إلى )?الحد|تجاوزت الحد|الحصة|حاول مرة أخرى لاحق/i;
 const FAIL_RE = /couldn.t generate|failed to generate|unable to generate|something went wrong|policy|violat|blocked|لم نتمكن|تعذّر|تعذر إنشاء|حدث خطأ|انتهاك/i;
 function notes() { return [...document.querySelectorAll('[role=alert], [aria-live], [role=status], [class*=toast i], [class*=snack i], [class*=error i], [class*=banner i]')].filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ").slice(0, 400); }
@@ -122,11 +124,17 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "attach") return attach(m.images);
     if (m.t === "type") return { ok: typeText(m.text) };
     if (m.t === "submit") { const b = submitBtn(); if (!b || b.disabled) return { ok: false }; press(b); return { ok: true }; }
-    if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src) }; }
+    if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
     if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "clear") { // (0.8) قبل كل صورة: شيل المكوّنات القديمة والنص (قبل كانو يتراكمو: 9 صور بالطلب)
+      let n = 0;
+      for (let i = 0; i < 20; i++) { const c = clickable().find((e) => R("ingDel", /^cancel\s*المكو(ّ)?ن$|^cancel\s*(ingredient|remove)|remove ingredient/i).test(txt(e))); if (!c) break; press(c); n++; await sleep(250); }
+      const cl = clickable().find((e) => R("clearPrompt", /محو الطلب|clear prompt/i).test(txt(e))); if (cl) { press(cl); await sleep(300); }
+      return { ok: true, removed: n, cleared: !!cl };
+    }
     if (m.t === "ratio") { // (0.7) قائمة «نسبة العرض إلى الارتفاع» بالإعدادات: النسبة نفسها، وإذا مو موجودة الأقرب إلها
       const want = String(m.r || "1:1"), [w0, h0] = want.split(":").map(Number), num = (s) => { const x = String(s).match(/(\d{1,2})\s*:\s*(\d{1,2})/); return x ? [+x[1], +x[2]] : null; };
       const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

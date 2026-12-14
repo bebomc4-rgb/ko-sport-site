@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.7.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.8.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -166,31 +166,39 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   await step("🎛️ عم اختار " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1"));
   const pm = await msg(tabId, { t: "model", k });
   if (!pm.ok) { await diag({ step: "model", k, why: pm.why, menu: pm.menu }); throw Object.assign(new Error(pm.why || "ما قدرت اختار الموديل"), { acct: true }); }
+  { const c = await msg(tabId, { t: "clear" }); if (c.removed) await diag({ step: "cleared", n: c.removed }); }
   await step("📎 عم ارفع صورة المنتج والشعار لـ Flow");
   const at = await msg(tabId, { t: "attach", images });
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
   await sleep(4000); // الصور عم ترتفع
-  const prev = new Set((await msg(tabId, { t: "state" })).imgs || []);
+  const prev = new Set((await msg(tabId, { t: "state" })).imgs || []); // كل صورة موجودة قبل الإنشاء (حتى المكوّنات يلي رفعناها) مو نتيجة
+  const seen = async () => { for (const u of (await msg(tabId, { t: "state" })).imgs || []) prev.add(u); };
   if (Array.isArray(RC.pre) && RC.pre.length) { const r = await msg(tabId, { t: "clicks", list: RC.pre }); if (r.miss && r.miss.length) await diag({ step: "pre-miss", miss: r.miss, menu: r.menu }); } // (0.6) كبسات من بعيد قبل كل صورة (مثلاً x1 ومربّع)
-  { const r = await msg(tabId, { t: "ratio", r: ratio }); if (!r.ok || r.chosen !== ratio) await diag({ step: "ratio", want: ratio, r }); if (r.ok) await step("📐 الأبعاد: " + r.chosen); }
+  { const r = await msg(tabId, { t: "ratio", r: ratio }); if (!r.ok || r.chosen !== ratio) await diag({ step: "ratio", want: ratio, r }); if (r.ok) { await step("📐 الأبعاد: " + r.chosen); if (/^\d+:\d+$/.test(r.chosen)) ratio = r.chosen; } }
   await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
+  await sleep(2500); await seen(); // المكوّنات بتبيّن بالمكتبة متأخّرة شوي
   let sent = false;
   for (let i = 0; i < 60 && !sent; i++) { sent = !!(await msg(tabId, { t: "submit" })).ok; if (!sent) await sleep(1000); } // زر الإنشاء بيتفعّل بعد ما يخلص رفع الصور
   if (!sent) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
   await step("🎨 Flow عم يرسم…");
-  const t0 = Date.now();
+  const t0 = Date.now(), [rw0, rh0] = ratio.split(":").map(Number), want = rw0 / rh0, bad = new Set();
+  const fits = (w, h) => w >= 500 && h >= 500 && Math.abs(Math.log((w / h) / want)) < 0.05; // النتيجة لازم تكون بالأبعاد المطلوبة (الشعار 512×183 والأصلية ما بيمرقو)
   while (Date.now() - t0 < 5 * 60_000) {
     await sleep(2500);
     const c = await msg(tabId, { t: "check" });
     if (c.limit) throw Object.assign(new Error(c.limit), { limit: true });
     if (c.fail) throw new Error("Flow رفض: " + c.fail.slice(0, 120));
-    const nu = (c.imgs || []).filter((s) => !prev.has(s));
-    if (nu.length) {
+    if (Date.now() - t0 < 8000) { for (const u of c.imgs || []) prev.add(u); continue; } // أول 8 ثواني ما في نتيجة أكيد: أي صورة بتبيّن هون من الرفع
+    const nu = (c.im || []).filter((o) => !prev.has(o.s) && !bad.has(o.s));
+    for (const o of nu) if (!fits(o.w, o.h) || o.rw < 120 || o.rh < 120) { bad.add(o.s); await diag({ step: "skip-img", w: o.w, h: o.h, rw: o.rw, rh: o.rh, want: ratio }); }
+    const ok = nu.filter((o) => !bad.has(o.s));
+    if (ok.length) {
       await sleep(1500);
-      const g = await msg(tabId, { t: "grab", src: nu[nu.length - 1] });
+      const g = await msg(tabId, { t: "grab", src: ok[ok.length - 1].s });
       const d = g.dataUrl || (g.src ? await asDataUrl(g.src, true) : null);
       if (!d) throw new Error("طلعت صورة بس ما قدرت اسحبها");
+      try { const bm = await createImageBitmap(await (await fetch(d)).blob()); if (!fits(bm.width, bm.height)) { bad.add(ok[ok.length - 1].s); await diag({ step: "skip-grab", w: bm.width, h: bm.height, want: ratio }); continue; } } catch {}
       return d;
     }
   }
@@ -238,7 +246,7 @@ chrome.alarms.onAlarm.addListener(async () => {
   await remote();
   const { resetDone = 0 } = await L("resetDone"); // (0.6) RC.reset: تصفير الفشل والحصص والقفل من بعيد
   if (RC.reset && RC.reset !== resetDone) { await chrome.storage.local.set({ resetDone: RC.reset, fails: {}, xfails: {}, lim0: {} }); const A = await accts(); await setAccts(A.map((a) => ({ ...a, lim: {} }))); await chrome.storage.session.set({ lockAt: 0 }); await setSt({ pauseUntil: 0 }); await report({ step: "reset", n: RC.reset }); }
-  if (RC.stop) { await chrome.storage.local.set({ on: false }); }
+  if (RC.stop2) { await chrome.storage.local.set({ on: false }); } // (0.8) «stop» القديم بيوقّف النسخ القديمة بس
   const { probeDone = 0 } = await L("probeDone");
   if (RC.probe && RC.probe !== probeDone) { await chrome.storage.local.set({ probeDone: RC.probe }); await probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) })); }
   await beat("tick").catch(() => {});
