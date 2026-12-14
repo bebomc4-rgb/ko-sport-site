@@ -143,6 +143,18 @@ function findTile(root, name) {
   for (const h of hits) { let t = h; for (let i = 0; i < 6 && t && t !== root; i++, t = t.parentElement) { const im = t.tagName === "IMG" ? t : t.querySelector("img"); if (im && vis(im) && t.getBoundingClientRect().width < 500) return im; } }
   return null;
 }
+// نافذة «إضافة المكوّنات» الحقيقية (فحص 15/12): قائمة button.asset-item فيها span.asset-title = اسم الملف، وفي خانة بحث،
+// والكبسة عالعنصر بتعرض معاينة، وبعدين زر «الإضافة إلى الطلب» (button.detail-add-to-prompt-btn)
+const realItem = (name) => [...document.querySelectorAll(SEL.assetItem || "button.asset-item, [role=option].asset-item")].find((b) => { const t = b.querySelector(".asset-title"); return t && t.textContent.trim().toLowerCase() === name.toLowerCase(); });
+async function pickReal(name) {
+  let it = realItem(name);
+  if (!it) { const q = document.querySelector(SEL.assetSearch || "input.search-input"); if (q && vis(q)) { q.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(q, name); q.dispatchEvent(new Event("input", { bubbles: true })); it = await waitFor(() => realItem(name), 4000, 300); } }
+  if (!it) return false;
+  it.scrollIntoView({ block: "center" }); press(it); await sleep(700);
+  const add = await waitFor(() => clickable().find((e) => (e.classList.contains("detail-add-to-prompt-btn") || R("addToPrompt", /الإضافة إلى الطلب|add to prompt/i).test(txt(e))) && !isOff(e)), 4000, 250);
+  if (!add) return false;
+  press(add); await sleep(800); return true;
+}
 async function fileFrom(dataUrl, name) { const b = await (await fetch(dataUrl)).blob(); return new File([b], name, { type: b.type || "image/jpeg" }); }
 async function closePicker() {
   for (let i = 0; i < 3 && pickerOpen(); i++) { const a = addBtn(); if (i === 0 && a && /^close\b/i.test(txt(a))) press(a); else esc(); await waitFor(() => !pickerOpen(), 1500); }
@@ -154,8 +166,9 @@ async function asset(name, dataUrl) {
   if (!pickerOpen()) { press(a); await waitFor(pickerOpen, 5000); }
   if (!pickerOpen()) return { ok: false, why: "نافذة اختيار الصور ما انفتحت" };
   await sleep(1200); // الصور بالنافذة عم تتحمّل
-  const root = pickerRoot(); let how = "", tile = findTile(root, name);
-  if (tile) { press(tile); how = "library"; }
+  const root = pickerRoot(); let how = "", tile = await pickReal(name) ? "real" : null;
+  if (tile) how = "library";
+  else if ((tile = findTile(root && root.querySelector("flow-add-menu-asset-list, [role=listbox]") || null, name))) { press(tile); how = "library-old"; }
   else if (dataUrl) {
     const f = await fileFrom(dataUrl, name), old = new Set(document.querySelectorAll("input[type=file]"));
     const up = uploadBtn(); if (up) { press(up); await sleep(700); }
@@ -167,8 +180,7 @@ async function asset(name, dataUrl) {
     const t0 = Date.now();
     while (Date.now() - t0 < 60000 && chips().length <= before) {
       await sleep(800);
-      const t2 = findTile(pickerRoot(), name);
-      if (t2 && Date.now() - t0 > 3000) { await sleep(2500); if (chips().length <= before) { press(t2); how += "+pick"; } break; }
+      if (Date.now() - t0 > 3000 && realItem(name)) { await sleep(2500); if (chips().length <= before && await pickReal(name)) how += "+pick"; break; }
     }
   } else { await closePicker(); return { ok: false, why: "الصورة مو بالمكتبة" }; }
   await waitFor(() => chips().length > before, 20000, 400);
