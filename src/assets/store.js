@@ -3497,6 +3497,15 @@
   const wsMinPrice = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return L.length ? Math.min(...L) : null; };
   const wsFrom = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return new Set(L).size > 1; };
   const wsMoney = (p) => "$" + (+(+p).toFixed(2));
+  // (15/12/2026) صاحب المتجر: «أحذية كرة القدم خلّيها سيري: قطعة من كل نمرة، وبيّن مجموع القطع وسعر القطعة الواحدة بس ليعرف؛ بالبطاقة سعر القطعة، بس الشرا لازم بالسيري».
+  // السيري = قطعة من كل نمرة محفوظة للحذاء (القياسات، وبتنفهم «41-45» كمان). نفس المنطق بـ _worker.js (wsSerieW) لحتى السيرفر يحسب نفس السعر ويرفض الشرا بالقطعة
+  const wsShoe = (x) => { const nm = String((x && x.name) || ""); return /(حذاء|أحذية|احذية|بوط|سبادين)/.test(nm) && /(كرة (ال)?قدم|تارتان|فوتبول|سبادين)/.test(nm); };
+  const wsSizesX = (L) => { const out = []; for (const z of Array.isArray(L) ? L : []) { const t = String(z).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim(), r = t.match(/^(\d{2})\s*[-–—]\s*(\d{2})$/); if (r) { const a = +r[1], b = +r[2]; if (b > a && b - a <= 15) for (let k = a; k <= b; k++) out.push(String(k)); } else if (/^\d{2}(\.5)?$/.test(t)) out.push(t); } return [...new Set(out)]; };
+  const wsPcs = (n) => `${n} ${n <= 10 ? "قطع" : "قطعة"}`;
+  const wsSerie = (x) => { if (!wsShoe(x)) return null; const L = wsSizesX(x.sizes); if (L.length < 2) return null;
+    let sp = 0; for (const z of L) { const v = wsVar(x, z), pz = v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price); if (pz == null) { sp = null; break; } sp += pz; }
+    const run = L.length > 2 && L.every((z, i) => !i || +z === +L[i - 1] + 1);
+    return { sizes: L, n: L.length, label: run ? `${L[0]}-${L[L.length - 1]}` : L.join("، "), price: sp == null ? null : Math.round(sp * 100) / 100 }; };
   function wsCropHtml(x, c, w) { // صورة المنتج، وإذا في لون مختار: منقصّ مكان هاللون من الصورة
     const src = w ? imgW(x.img, w) : x.img;
     const im = `<img src="${esc(src)}" alt="${esc(x.name || "")}" loading="lazy" decoding="async">`;
@@ -3543,6 +3552,7 @@
     sort: '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     go: '<path d="m14.5 6-6 6 6 6"/>',
+    ruler: '<path d="M3 17 17 3l4 4L7 21Z"/><path d="m7.5 12.5 2 2M10.5 9.5l1.5 1.5M13.5 6.5l2 2"/>',
   };
   const wsIc = (k) => `<svg class="wsi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${WS_IC[k] || ""}</svg>`;
   // «قبل 3 ساعات» بدل التاريخ الطويل (التاريخ الكامل بيطلع لما توقف عليه)
@@ -3622,10 +3632,11 @@
   // (15/12/2026) «موقع احترافي»: بالبطاقة زرّين أساسيين بس (السعر والتأكيد، أو النقل لصور الواتساب) وزر «⋯» بيفتح باقي الخيارات بنافذة من تحت.
   // بصفحة المنتج (full) كل الخيارات ظاهرة كقائمة. كل زر ضل بنفس data-wsown فالمعالج تحت ما تغيّر
   const wsOB = (x, act, ic, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${wsIc(ic)}<span>${t}</span></button>`;
-  const wsMore = (x) => [x.ed && !x.job ? wsOB(x, "redesign", "wand", "أعد تصميم الصورة") : "", wsOB(x, "rename", "edit", "غيّر الاسم"), wsOB(x, "model", "hash", "رقم الموديل"), wsOB(x, "delete", "trash", "احذف المنتج", "del")].join("");
+  const wsMore = (x) => [x.ed && !x.job ? wsOB(x, "redesign", "wand", "أعد تصميم الصورة") : "", wsOB(x, "rename", "edit", "غيّر الاسم"), wsOB(x, "model", "hash", "رقم الموديل"), wsOB(x, "sizes", "ruler", "النمر / القياسات"), wsOB(x, "delete", "trash", "احذف المنتج", "del")].join("");
   function wsOwnBar(x, full) {
     const tags = (x.ok && !x.inbox ? `<span class="wsx-tag ok">${wsIc("ok")}متأكَّد: السعر والصور تمام</span>` : "")
       + (x.inbox ? `<span class="wsx-tag wa">${wsIc("wa")}من الواتساب${!x.ed && !x.job ? " · ناطرة التعديل" : ""}</span>` : "")
+      + (wsShoe(x) && !wsSerie(x) ? `<span class="wsx-tag busy">${wsIc("ruler")}بلا نمر: عم ينباع بالقطعة</span>` : "")
       + (x.job || x.jobE ? `<span class="wsx-tag busy">${wsIc("clock")}${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</span>` : x.edw ? `<span class="wsx-tag busy">${wsIc("clock")}ناطر رصيد التعديل</span>` : "");
     const cmp = x.cmp && x.cmp.old && x.ed ? `<div class="wsx-cmp"><b>قارن:</b><span><img src="${esc(imgW(x.cmp.old, 240))}" alt=""><small>القديمة</small></span><span><img src="${esc(imgW(x.img, 240))}" alt=""><small>الجديدة</small></span></div><div class="wsx-acts">${wsOB(x, "keepnew", "ok", "خلّي الجديدة", "okb")}${wsOB(x, "keepold", "undo", "رجّع القديمة")}</div>` : "";
     const pri = (x.inbox && !x.job ? wsOB(x, "move", "move", x.ed ? "انقل للجملة" : "انقل وعدّل", "pri") : "")
@@ -3651,17 +3662,19 @@
     if (act === "delete" && !confirm(`تحذف «${x.name || "هالمنتج"}» من الجملة؟ (بيضل بـ «🗑 المحذوف» يومين إذا غلطت)`)) return;
     if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
     if (act === "model") { const md = prompt("رقم الموديل الجديد:", x.model || ""); if (md == null) return; body.model = md.trim(); }
+    if (act === "sizes") { const sz = prompt("النمر أو القياسات، افصل بيناتهن بفاصلة (مثلاً: 40-45 أو 40, 41, 42):", (x.sizes || []).join(", ")); if (sz == null) return; body.sizes = sz.trim(); }
     if (act === "price") { const pr = prompt("السعر بالدولار (فاضي = بلا سعر):", x.price != null ? String(x.price) : ""); if (pr == null) return; const v = pr.trim().replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",", ".").replace(/[$\s]/g, ""); if (v && !(+v >= 0)) { toast("اكتب رقم، مثلاً 12.5"); return; } body.price = v; }
     if (act === "redesign" && !confirm("رح ينعمل تصميم جديد للصورة، والقديمة بتضل لتقارن وتختار. كمّل؟")) return;
     t.disabled = true;
     try {
       const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
-      toast({ delmain: "🗑 انحذفت الصورة", price: "💲 انحفظ السعر", ok: "✅ تأكّد، وانتقل لـ «تم التأكيد»", unok: "↩ انلغى التأكيد", move: x.ed ? "📦 انتقل للجملة الأساسية" : "📦 انقلب — عم يتعدّل وبيطلع للزباين بعد التعديل", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
+      toast({ delmain: "🗑 انحذفت الصورة", price: "💲 انحفظ السعر", ok: "✅ تأكّد، وانتقل لـ «تم التأكيد»", unok: "↩ انلغى التأكيد", move: x.ed ? "📦 انتقل للجملة الأساسية" : "📦 انقلب — عم يتعدّل وبيطلع للزباين بعد التعديل", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", sizes: "📏 تغيّرت النمر", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
       // (v533) «لما احذف بينزل سكرول أو بيتغيّر المكان»: كانت الصفحة كلها تنرسم من جديد. هلق منعدّل المنتج بالذاكرة ومنبدّل بطاقتو بس بمحلها،
       // والمحذوف/المنقول بيضل مكانو مربّع صغير، فولا شي بيتحرّك ولا بيصير سكرول
       if (act === "rename") x.name = body.name;
       else if (act === "model") x.model = body.model;
+      else if (act === "sizes") x.sizes = [...new Set(String(body.sizes || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[,،\n]+/).map((z) => z.trim().slice(0, 20)).filter(Boolean))].slice(0, 30);
       else if (act === "redesign") { x.cmp = { old: x.img, at: Date.now() }; delete x.ed; x.job = 1; x.jobE = 1; }
       else if (act === "keepnew") delete x.cmp;
       else if (act === "keepold") { if (x.cmp && x.cmp.old) { x.img = x.cmp.old; x.ed = 1; } delete x.cmp; delete x.job; delete x.jobE; }
@@ -3703,7 +3716,7 @@
     el._io.observe(sen);
   }
   function wsCard(x) {
-    const mp = wsMinPrice(x), cs = wsCs(x), pk = wsPics(x), n = pk.length, href = wsHref(x), cov = (pk.find((q) => q.u) || {}).u || x.img;
+    const mp = wsMinPrice(x), cs = wsCs(x), pk = wsPics(x), n = pk.length, href = wsHref(x), cov = (pk.find((q) => q.u) || {}).u || x.img, ser = wsSerie(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
       <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(cov, 720))}"${imgSet(cov, [360, 540, 720, 900], "(max-width:640px) 50vw, 340px")} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n" title="${n} صور">${wsIc("pics")}${n}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}</a>
       <div class="body">
@@ -3711,7 +3724,7 @@
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
         ${WS_OWN ? wsOwnBar(x) : ""}
         ${cs.length ? `<span class="wsx-dots">${cs.map((c) => `<i style="background:${esc(c.hex || "#888")}" title="${esc(c.name)}"></i>`).join("")}</span>` : ""}
-        <div class="foot-row"><span class="price-box"><span class="price">${mp != null ? `${wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "<small>السعر بيتأكّد</small>"}</span></span><a class="add" href="${href}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a></div>
+        <div class="foot-row"><span class="price-box"><span class="price">${mp != null ? `${wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "<small>السعر بيتأكّد</small>"}</span>${ser && mp != null ? `<small class="wsx-sert"><span>للقطعة</span><span>سيري ${wsPcs(ser.n)}</span></small>` : ""}</span><a class="add" href="${href}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a></div>
       </div>
     </article>`;
   }
@@ -3844,12 +3857,12 @@
     db.onclick();
   }
   // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
-  const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty, 0);
-  function wsCartAdd(x, c0, size, price, model, qty) {
-    const id = "ws:" + x.id, opt = [c0 ? c0.name : "", size].filter(Boolean).join(" · ");
+  const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty * ((l.ws && l.ws.n) || 1), 0); // السيري = عدد قطعو
+  function wsCartAdd(x, c0, size, price, model, qty, ser) {
+    const id = "ws:" + x.id, opt = [c0 ? c0.name : "", ser ? `سيري ${ser.label} (${wsPcs(ser.n)})` : size].filter(Boolean).join(" · ");
     const wsp = { name: x.name || "", model: model || "", price: price == null ? 0 : price, image: (c0 && c0.img) || x.img };
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
-    if (line) { line.qty = Math.min(100000, line.qty + qty); line.wsp = wsp; } else cart.push({ id, opt, qty, wsp, ws: { c: c0 ? c0.name : "", s: size || "" } });
+    if (line) { line.qty = Math.min(100000, line.qty + qty); line.wsp = wsp; } else cart.push({ id, opt, qty, wsp, ws: { c: c0 ? c0.name : "", s: ser ? "سيري" : size || "", ...(ser ? { n: ser.n } : {}) } });
     setCartMode("w");
     saveCart(); wsCartRender();
   }
@@ -3874,7 +3887,8 @@
     if (!x) { app.innerHTML = `<div class="empty"><b>${items === null ? "ما قدرنا نجيب المنتج" : "هالمنتج مو موجود"}</b>${items === null ? "تأكّد من النت وجرّب كمان مرة." : "يمكن انشال من الجملة."}<a href="#/wholesale">رجوع للجملة</a></div>`; return; }
     document.title = (x.name || "منتج جملة") + " | الجملة";
     const cs = wsCs(x), sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [], pics = wsPics(x), many = pics.length > 1;
-    const st = { ci: cs.length === 1 ? 0 : -1, si: sz.length === 1 ? 0 : -1, q: 5, custom: false, added: "" };
+    const ser = wsSerie(x); // حذاء كرة قدم: الشرا بالسيري (قطعة من كل نمرة)، والعدد = كم سيري
+    const st = { ci: cs.length === 1 ? 0 : -1, si: sz.length === 1 && !ser ? 0 : -1, q: ser ? 1 : 5, custom: false, added: "" };
     const slide = (p, i) => `<div class="wsp-sl" data-wsz="${i}">${p.u ? `<img src="${esc(imgW(p.u, 1080))}"${imgSet(p.u, PDP_W, PDP_SIZES)} alt="${esc(x.name || "")} ${i + 1}" ${i ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'} draggable="false">` : wsCropHtml(x, p.crop)}</div>`;
     app.innerHTML = `<div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/wholesale">الجملة</a></div>
       <div class="pdp wsp">
@@ -3886,7 +3900,7 @@
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
-        ${WS_OWN ? `<div class="wsp-own"><div class="wsp-own-h">${wsIc("gear")}<b>أدوات صاحب المتجر</b></div>${many ? `<small class="wso-hint">اضغط مطوّل على صورة صغيرة واسحبها قبل أو بعد لتغيّر الترتيب</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>إعدادات المنتج</summary>${wsOwnBar(x, true)}</details></div>` : ""}
+        ${WS_OWN ? `<div class="wsp-own"><div class="wsp-own-h">${wsIc("gear")}<b>أدوات صاحب المتجر</b></div>${wsShoe(x) && !ser ? `<small class="wso-hint wso-warn">هالحذاء ما إلو نمر كفاية، فعم ينباع بالقطعة. حط النمر من «إعدادات المنتج ← النمر / القياسات» (مثلاً 40-45) وبيصير ينباع بالسيري.</small>` : ""}${many ? `<small class="wso-hint">اضغط مطوّل على صورة صغيرة واسحبها قبل أو بعد لتغيّر الترتيب</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>إعدادات المنتج</summary>${wsOwnBar(x, true)}</details></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>
@@ -3938,19 +3952,22 @@
       app.querySelectorAll("[data-wsd] span").forEach((s, k) => s.classList.toggle("on", k === i));
       app.querySelectorAll("[data-wst]").forEach((b, k) => b.classList.toggle("on", k === i)); curPic(i); };
     gal.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
-    const tot = () => { const { pr } = pick(); return pr != null ? wsMoney(pr * st.q) : "—"; };
+    const tot = () => { if (ser) return ser.price != null ? wsMoney(ser.price * st.q) : "—"; const { pr } = pick(); return pr != null ? wsMoney(pr * st.q) : "—"; };
+    const qLbl = () => (ser ? `${st.q} سيري = ${wsPcs(st.q * ser.n)}` : wsPcs(st.q));
     const pick = () => { const c = st.ci >= 0 ? cs[st.ci] : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
-    const info = app.querySelector("[data-wsi]");
+    const info = app.querySelector("[data-wsi]"); if (ser) info.classList.add("ser");
     const draw = () => {
       const { pr, md } = pick(), mp = wsMinPrice(x), showP = st.si >= 0 || !wsFrom(x) ? pr : mp;
       info.innerHTML = `<h1 dir="auto">${esc(x.name || "منتج جملة")}</h1>
         ${md ? `<div class="wsp-md">الموديل: <bdi dir="ltr">#${esc(md)}</bdi></div>` : ""}
         <div class="wsp-price">${showP != null ? `<span class="price">${showP === mp && st.si < 0 && wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(showP))}</bdi></span><small>للقطعة</small>` : `<small>السعر بيتأكّد</small>`}</div>
+        ${ser && ser.price != null ? `<div class="wsp-serp"><span>سعر السيري (${wsPcs(ser.n)}):</span><b dir="ltr">${esc(wsMoney(ser.price))}</b><small>الشرا بالسيري بس</small></div>` : ""}
         ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips wsp-wrap">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
-        ${sz.length ? `<div class="wsx-row"><span class="wsx-lb">القياس</span><div class="wsx-chips wsp-wrap">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr" aria-pressed="${j === st.si}">${esc(k)}</button>`).join("")}</div></div>` : ""}
-        <div class="wsx-row"><span class="wsx-lb">العدد</span><div class="wsx-chips wsp-wrap">${[5, 10, 15, 20].map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}" aria-pressed="${!st.custom && st.q === n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني" aria-label="عدد تاني"></div></div>
+        ${ser ? `<div class="wsx-row"><span class="wsx-lb">السيري</span><div class="wsx-ser"><div class="wsx-ser-sz">${ser.sizes.map((z) => `<span dir="ltr">${esc(z)}</span>`).join("")}</div><small>قطعة من كل نمرة · مجموع القطع ${wsPcs(ser.n)}</small></div></div>` : ""}
+        ${sz.length && !ser ? `<div class="wsx-row"><span class="wsx-lb">القياس</span><div class="wsx-chips wsp-wrap">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr" aria-pressed="${j === st.si}">${esc(k)}</button>`).join("")}</div></div>` : ""}
+        <div class="wsx-row"><span class="wsx-lb">${ser ? "كم سيري" : "العدد"}</span><div class="wsx-chips wsp-wrap">${(ser ? [1, 2, 3, 5] : [5, 10, 15, 20]).map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}" aria-pressed="${!st.custom && st.q === n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني" aria-label="عدد تاني"></div></div>
         ${st.added ? `<div class="wsx-added" role="status"><span>${esc(st.added)}</span><a href="#/cart">كمّل الطلب ←</a></div>` : ""}
-        <div class="wsx-foot-r wsp-buy"><div class="wsx-tot"><small>المجموع (<span data-qlbl>${st.q}</span> قطعة)</small><b dir="ltr" data-tot>${esc(tot())}</b></div><button type="button" class="wsx-add" data-wsadd>${ICON.cart} أضف للسلة</button></div>`;
+        <div class="wsx-foot-r wsp-buy"><div class="wsx-tot"><small>المجموع (<span data-qlbl>${esc(qLbl())}</span>)</small><b dir="ltr" data-tot>${esc(tot())}</b></div><button type="button" class="wsx-add" data-wsadd>${ICON.cart} أضف للسلة</button></div>`;
     };
     draw();
     app.oninput = (e) => {
@@ -3958,7 +3975,7 @@
       const n = Math.floor(+qi.value); if (!(n >= 1)) return;
       st.q = Math.min(100000, n); st.custom = true;
       info.querySelectorAll(".wsx-q").forEach((b) => b.classList.remove("on")); qi.classList.add("on");
-      const lb = info.querySelector("[data-qlbl]"); if (lb) lb.textContent = st.q;
+      const lb = info.querySelector("[data-qlbl]"); if (lb) lb.textContent = qLbl();
       const sm = info.querySelector("[data-tot]"); if (sm) sm.textContent = tot();
     };
     app.onclick = (e) => {
@@ -3972,12 +3989,12 @@
       if (qn) { st.q = +qn.dataset.qn; st.custom = false; st.added = ""; draw(); return; }
       if (e.target.closest("[data-wsadd]")) {
         if (cs.length && st.ci < 0) return toast("اختار اللون أول");
-        if (sz.length && st.si < 0) return toast("اختار القياس أول");
+        if (sz.length && st.si < 0 && !ser) return toast("اختار القياس أول");
         const { c: c0, s, pr, md } = pick();
-        if (pr == null) return toast("سعر هالمنتج مو محدد لسا، اسألنا عالواتساب"); // السيرفر كمان بيرفض طلب بلا سعر
-        wsCartAdd(x, c0, s, pr, md, st.q);
+        if ((ser ? ser.price : pr) == null) return toast("سعر هالمنتج مو محدد لسا، اسألنا عالواتساب"); // السيرفر كمان بيرفض طلب بلا سعر
+        if (ser) wsCartAdd(x, c0, "سيري", ser.price, md, st.q, ser); else wsCartAdd(x, c0, s, pr, md, st.q);
         soundCart(); try { navigator.vibrate && navigator.vibrate(25); } catch {}
-        st.added = `✅ انضافت ${st.q} قطعة${c0 ? " " + c0.name : ""}${s ? " قياس " + s : ""} · بالسلة ${wsInCart()} قطعة`;
+        st.added = ser ? `✅ انضاف ${st.q} سيري (${wsPcs(st.q * ser.n)})${c0 ? " " + c0.name : ""} · بالسلة ${wsPcs(wsInCart())}` : `✅ انضافت ${wsPcs(st.q)}${c0 ? " " + c0.name : ""}${s ? " قياس " + s : ""} · بالسلة ${wsPcs(wsInCart())}`;
         draw(); const b = info.querySelector("[data-wsadd]"); if (b) { b.classList.add("wsx-pop"); setTimeout(() => b.classList.remove("wsx-pop"), 400); }
         renderCount();
       }

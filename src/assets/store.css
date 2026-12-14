@@ -3111,3 +3111,17 @@ html[data-theme=dark] .wsx-hero{box-shadow:0 0 0 1px rgba(236,200,103,.14)}
   .wsx-hero .wsx-stats span{font-size:13.5px}.wsx-hero .wsx-stats b{font-size:22px}}
 .wsx-meta .wsx-edt{min-width:0;white-space:nowrap}.wsx-meta .wsx-edt span{overflow:hidden;text-overflow:ellipsis}
 @media (max-width:759px){.wsx2 .wsx-secs .wsx-sec:last-child:nth-child(odd){grid-column:1/-1;aspect-ratio:2/1}}
+/* (15/12/2026) أحذية كرة القدم بالجملة «سيري»: قطعة من كل نمرة (store.js: wsSerie) */
+.wsx-ser{display:flex;flex-direction:column;gap:7px;flex:1;min-width:0;padding-top:2px}
+.wsx-ser-sz{display:flex;flex-wrap:wrap;gap:6px}
+.wsx-ser-sz span{display:inline-grid;place-items:center;min-width:42px;height:36px;padding:0 9px;border-radius:11px;border:1.5px solid var(--line,#e2ddd2);background:var(--card,#fff);font-weight:800;font-size:14.5px}
+.wsx-ser small{color:var(--muted,#777);font-size:12.5px;font-weight:700}
+.wsp-serp{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:-6px 0 16px;padding:10px 12px;border-radius:12px;background:#f6f1e4;color:#3b2f12;font-size:14px;font-weight:700}
+.wsp-serp b{font-size:18px;font-weight:800}
+.wsp-serp small{flex-basis:100%;font-size:12px;color:#8a6d1f}
+.wsx-sert{display:block;margin-top:1px;font-size:11px;font-weight:700;line-height:1.4;color:var(--muted,#888)}.wsx-sert span{display:block;white-space:nowrap}
+.wsx-card .foot-row .price-box{min-width:0}.wsx-card .foot-row .add{flex:none}
+.wsp-info.ser .wsx-lb{flex-basis:62px}
+.wso-warn{display:block;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#9a4b00;opacity:1}
+html[data-theme=dark] .wsp-serp{background:#26231c;color:#f1e3b8}html[data-theme=dark] .wsp-serp small{color:#ecc867}
+html[data-theme=dark] .wso-warn{background:#2e2414;color:#fbbf6a}

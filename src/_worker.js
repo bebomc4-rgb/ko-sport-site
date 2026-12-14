@@ -669,6 +669,14 @@ async function ordersPost(request, env, ctx) {
       const col = clip(it.c, 30), size = clip(it.s, 20);
       const cs = (x.colors || []).filter((c) => c && c.name), sz = x.sizes || [];
       if (cs.length && !cs.some((c) => same(c.name, col))) return json({ error: `اختار اللون لـ «${x.name}»` }, 400);
+      const ser = wsSerieW(x);
+      if (ser) { // حذاء كرة قدم: السطر = كم سيري، وسعرو سعر السيري كلو (قطعة من كل نمرة)
+        if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
+        if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
+        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "";
+        items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [c1 ? c1.name : "", `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`].filter(Boolean).join(" · "), qty: Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), price: ser.price, image: (c1 && c1.img) || x.img, ws: 1 });
+        continue;
+      }
       if (sz.length && !sz.some((z) => same(z, size))) return json({ error: `اختار القياس لـ «${x.name}»` }, 400);
       const v = size ? (x.vars || []).find((q) => same(q.s, size)) : null;
       const price = v && v.price != null ? v.price : x.price;
@@ -3295,6 +3303,19 @@ const MAX_IMG = 3 * 1024 * 1024;
 // المنتجات: KV wholesale:items = [{id, img, name, model, price (دولار), sizes[], colors:[{name, hex, box:[y0,x0,y1,x1] من 1000}], at}]
 // مين بيشوفها: wholesale:phones (افتراضياً رقم صاحب المتجر)، وصاحب اللوحة. السيرفر بيتأكّد، مو بس الواجهة.
 const WS_PHONES0 = ["0938986875"];
+// (15/12/2026) صاحب المتجر: أحذية كرة القدم بالجملة بتنباع «سيري» بس: قطعة من كل نمرة محفوظة (وبتنفهم «41-45»). نفس wsSerie بـ store.js — غيّر التنين سوا
+function wsSerieW(x) {
+  const nm = String((x && x.name) || "");
+  if (!/(حذاء|أحذية|احذية|بوط|سبادين)/.test(nm) || !/(كرة (ال)?قدم|تارتان|فوتبول|سبادين)/.test(nm)) return null;
+  const out = [];
+  for (const z of Array.isArray(x.sizes) ? x.sizes : []) { const t = String(z).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim(), r = t.match(/^(\d{2})\s*[-–—]\s*(\d{2})$/); if (r) { const a = +r[1], b = +r[2]; if (b > a && b - a <= 15) for (let k = a; k <= b; k++) out.push(String(k)); } else if (/^\d{2}(\.5)?$/.test(t)) out.push(t); }
+  const L = [...new Set(out)]; if (L.length < 2) return null;
+  const same = (a, b) => String(a == null ? "" : a).trim().toLowerCase() === String(b == null ? "" : b).trim().toLowerCase();
+  const num = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
+  let sp = 0; for (const z of L) { const v = (x.vars || []).find((q) => same(q.s, z)), pz = v && num(v.price) != null ? num(v.price) : num(x.price); if (pz == null) { sp = null; break; } sp += pz; }
+  const run = L.length > 2 && L.every((z, i) => !i || +z === +L[i - 1] + 1);
+  return { sizes: L, n: L.length, label: run ? `${L[0]}-${L[L.length - 1]}` : L.join("، "), price: sp == null ? null : Math.round(sp * 100) / 100 };
+}
 const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
@@ -3518,6 +3539,7 @@ async function wholesaleApi(request, env, path, m) {
         else return json({ error: "هي الصورة الوحيدة — إذا بدك احذف المنتج كلو من «⚙️ إعدادات المنتج»" }, 400);
         if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
       else if (act === "model") { x.model = String(b.model || "").trim().slice(0, 40); } // (v546) صاحب المتجر بيغيّر رقم الموديل
+      else if (act === "sizes") { x.sizes = [...new Set(String(b.sizes == null ? "" : b.sizes).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[,،\n]+/).map((z) => z.trim().slice(0, 20)).filter(Boolean))].slice(0, 30); } // (15/12/2026) النمر (للسيري)
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
       else if (act === "delpic" || act === "redopic") { // (v526) صورة وحدة من صور المنتج الزيادة: احذفها (وما ترجع تنعمل)، أو أعد تصميمها (الإضافة بترجع تعملها)
