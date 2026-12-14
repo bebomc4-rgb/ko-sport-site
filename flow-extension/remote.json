@@ -1,5 +1,5 @@
 {
-  "rev": 2,
+  "rev": 3,
   "probe": 0,
   "sel": {
     "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
@@ -7,5 +7,16 @@
     "modelNow": "Nano Banana",
     "add": "إضافة المكو(ّ)?نات|add ingredients|add_photo_alternate",
     "upload": "upload|رفع|تحميل|من جهازك|from (your )?(computer|device)"
-  }
+  },
+  "reset": 1,
+  "pre": [
+    {
+      "click": "Nano Banana.*(مشغ|settings)",
+      "wait": 900
+    },
+    {
+      "click": "__show_me_the_settings_menu__",
+      "esc": true
+    }
+  ]
 }

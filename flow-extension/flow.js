@@ -127,6 +127,14 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "clicks") { // [{click: "نمط", wait: ms, optional: true, esc: true}] بالترتيب: كل وحدة بتكبس أول عنصر ظاهر نصّو بيطابق
+      const miss = []; let menu = null;
+      for (const c of m.list || []) { let re; try { re = new RegExp(c.click, "i"); } catch { continue; }
+        const el = clickable().find((e) => re.test(txt(e)));
+        if (el) { press(el); await sleep(+c.wait || 600); } else { if (!c.optional) miss.push(c.click); menu = menu || clickable().map(txt).filter((t) => t && t.length < 60).slice(0, 60); }
+        if (c.esc) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(300); } }
+      return { ok: !miss.length, miss, menu };
+    }
     if (m.t === "newproject") { const b = clickable().find((e) => R("newproject", /new project|مشروع جديد|إنشاء مشروع|create project/i).test(txt(e))) || clickable().find((e) => R("start", /^(get started|try (in )?flow|create with flow|ابدأ|create|إنشاء)$/i).test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true, t: txt(b) }; }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));

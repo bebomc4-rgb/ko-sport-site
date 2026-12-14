@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.5.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.6.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -49,7 +49,9 @@ self.addEventListener("unhandledrejection", (e) => { const r = e.reason; report(
 const hhmm = (t) => new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
 let PROF = "";
 const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("prof"); PROF = p || "flow-" + Math.random().toString(36).slice(2, 8); if (!p) await chrome.storage.local.set({ prof: PROF }); return PROF; };
-const NONCE = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+// (0.6) النونس كان يتغيّر كل ما تنام الإضافة وتصحى (كل دقيقة تقريباً)، فكانت تحجز المنتج وبعدين تلاقيه «محجوز» من حالها 10 دقايق. هلق ثابت
+let NONCE = "";
+async function nonce() { if (NONCE) return NONCE; const { nonce: n } = await L("nonce"); NONCE = n || ((self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); if (!n) await chrome.storage.local.set({ nonce: NONCE }); return NONCE; }
 
 // ===== الدخول للموقع (نفس الإضافة القديمة: مفتاح إضافة من اللوحة) =====
 async function getExtKey(tok, site) {
@@ -154,6 +156,7 @@ async function gen(k, images, prompt, diag) {
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
   await sleep(4000); // الصور عم ترتفع
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []);
+  if (Array.isArray(RC.pre) && RC.pre.length) { const r = await msg(tabId, { t: "clicks", list: RC.pre }); if (r.miss && r.miss.length) await diag({ step: "pre-miss", miss: r.miss, menu: r.menu }); } // (0.6) كبسات من بعيد قبل كل صورة (مثلاً x1 ومربّع)
   await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   let sent = false;
@@ -217,6 +220,9 @@ async function probeNow() {
 chrome.alarms.create("tick", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(async () => {
   await remote();
+  const { resetDone = 0 } = await L("resetDone"); // (0.6) RC.reset: تصفير الفشل والحصص والقفل من بعيد
+  if (RC.reset && RC.reset !== resetDone) { await chrome.storage.local.set({ resetDone: RC.reset, fails: {}, xfails: {}, lim0: {} }); const A = await accts(); await setAccts(A.map((a) => ({ ...a, lim: {} }))); await chrome.storage.session.set({ lockAt: 0 }); await setSt({ pauseUntil: 0 }); await report({ step: "reset", n: RC.reset }); }
+  if (RC.stop) { await chrome.storage.local.set({ on: false }); }
   const { probeDone = 0 } = await L("probeDone");
   if (RC.probe && RC.probe !== probeDone) { await chrome.storage.local.set({ probeDone: RC.probe }); await probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) })); }
   await beat("tick").catch(() => {});
@@ -266,8 +272,8 @@ async function loop() {
     const k = modelFor(a, now), kname = MODELS.find((m) => m[0] === k)[1];
     const isNew = todo.length > 0, x = isNew ? todo[0] : extra[0], left = todo.length + extra.length;
     await setSt({ left, msg: `⚡ ${x.name || x.id}${isNew ? "" : " (صور زيادة)"} — ${kname}${a.email ? " — " + a.email : ""} (باقي ${left})` });
-    const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, ...(isNew ? {} : { extra: true }) }).catch(() => ({ ok: false }));
-    if (!cl.ok) { doneIds.add(x.id); await sleep(2000); continue; }
+    const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: await nonce(), ...(isNew ? {} : { extra: true }) }).catch(() => ({ ok: false }));
+    if (!cl.ok) { doneIds.add(x.id); await diag({ step: "claim-no", id: x.id, cl }); await sleep(2000); continue; }
     const from = x.orig || x.img, cs = cols(x), got = {}, colors = [];
     let main = "", lim = null;
     try {
