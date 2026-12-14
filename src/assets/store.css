@@ -2901,10 +2901,6 @@ html[data-theme=dark] .bun-h small{color:#f4d98b}
 .bun-pr s{font-size:13px;opacity:.6}
 .bun .btn.wide{width:100%}
 .bun-nudge{margin:16px 0}
-/* (14/12/2026، معاينة) أيقونات «تسوّق حسب القسم»: الصورة بالدائرة واضحة والاسم تحتها (مو فوق الصورة) */
-html.nui #app .cst-circle .cat-tile{position:static;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
-html.nui #app .cst-circle .cat-tile b{position:static;inset:auto;transform:none;background:none;color:var(--c-page-fg,var(--ink));padding:0;margin:0;border-radius:0;box-shadow:none;text-shadow:none;font-size:12px!important;line-height:1.3;width:auto}
-html[data-theme=dark].nui #app .cst-circle .cat-tile b{color:#f5f3ef}
 /* جوّا إطار «📱 آيفون»: متل موبايل باللمس (بلا شريط تمرير ولا أسهم السلايدر) */
 html.ipv-in{scrollbar-width:none}
 html.ipv-in::-webkit-scrollbar{display:none}

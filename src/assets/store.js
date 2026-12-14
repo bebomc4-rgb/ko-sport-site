@@ -754,15 +754,6 @@
     return [...by.entries()].sort((a, b) => a[1].v - b[1].v).map(([k, x]) => `${x.n.sort((a, b) => (/مسارات/.test(a) ? 0 : 1) - (/مسارات/.test(b) ? 0 : 1)).join(" و")} ${k}`);
   }
   function shipNote() { const ps = shipParts(); return ps.length ? `${hasDoor() ? "التوصيل داخل دمشق لباب البيت، وشحن لباقي" : "شحن لكل"} المحافظات: ${ps.join("، ")}.` : ""; }
-  // (7) الرئيسية: أيقونات كل الأقسام تحت الصورة الكبيرة (صاحب المتجر رجّع «الأكثر مبيعاً» متل ما كان)
-  function nuiHome(secs) {
-    const out = [];
-    for (const x of secs) {
-      out.push(x);
-      if (x.type === "slider") out.push({ type: "categories", title: "تسوّق حسب القسم", showTitle: true, layout: "row", tStyle: "circle", perMob: 4, perDesk: 8, nameSize: "s" });
-    }
-    return out;
-  }
   // (8) فقرة القسم: سطرين و«اقرا أكتر» (بيبيّن الزر بس إذا النص أطول من سطرين)
   function lhCheck() { const t = app.querySelector("[data-lh]"), b = app.querySelector("[data-lh-more]"); if (t && b) b.hidden = !(t.scrollHeight > t.clientHeight + 2); }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-lh-more]"); if (!b) return; const t = b.previousElementSibling; if (!t) return; const o = t.classList.toggle("open"); b.textContent = o ? "أقل" : "اقرا أكتر"; });
@@ -1008,8 +999,7 @@
     return true;
   }
   function home() {
-    let secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
-    if (nui()) secs = nuiHome(secs); // (14/12/2026، معاينة) أيقونات الأقسام تحت الصورة الكبيرة
+    const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
     const html = secs.map((sec) => {
       try {
         let h = (SECTIONS[sec.type] || (() => ""))(sec); if (!h) return "";
