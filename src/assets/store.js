@@ -5432,7 +5432,7 @@ ${trustH()}
     de.setAttribute("data-hdr-start", (d.hdrStart || "cart") === "cart" && LAY.nav !== "off" ? "cart" : "menu"); // without the bottom bar the menu button has to stay
     // (14/12/2026) صاحب المتجر: «حط زر العملة والليلي فوق بعض لحتى يضل المتجر بالنص»: التنين بخانة وحدة (bn-stack)
     { const tot = items.length + (darkIn && curIn ? 1 : (darkIn ? 1 : 0) + (curIn ? 1 : 0)); set("--bn-n", tot); de.setAttribute("data-bn-many", tot > 5 ? "on" : "off"); }
-    const key = JSON.stringify([items, C.whatsapp, gamesOn(), fx, fxOn, darkIn, toBrowse, curIn, dkm]); if (nav.dataset.key === key) { renderBnCur(); return; } nav.dataset.key = key;
+    const key = JSON.stringify(["m1", items, C.whatsapp, gamesOn(), fx, fxOn, darkIn, toBrowse, curIn, dkm]); if (nav.dataset.key === key) { renderBnCur(); return; } nav.dataset.key = key;
     let mainI = items.findIndex((it) => it.link === "menu" || it.link === "explore"); if (mainI < 0) mainI = items.findIndex((it) => it.link === "#/all"); if (mainI < 0) mainI = Math.floor(items.length / 2);
     const fxIdx = (i, it) => fx !== "none" && (fxOn === "all" || (fxOn === "cart" ? it.link === "#/cart" : i === mainI));
     const allTaken = items.some((it) => it.link === "#/all" || it.link === "#/browse");
