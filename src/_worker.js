@@ -7697,7 +7697,7 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/stats" || path === "/api/wholesale/origs") {
+      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/trash" || path === "/api/wholesale/stats" || path === "/api/wholesale/origs") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);
