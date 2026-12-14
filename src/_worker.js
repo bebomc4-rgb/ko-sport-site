@@ -3749,7 +3749,12 @@ async function wsWorkOne(env, request) {
     }
   }
   const prompt = String(cfg.prompt || "").trim();
-  if (x.rd && x.jobE && prompt && !x.ed) {
+  // (v645) صاحب المتجر 15/12/2026: «لما حط بالموقع أعد تصميمها خلّيها على Google Flow مو Gemini؛ هلق وقّفو، Google Flow أحسن».
+  // الموقع ما عاد يعدّل الصور بـ Gemini: بيقرا المعلومات بس (الاسم والموديل والسعر)، وبعدها المنتج بيضل «مو معدّل» بلا job، فإضافة Flow بتاخدو.
+  // (للرجوع لـ Gemini: cfg.editBy = "gemini")
+  const viaFlow = cfg.editBy !== "gemini";
+  if (viaFlow && x.jobE) delete x.jobE;
+  if (!viaFlow && x.rd && x.jobE && prompt && !x.ed) {
     try {
       const from = x.orig || x.img, key = from.replace(/^\/img\//, "");
       const v = await env.STORE.getWithMetadata("img:" + key, "arrayBuffer");
