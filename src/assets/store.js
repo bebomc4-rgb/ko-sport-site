@@ -5400,10 +5400,13 @@ ${trustH()}
   }, { passive: true });
   // (14/12/2026) صاحب المتجر: «حط زر 3 نقاط، ولما يكبس يطلعو زر العملة والليلي، لأنو كانو كتير صغار»: خانة «المزيد» بتفتح نافذة صغيرة فيها الزرين بحجم كبير
   const bnStack = (a, b) => (a && b ? `<div class="bn-more"><button type="button" class="bn-more-btn" data-action="more" aria-label="المزيد" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg><span>المزيد</span></button><div class="bn-more-pop" data-bn-pop hidden>${a}${b}</div></div>` : a + b);
-  const bnPop = (open) => { const p = document.querySelector(".bnav [data-bn-pop]"), b = document.querySelector(".bnav .bn-more-btn"); if (!p) return; p.hidden = !open; if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.classList.toggle("on", open); } };
+  let bnPopY = null;
+  const bnPop = (open) => { const p = document.querySelector(".bnav [data-bn-pop]"), b = document.querySelector(".bnav .bn-more-btn"); if (!p) return; p.hidden = !open; if (open) bnPopY = scrollY; if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.classList.toggle("on", open); } };
   // النافذة بتضل مفتوحة بعد تبديل العملة أو الليلي؛ بتتسكّر بس بكبسة برّاها أو إذا راح لصفحة تانية
   document.addEventListener("click", (e) => { const p = document.querySelector(".bnav [data-bn-pop]"); if (p && !p.hidden && !e.target.closest(".bn-more")) bnPop(false); }, true);
   addEventListener("hashchange", () => bnPop(false)); addEventListener("popstate", () => bnPop(false));
+  // (15/12/2026) صاحب المتجر: النافذة بتختفي كمان إذا عمل سكرول (أكتر من 12px من مكان ما فتحها)، وبكبسة تانية على «المزيد»
+  addEventListener("scroll", () => { const p = document.querySelector(".bnav [data-bn-pop]"); if (!p || p.hidden) { bnPopY = null; return; } if (bnPopY == null) bnPopY = scrollY; else if (Math.abs(scrollY - bnPopY) > 12) { bnPopY = null; bnPop(false); } }, { passive: true });
   function renderBnav(d) {
     const nav = document.querySelector("[data-bnav]"); if (!nav) return;
     const b = d.bnav || {}, root = document.documentElement.style, HX = /^#[0-9a-f]{6}$/i;
