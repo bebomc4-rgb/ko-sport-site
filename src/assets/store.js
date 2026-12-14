@@ -1940,7 +1940,7 @@
       app.querySelectorAll("[data-rv-bars]>div").forEach((row, k) => { const c = list.filter((r) => r.rating === 5 - k).length; row.querySelector("em").style.width = (c / n) * 100 + "%"; row.lastElementChild.textContent = num(c); });
       app.querySelector("[data-rv-list]").innerHTML = list.map((r) => `<article class="rv-item"><div class="rv-top"><b>${esc(r.name)}</b>${stars(r.rating)}<small>${new Date(r.at).toLocaleDateString("ar-SY")}</small></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}</article>`).join("");
     }).catch(() => {});
-    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + SIZE_NOTE + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
+    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
     // sticky "add to cart" bar when the main button scrolls away (store product page)
     const sticky = $("[data-sticky]"), bl = app.querySelector("[data-buyline]");
     if (ST2 && sticky && bl && "IntersectionObserver" in window) {
@@ -3911,7 +3911,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     const off = z.txt === "minus" ? `<bdi>-${SETS_PCT}%</bdi>` : z.txt === "save" ? `وفّر ${money(p.price * qty - net)}` : `خصم ${SETS_PCT}%`;
     return `<span class="pz"><span class="off-pill pz-off">${off}</span><span class="pz-row"><span class="new-price">${moneyH(net)}</span><s class="old-price">${moneyH(p.price * qty)}</s></span><small class="set-tag">🎁 عرض${n < qty ? ` (${n} من ${qty})` : ""}</small></span>`;
   };
-  // (14/12/2026) صاحب المتجر: «حطلي دايماً عبارة: الشحن بيختلف إذا الحجم كبير أو الوزن تقيل متل الأوزان أو كيس الملاكمة»
+  // (14/12/2026) صاحب المتجر: «حطلي دايماً عبارة: الشحن بيختلف إذا الحجم كبير أو الوزن تقيل…» ثم «بس بصفحة الدفع»
   const SIZE_NOTE = `<div class="note size-note">📦 سعر الشحن بيختلف إذا كان الغرض حجمو كبير أو وزنو تقيل، متل الأوزان أو كيس الملاكمة.</div>`;
   function cartView() {
     const lines = cartLines();
@@ -3925,7 +3925,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
           ${l.p.inStock ? "" : `<div class="op" style="color:var(--red)">صار خالص — شيله من السلة</div>`}
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
         <div class="price" style="font-size:18px">${n ? setLineH(l.p, l.qty, n) : priceH(l.p, l.qty)}</div></div>`; }).join(""); })()}</div>
-      <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}${SIZE_NOTE}
+      <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
         ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live, d), ba = bu ? bu.amount : 0, shown = Math.round((amt - (bu ? bu.part : 0)) * 100) / 100;
           return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (shown > 0 ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(shown)}</b></div>` : "") + (bu ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)} (حسم ${bu.pct}%)</span><b dir="ltr">−${money(bu.full)}</b></div>` : "") +
             `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt - ba)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
