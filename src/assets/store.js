@@ -3553,6 +3553,13 @@
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     go: '<path d="m14.5 6-6 6 6 6"/>',
     ruler: '<path d="M3 17 17 3l4 4L7 21Z"/><path d="m7.5 12.5 2 2M10.5 9.5l1.5 1.5M13.5 6.5l2 2"/>',
+    racket: '<circle cx="9.5" cy="9.5" r="6.5"/><path d="m14.2 14.2 6.3 6.3"/><circle cx="19" cy="5" r="1.6"/>',
+    fit: '<circle cx="12" cy="4.8" r="2"/><path d="M12 7.5v6M5.5 10.5 12 12l6.5-1.5M8.5 20.5l3.5-7 3.5 7M3 20.5h18"/>',
+    bag: '<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2M3 13h18"/>',
+    dart: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><path d="m13.5 10.5 6-6M17.5 4.5h2v2"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 5.5H5.5a3 3 0 0 0 3 4.5M16 5.5h2.5a3 3 0 0 1-3 4.5M12 13v4M9 20.5h6M10 17h4v3.5h-4Z"/>',
+    volley: '<circle cx="12" cy="12" r="9"/><path d="M12 3c2 3 2 6 0 9M12 12c3.5 0 6.5 1.5 8.4 4M12 12c-1.8 3-4.4 5-7.8 5.6M7.6 4.2C7 8 8.6 10.6 12 12M20.6 9.5c-3-1.6-6-1.4-8.6 2.5"/>',
+    martial: '<path d="M3 9.5h18v3.5H3Z"/><rect x="9.6" y="8.2" width="4.8" height="6" rx="1.2"/><path d="m10.4 14.2-2.6 6.3M13.6 14.2l2.6 6.3"/>',
   };
   const wsIc = (k) => `<svg class="wsi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${WS_IC[k] || ""}</svg>`;
   // «قبل 3 ساعات» بدل التاريخ الطويل (التاريخ الكامل بيطلع لما توقف عليه)
@@ -3563,26 +3570,58 @@
   const wsSortL = (L) => { if (WS_SORT === "new") return L; const a = L.slice();
     if (WS_SORT === "name") return a.sort((p, q) => String(p.name || "").localeCompare(String(q.name || ""), "ar"));
     return a.sort((p, q) => { const A = wsMinPrice(p), B = wsMinPrice(q); if (A == null && B == null) return 0; if (A == null) return 1; if (B == null) return -1; return WS_SORT === "low" ? A - B : B - A; }); };
+  // (15/12/2026) صاحب المتجر: «في كتير أقسام مو حاطتها: قسم مضارب بينغ بونغ، قسم ألبسة كرة القدم، وفي كتير شغلات… مو ضروري أنا قلّك».
+  // صار في أقسام رئيسية، وكل قسم جوّاه أقسام فرعية (subs: [المعرّف، الاسم، الاسم القصير للبطاقة]). انبنت من أسماء كل منتجات الجملة (666 منتج):
+  // كرة القدم 191 (أحذية، ألبسة، كرات، حراسة المرمى، تدريب، إكسسوارات)، الجيم 125، السباحة 80، الملاكمة 58، الملابس 47، تنس وبينغ بونغ 40…
+  // وبس 6 منتجات ما إلها قسم (منوعات). أي نوع جديد: زيد قاعدة بـ WS_RULES بمكانها الصح (الترتيب مهم: أول قاعدة بتنطبق بتربح)
   const WS_SECS = [
-    { id: "wear", name: "الملابس", icon: "wear" }, { id: "gym", name: "أدوات الجيم", icon: "gym" }, { id: "foot", name: "كرة القدم", icon: "foot" },
-    { id: "basket", name: "كرة السلة", icon: "basket" }, { id: "box", name: "ملاكمة وفنون قتالية", icon: "box" }, { id: "swim", name: "السباحة", icon: "swim" }, { id: "misc", name: "منوعات", icon: "misc" },
+    { id: "foot", name: "كرة القدم", icon: "foot", subs: [["shoes", "أحذية كرة القدم", "أحذية"], ["kits", "ألبسة كرة القدم", "ألبسة"], ["balls", "كرات القدم", "كرات"], ["gk", "حراسة المرمى", "حراسة مرمى"], ["train", "تدريب وملاعب", "تدريب"], ["acc", "إكسسوارات وتحكيم", "إكسسوارات"]] },
+    { id: "gym", name: "أدوات الجيم", icon: "gym", subs: [["weights", "أوزان ودمبلز", "أوزان"], ["machines", "أجهزة وبنشات", "أجهزة"], ["bands", "مطاط ومقاومة", "مقاومة"], ["grip", "تقوية القبضة", "قبضات"], ["supports", "أحزمة ومشدات", "أحزمة"], ["gloves", "قفازات الجيم", "قفازات"], ["ropes", "حبال القفز", "حبال"]] },
+    { id: "swim", name: "السباحة", icon: "swim", subs: [["wear", "ملابس السباحة", "ملابس"], ["goggles", "نظارات وطواقي", "نظارات"], ["float", "عوامات وتعليم السباحة", "عوامات"], ["fins", "زعانف وكفوف", "زعانف"]] },
+    { id: "box", name: "الملاكمة", icon: "box", subs: [["gloves", "قفازات الملاكمة", "قفازات"], ["bags", "أكياس وأهداف", "أكياس"], ["guards", "الحمايات", "حمايات"], ["wraps", "أربطة ولفافات", "أربطة"], ["wear", "ملابس الملاكمة", "ملابس"]] },
+    { id: "wear", name: "الملابس الرياضية", icon: "wear", subs: [["sets", "أطقم وبدلات", "أطقم"], ["tops", "تيشرتات وكنزات", "تيشرتات"], ["bottoms", "شورتات وفيزون", "شورتات"], ["socks", "جوارب وعصابات", "جوارب"], ["shoes", "أحذية رياضية", "أحذية"]] },
+    { id: "racket", name: "تنس وبينغ بونغ", icon: "racket", subs: [["tt", "تنس الطاولة (بينغ بونغ)", "بينغ بونغ"], ["tennis", "التنس الأرضي", "تنس"], ["badm", "الريشة الطائرة", "ريشة"]] },
+    { id: "fit", name: "اليوغا واللياقة", icon: "fit", subs: [["yoga", "يوغا وبيلاتس", "يوغا"], ["balance", "توازن ورشاقة", "توازن"], ["recovery", "مساج واستشفاء", "مساج"]] },
+    { id: "bags", name: "شنط وإكسسوارات", icon: "bag", subs: [["bags", "الشنط", "شنط"], ["bottles", "مطرات وشيكر", "مطرات"], ["towels", "المناشف", "مناشف"], ["tools", "ساعات وأدوات", "ساعات"]] },
+    { id: "basket", name: "كرة السلة", icon: "basket", subs: [["balls", "كرات السلة", "كرات"], ["hoops", "شبكات ولوازم", "شبكات"]] },
+    { id: "martial", name: "الفنون القتالية", icon: "martial", subs: [["suits", "بدلات وأحزمة", "بدلات"], ["gear", "حمايات وأدوات", "أدوات"]] },
+    { id: "games", name: "ألعاب وتزلج", icon: "dart", subs: [["darts", "الدارتس", "دارتس"], ["skate", "التزلج والسكوتر", "تزلج"], ["other", "ألعاب تانية", "ألعاب"]] },
+    { id: "trophy", name: "كؤوس وميداليات", icon: "trophy", subs: [] },
+    { id: "volley", name: "الطائرة وكرة اليد", icon: "volley", subs: [] },
+    { id: "misc", name: "منوعات", icon: "misc", subs: [] },
   ];
   const WS_SEC_ORDER = WS_SECS.map((c) => c.id); // ترتيب العرض
-  // قواعد التقسيم بالترتيب (أول وحدة بتنطبق بتربح): الكلمات المميّزة أول، والعامة بالآخر
   const WS_B = "(?:^|[\\s\\-/(])"; // بداية كلمة (مشان «تنس» ما تلقط «فتنس»)
+  const WS_CLUB = "نادي|منتخب|[أا]ندية|ريال|برشلونة|مانشستر|بايرن|باريس|سان جيرمان|ميلان|[إا]نتر|يوفنتوس|ليفربول|[أا]رسنال|تشيلسي|توتنهام|دورتموند|[أا]تلتيكو|البرازيل|الارجنتين|الأرجنتين|فرنسا|[أا]لمانيا|[إا]سبانيا|البرتغال|[إا]يطاليا|سوريا|المغرب|رونالد|ميسي|نيمار|مبابي|كرة (ال)?قدم";
+  // قواعد التقسيم بالترتيب (القسم_الفرعي): الكلمات المميّزة أول، والعامة بالآخر
   const WS_RULES = [
-    ["box", new RegExp(`تايكواندو|تايكوندو|كاراتيه|كارتيه|جودو|ننشاكو|نونشاكو|ملاكمة|مواي تاي|بوكس|ركلات|الكف الذهبي|كونغ|مصارعة|فينوم|venum|mma`, "i")],
-    ["basket", /سلة|basket/i],
-    ["misc", new RegExp(`${WS_B}(تنس|مضرب|مضارب|ريشة|بادمنتون|badminton|دارت|درتس|دارتس|سهام|كأس|ميدالية|سكوتر|تزلج|طائرة|هاند بول|ساعة توقيت|بين بونغ|بينغ|سماعات)|الحذاء الذهبي`, "i")],
-    ["foot", /كرة (ال)?قدم|طابة (ال)?قدم|حارس مرمى|مرمى|حذاء كرة|تارتان|رايات زاوية|شارة كابتن|منتخب|نادي|مانشستر|برشلونة|بايرن|باريس|ريال|يونايتد|ميسي|رونالد|زيدان|جوارب كرة|صفارة|حكم|قمع|قمعين|سلم رشاقة|حواجز تدريب|شبكة مرتدة|منفاخ|للكرة|ديربي|سبادين/i],
-    ["box", /واقي|واقية|ميوث|كيس|نجاصة|(?:^|\s)كف(?:\s|$)|خوذة|تيكيت|ايفرلاست|كرة سرعة|مخدة|كيك/i],
-    ["swim", /سباحة|مايوه|بوركيني|عوامات|بوري|طاقية سباحة/i],
-    ["gym", /\d+\s*(كيلو|كغ)|يوجا|يوغا|فتنس|توازن|معالجة|twister|سترابس|شيكر|شكر بروتين|حذاء أثقال|سترة التدريب/i],
-    ["wear", /فيزون|بيجامة|جاكيت|كنزة|شورت|سكليس|بنطال|تيشرت|قمصان|قميص|طقم|مجموعة|seamless|صاندو|جوارب|جراب|عصابة|عصبة|منشفة|مناشف|بشكير|حذاء|ملابس|بدلة/i],
-    ["gym", /دمبل|دامبل|بار|أوزان|اوزان|أثقال|اثقال|أقراص|طارة|كيتل|مطاط|مقاومة|حبل|حبلة|حزام|أحزمة|حمالة|قفازات|بنش|بنص|عقلة|مشد|دعم الركبة|كوع|رول|بلاتيس|كرة طبية|قبضة|قبضات|مقبض|مقابض|مقبيض|جهاز|حهاز|دولاب|حلقات|حلقة|فرشة|فوم|ميزان|مطرة|دواسة|قرص|تمارين|لياقة|عصا تدريب|تقالة|حمايات/i],
+    ["trophy_all", /كأس|كاس |ميدالي|الحذاء الذهبي|الكف الذهبي|مجسم|درع|تكريم/],
+    ["games_darts", /دارت|درتس|سهام/], ["games_skate", /تزلج|سكوتر|سكيت/], ["games_other", /بلياردو|ترامبولين|نطاط/],
+    ["racket_tt", /تنس (ال)?طاولة|طاولة تنس|بين ?بونغ|بينغ|بينج|شبك طاولة|stiga/i], ["racket_badm", /ريشة|بادمنتون|badminton/i], ["racket_tennis", new RegExp(WS_B + "(تنس|بيكل|بادل|padel)", "i")],
+    ["swim_fins", /زعانف|[كک]ف(وف)? سباحة/], ["swim_goggles", /نظار|طاقية سباحة|طواقي|ملقط (ال)?[أا]نف|سدادات/], ["swim_float", /دولاب سباحة|عوام|بلالين|بوري|لوح سباحة|فرشة سباحة|حزام (سباحة|تعلم)|كرت سباحة|سترة نجاة/], ["swim_wear", /سباحة|مايو|بوركيني|شرعي/],
+    ["martial_gear", /ننشا|نونشا|مضرب تاي|[كک]ف [كک]ار|واقي (تاي|كار)/], ["martial_suits", /تايكو|تايكوا|كاراتي|[كک]ارتي|جودو|مصارعة|بدلة (تاي|كار|جود)|لباس كار/],
+    ["box_wraps", /لفاف|بنداج|بنادج|[أا]ربطة ملاكمة|رباط ملاكمة/], ["box_wear", /شورت (مواي|كيك|ملاكمة)|شروال|بنطال كيك|مواي/],
+    ["box_guards", /واقي(ة)? (ال)?[أا]?سنان|واقية سنان|ميوث|خوذة|واقية (را|ر[أا])س|واق(ي)? فخذ|واقي قصبة قدم|^حمايات$/],
+    ["box_bags", /كيس|[أا]كياس|نجاصة|كرة سرعة|طابة (ملاكمة|سرعة)|كرات ملاكمة|كربة|بوكس|جهاز ملاكمة|تيكيت|مخدة|وسادة ركل|ركلات|مطاطة ملاكمة/],
+    ["box_gloves", /(^|\s)[كک]ف(\s|$)|[كک]فوف ملاكمة|قفاز(ات)? (ملاكمة|قتال|mma)/i],
+    ["bags_bags", /حقيب|شنت|شنط/], ["bags_towels", /منشف|مناشف|بشكير/], ["bags_bottles", /مطرة|زمزمية|شيكر|شكر بروتين|قنينة|غرشة/], ["bags_tools", /ساعة|ميزان|شريط قياس|^منفاخ/],
+    ["basket_balls", /^(كرة|طابة|كرات)( كرة)? (ال)?سلة/], ["basket_hoops", /سلة/], ["volley_all", /طائرة|هاند|(كرة|طابة) (ال)?يد/],
+    ["foot_shoes", /(حذاء|[أا]حذية|بوط|سبادين).*(كرة (ال)?قدم|تارتان)|(كرة (ال)?قدم|تارتان).*(حذاء|[أا]حذية)/], ["foot_gk", /حارس|حراسة/], ["foot_balls", /^(كرة|طابة|كرات)( كرة)? (ال)?قدم/],
+    ["foot_train", /مرمى|قمع|سلم رشاقة|حواجز|[أا]علام|رايات|شبكة مرتدة|هدف تدريب|جدار تدريب|شبكة تدريب|لوحة (خطة|تكتيك|مدرب)|[أا]قواس/],
+    ["foot_kits", new RegExp(`(قميص|قمصان|كنزة|طقم|شورت|بدلة|جاكيت|جوارب).*(${WS_CLUB})|طقم (تدريب|[إا]حماء)|جوارب كرة`)], ["foot_acc", /شارة|صفار|حكم|واقي (ال)?ساق|قصبة|كفات حماية|شبك طابة|للكر|كيس كرات|مشبك/],
+    ["wear_shoes", /حذاء|[أا]حذية|جزمة|بوط/], ["wear_socks", /جوارب|جرابات|جراب|عصاب|عصبة/], ["wear_sets", /طقم|بدلة|بيجام|جاكيت|سترة|مجموعة (فيزون|صاندو|seamless|ثلاث|رياضية)/i], ["wear_bottoms", /شورت|فيزون|سكليس|بنطال|ليغنز/], ["wear_tops", /قميص|قمصان|كنزة|بلوزة|تيشرت|تي شيرت|بضي|علاقي/],
+    ["fit_yoga", /يوغا|يوجا|بلاتيس|بيلاتس|بلوك|حلقات (لياقة|تمارين)/], ["fit_recovery", /(^|\s)رول(\s|$)|رولر|فوم|معالجة|مساج|جهاز تنفس/], ["fit_balance", /توازن|تويست|قرص (تمارين|تدريب)|حاجز قفز|عصا (تمارين|تدريب)/],
+    ["gym_weights", /دمبل|دامبل|دنبل|منخل|بار (حديد|وزن|رفع)|^بار|[أا]قراص|طارة|كيتل|[أا]ثقال معصم|تقالة|وصلة|كرة طبية|مجموعة التدريب/], ["gym_bands", /مقاومة|مطاط|trx|عازل/i], ["gym_gloves", /قفاز/], ["gym_ropes", /حبل (قفز|نط|لياقة|نلعب)|حبلة/],
+    ["gym_grip", /قبض|مقبض|مقابض|مقبيض|حلقة تقوية|جهاز (ذراع|توسيع)|twister|توسيع|[أا]صابع/i], ["gym_machines", /جهاز|حهاز|عقلة|عقبة|بنش|بنص|دولاب|عجل|لوحة تمارين|قضبان|[أا]داة|بكرة|ترايسيبس|حمالة تمارين/],
+    ["gym_supports", /حزام|حزمة|مشد|دعم (ال)?ركبة|كوع|حمالة|حمالات|[أا]ربطة|[أا]حزمة|سترابس/],
   ];
-  const wsSec = (x) => { const n = String(x.name || "") + " " + String(x.model || ""); for (const [id, re] of WS_RULES) if (re.test(n)) return id; return "misc"; };
+  const WS_CATC = new WeakMap(); // التقسيم محفوظ لكل منتج (بيتحسب من جديد إذا تغيّر الاسم)
+  const wsCat = (x) => { const n = String((x && x.name) || "").replace(/[ً-ْـ]/g, "").replace(/\s+/g, " ").trim(), c = WS_CATC.get(x); if (c && c.n === n) return c.k;
+    let k = "misc_other"; for (const [id, re] of WS_RULES) if (re.test(n)) { k = id; break; } if (x && typeof x === "object") WS_CATC.set(x, { n, k }); return k; };
+  const wsSec = (x) => wsCat(x).split("_")[0];
+  const wsSubOf = (x) => wsCat(x).split("_")[1] || "";
   const wsSecOf = (id) => WS_SECS.find((c) => c.id === id);
+  const wsSubName = (sec, sub) => { const r = sec && sub ? (sec.subs || []).find((q) => q[0] === sub) : null; return r ? r[1] : ""; };
   const WS_VIEWS = { wa: "صور الواتساب", np: "بلا سعر", ok: "تم التأكيد", dup: "المنتجات المكررة", trash: "المحذوف" };
   const WS_VIEW_IC = { wa: "wa", np: "np", ok: "ok", dup: "dup", trash: "trash" };
   // «🗑 المحذوف» (لصاحب المتجر): يلي انحذف من الجملة بيضل يومين، و«↩ رجّعو» بترجّعو
@@ -3733,8 +3772,8 @@
   async function wholesalePage(id) {
     // (14/12/2026) صاحب المتجر: «لما اكبس المكررة أو بلا سعر أو تم التأكيد بدي انتقل لصفحة تانية فيها المنتجات المقصودة»: كل مجموعة إلها صفحة #/wholesale/~np|~ok|~wa|~dup
     const view = id && id[0] === "~" ? id.slice(1) : ""; if (view) id = "";
-    const secId = /^sec-/.test(view) ? view.slice(4) : "";
-    if (view && !WS_VIEWS[view] && !wsSecOf(secId)) { location.replace("#/wholesale"); return; }
+    const secId = /^sec-/.test(view) ? view.slice(4) : "", secMain = secId.split("_")[0], secSub0 = secId.split("_")[1] || "";
+    if (view && !WS_VIEWS[view] && !wsSecOf(secMain)) { location.replace("#/wholesale"); return; }
     if (view && view !== "np" && !secId && !koOwn()) { location.replace("#/wholesale"); return; }
     if (id) {
       try { sessionStorage.setItem("ko_wsback", "1"); } catch {}
@@ -3759,25 +3798,26 @@
     app.onclick = null; app.onchange = null;
     // (15/12/2026) «حدّث الجملة لتصير موقع احترافي»: فوق الصفحة الرئيسية واجهة غامقة بالدهبي (العنوان، البحث، أرقام سريعة)، وتحتها لوحة متابعة
     // لصاحب المتجر (بلا سعر، صور الواتساب، تم التأكيد، المكرر، المحذوف)، والأقسام، وترتيب المنتجات وعددها. صفحات المجموعات والأقسام إلها عنوان بأيقونة
-    const sec = secId ? wsSecOf(secId) : null, vName = sec ? sec.name : view ? WS_VIEWS[view] : "الجملة", vIc = sec ? sec.icon : view ? WS_VIEW_IC[view] : "pkg";
+    const sec = secId ? wsSecOf(secMain) : null, secSub = sec && wsSubName(sec, secSub0) ? secSub0 : "", subNm = wsSubName(sec, secSub);
+    const vName = sec ? subNm || sec.name : view ? WS_VIEWS[view] : "الجملة", vIc = sec ? sec.icon : view ? WS_VIEW_IC[view] : "pkg";
     document.title = (view ? vName + " | الجملة" : "الجملة") + " | " + (C.name || "KO SPORT");
-    const srchBox = `<div class="wsx-search">${wsIc("search")}<input type="search" data-wsx-q placeholder="${sec ? `ابحث بـ «${esc(sec.name)}»…` : view ? "ابحث بهالمجموعة…" : "ابحث بالاسم أو رقم الموديل…"}" autocomplete="off" aria-label="بحث بالجملة"></div>`;
+    const srchBox = `<div class="wsx-search">${wsIc("search")}<input type="search" data-wsx-q placeholder="${sec ? `ابحث بـ «${esc(subNm || sec.name)}»…` : view ? "ابحث بهالمجموعة…" : "ابحث بالاسم أو رقم الموديل…"}" autocomplete="off" aria-label="بحث بالجملة"></div>`;
     const sortSel = `<label class="wsx-sort">${wsIc("sort")}<select data-wsx-sort aria-label="الترتيب">${[["new", "الأحدث"], ["low", "الأرخص"], ["high", "الأغلى"], ["name", "الاسم"]].map(([k, t]) => `<option value="${k}"${WS_SORT === k ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     const kpi = (k, t) => `<a class="wsx-kpi ${k}" href="#/wholesale/~${k}" data-wsx-v="${k}"><i>${wsIc(WS_VIEW_IC[k])}</i><span><b data-n>…</b><small>${t}</small></span></a>`;
     const kpiX = (k, t, h) => `<a class="wsx-kpi ${k}" href="#/wholesale/~${k}"><i>${wsIc(WS_VIEW_IC[k])}</i><span><b class="t">${t}</b><small>${h}</small></span></a>`;
     const head = view
-      ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? "منتجات الجملة بهالقسم، المسعّرة بس" : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
+      ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : "منتجات الجملة بهالقسم، المسعّرة بس") : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
       : `<header class="wsx-hero"><span class="wsx-kick">${wsIc("pkg")}KO SPORT · قسم الجملة</span><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">سعر القطعة بالدولار، وكل موديل بألوانو وقياساتو. اختار المنتج، حدّد العدد، وكمّل طلبك متل المفرق.</p>${srchBox}<div class="wsx-stats" data-wsx-stats></div></header>`;
     const panel = view ? "" : koOwn()
       ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis">${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}</div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
-    const chips = sec ? `<nav class="wsx-secchips">${WS_SEC_ORDER.map((k) => wsSecOf(k)).map((c) => `<a href="#/wholesale/~sec-${c.id}"${c.id === secId ? ' class="on" aria-current="page"' : ""}>${wsIc(c.icon)}${esc(c.name)}</a>`).join("")}</nav>` : "";
+    const chips = sec ? `<nav class="wsx-secchips">${WS_SEC_ORDER.map((k) => wsSecOf(k)).map((c) => `<a href="#/wholesale/~sec-${c.id}"${c.id === secMain ? ' class="on" aria-current="page"' : ""}>${wsIc(c.icon)}${esc(c.name)}</a>`).join("")}</nav>${(sec.subs || []).length ? `<nav class="wsx-subchips" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}` : "";
     const listHead = view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view ? " sm" : ""}"><h2>${view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
-    app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>تسوّق حسب القسم</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
+    app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>${secSub ? ` / <a href="#/wholesale/~sec-${secMain}">${esc(sec.name)}</a>` : ""}` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>تسوّق حسب القسم</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (secId) { const on = app.querySelector(".wsx-secchips .on"); if (on) { const y = window.scrollY; try { on.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} window.scrollTo(0, y); } } // القسم المفتوح بالنص (بيمشي صح مع العربي)
     if (view === "trash") return wsTrash(app.querySelector("[data-wsx]"));
     wsMigrate(); wsCartRender();
-    let items = await wsFetch(true);
+    let items = await wsFetch(!(secId && WSI && Date.now() - WSI_AT < 60000)); // التنقّل بين الأقسام بيستعمل نفس البيانات إذا جديدة (أقل من دقيقة)
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
     if (items === false) { location.replace("#/account"); return; }
     if (items === null) { if (WSI && WSI.length) return; g.innerHTML = `<div class="empty"><b>ما قدرنا نجيب منتجات الجملة</b>تأكّد من النت وجرّب كمان مرة.<a href="#/wholesale" data-wsx-retry>جرّب كمان مرة</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
@@ -3789,7 +3829,7 @@
     // المجموعات: الكل (مسعّر ولسا ما تأكّد) · 💲 بلا سعر · ✅ تم التأكيد (لصاحب المتجر) · 📥 واتساب · 🔁 المكرر. regroup بتحسبهن من جديد بعد أي تعديل
     const allItems = items; let inb = [], np = [], okL = [];
     const lists = () => ({ wa: inb, np, ok: okL, dup: allItems });
-    const secList = () => allItems.filter((x) => (WSI || []).includes(x) && !x.inbox && wsMinPrice(x) != null && wsSec(x) === secId);
+    const secList = () => allItems.filter((x) => (WSI || []).includes(x) && !x.inbox && wsMinPrice(x) != null && wsSec(x) === secMain && (!secSub || wsSubOf(x) === secSub));
     const empt = { "": "لسا ما في منتجات جملة", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة", ok: "لسا ما أكّدت ولا منتج: اكبس «أكّد» على أي منتج" };
     const regroup = () => {
       const live = allItems.filter((x) => (WSI || []).includes(x));
@@ -3800,19 +3840,29 @@
       app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV, n = L[k].length, c = b.querySelector("[data-n]"); if (c) c.textContent = n; b.classList.toggle("zero", !n); if (!koOwn()) b.hidden = !n; });
       const stb = app.querySelector("[data-wsx-stats]");
       if (stb) { const pr = live.filter((x) => !x.inbox && wsMinPrice(x) != null), ns = new Set(pr.map(wsSec)).size; let last = 0; for (const x of pr) if (+x.edAt > last) last = +x.edAt;
-        stb.innerHTML = `<span><b>${pr.length}</b> منتج</span><span><b>${ns}</b> أقسام</span><span><b>$</b> بالدولار</span>${last ? `<span>${wsIc("clock")}آخر تحديث ${wsAgo(last)}</span>` : ""}`; }
+        stb.innerHTML = `<span><b>${pr.length}</b> منتج</span><span><b>${ns}</b> ${ns <= 10 ? "أقسام" : "قسم"}</span><span><b>$</b> بالدولار</span>${last ? `<span>${wsIc("clock")}آخر تحديث ${wsAgo(last)}</span>` : ""}`; }
       // بطاقات الأقسام: صورة أحدث منتج بالقسم، والاسم، وقديش فيه منتج (المسعّر بس)
       const sb = app.querySelector("[data-wsx-secs]");
       if (sb) {
         const by = {}; for (const x of live) if (!x.inbox && wsMinPrice(x) != null) (by[wsSec(x)] = by[wsSec(x)] || []).push(x);
         sb.innerHTML = WS_SEC_ORDER.map((k) => wsSecOf(k)).filter((c) => (by[c.id] || []).length).map((c) => { const a = by[c.id], cov = (a.find((x) => x.img) || {}).img || "";
-          return `<a class="wsx-sec" href="#/wholesale/~sec-${c.id}">${cov ? `<img loading="lazy" decoding="async" src="${esc(imgW(cov, 480))}" alt="">` : ""}<span class="wsx-sec-ic">${wsIc(c.icon)}</span><span class="wsx-sec-t"><b>${esc(c.name)}</b><small>${a.length} منتج</small></span><span class="wsx-sec-go">${wsIc("go")}</span></a>`; }).join("");
+          const sc = {}; for (const x of a) sc[wsSubOf(x)] = (sc[wsSubOf(x)] || 0) + 1;
+          const top = (c.subs || []).filter((q) => sc[q[0]]).sort((p, q) => sc[q[0]] - sc[p[0]]).map((q) => q[2] || q[1]);
+          return `<a class="wsx-sec" href="#/wholesale/~sec-${c.id}">${cov ? `<img loading="lazy" decoding="async" src="${esc(imgW(cov, 480))}" alt="">` : ""}<span class="wsx-sec-ic">${wsIc(c.icon)}</span><span class="wsx-sec-t"><b>${esc(c.name)}</b><small>${a.length} منتج</small>${top.length > 1 ? `<em class="wsx-sec-subs">${esc(top.slice(0, 4).join(" · "))}</em>` : ""}</span><span class="wsx-sec-go">${wsIc("go")}</span></a>`; }).join("");
+      }
+      // الأقسام الفرعية للقسم المفتوح، مع عدد منتجات كل واحد (بيتحدّث بعد أي تعديل)
+      const sbs = app.querySelector("[data-wsx-subs]");
+      if (sbs && sec) {
+        const inSec = live.filter((x) => !x.inbox && wsMinPrice(x) != null && wsSec(x) === secMain), sc = {}; for (const x of inSec) sc[wsSubOf(x)] = (sc[wsSubOf(x)] || 0) + 1;
+        const first = !sbs.childElementCount;
+        sbs.innerHTML = `<a href="#/wholesale/~sec-${secMain}"${secSub ? "" : ' class="on" aria-current="page"'}>الكل <small>${inSec.length}</small></a>` + (sec.subs || []).filter((q) => sc[q[0]]).map((q) => `<a href="#/wholesale/~sec-${secMain}_${q[0]}"${q[0] === secSub ? ' class="on" aria-current="page"' : ""}>${esc(q[1])} <small>${sc[q[0]]}</small></a>`).join("");
+        if (first) { const on = sbs.querySelector(".on"); if (on && secSub) { const y = window.scrollY; try { on.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} window.scrollTo(0, y); } }
       }
     };
     const cur = () => (secId ? secList() : view ? lists()[view] : items);
     WS_REGROUP = regroup; regroup();
     const setCnt = (n) => { app.querySelectorAll("[data-wsx-cnt]").forEach((e) => { e.textContent = n === 1 ? "منتج واحد" : `${n} منتج`; }); };
-    if (view !== "dup") { const L0 = cur(); wsFill(g, wsSortL(L0), `<div class="empty"><b>${secId ? "ما في منتجات بهالقسم لهلق" : empt[view]}</b></div>`); setCnt(L0.length); }
+    if (view !== "dup") { const L0 = cur(); wsFill(g, wsSortL(L0), `<div class="empty"><b>${secId ? "ما في منتجات بهالقسم لهلق" : empt[view]}</b>${secSub ? `<a href="#/wholesale/~sec-${secMain}">كل «${esc(sec.name)}»</a>` : ""}</div>`); setCnt(L0.length); }
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();

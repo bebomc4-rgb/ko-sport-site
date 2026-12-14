@@ -3125,3 +3125,19 @@ html[data-theme=dark] .wsx-hero{box-shadow:0 0 0 1px rgba(236,200,103,.14)}
 .wso-warn{display:block;margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff4e0;color:#9a4b00;opacity:1}
 html[data-theme=dark] .wsp-serp{background:#26231c;color:#f1e3b8}html[data-theme=dark] .wsp-serp small{color:#ecc867}
 html[data-theme=dark] .wso-warn{background:#2e2414;color:#fbbf6a}
+/* (15/12/2026) أقسام فرعية جوّا كل قسم جملة (store.js: WS_SECS.subs، wsCat) + أسماء الفرعية عالبطاقة */
+.wsx-subchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px;margin:-4px 0 6px;touch-action:pan-x;overscroll-behavior-x:contain}
+.wsx-subchips::-webkit-scrollbar{display:none}
+.wsx-subchips a{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:10px;border:1px solid transparent;background:#f3eee2;color:#3b2f12;text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap}
+.wsx-subchips a small{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.08);font-size:11.5px;font-weight:800}
+.wsx-subchips a.on{background:#ecc867;border-color:#d9b24f;color:#141414}
+.wsx-subchips a.on small{background:rgba(0,0,0,.14)}
+.wsx-subchips a:focus-visible{outline:3px solid var(--yellow,#f5c518);outline-offset:1px}
+html[data-theme=dark] .wsx-subchips a{background:#26231c;color:#f1e3b8}
+html[data-theme=dark] .wsx-subchips a.on{background:#ecc867;color:#141414}
+.wsx-sec-subs{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.86);text-shadow:0 1px 6px rgba(0,0,0,.45)}
+/* السهم فوق عاليسار، والنص بياخد عرض البطاقة كلو (لحتى الاسم يضل سطر واحد ومايوصل للأيقونة) */
+.wsx2 .wsx-sec-go{top:12px;bottom:auto;inset-inline-end:12px}
+.wsx2 .wsx-sec-t{inset-inline-end:12px}
+.wsx2 .wsx-sec-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:759px){.wsx2 .wsx-sec-t b{font-size:15px}}
