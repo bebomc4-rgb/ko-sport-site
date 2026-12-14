@@ -134,6 +134,17 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "closeDialogs") { // (1.0) نافذة اختيار/رفع الصور بتضل مفتوحة بعد الرفع: منسكّرها (زر إغلاق/تم جوّا الحوار، وإلا Escape)
+      const what = []; let n = 0;
+      for (let i = 0; i < 4; i++) {
+        const dlg = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .cdk-overlay-pane, [aria-modal=true]')].filter(vis);
+        if (!dlg.length) break;
+        const btn = dlg.flatMap((d) => [...d.querySelectorAll("button, [role=button]")]).filter(vis).find((b) => R("dlgClose", /^(close|إغلاق|done|تم|تمّ|إضافة|add|insert|إدراج|اختيار|select)$|^close |إغلاق/i).test(txt(b)));
+        if (btn) { what.push(txt(btn).slice(0, 30)); press(btn); } else { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); document.activeElement && document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); what.push("Esc"); }
+        n++; await sleep(600);
+      }
+      return { ok: true, n, what };
+    }
     if (m.t === "clear") { // (0.8) قبل كل صورة: شيل المكوّنات القديمة والنص (قبل كانو يتراكمو: 9 صور بالطلب)
       let n = 0;
       for (let i = 0; i < 20; i++) { const c = clickable().find((e) => R("ingDel", /^cancel\s*المكو(ّ)?ن$|^cancel\s*(ingredient|remove)|remove ingredient/i).test(txt(e))); if (!c) break; press(c); n++; await sleep(250); }

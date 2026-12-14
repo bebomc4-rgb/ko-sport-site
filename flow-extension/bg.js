@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.9.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (1.0.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -181,6 +181,16 @@ async function realKey(tabId, key) {
   }).catch((e) => STEPDIAG && STEPDIAG({ step: "cdp-err", err: String(e.message || e).slice(0, 200) }));
 }
 
+// (1.0) «عيون» لـ Claude: صورة لشاشة نافذة Flow بتنرفع للموقع وبينحط رابطها بالسجل (step: shot). بتنعمل بعد الإنشاء، ولما ما يطلع شي، وبطلب من remote.json (shot)
+async function shot(tag) {
+  try {
+    const { tabId } = await L("tabId"); if (!tabId) return "";
+    const t = await chrome.tabs.get(tabId); const d = await chrome.tabs.captureVisibleTab(t.windowId, { format: "jpeg", quality: 55 });
+    const A = await auth(); if (!A) return "";
+    const url = await upload(A.site, A.tok, d); await report({ step: "shot", tag, url }); return url;
+  } catch (e) { await report({ step: "shot-err", tag, err: String(e.message || e).slice(0, 200) }); return ""; }
+}
+
 // ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
 async function gen(k, images, prompt, diag, ratio = "1:1") {
   prompt = fitRatio(prompt, ratio);
@@ -193,6 +203,7 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   const at = await msg(tabId, { t: "attach", images });
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
   await sleep(4000); // الصور عم ترتفع
+  { const c = await msg(tabId, { t: "closeDialogs" }).catch(() => ({})); if (c.n) await diag({ step: "closed", n: c.n, what: c.what }); } // (1.0) «ما عم يسكّر صفحة اختيار الصور»
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []); // كل صورة موجودة قبل الإنشاء (حتى المكوّنات يلي رفعناها) مو نتيجة
   const seen = async () => { for (const u of (await msg(tabId, { t: "state" })).imgs || []) prev.add(u); };
   if (Array.isArray(RC.pre) && RC.pre.length) { const r = await msg(tabId, { t: "clicks", list: RC.pre }); if (r.miss && r.miss.length) await diag({ step: "pre-miss", miss: r.miss, menu: r.menu }); } // (0.6) كبسات من بعيد قبل كل صورة (مثلاً x1 ومربّع)
@@ -214,7 +225,9 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   await step("🎨 Flow عم يرسم…");
   const t0 = Date.now(), [rw0, rh0] = ratio.split(":").map(Number), want = rw0 / rh0, bad = new Set();
   const fits = (w, h) => w >= 500 && h >= 500 && Math.abs(Math.log((w / h) / want)) < 0.05; // النتيجة لازم تكون بالأبعاد المطلوبة (الشعار 512×183 والأصلية ما بيمرقو)
-  while (Date.now() - t0 < 5 * 60_000) {
+  let shotDone = false;
+  while (Date.now() - t0 < 150_000) {
+    if (!shotDone && Date.now() - t0 > 15000) { shotDone = true; shot("after-submit"); }
     await sleep(2500);
     const c = await msg(tabId, { t: "check" });
     if (c.limit) throw Object.assign(new Error(c.limit), { limit: true });
@@ -232,7 +245,9 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
       return d;
     }
   }
-  throw new Error("Flow طوّل أكتر من 5 دقايق");
+  await shot("no-result");
+  // (1.0) دقيقتين ونص بلا ولا صورة وبلا ولا رسالة خطأ: غالباً خلصت حصة الموديل (Flow ما بيكتب شي واضح)، أو الطلب ما انبعت
+  throw Object.assign(new Error("Flow ما طلّع صورة خلال دقيقتين ونص"), { noresult: true });
 }
 
 // ===== تبديل الحساب =====
@@ -274,6 +289,7 @@ async function probeNow() {
 chrome.alarms.create("tick", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(async () => {
   await remote();
+  { const { shotDone = 0 } = await L("shotDone"); if (RC.shot && RC.shot !== shotDone) { await chrome.storage.local.set({ shotDone: RC.shot }); await shot("remote"); } }
   const { resetDone = 0 } = await L("resetDone"); // (0.6) RC.reset: تصفير الفشل والحصص والقفل من بعيد
   if (RC.reset && RC.reset !== resetDone) { await chrome.storage.local.set({ resetDone: RC.reset, fails: {}, xfails: {}, lim0: {} }); const A = await accts(); await setAccts(A.map((a) => ({ ...a, lim: {} }))); await chrome.storage.session.set({ lockAt: 0 }); await setSt({ pauseUntil: 0 }); await report({ step: "reset", n: RC.reset }); }
   if (RC.stop2) { await chrome.storage.local.set({ on: false }); } // (0.8) «stop» القديم بيوقّف النسخ القديمة بس
@@ -343,7 +359,7 @@ async function loop() {
         if (cs.length > 1 && colors.length < cs.length) for (let i = colors.length; i < cs.length; i++) colors.push(cs[i].img || cs[i].u || from); // اللون يلي ما خلص بيضل بصورتو الأصلية
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...got });
       } else await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
-      doneIds.add(x.id); done++;
+      doneIds.add(x.id); done++; { const { nores = {} } = await L("nores"); if (nores[(a.email || "-") + ":" + k]) { nores[(a.email || "-") + ":" + k] = 0; await chrome.storage.local.set({ nores }); } }
       const ex = Object.keys(got).map((q) => NM[q]);
       await log(`${isNew ? "✅" : "➕"} ${x.name || x.id}${cs.length > 1 && isNew ? ` (${cs.length} ألوان)` : ""}${ex.length ? (isNew ? " + " : ": ") + ex.join(" و") : ""} — ${kname}`);
       if (lim) throw lim;
@@ -354,6 +370,15 @@ async function loop() {
         if (A.length) { A = await accts(); const z = A.find((q) => q.email === a.email); if (z) { z.lim = { ...(z.lim || {}), [k]: until }; await setAccts(A); } }
         else { const lim0 = { ...((await L("lim0")).lim0 || {}), [k]: until }; await chrome.storage.local.set({ lim0 }); }
         await log(`⏸ ${kname} خلصت حصّتو${a.email ? " بـ " + a.email : ""} — برجعلو الساعة ${hhmm(until)}`); await diag({ step: "limit", k, email: a.email, text: m.slice(0, 200) });
+      } else if (e && e.noresult) { // مرتين ورا بعض بنفس الموديل والحساب = الحصة خلصت: منبدّل (2.1 أو الحساب يلي بعدو)
+        const key = (a.email || "-") + ":" + k, { nores = {} } = await L("nores"); nores[key] = (nores[key] || 0) + 1; await chrome.storage.local.set({ nores });
+        await log(`⚠️ ${kname}: ما طلعت صورة (${nores[key]}/2)`); await diag({ step: "noresult", k, email: a.email, n: nores[key] });
+        if (nores[key] >= 2) {
+          nores[key] = 0; await chrome.storage.local.set({ nores }); const until = Date.now() + DAY;
+          if (A.length) { A = await accts(); const z = A.find((q) => q.email === a.email); if (z) { z.lim = { ...(z.lim || {}), [k]: until }; await setAccts(A); } }
+          else { const lim0 = { ...((await L("lim0")).lim0 || {}), [k]: until }; await chrome.storage.local.set({ lim0 }); }
+          await log(`⏸ ${kname} ما عم يطلّع شي${a.email ? " بـ " + a.email : ""} — غالباً خلصت الحصة، عم بدّل`);
+        }
       } else if (e && (e.acct || e.stop)) { await log("⚠️ " + m); await diag({ step: "page", err: m.slice(0, 200) }); await setSt({ msg: "⚠️ " + m + " — اكبس «🔎 افحص Flow» وقول لـ Claude" }); await chrome.storage.local.set({ on: false }); return; }
       else { const F = isNew ? fails : xfails; F[x.id] = (F[x.id] || 0) + 1; await chrome.storage.local.set({ fails, xfails }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
       await sleep(3000);
