@@ -1,6 +1,6 @@
 {
-  "rev": 6,
-  "probe": 0,
+  "rev": 7,
+  "probe": 2,
   "sel": {
     "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
     "modelOpener": "Nano Banana.*(مشغ|settings)|settings-trigger",
