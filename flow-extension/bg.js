@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.1.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.2.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -48,6 +48,15 @@ async function upload(S, tok, dataUrl) { const blob = await (await fetch(dataUrl
 // نفس قواعد الإضافة القديمة (الصورة الأساسية)
 const RULES = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. REALISM (very important): it must look like a real, ultra-sharp, high-resolution commercial product photograph taken with a real DSLR camera (85mm lens, soft studio lighting): crisp fine detail, true material textures (stitching, fabric weave, leather grain, metal, rubber, print), natural soft shadows and reflections, accurate real-world colours. NOT an illustration, cartoon, painting, 3D render, plastic or airbrushed look, no over-smoothing, no glow, no AI look. Return exactly ONE square image (1:1), no text answer.";
 const TINT = "\nBACKGROUND: a very light, soft, subtle pastel tint of a vivid colour that matches the product's main colour (red product = light red, green = light green, blue = light blue, orange = light orange, etc.). Clean and lively, not busy; the product stands out.";
+// نفس سكربتات الإضافة القديمة (extension/bg.js): صورة لكل لون، واقعية، دقة عالية، رياضي
+const COLOR = (c, n) => `\nThis photo shows the same product in ${n} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}; show that single piece alone, not the other colours.\nBACKGROUND: a very light, soft, subtle pastel tint matching THIS piece's colour. Clean and lively, not busy; the product stands out.`;
+const ATHLETE = "Make a realistic lifestyle sports photograph: a fit adult MALE athlete (a man only — absolutely no women or girls anywhere in the image) using the product from the FIRST attached photo exactly the way it is meant to be used: wearing it if it is clothing, shoes, gloves or protective gear; playing, training or exercising with it if it is equipment. The PRODUCT is the main focus: large, sharp, well lit, clearly visible and EXACTLY the same as in the photo (same shape, design, colours, logos, printed text, proportions). The person and the background are secondary (the face may be partly out of frame or softly out of focus). Real sports setting that fits the product (pitch, gym, court, boxing ring, track…)." + RULES;
+const HIRES = "Make an ultra-high-resolution, extremely detailed catalogue photo of the product from the FIRST attached photo, in the same clean style as a main product image (background: a very light, soft pastel tint matching the product's main colour), but from a DIFFERENT camera angle or product position (for example a three-quarter view, slightly rotated, side view or top-down). Do NOT change the product itself in any way: same shape, design, colours, logos, printed text and proportions." + RULES;
+const REAL = "Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, on a pure white (#FFFFFF) background with a soft natural shadow." + RULES;
+const EXTRA = [["img2", REAL], ["img4", HIRES], ["img3", ATHLETE]];
+const NM = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية" };
+const cols = (x) => (x.colors || []).filter((c) => c && c.name);
+const need = (x) => EXTRA.filter(([k]) => !x[k] && !(Array.isArray(x.nox) && x.nox.includes(k)));
 
 // ===== الحسابات: [{email, on, lim: {nb3: until, nb21: until}}] =====
 const accts = async () => (await L("accts")).accts || [];
@@ -57,13 +66,28 @@ const modelFor = (a, now) => (MODELS.find(([k]) => !((a.lim || {})[k] > now)) ||
 
 // ===== تبويب Flow =====
 const readyWait = new Map();
+const HOME = "https://labs.google/fx/tools/flow";
 async function flowTab() {
-  const { project } = await L("project"); if (!project) throw Object.assign(new Error("افتح مشروع بـ Google Flow واكبس «📌 استعمل هالمشروع» من الإضافة"), { stop: true });
   const { tabId } = await L("tabId");
-  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /^https:\/\/labs\.google\//.test(t.url || t.pendingUrl || "")) return t.id; }
-  const t = await chrome.tabs.create({ url: project, active: false, pinned: true });
+  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /^https:\/\/labs\.google\//.test(t.url || t.pendingUrl || "")) { if (!(await L("project")).project) await newProject(t.id); return t.id; } }
+  const { project } = await L("project");
+  const t = await chrome.tabs.create({ url: project || HOME, active: false, pinned: true });
   await chrome.storage.local.set({ tabId: t.id }); await waitReady(t.id, 45000); await sleep(3000);
+  if (!project) await newProject(t.id);
   return t.id;
+}
+// (0.2) صاحب المتجر: «خليه هوي يفوت ويختار مشروع»: إذا ما في مشروع محفوظ، الإضافة بتفتح Flow وبتكبس «مشروع جديد» وبتحفظ رابطو
+async function newProject(tabId) {
+  const t0 = await chrome.tabs.get(tabId); if (/\/project\//.test(t0.url || "")) { await chrome.storage.local.set({ project: t0.url }); await log("📌 المشروع: " + t0.url); return; }
+  if (!/\/flow/.test(t0.url || "")) { await chrome.tabs.update(tabId, { url: HOME }); await waitReady(tabId, 45000); await sleep(3000); }
+  for (let i = 0; i < 3; i++) {
+    const r = await msg(tabId, { t: "newproject" }).catch(() => ({}));
+    for (let w = 0; w < 15; w++) { await sleep(2000); const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /\/project\//.test(t.url || "")) { await chrome.storage.local.set({ project: t.url }); await log("📌 فتحت مشروع جديد بـ Flow"); await waitReady(tabId, 20000); await sleep(3000); return; } }
+    if (!r.ok) break;
+  }
+  const p = await msg(tabId, { t: "probe" }).catch(() => null); const A = await auth();
+  if (A && p) await post(A.site, A.tok, "/api/wholesale/extlog", { v: chrome.runtime.getManifest().version, step: "flow-probe-home", p }).catch(() => {});
+  throw Object.assign(new Error("ما قدرت افتح مشروع جديد بـ Flow لحالي (انبعت فحص الصفحة للموقع) — افتح مشروع بإيدك واكبس «📌»"), { stop: true });
 }
 function waitReady(tabId, ms) { return new Promise((res) => { const to = setTimeout(() => { readyWait.delete(tabId); res(false); }, ms); readyWait.set(tabId, () => { clearTimeout(to); res(true); }); }); }
 async function msg(tabId, m, tries = 3) {
@@ -71,17 +95,16 @@ async function msg(tabId, m, tries = 3) {
   throw Object.assign(new Error("صفحة Flow ما عم ترد"), { acct: true });
 }
 
-// ===== منتج واحد =====
-async function doOne(S, tok, x, a, k, base, logo, diag) {
+// ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
+async function gen(k, images, prompt, diag) {
   const tabId = await flowTab();
   const pm = await msg(tabId, { t: "model", k });
   if (!pm.ok) { await diag({ step: "model", k, why: pm.why, menu: pm.menu }); throw Object.assign(new Error(pm.why || "ما قدرت اختار الموديل"), { acct: true }); }
-  const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88);
-  const at = await msg(tabId, { t: "attach", images: logo ? [src, logo] : [src] });
+  const at = await msg(tabId, { t: "attach", images });
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
   await sleep(4000); // الصور عم ترتفع
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []);
-  if (!(await msg(tabId, { t: "type", text: base + RULES + TINT })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
+  if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   let sent = false;
   for (let i = 0; i < 60 && !sent; i++) { sent = !!(await msg(tabId, { t: "submit" })).ok; if (!sent) await sleep(1000); } // زر الإنشاء بيتفعّل بعد ما يخلص رفع الصور
   if (!sent) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
@@ -157,34 +180,51 @@ async function loop() {
   const S = A0.site, tok = A0.tok, by = await prof(), ver = chrome.runtime.getManifest().version;
   const diag = (o) => post(S, tok, "/api/wholesale/extlog", { v: ver, flow: 1, ...o }).catch(() => {});
   const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
-  let { fails = {} } = await L("fails");
-  let done = 0;
+  let { fails = {}, xfails = {} } = await L(["fails", "xfails"]);
+  const doneIds = new Set(); let done = 0;
+  const busy = (x) => x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000;
   while ((await L("on")).on) {
     const j = await api(S, tok, "/api/wholesale"); const items = j.items || [];
     const base = String((j.cfg || {}).prompt || "").trim();
     if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة" }); return; }
-    const todo = items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && (fails[x.id] || 0) < 2 && !((x.colors || []).filter((c) => c && c.name).length > 1) && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
-    if (!todo.length) { await setSt({ left: 0, msg: `✅ خلصو كل الصور${done ? ` (${done} بهالتشغيلة)` : ""}` }); return; }
+    // 1) منتجات لسا ما انعدّلت (حتى يلي فيها كذا لون)، 2) منتجات معدّلة ناقصها صور زيادة (واقعية / دقة عالية / رياضي)
+    const todo = items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !doneIds.has(x.id) && (fails[x.id] || 0) < 2 && !busy(x));
+    const extra = items.filter((x) => x.ed && !x.job && need(x).length && !doneIds.has(x.id) && (xfails[x.id] || 0) < 2 && !busy(x));
+    if (!todo.length && !extra.length) { await setSt({ left: 0, msg: `✅ خلصو كل الصور${done ? ` (${done} بهالتشغيلة)` : ""} — بفحص كل دقيقة إذا نزل شي جديد` }); return; }
     // الحساب الحالي، أو يلي بعدو إذا خلصت حصّتو
     let A = await accts(); const now = Date.now();
     const { cur = "" } = await L("cur");
     let a = A.find((x) => x.email === cur && avail(x, now)) || (A.length ? null : { email: cur || "", on: true, lim: (await L("lim0")).lim0 || {} });
+    if (!a && !cur && A.length && avail(A[0], now)) { a = A[0]; await chrome.storage.local.set({ cur: a.email }); } // أول مرة: الحساب المفتوح هلق بـ Flow منعتبرو أول واحد بالقائمة
     if (!a) {
       const nx = A.find((x) => avail(x, now));
       if (!nx) { const back = Math.min(...A.flatMap((x) => MODELS.map(([k]) => (x.lim || {})[k] || Infinity))); await setSt({ pauseUntil: isFinite(back) ? back : now + 3600_000, msg: `⏸ كل الحسابات خلصت حصّتها — برجع لحالي الساعة ${hhmm(isFinite(back) ? back : now + 3600_000)}` }); return; }
       if (!(await switchTo(nx))) { await log(`⚠️ ما قدرت بدّل لـ ${nx.email} — بدّل بإيدك من Flow`); await setSt({ msg: `⚠️ بدّل الحساب بإيدك لـ ${nx.email} واكبس ابدأ` }); await chrome.storage.local.set({ on: false }); return; }
       a = nx;
     }
-    const k = modelFor(a, now); const kname = MODELS.find((m) => m[0] === k)[1];
-    const x = todo[0];
-    await setSt({ left: todo.length, msg: `⚡ ${x.name || x.id} — ${kname}${a.email ? " — " + a.email : ""} (باقي ${todo.length})` });
-    const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE }).catch(() => ({ ok: false }));
-    if (!cl.ok) { await sleep(2000); continue; }
+    const k = modelFor(a, now), kname = MODELS.find((m) => m[0] === k)[1];
+    const isNew = todo.length > 0, x = isNew ? todo[0] : extra[0], left = todo.length + extra.length;
+    await setSt({ left, msg: `⚡ ${x.name || x.id}${isNew ? "" : " (صور زيادة)"} — ${kname}${a.email ? " — " + a.email : ""} (باقي ${left})` });
+    const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, ...(isNew ? {} : { extra: true }) }).catch(() => ({ ok: false }));
+    if (!cl.ok) { doneIds.add(x.id); await sleep(2000); continue; }
+    const from = x.orig || x.img, cs = cols(x), got = {}, colors = [];
+    let main = "", lim = null;
     try {
-      const d = await doOne(S, tok, x, a, k, base, logo, diag);
-      const url = await upload(S, tok, d);
-      await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: url, orig: x.orig || x.img, edp: hash(base) });
-      done++; await log(`✅ ${x.name || x.id} — ${kname}`);
+      const src = await shrink(await asDataUrl(S + from), 1536, 0.88), imgs = logo ? [src, logo] : [src];
+      const make = async (pr) => upload(S, tok, await gen(k, imgs, pr, diag));
+      if (isNew) main = await make(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : ""));
+      try {
+        if (isNew) for (const c of cs.length > 1 ? cs : []) colors.push(await make(base + RULES + COLOR(c, cs.length)));
+        for (const [key, pr] of need(x)) got[key] = await make(pr);
+      } catch (e) { if (!main && !Object.keys(got).length) throw e; if (e && e.limit) lim = e; else await diag({ step: "extra-miss", id: x.id, err: String(e.message || e).slice(0, 200) }); }
+      if (isNew) {
+        if (cs.length > 1 && colors.length < cs.length) for (let i = colors.length; i < cs.length; i++) colors.push(cs[i].img || cs[i].u || from); // اللون يلي ما خلص بيضل بصورتو الأصلية
+        await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...got });
+      } else await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
+      doneIds.add(x.id); done++;
+      const ex = Object.keys(got).map((q) => NM[q]);
+      await log(`${isNew ? "✅" : "➕"} ${x.name || x.id}${cs.length > 1 && isNew ? ` (${cs.length} ألوان)` : ""}${ex.length ? (isNew ? " + " : ": ") + ex.join(" و") : ""} — ${kname}`);
+      if (lim) throw lim;
     } catch (e) {
       const m = String((e && e.message) || e);
       if (e && e.limit) { // خلصت حصة هالموديل بهالحساب: 24 ساعة
@@ -192,8 +232,8 @@ async function loop() {
         if (A.length) { A = await accts(); const z = A.find((q) => q.email === a.email); if (z) { z.lim = { ...(z.lim || {}), [k]: until }; await setAccts(A); } }
         else { const lim0 = { ...((await L("lim0")).lim0 || {}), [k]: until }; await chrome.storage.local.set({ lim0 }); }
         await log(`⏸ ${kname} خلصت حصّتو${a.email ? " بـ " + a.email : ""} — برجعلو الساعة ${hhmm(until)}`); await diag({ step: "limit", k, email: a.email, text: m.slice(0, 200) });
-      } else if (e && e.acct) { await log("⚠️ " + m); await diag({ step: "page", err: m.slice(0, 200) }); await setSt({ msg: "⚠️ " + m + " — اكبس «🔎 افحص Flow» وابعت لـ Claude" }); await chrome.storage.local.set({ on: false }); return; }
-      else { fails[x.id] = (fails[x.id] || 0) + 1; await chrome.storage.local.set({ fails }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
+      } else if (e && (e.acct || e.stop)) { await log("⚠️ " + m); await diag({ step: "page", err: m.slice(0, 200) }); await setSt({ msg: "⚠️ " + m + " — اكبس «🔎 افحص Flow» وقول لـ Claude" }); await chrome.storage.local.set({ on: false }); return; }
+      else { const F = isNew ? fails : xfails; F[x.id] = (F[x.id] || 0) + 1; await chrome.storage.local.set({ fails, xfails }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
       await sleep(3000);
     }
     await sleep(2000 + Math.random() * 3000); // بسرعة طبيعية (غوغل بيحط حدود عالنشاط السريع كتير)

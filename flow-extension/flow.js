@@ -122,6 +122,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "newproject") { const b = clickable().find((e) => /^(add_2|add)?\s*(new project|مشروع جديد|إنشاء مشروع|create project|start new project)$/i.test(txt(e)) || /new project|مشروع جديد/i.test(txt(e))) || clickable().find((e) => /^(get started|try (in )?flow|create with flow|ابدأ|create|إنشاء)$/i.test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true, t: txt(b) }; }
     return { ok: false };
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
   return true;

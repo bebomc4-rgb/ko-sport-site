@@ -3,7 +3,7 @@ const send = (m) => chrome.runtime.sendMessage(m);
 const hhmm = (t) => new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
 async function draw() {
   const { st = {}, accts = [], on, project, cur } = await chrome.storage.local.get(["st", "accts", "on", "project", "cur"]);
-  $("#msg").textContent = (on ? "🟢 شغّالة — " : "⚪ واقفة — ") + (st.msg || "") + (project ? "" : " | لسا ما اخترت مشروع Flow");
+  $("#msg").textContent = (on ? "🟢 شغّالة — " : "⚪ واقفة — ") + (st.msg || "") + (project ? "" : " | المشروع بينفتح لحالو أول ما تبلّش");
   $("#log").textContent = (st.log || []).join("\n");
   if (document.activeElement !== $("#acc")) $("#acc").value = accts.map((a) => a.email).join("\n");
   const now = Date.now();
