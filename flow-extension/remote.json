@@ -1,5 +1,11 @@
 {
-  "rev": 1,
+  "rev": 2,
   "probe": 0,
-  "sel": {}
+  "sel": {
+    "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
+    "modelOpener": "Nano Banana.*(مشغ|settings)|settings-trigger",
+    "modelNow": "Nano Banana",
+    "add": "إضافة المكو(ّ)?نات|add ingredients|add_photo_alternate",
+    "upload": "upload|رفع|تحميل|من جهازك|from (your )?(computer|device)"
+  }
 }
