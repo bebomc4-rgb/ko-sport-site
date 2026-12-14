@@ -699,7 +699,7 @@ async function ordersPost(request, env, ctx) {
   const pd = pickDiscount([...(settings.discounts || []), ...(await predCpList(env, body.coupon, customer.phone))], full, retailSub, body.coupon, used);
   if (pd.wanted && !pd.coupon) return json({ error: "كود الخصم مو صالح أو انتهى" }, 400);
   const disc = pd.best;
-  const bun = BUNDLES_LIVE || (PRED_TESTERS.includes(acct.phone) && body.nui === true) ? bundleCalc(full) : null; // (14/12/2026) الباقات
+  const bun = BUNDLES_LIVE || (PRED_TESTERS.includes(acct.phone) && body.nui === true) ? bundleCalc(full, disc, settings.discounts) : null; // (14/12/2026) الباقات
   const free = (settings.delivery.freeOver > 0 && subtotal >= settings.delivery.freeOver) || (disc && disc.freeShip);
   const heavy = items.some((i) => i.ws || isHeavy(byId.get(i.id), (settings.shipping || {}).heavy)); // الجملة: أجرة الشحن بتتحدد بالتأكيد (كميات كبيرة)
   const fee = heavy ? null : free ? 0 : zone.fee; // null = يُحدد لاحقاً (heavy things always)
@@ -719,7 +719,7 @@ async function ordersPost(request, env, ctx) {
   const id = `KO-${md}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const order = {
     id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
-    discount: disc ? { name: disc.name, code: disc.code, amount: disc.amount, freeShip: disc.freeShip } : null, ...(bun ? { bundle: { name: bun.name, amount: bun.amount } } : {}), tax,
+    discount: disc ? { name: disc.name, code: disc.code, amount: round(disc.amount - (bun ? bun.part : 0)), freeShip: disc.freeShip } : null, ...(bun ? { bundle: { name: bun.name, pct: bun.pct, amount: bun.full } } : {}), tax,
     delivery: { method: zone.method, fee, ...(fee == null && !heavy && zone.feeText ? { feeText: zone.feeText } : {}), carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
     payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual }, display,
   };
@@ -1368,16 +1368,21 @@ const arFix = (t) => { t = String(t == null ? "" : t); for (const [r, v] of AR_F
 // (14/12/2026) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
 // نفس التعريف والحساب حرفياً بـ store.js (BUNDLES + bundleCalc). BUNDLES_LIVE = false: معاينة لحساب صاحب المتجر بس (PRED_TESTERS) لحتى يقول «ارفعها».
 const BUNDLES_LIVE = true; // (14/12/2026) صاحب المتجر: «ارفعها»
-const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", extra: 5, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
-function bundleCalc(items) {
+// (14/12/2026) «حسم العدّة 10% كامل»: pct = حسم العدّة كلو (شامل الحسم العام). amount = الزيادة فوق الحسم العام، part = حصة الحسم العام من قطع العدّة
+const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", pct: 10, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
+function bundleCalc(items, disc, discounts) {
   const inC = (i, c) => i.category === c || (i.also || []).includes(c);
+  const covers = (d, i) => (d.scope === "cats" ? (d.cats || []).some((c) => inC(i, c)) : d.scope === "products" ? (d.pids || []).includes(i.id) : true);
+  const D = disc && !disc.code && (discounts || []).find((d) => d.id === disc.id && d.kind === "percent");
   let best = null;
   for (const b of BUNDLES) {
     const used = new Set();
-    const per = b.slots.map((sl) => { const u = []; items.forEach((it, k) => { if (used.has(k) || !inC(it, sl.cat)) return; used.add(k); for (let q = 0; q < it.qty; q++) u.push(+it.price || 0); }); return u.sort((a, z) => z - a); });
+    const per = b.slots.map((sl) => { const u = []; items.forEach((it, k) => { if (used.has(k) || !inC(it, sl.cat)) return; used.add(k); for (let q = 0; q < it.qty; q++) u.push(it); }); return u.sort((a, z) => (+z.price || 0) - (+a.price || 0)); });
     const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
-    const base = per.reduce((a, u) => a + u.slice(0, sets).reduce((x, y) => x + y, 0), 0), amount = Math.round(base * b.extra) / 100;
-    if (amount > 0 && (!best || amount > best.amount)) best = { id: b.id, name: b.name, amount };
+    const units = per.flatMap((u) => u.slice(0, sets)), base = units.reduce((a, it) => a + (+it.price || 0), 0);
+    const inD = D ? units.reduce((a, it) => a + (covers(D, it) ? ((+it.price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0) : 0;
+    const full = Math.round(base * b.pct) / 100, part = Math.min(full, Math.round(inD * 100) / 100), amount = Math.round((full - part) * 100) / 100;
+    if (full > 0 && (!best || full > best.full)) best = { id: b.id, name: b.name, pct: b.pct, full, part, amount };
   }
   return best;
 }

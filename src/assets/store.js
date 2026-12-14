@@ -746,16 +746,22 @@
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-lh-more]"); if (!b) return; const t = b.previousElementSibling; if (!t) return; const o = t.classList.toggle("open"); b.textContent = o ? "أقل" : "اقرا أكتر"; });
   // (6) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
   // نفس التعريف والحساب حرفياً بالسيرفر (BUNDLES + bundleCalc بـ _worker.js)، يعني السعر يلي بيشوفو الزبون هو نفسو بالطلب.
-  const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", extra: 5, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
-  function bundleCalc(lines) {
+  // (14/12/2026) صاحب المتجر: «حسم العدّة حسبو كامل، يعني 10% كامل»: pct = حسم العدّة كلو (شامل الحسم العام). الحسم العام بيضل عالباقي،
+  // وسطر العدّة بيبيّن 10% من قطعها كاملة. الزبون بيدفع نفس الشي: amount = الزيادة فوق الحسم العام، part = حصة الحسم العام من قطع العدّة (بتنتقل لسطر العدّة)
+  const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", pct: 10, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
+  const dCovers = (d, p) => (d.scope === "cats" ? (d.cats || []).some((c) => p.category === c || (p.also || []).includes(c)) : d.scope === "products" ? (d.pids || []).includes(p.id) : true);
+  function bundleCalc(lines, disc) {
     if (!nui()) return null;
+    const D = disc && !disc.code && (S.discounts || []).find((x) => x.id === disc.id && x.kind === "percent");
     let best = null;
     for (const b of BUNDLES) {
       const used = new Set();
-      const per = b.slots.map((sl) => { const u = []; lines.forEach((l, k) => { if (used.has(k) || !l.p || l.p.ws || !l.p.inStock || !inCat(l.p, sl.cat)) return; used.add(k); for (let q = 0; q < l.qty; q++) u.push(+l.p.price || 0); }); return u.sort((a, z) => z - a); });
+      const per = b.slots.map((sl) => { const u = []; lines.forEach((l, k) => { if (used.has(k) || !l.p || l.p.ws || !l.p.inStock || !inCat(l.p, sl.cat)) return; used.add(k); for (let q = 0; q < l.qty; q++) u.push(l.p); }); return u.sort((a, z) => (+z.price || 0) - (+a.price || 0)); });
       const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
-      const base = per.reduce((a, u) => a + u.slice(0, sets).reduce((x, y) => x + y, 0), 0), amount = Math.round(base * b.extra) / 100;
-      if (amount > 0 && (!best || amount > best.amount)) best = { id: b.id, name: b.name, amount };
+      const units = per.flatMap((u) => u.slice(0, sets)), base = units.reduce((a, x) => a + (+x.price || 0), 0);
+      const inD = D ? units.reduce((a, x) => a + (dCovers(D, x) ? ((+x.price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0) : 0;
+      const full = Math.round(base * b.pct) / 100, part = Math.min(full, Math.round(inD * 100) / 100), amount = Math.round((full - part) * 100) / 100;
+      if (full > 0 && (!best || full > best.full)) best = { id: b.id, name: b.name, pct: b.pct, full, part, amount };
     }
     return best;
   }
@@ -775,21 +781,21 @@
     const b = BUNDLES.find((x) => x.slots.some((sl) => inCat(p, sl.cat))); if (!b) return "";
     const picks = b.slots.map((sl) => (inCat(p, sl.cat) ? p : bunPick(sl.cat, p)));
     if (picks.some((x) => !x) || new Set(picks.map((x) => x.id)).size !== picks.length) return "";
-    const full = picks.reduce((a, x) => a + (+x.price || 0), 0), net = picks.reduce((a, x) => a + netPrice(x), 0), pay = Math.round((net - (full * b.extra) / 100) * 100) / 100;
-    return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(b.name)}</b><small>خدهن سوا ووفّر ${b.extra}% زيادة فوق الحسم</small></div>${bunItemsH(picks.map((x, i) => [x, b.slots[i].label]))}
-      <div class="bun-pr"><span>سعرهن سوا</span><b>${money(pay)}</b><s>${money(net)}</s></div><button type="button" class="btn btn-black wide" data-bun-add="${esc(picks.map((x) => x.id).join("|"))}">🎁 أضف العدّة للسلّة</button></section>`;
+    const full = picks.reduce((a, x) => a + (+x.price || 0), 0), pay = Math.round(full * (100 - b.pct)) / 100;
+    return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(b.name)}</b><small>خدهن سوا وخود حسم ${b.pct}% على العدّة كاملة</small></div>${bunItemsH(picks.map((x, i) => [x, b.slots[i].label]))}
+      <div class="bun-pr"><span>سعرهن سوا</span><b>${money(pay)}</b><s>${money(full)}</s></div><button type="button" class="btn btn-black wide" data-bun-add="${esc(picks.map((x) => x.id).join("|"))}">🎁 أضف العدّة للسلّة</button></section>`;
   }
   // بالسلة: إذا عندو قطعة أو تنتين من العدّة، منقترح يكمّلها
   function bunNudgeH(lines) {
     const live = lines.filter((l) => l.p && l.p.inStock && !l.p.ws);
-    if (!nui() || bundleCalc(live)) return "";
+    if (!nui() || bundleCalc(live, autoDiscount(live))) return "";
     for (const b of BUNDLES) {
       const have = b.slots.filter((sl) => live.some((l) => inCat(l.p, sl.cat)));
       if (!have.length || have.length === b.slots.length) continue;
       const ref = live.find((l) => inCat(l.p, have[0].cat)).p;
       const miss = b.slots.filter((sl) => !have.includes(sl)).map((sl) => [bunPick(sl.cat, ref), sl.label]);
       if (miss.some(([x]) => !x)) continue;
-      return `<section class="bun bun-nudge"><div class="bun-h"><b>🎁 كمّل «${esc(b.name)}»</b><small>ضيف ${miss.map(([, l]) => esc(l)).join(" و")} وبتاخد ${b.extra}% حسم زيادة على العدّة</small></div>${bunItemsH(miss.map(([x, l]) => [x, `${l} · ${money(netPrice(x))}`]))}
+      return `<section class="bun bun-nudge"><div class="bun-h"><b>🎁 كمّل «${esc(b.name)}»</b><small>ضيف ${miss.map(([, l]) => esc(l)).join(" و")} وبتاخد حسم ${b.pct}% على العدّة كاملة</small></div>${bunItemsH(miss.map(([x, l]) => [x, `${l} · ${money(netPrice(x))}`]))}
         <button type="button" class="btn btn-black wide" data-bun-fill="${esc(miss.map(([x]) => x.id).join("|"))}">🎁 كمّل العدّة</button></section>`;
     }
     return "";
@@ -3863,8 +3869,8 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
         <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`; }).join("")}</div>
       <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
-        ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live), ba = bu ? bu.amount : 0;
-          return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (amt ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(amt)}</b></div>` : "") + (ba ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)}</span><b dir="ltr">−${money(ba)}</b></div>` : "") +
+        ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live, d), ba = bu ? bu.amount : 0, shown = Math.round((amt - (bu ? bu.part : 0)) * 100) / 100;
+          return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (shown > 0 ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(shown)}</b></div>` : "") + (bu ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)} (حسم ${bu.pct}%)</span><b dir="ltr">−${money(bu.full)}</b></div>` : "") +
             `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt - ba)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
         <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
         <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
@@ -4201,6 +4207,9 @@ ${trustH()}
       const d = curDisc(), row = $("[data-disc-row]");
       row.hidden = !d;
       if (d) { $("[data-disc-name]").textContent = "🏷 " + (d.code ? `${d.name} (${d.code})` : d.name); $("[data-disc-amt]").textContent = d.freeShip && !d.amount ? "شحن مجاني" : "−" + money(d.amount); }
+      // (14/12/2026) «عدّة الملاكم»: حصة الحسم العام من قطع العدّة بتنتقل لسطر العدّة (10% كاملة)
+      const bu = d ? bundleCalc(lines, d) : null;
+      if (d && bu && bu.part && !(d.freeShip && !d.amount)) { const ra = Math.round((d.amount - bu.part) * 100) / 100; $("[data-disc-amt]").textContent = "−" + money(ra); row.hidden = ra <= 0 && !d.freeShip; }
     };
     $("[data-coupon-apply]").addEventListener("click", async () => {
       const inp = $("[data-coupon]"), msg = $("[data-coupon-msg]"), code = inp.value.trim();
@@ -4440,7 +4449,7 @@ ${trustH()}
       const d = curDisc();
       if (d && d.freeShip && ready && !heavyCart) { fee = 0; feeTxt = "مجاني 🎉"; }
       const hn = f.querySelector("[data-heavy-note]"); if (hn) hn.hidden = !(heavyCart && ready);
-      const bu = bundleCalc(lines), brow = $("[data-bun-row]"); if (brow) { brow.hidden = !bu; if (bu) { $("[data-bun-name]").textContent = "🎁 " + bu.name; $("[data-bun-amt]").textContent = "−" + money(bu.amount); } } // (14/12/2026) الباقات
+      showDisc(); const bu = bundleCalc(lines, d), brow = $("[data-bun-row]"); if (brow) { brow.hidden = !bu; if (bu) { $("[data-bun-name]").textContent = `🎁 ${bu.name} (حسم ${bu.pct}%)`; $("[data-bun-amt]").textContent = "−" + money(bu.full); } } // (14/12/2026) الباقات: 10% كاملة عالعدّة
       const after = Math.max(0, sub - (d ? d.amount : 0) - (bu ? bu.amount : 0)), TX = S.tax || {};
       const taxAmt = TX.on && +TX.rate > 0 ? Math.round((TX.mode === "included" ? (after * TX.rate) / (100 + +TX.rate) : (after * TX.rate) / 100) * 100) / 100 : 0;
       const tr = $("[data-tax-row]"); if (tr) { tr.hidden = !taxAmt; $("[data-tax-name]").textContent = `${TX.label || "الضريبة"} (${TX.rate}%${TX.mode === "included" ? " ضمن السعر" : ""})`; $("[data-tax-amt]").textContent = money(taxAmt); }
@@ -4587,7 +4596,7 @@ ${trustH()}
     const sub = fee == null ? o.total : o.total - (fee || 0);
     return `<div class="ob">
       <div class="ob-items">${o.items.map((i) => `<a class="ob-i" href="#/p/${encodeURIComponent(i.id)}"><img src="${esc(img(i.image))}" alt="" loading="lazy"><span class="ob-n">${esc(i.name)}${i.opt ? `<small>${esc(i.opt)}</small>` : ""}</span><span class="ob-q">× ${i.qty}</span><b>${m(i.price * i.qty)}</b></a>`).join("")}</div>
-      ${disc ? `<div class="ob-r disc"><span>🏷 الحسم: ${esc(disc.name)}</span><b>−${m(disc.amount)}</b></div>` : ""}${o.bundle ? `<div class="ob-r disc"><span>🎁 ${esc(o.bundle.name)}</span><b>−${m(o.bundle.amount)}</b></div>` : ""}
+      ${disc && disc.amount > 0 ? `<div class="ob-r disc"><span>🏷 الحسم: ${esc(disc.name)}</span><b>−${m(disc.amount)}</b></div>` : ""}${o.bundle ? `<div class="ob-r disc"><span>🎁 ${esc(o.bundle.name)}${o.bundle.pct ? ` (حسم ${o.bundle.pct}%)` : ""}</span><b>−${m(o.bundle.amount)}</b></div>` : ""}
       <div class="ob-r"><span>المجموع (بدون توصيل)</span><b>${m(sub)}</b></div>
       <div class="ob-r sub"><span>التوصيل</span><span>${fee == null ? (o.delivery && o.delivery.feeText ? esc(o.delivery.feeText) + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee)}</span></div>
       <div class="ob-r tot"><span>الإجمالي</span><b>${m(o.total)}${fee > 0 ? `<small class="tot-split">${m(sub)} + ${m(fee)} توصيل</small>` : ""}</b></div>
@@ -4611,7 +4620,7 @@ ${trustH()}
     const wrap = (t, w, max) => { const out = []; let line = ""; for (const wd of String(t || "").split(/\s+/)) { const nx = line ? line + " " + wd : wd; if (line && c.measureText(nx).width > w) { out.push(line); line = wd; } else line = nx; } if (line) out.push(line); return out.length > max ? [...out.slice(0, max - 1), fit(out.slice(max - 1).join(" "), w)] : out; };
     const ship = [dl.carrier ? "الشحن: " + dl.carrier : "", dl.branch ? "الفرع: " + dl.branch + (dl.branchAddress ? " — " + dl.branchAddress : "") : ""].filter(Boolean);
     font(14, true); const shipLines = ship.flatMap((t, i) => (i ? (font(14), wrap(t, R - L - 28, 3)) : [t]));
-    const rowH = 56, rows = [disc ? 1 : 0, o.bundle ? 1 : 0, 1, 1].reduce((a, b) => a + b, 0);
+    const rowH = 56, rows = [disc && disc.amount > 0 ? 1 : 0, o.bundle ? 1 : 0, 1, 1].reduce((a, b) => a + b, 0);
     const cardH = 12 + o.items.length * rowH + rows * 34 + 50 + 8;
     const H = P + 40 + cardH + 24 + 26 + 54 + (shipLines.length ? 20 + shipLines.length * 24 + 24 : 0) + P;
     cv.width = W * X; cv.height = H * X; c.scale(X, X); c.direction = "rtl"; c.textBaseline = "middle";
@@ -4643,8 +4652,8 @@ ${trustH()}
       y += rowH;
     });
     const line = (a, b, opt = {}) => { dash(y); const cy = y + 17; font(opt.px || 14, opt.bold); txt(a, R - 12, cy, "right", opt.col); font(opt.px || 14, opt.boldVal !== false); txt(b, L + 12, cy, "left", opt.col); y += 34; };
-    if (disc) line("🏷 الحسم: " + disc.name, "−" + m(disc.amount), { col: "#16a34a" });
-    if (o.bundle) line("🎁 " + o.bundle.name, "−" + m(o.bundle.amount), { col: "#16a34a" });
+    if (disc && disc.amount > 0) line("🏷 الحسم: " + disc.name, "−" + m(disc.amount), { col: "#16a34a" });
+    if (o.bundle) line("🎁 " + o.bundle.name + (o.bundle.pct ? ` (حسم ${o.bundle.pct}%)` : ""), "−" + m(o.bundle.amount), { col: "#16a34a" });
     line("المجموع (بدون توصيل)", m(sub));
     line("التوصيل", fee == null ? (dl.feeText ? dl.feeText + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee), { col: "#777", px: 13, boldVal: false });
     dash(y); font(18, true); txt("الإجمالي", R - 12, y + 25, "right"); txt(m(o.total), L + 12, y + 25, "left");
