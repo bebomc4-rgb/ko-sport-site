@@ -808,10 +808,11 @@
     }
     return best;
   }
-  const setOf = (p) => SETS.find((f) => inCat(p, f.cats[0])) || SETS.find((f) => f.cats.some((c) => inCat(p, c)));
+  // الطقم حسب القسم الأساسي للمنتج أول شي (مثلاً حلقات الجمباز قسمها كالستنكس ومضافة كمان لمطاط المقاومة → طقم الكالستنكس)
+  const setOf = (p) => SETS.find((f) => f.cats[0] === p.category) || SETS.find((f) => inCat(p, f.cats[0])) || SETS.find((f) => f.cats.includes(p.category)) || SETS.find((f) => f.cats.some((c) => inCat(p, c)));
   function setFor(p) {
     const f = setOf(p); if (!f) return null;
-    const mine = f.cats.find((c) => inCat(p, c)), seed = p.id + "|" + setDay(), items = [[p, catLabel(mine)]], not = new Set([p.id]);
+    const mine = f.cats.includes(p.category) ? p.category : f.cats.find((c) => inCat(p, c)), seed = p.id + "|" + setDay(), items = [[p, mine === "منتجات أخرى" ? "هالمنتج" : catLabel(mine)]], not = new Set([p.id]);
     for (const c of f.cats) {
       if (items.length >= 5) break;
       if (inCat(p, c)) continue;
