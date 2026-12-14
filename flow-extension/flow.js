@@ -1,202 +1,263 @@
+// KO SPORT — سائق صفحة Google Flow (1.3.0)
+// كل أمر بيعمل خطوة وحدة وبيتأكّد منها، وبيسكّر يلي فتحو. ما في تعديل على الصفحة نفسها (ولا كبسات «حقيقية» بالـ debugger):
+// غوغل كتب «لاحظنا أنشطة غير معتادة… الإضافات يلي بتعدّل الصفحة» بعد ما استعملنا هالشغلات بـ 0.9–1.2.
+// كل نص أو مكان بالصفحة بينقرا بأنماط بتنعدّل من بعيد (remote.json → sel) بلا ما تنزل نسخة جديدة.
 if (!window.__koFlow) { window.__koFlow = 1;
-// على labs.google (Google Flow): الصفحة بس بتنفّذ أوامر صغيرة، وكل الانتظار والخطوات بـ bg.js
-// 0.1.0: انكتبت بلا ما نشوف واجهة Flow من جوّا (Flow مسكّر بسوريا على متصفح Claude). لهيك في أمر «probe»
-// بيبعت وصف الأزرار والخانات للموقع (سجل الإضافة)، ومنصلّح الكبسات على الواجهة الحقيقية بعدها.
+
 chrome.runtime.sendMessage({ t: "fready", url: location.href }).catch(() => {});
 
-const vis = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity !== 0; };
-const txt = (e) => ((e.innerText || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-tooltip") || "")).replace(/\s+/g, " ").trim();
-const clickable = () => [...document.querySelectorAll('button, [role=button], [role=option], [role=menuitem], [role=menuitemradio], [role=combobox], [role=tab], li, a, label')].filter(vis);
-// (0.4) الأنماط بتنعدّل من بعيد (remote.json بالريبو، بيوصل مع كل أمر كـ m.sel) بلا ما تنزّل إضافة جديدة. هي نصوص بحث بس، مو كود
 let SEL = {};
 const R = (k, d) => { try { return SEL[k] ? new RegExp(SEL[k], "i") : d; } catch { return d; } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function press(el) { // كبسة كاملة (بعض القوائم بتسمع لـ pointerdown مو click)
-  const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: "mouse", isPrimary: true };
+const vis = (e) => { if (!e || !e.isConnected) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity !== 0; };
+const txt = (e) => ((e.innerText || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-tooltip") || "")).replace(/\s+/g, " ").trim();
+const CLICK = "button, [role=button], [role=option], [role=menuitem], [role=menuitemradio], [role=radio], [role=combobox], [role=tab], mat-option, li, a, label";
+const clickable = (root = document) => [...root.querySelectorAll(CLICK)].filter(vis);
+const esc = () => { for (const t of [document.activeElement, document.body, document]) if (t) t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true })); };
+async function waitFor(fn, ms, every = 200) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch {} await sleep(every); } return null; }
+function press(el) { // كبسة كاملة متل الماوس (بعض القوائم بتسمع لـ pointerdown مو click)
+  const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
   el.dispatchEvent(new PointerEvent("pointerdown", o)); el.dispatchEvent(new MouseEvent("mousedown", o));
   el.dispatchEvent(new PointerEvent("pointerup", o)); el.dispatchEvent(new MouseEvent("mouseup", o)); el.click();
 }
+const checked = (e) => !!e && (e.getAttribute("aria-checked") === "true" || e.getAttribute("aria-selected") === "true" || e.getAttribute("aria-pressed") === "true" || /\b(selected|checked|active|mat-mdc-radio-checked)\b/i.test(String(e.className || "")));
+const isOff = (e) => !!e && (e.disabled || e.getAttribute("aria-disabled") === "true");
+const num = (s) => { const x = String(s).match(/(\d{1,2})\s*:\s*(\d{1,2})/); return x ? [+x[1], +x[2]] : null; };
 
-// ===== خانة الكتابة وزر الإنشاء =====
+// ===== أجزاء الصفحة =====
 function promptBox() {
-  const L = [...document.querySelectorAll(SEL.box || 'textarea, [contenteditable="true"], [role=textbox]')].filter(vis);
-  return L.sort((a, b) => (b.getBoundingClientRect().width * (b.tagName === "TEXTAREA" ? 2 : 1)) - (a.getBoundingClientRect().width * (a.tagName === "TEXTAREA" ? 2 : 1)))[0] || null;
+  const L = [...document.querySelectorAll(SEL.box || '[role=textbox].ProseMirror, .ProseMirror[contenteditable=true], textarea:not(.g-recaptcha-response), [contenteditable=true][role=textbox]')].filter(vis);
+  return L.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0] || null;
 }
-const SUBMIT_RE = /^(arrow_forward|arrow_upward|send|north|إنشاء|أنشئ|إرسال|create|generate|submit|run)$|\b(create|generate|send|submit)\b|إنشاء|إرسال/i;
-function submitBtn() {
-  const box = promptBox(); const br = box && box.getBoundingClientRect();
-  const L = [...document.querySelectorAll("button, [role=button]")].filter(vis).filter((b) => R("submit", SUBMIT_RE).test(txt(b)) && !/cancel|إلغاء|close|إغلاق|delete|حذف/i.test(txt(b)));
-  if (!br) return L[0] || null;
-  const d = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - (br.right), r.top + r.height / 2 - (br.bottom)); };
-  return L.sort((a, b) => d(a) - d(b))[0] || null;
-}
-function typeText(text) {
-  const el = promptBox(); if (!el) return false;
-  el.focus();
-  if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
-    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set; set.call(el, text);
-    el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
-  } else { document.execCommand("selectAll", false, null); document.execCommand("insertText", false, text); }
-  return true;
-}
-
-// ===== الموديل: Nano Banana 3 / Nano Banana 2.1 =====
-const MODEL_RE = { nb3: /nano\s*banana\s*3(?![\d.])/i, nb21: /nano\s*banana\s*2\.1/i, any: /nano\s*banana/i };
-function modelNow() { const b = clickable().find((e) => R("modelNow", MODEL_RE.any).test(txt(e)) && txt(e).length < 60); return b ? txt(b) : ""; }
-async function pickModel(k) {
-  const want = R(k, MODEL_RE[k]); if (want.test(modelNow())) return { ok: true, now: modelNow() };
-  const opener = clickable().find((e) => R("modelOpener", MODEL_RE.any).test(txt(e)) && txt(e).length < 60) || clickable().find((e) => R("settings", /^(tune|settings|الإعدادات|model|النموذج)$/i).test(txt(e)));
-  if (!opener) return { ok: false, why: "ما لقيت زر الموديل" };
-  press(opener); await sleep(700);
-  let opt = clickable().find((e) => want.test(txt(e)) && e !== opener);
-  if (!opt) { // يمكن الموديلات بقائمة تانية جوّا الإعدادات
-    const sub = clickable().find((e) => R("modelSub", /model|النموذج|الموديل/i).test(txt(e)) && e !== opener); if (sub) { press(sub); await sleep(700); }
-    opt = clickable().find((e) => want.test(txt(e)));
-  }
-  if (!opt) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok: false, why: "ما لقيت " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1") + " بالقائمة", menu: clickable().map(txt).filter((t) => t && t.length < 50).slice(0, 40) }; }
-  press(opt); await sleep(600);
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  return { ok: want.test(modelNow()) || true, now: modelNow() };
-}
-
-// ===== رفع الصور =====
-function fileInput() { return [...document.querySelectorAll('input[type=file]')].find((i) => !i.accept || /image/.test(i.accept)) || null; }
-async function attach(list) {
-  const files = await Promise.all(list.map(async (d, i) => { const b = await (await fetch(d)).blob(); return new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" }); }));
-  let inp = fileInput();
-  if (!inp) { // زر إضافة صورة (بيفتح القائمة أو بيرسم input)
-    const add = clickable().find((e) => R("add", /^(add|add_photo_alternate|add_a_photo|image|attach_file|upload|إضافة|أضف|رفع)$|add image|upload|ingredient|مكوّن|إضافة صورة|رفع صورة/i).test(txt(e)));
-    if (add) { const orig = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === "file") { inp = this; return; } return orig.call(this); };
-      try { press(add); await sleep(800); } finally { HTMLInputElement.prototype.click = orig; }
-      if (!inp) { const up = clickable().find((e) => R("upload", /upload|رفع|from (your )?(computer|device)|من جهازك/i).test(txt(e))); if (up) { HTMLInputElement.prototype.click = function () { if (this.type === "file") { inp = this; return; } return orig.call(this); }; try { press(up); await sleep(800); } finally { HTMLInputElement.prototype.click = orig; } } }
-      inp = inp || fileInput(); }
-  }
-  if (inp) {
-    const dt = new DataTransfer(); for (const f of (inp.multiple ? files : files.slice(0, 1))) dt.items.add(f);
-    inp.files = dt.files; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
-    if (!inp.multiple && files.length > 1) { await sleep(1500); const i2 = fileInput() || inp; const d2 = new DataTransfer(); d2.items.add(files[1]); i2.files = d2.files; i2.dispatchEvent(new Event("change", { bubbles: true })); }
-    return { ok: true, how: "input", multiple: !!inp.multiple };
-  }
-  const box = promptBox(); if (!box) return { ok: false, why: "ما لقيت مكان رفع الصور" };
-  const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f));
-  box.focus(); box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
-  return { ok: true, how: "paste" };
-}
-
-// (1.1) عارض الصورة الكبير (لما تنكبس صورة بالمكتبة): فيه «تم» و«إخفاء السجل» و«تعديل/تحريك»
+const boxLen = () => { const b = promptBox(); return b ? String(b.value != null && b.tagName === "TEXTAREA" ? b.value : b.innerText || "").replace(/\s+/g, "").length : 0; };
+const chips = () => clickable().filter((e) => R("chip", /^cancel\s*المكو\S*$|^cancel\s*(ingredient|remove)|remove ingredient/i).test(txt(e)));
+const addBtn = () => clickable().find((e) => R("addIng", /إضافة المكو\S*ن\S*|add ingredient/i).test(txt(e)) && !R("addNot", /قائمة إضافة الوسائط/).test(txt(e)));
+const submitBtn = () => clickable().find((e) => R("submit", /بدء الإنشاء|start generat|^arrow_forward$/i).test(txt(e)));
+const settingsBtn = () => document.querySelector(".settings-trigger-button") && vis(document.querySelector(".settings-trigger-button")) ? document.querySelector(".settings-trigger-button") : clickable().find((e) => R("settingsBtn", /مشغ\S*ل الإعدادات|settings trigger/i).test(txt(e)));
+const modelDD = () => clickable().find((e) => /arrow_drop_down/.test(txt(e)) && R("modelDD", /فئة النماذج|model/i).test(txt(e)));
+const aspectDD = () => clickable().find((e) => /arrow_drop_down/.test(txt(e)) && R("aspectDD", /نسبة العرض|aspect/i).test(txt(e)));
+const countRadio = (n) => clickable().find((e) => new RegExp("^x" + n + "$", "i").test(txt(e)));
+const panelOpen = () => !!(modelDD() || aspectDD() || countRadio(1));
+const uploadBtn = () => clickable().find((e) => R("upload", /تحميل وسائط|upload media|^upload$/i).test(txt(e)));
+const pickerOpen = () => { const a = addBtn(); return !!((a && /^close\b/i.test(txt(a))) || uploadBtn()); };
+const MODEL_RE = { nb3: /nano\s*banana\s*3(?![\d.])/i, nb21: /nano\s*banana\s*2\.1/i };
+const NAME = { nb3: "Nano Banana 3", nb21: "Nano Banana 2.1" };
+// عارض الصورة الكبير (لما تنكبس صورة بالمكتبة): فيه «تم» و«إخفاء السجل» و«تعديل/تحريك»
 function viewerDone() {
-  const B = clickable(); if (!B.some((b) => /إخفاء السجل|hide history|تحريك|animate/i.test(txt(b)))) return null;
-  return B.find((b) => /^(تم|done|close|إغلاق)$/i.test(txt(b))) || B.find((b) => /^arrow_(back|forward)$|رجوع|^back$/i.test(txt(b))) || null;
+  const B = clickable(); if (!B.some((b) => R("viewerMark", /إخفاء السجل|hide history|^\S*\s*تحريك$|animate/i).test(txt(b)))) return null;
+  return B.find((b) => R("viewerClose", /^(تم|done|close|إغلاق)$/i).test(txt(b))) || null;
 }
-// ===== النتيجة =====
-const imgs = () => [...document.querySelectorAll("img")].filter((x) => x.complete && x.naturalWidth >= 384 && (x.currentSrc || x.src));
-// (0.8) كل صورة بالصفحة مع حجمها الحقيقي وحجمها عالشاشة: لحتى ما ناخد الشعار أو صورة المنتج يلي رفعناهن (المكوّنات) كأنهن النتيجة
-const imgInfo = () => imgs().map((x) => { const r = x.getBoundingClientRect(); return { s: x.currentSrc || x.src, w: x.naturalWidth, h: x.naturalHeight, rw: Math.round(r.width), rh: Math.round(r.height) }; });
-const LIMIT_RE = /reached (?:your |the )?(?:daily )?limit|daily limit|quota|limit reached|out of (?:credits|generations)|try again (?:tomorrow|later)|الحد اليومي|وصلت (?:إلى )?الحد|تجاوزت الحد|الحصة|حاول مرة أخرى لاحق/i;
-const FAIL_RE = /couldn.t generate|failed to generate|unable to generate|something went wrong|policy|violat|blocked|لم نتمكن|تعذّر|تعذر إنشاء|حدث خطأ|انتهاك/i;
-function notes() { return [...document.querySelectorAll('[role=alert], [aria-live], [role=status], [class*=toast i], [class*=snack i], [class*=error i], [class*=banner i]')].filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ").slice(0, 400); }
-// (1.2) رسالة الحد بتطلع جوّا مربّع النتيجة (مو تنبيه): «تعذّر إكمال المعالجة — لقد بلغت الحد الأقصى للاستخدام…». منعدّ كم مرة مكتوبة بالصفحة
-const LIMIT_ANY = /بلغت الحد الأقصى|الحد الأقصى للاستخدام|reached (?:your |the )?(?:maximum |max )?usage limit|usage limit|daily limit|الحد اليومي/gi;
-const limCount = () => ((document.body.innerText || "").match(R("limitAny", LIMIT_ANY)) || []).length;
+function accountEmail() {
+  for (const e of [...document.querySelectorAll("a, [role=button], button, img")]) { const m = txt(e).match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/); if (m && /حساب Google|Google Account|account/i.test(txt(e) + " " + (e.alt || ""))) return m[0].toLowerCase(); }
+  const m = (document.body.innerText || "").match(/[\w.+-]+@gmail\.com/i); return m ? m[0].toLowerCase() : "";
+}
+// الصور بالمكتبة (مع اسم الملف إذا مكتوب حدّها: «logo.jpg»)
+const imgs = () => [...document.querySelectorAll("img")].filter((x) => x.complete && x.naturalWidth >= 200 && (x.currentSrc || x.src) && vis(x));
+// اسم الملف من نفس المربّع بس (مو من جيرانو بالمكتبة)
+function tileName(x) { let e = x; for (let i = 0; i < 5 && e; i++, e = e.parentElement) { if (i && e.querySelectorAll("img").length > 1) break; const m = (e.textContent || "").match(/[\w؀-ۿ().\- ]{1,80}\.(?:jpe?g|png|webp|gif)\b/i); if (m) return m[0].trim(); if ((e.textContent || "").length > 300) break; } return (x.alt || "").slice(0, 80); }
+const imgInfo = () => imgs().map((x) => { const r = x.getBoundingClientRect(); return { s: x.currentSrc || x.src, w: x.naturalWidth, h: x.naturalHeight, rw: Math.round(r.width), rh: Math.round(r.height), n: tileName(x) }; });
+// رسائل الفشل جوّا مربّعات النتيجة: «تعذّر إكمال المعالجة — لقد بلغت الحد الأقصى…» أو «لاحظنا بعض الأنشطة غير المعتادة…»
+const cnt = (re) => ((document.body.innerText || "").match(new RegExp(re.source, "gi")) || []).length;
+function errs() {
+  return { total: cnt(R("errAny", /تعذ\S*ر إكمال المعالجة|couldn.t complete|could not complete|failed to generate|something went wrong/)),
+    limit: cnt(R("errLimit", /بلغت الحد الأقصى|الحد الأقصى للاستخدام|usage limit|daily limit|الحد اليومي/)),
+    blocked: cnt(R("errBlocked", /الأنشطة غير المعتادة|أنشطة غير معتادة|unusual activity/)),
+    policy: cnt(R("errPolicy", /سياسات|policy|guidelines|إرشادات|violat/)) };
+}
+function errTexts() { return [...document.querySelectorAll("div, section, mat-card")].filter((e) => vis(e) && e.children.length < 15 && R("errAny", /تعذ\S*ر إكمال المعالجة|couldn.t complete|could not complete/).test(e.innerText || "") && (e.innerText || "").length < 500).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim()).filter((t, i, a) => a.indexOf(t) === i).slice(0, 8); }
+const busy = () => [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar')].filter(vis).length + cnt(/\b\d{1,2}%/);
 function state() {
   const b = submitBtn();
-  return { url: location.href, box: !!promptBox(), submit: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"), model: modelNow(), imgs: imgs().map((x) => x.currentSrc || x.src).slice(-40), notes: notes(),
-    lim: limCount(), signedOut: !!clickable().find((e) => /^(sign in|تسجيل الدخول|log in)$/i.test(txt(e))), email: (document.body.innerText.match(/[\w.+-]+@gmail\.com/i) || [""])[0] };
+  return { url: location.href, box: !!promptBox(), len: boxLen(), chips: chips().length, sub: !!b, subOff: !b || isOff(b), trig: settingsBtn() ? txt(settingsBtn()) : "",
+    email: accountEmail(), viewer: !!viewerDone(), picker: pickerOpen(), panel: panelOpen(), errs: errs(), imgs: imgInfo(), busy: busy() };
 }
 
-// ===== فحص الواجهة (لصاحب الإضافة يصلّح الكبسات) =====
+// ===== إعدادات: الموديل + الأبعاد + x1 (بنفس فتحة القائمة) =====
+function optionsAround(dd) { const a = [...document.querySelectorAll('[role=option], [role=menuitem], [role=menuitemradio], mat-option, .cdk-overlay-pane button, .cdk-overlay-pane li, [role=listbox] > *')], b = clickable(); return [...new Set([...a, ...b])].filter((e) => vis(e) && e !== dd && !dd.contains(e) && !e.contains(dd) && !e.classList.contains("settings-trigger-button")); }
+async function closePanel() {
+  for (let i = 0; i < 3 && panelOpen(); i++) { if (i === 1 && settingsBtn()) press(settingsBtn()); else esc(); await waitFor(() => !panelOpen(), 1500); }
+  return !panelOpen();
+}
+async function settings(k, ratio) {
+  const want = R(k, MODEL_RE[k]);
+  const trig = settingsBtn(); if (!trig) return { ok: false, why: "ما لقيت زر الإعدادات (الموديل)" };
+  if (!panelOpen()) { press(trig); await waitFor(panelOpen, 4000); }
+  if (!panelOpen()) return { ok: false, why: "قائمة الإعدادات ما انفتحت" };
+  const out = {};
+  // 1) الموديل
+  let dd = modelDD();
+  if (dd && !want.test(txt(dd))) {
+    press(dd); await sleep(800);
+    const opts = optionsAround(dd), o = opts.find((e) => want.test(txt(e)));
+    if (!o) { out.menu = opts.map(txt).filter(Boolean).slice(0, 40); esc(); await sleep(400); await closePanel(); return { ok: false, why: "ما لقيت " + NAME[k] + " بقائمة النماذج", ...out }; }
+    if (isOff(o)) { esc(); await sleep(400); await closePanel(); return { ok: false, limit: true, why: NAME[k] + " مقفول بالقائمة (خلصت حصّتو؟)", opt: txt(o) }; }
+    press(o); await waitFor(() => modelDD() && want.test(txt(modelDD())), 3000);
+    dd = modelDD();
+  }
+  out.model = dd ? txt(dd).replace(/arrow_drop_down.*/, "").trim() : "";
+  // 2) الأبعاد (نفسها، أو الأقرب إلها)
+  let ad = aspectDD();
+  if (ad) {
+    const [w0, h0] = String(ratio).split(":").map(Number), cur = num(txt(ad));
+    if (!cur || cur[0] !== w0 || cur[1] !== h0) {
+      press(ad); await sleep(800);
+      const opts = optionsAround(ad).filter((e) => num(txt(e)));
+      out.ratios = [...new Set(opts.map((e) => num(txt(e)).join(":")))];
+      if (opts.length) { const sc = (e) => { const [a, b] = num(txt(e)); return Math.abs(Math.log((a / b) / (w0 / h0))); }; press(opts.sort((a, b) => sc(a) - sc(b))[0]); await waitFor(() => aspectDD() && num(txt(aspectDD())), 2000); await sleep(300); }
+      else { esc(); await sleep(400); }
+      ad = aspectDD();
+    }
+    out.ratio = ad && num(txt(ad)) ? num(txt(ad)).join(":") : "";
+  }
+  // 3) صورة وحدة (x1)
+  const x1 = countRadio(1); if (x1 && !checked(x1)) { press(x1); await sleep(400); }
+  const after = settingsBtn() ? txt(settingsBtn()) : "";
+  out.closed = await closePanel();
+  out.trig = settingsBtn() ? txt(settingsBtn()) : after;
+  out.x1 = /\bx1\b/i.test(out.trig);
+  out.ok = want.test(out.model || out.trig) && out.closed;
+  if (!out.ok) out.why = !out.closed ? "قائمة الإعدادات ما تسكّرت" : NAME[k] + " ما انختار";
+  return out;
+}
+
+// ===== خانة الطلب: فضّيها (المكوّنات + النص) =====
+async function clear() {
+  for (let i = 0; i < 30; i++) { const c = chips(); if (!c.length) break; press(c[0]); await sleep(300); }
+  if (boxLen() > 0) { const cl = clickable().find((e) => R("clearPrompt", /محو الطلب|clear prompt/i).test(txt(e))); if (cl) { press(cl); await sleep(400); } }
+  if (boxLen() > 0) { const el = promptBox(); el.focus(); const s = getSelection(), r = document.createRange(); r.selectNodeContents(el); s.removeAllRanges(); s.addRange(r); document.execCommand("delete"); await sleep(200); }
+  return { ok: !chips().length && boxLen() === 0, chips: chips().length, len: boxLen() };
+}
+
+// ===== صورة لخانة الطلب: من مكتبة المشروع بالاسم، وإذا مو موجودة بترتفع مرة وحدة =====
+function pickerRoot() {
+  const up = uploadBtn(); if (!up) return null;
+  let e = up; for (let i = 0; i < 10 && e.parentElement; i++) { e = e.parentElement; if (e.querySelectorAll("img").length >= 1 && e.getBoundingClientRect().height > 200) return e; }
+  return up.closest(".cdk-overlay-pane, [role=dialog]") || null;
+}
+function findTile(root, name) {
+  if (!root || !name) return null; const n = name.toLowerCase();
+  const hits = [...root.querySelectorAll("*")].filter((e) => { const own = [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join(" "); return (own + " " + (e.getAttribute("aria-label") || "") + " " + (e.alt || "") + " " + (e.title || "")).toLowerCase().includes(n); });
+  for (const h of hits) { let t = h; for (let i = 0; i < 6 && t && t !== root; i++, t = t.parentElement) { const im = t.tagName === "IMG" ? t : t.querySelector("img"); if (im && vis(im) && t.getBoundingClientRect().width < 500) return im; } }
+  return null;
+}
+async function fileFrom(dataUrl, name) { const b = await (await fetch(dataUrl)).blob(); return new File([b], name, { type: b.type || "image/jpeg" }); }
+async function closePicker() {
+  for (let i = 0; i < 3 && pickerOpen(); i++) { const a = addBtn(); if (i === 0 && a && /^close\b/i.test(txt(a))) press(a); else esc(); await waitFor(() => !pickerOpen(), 1500); }
+  return !pickerOpen();
+}
+async function asset(name, dataUrl) {
+  const before = chips().length;
+  const a = addBtn(); if (!a) return { ok: false, why: "ما لقيت زر «إضافة المكوّنات»" };
+  if (!pickerOpen()) { press(a); await waitFor(pickerOpen, 5000); }
+  if (!pickerOpen()) return { ok: false, why: "نافذة اختيار الصور ما انفتحت" };
+  await sleep(1200); // الصور بالنافذة عم تتحمّل
+  const root = pickerRoot(); let how = "", tile = findTile(root, name);
+  if (tile) { press(tile); how = "library"; }
+  else if (dataUrl) {
+    const f = await fileFrom(dataUrl, name), old = new Set(document.querySelectorAll("input[type=file]"));
+    const up = uploadBtn(); if (up) { press(up); await sleep(700); }
+    const inp = [...document.querySelectorAll("input[type=file]")].find((i) => !old.has(i)) || [...document.querySelectorAll("input[type=file]")].find((i) => !i.accept || /image/.test(i.accept));
+    if (inp) { const dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); how = "upload"; }
+    else { const zone = root || promptBox(); if (zone) { const dt = new DataTransfer(); dt.items.add(f); for (const ev of ["dragenter", "dragover", "drop"]) zone.dispatchEvent(new DragEvent(ev, { dataTransfer: dt, bubbles: true, cancelable: true })); how = "drop"; } }
+    if (!how) { await closePicker(); return { ok: false, why: "ما لقيت مكان رفع الصور" }; }
+    // بعد الرفع: إما بتنضاف لحالها لخانة الطلب، أو بتبيّن بالمكتبة فمنكبس عليها
+    const t0 = Date.now();
+    while (Date.now() - t0 < 60000 && chips().length <= before) {
+      await sleep(800);
+      const t2 = findTile(pickerRoot(), name);
+      if (t2 && Date.now() - t0 > 3000) { await sleep(2500); if (chips().length <= before) { press(t2); how += "+pick"; } break; }
+    }
+  } else { await closePicker(); return { ok: false, why: "الصورة مو بالمكتبة" }; }
+  await waitFor(() => chips().length > before, 20000, 400);
+  let n = chips().length;
+  while (n > before + 1) { press(chips()[chips().length - 1]); await sleep(400); n = chips().length; how += "+dedup"; } // ما بيصير نفس الصورة مرتين
+  const closed = await closePicker();
+  return { ok: n === before + 1, how, chips: n, closed, why: n === before + 1 ? "" : "الصورة ما انضافت لخانة الطلب" };
+}
+
+// ===== الكتابة والإرسال =====
+function typeText(text) {
+  const el = promptBox(); if (!el) return { ok: false, why: "ما لقيت خانة الكتابة" };
+  el.focus();
+  if (el.tagName === "TEXTAREA") { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, text); el.dispatchEvent(new Event("input", { bubbles: true })); }
+  else { const s = getSelection(), r = document.createRange(); r.selectNodeContents(el); s.removeAllRanges(); s.addRange(r); document.execCommand("insertText", false, text); }
+  return { ok: true, len: boxLen() };
+}
+function submit() { const b = submitBtn(); if (!b) return { ok: false, why: "ما لقيت زر «بدء الإنشاء»" }; if (isOff(b)) return { ok: false, off: true, why: "زر «بدء الإنشاء» مطفي" }; press(b); return { ok: true }; }
+
+// ===== أخد النتيجة: بالعارض الكبير (الدقة الكاملة) وبعدين «تم» =====
+async function grab(src) {
+  const th = imgs().find((i) => (i.currentSrc || i.src) === src); if (!th) return { ok: false, why: "الصورة الجديدة اختفت" };
+  const thumbs = new Set(imgs().map((i) => i.currentSrc || i.src));
+  let pick = th, from = "thumb";
+  press(th);
+  if (await waitFor(viewerDone, 5000)) {
+    const big = await waitFor(() => { const L = [...document.querySelectorAll("img")].filter((i) => i !== th && vis(i) && i.complete && i.naturalWidth >= 200 && !thumbs.has(i.currentSrc || i.src)).map((i) => [i, i.getBoundingClientRect()]).sort((a, b) => b[1].width * b[1].height - a[1].width * a[1].height); return L[0] ? L[0][0] : null; }, 8000, 300); // الصورة الكبيرة بالعارض (مو المصغّرة)
+    if (big && big.naturalWidth >= th.naturalWidth) { pick = big; from = "viewer"; }
+  }
+  const out = { ok: true, w: pick.naturalWidth, h: pick.naturalHeight, from };
+  try { const c = document.createElement("canvas"); c.width = pick.naturalWidth; c.height = pick.naturalHeight; c.getContext("2d").drawImage(pick, 0, 0); out.dataUrl = c.toDataURL("image/jpeg", 0.93); } catch { out.src = pick.currentSrc || pick.src; }
+  for (let i = 0; i < 3; i++) { const v = viewerDone(); if (!v) break; press(v); await sleep(700); }
+  out.viewer = !!viewerDone();
+  return out;
+}
+
+// ===== رجّع الصفحة لحالتها الأساسية =====
+async function tidy() {
+  const closed = [];
+  for (let i = 0; i < 6; i++) {
+    const v = viewerDone(); if (v) { press(v); closed.push("viewer"); await sleep(700); continue; }
+    if (pickerOpen()) { await closePicker(); closed.push("picker"); continue; }
+    if (panelOpen()) { await closePanel(); closed.push("settings"); continue; }
+    const menu = [...document.querySelectorAll("[role=menu], [role=listbox], [role=dialog], mat-dialog-container")].filter(vis);
+    if (menu.length) { esc(); closed.push("menu"); await sleep(500); continue; }
+    break;
+  }
+  return { ok: !viewerDone() && !pickerOpen() && !panelOpen(), closed };
+}
+
+// ===== فحص ونسخة من شكل الصفحة (لـ Claude يصلّح الأنماط من بعيد) =====
 function probe() {
-  const d = (e) => ({ tag: e.tagName.toLowerCase(), t: txt(e).slice(0, 60), role: e.getAttribute("role") || "", id: e.id || "", cls: String(e.className || "").slice(0, 60), dis: !!e.disabled, r: (() => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })() });
-  return { url: location.href, title: document.title, w: innerWidth, h: innerHeight,
-    buttons: [...document.querySelectorAll("button, [role=button], [role=combobox], [role=tab]")].filter(vis).slice(0, 120).map(d),
-    inputs: [...document.querySelectorAll("input, textarea, [contenteditable=true], [role=textbox]")].slice(0, 30).map((e) => ({ ...d(e), type: e.type || "", accept: e.accept || "", multiple: !!e.multiple, ph: e.getAttribute("placeholder") || e.getAttribute("aria-placeholder") || "", vis: vis(e) })),
-    imgs: [...document.querySelectorAll("img")].filter(vis).slice(0, 30).map((x) => ({ src: (x.currentSrc || x.src).slice(0, 120), w: x.naturalWidth, h: x.naturalHeight })),
-    texts: [...new Set((document.body.innerText || "").split("\n").map((s) => s.trim()).filter((s) => s && s.length < 80))].slice(0, 120), notes: notes(), model: modelNow(), prompt: !!promptBox(), submit: submitBtn() ? txt(submitBtn()) : "" };
+  const d = (e) => ({ tag: e.tagName.toLowerCase(), t: txt(e).slice(0, 60), role: e.getAttribute("role") || "", cls: String(e.className || "").slice(0, 60), dis: !!e.disabled, r: (() => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })() });
+  return { url: location.href, title: document.title, w: innerWidth, h: innerHeight, buttons: clickable().slice(0, 150).map(d),
+    inputs: [...document.querySelectorAll("input, textarea, [contenteditable=true], [role=textbox]")].slice(0, 30).map((e) => ({ ...d(e), type: e.type || "", accept: e.accept || "", vis: vis(e) })),
+    imgs: imgInfo().slice(0, 40), texts: [...new Set((document.body.innerText || "").split("\n").map((s) => s.trim()).filter((s) => s && s.length < 120))].slice(0, 150), st: state() };
 }
-
-async function signOut() { // قائمة الحساب ← تسجيل الخروج
-  const av = clickable().find((e) => R("account", /account|الحساب|profile|الملف الشخصي|@/i).test(txt(e)) || e.querySelector('img[src*="googleusercontent"]'));
-  if (av) { press(av); await sleep(800); }
-  const out = clickable().find((e) => R("signout", /^(sign out|log out|تسجيل الخروج|خروج)$|sign out|تسجيل الخروج/i).test(txt(e)));
-  if (!out) return { ok: false, why: "ما لقيت «تسجيل الخروج»" };
-  press(out); return { ok: true };
+function dump(root = document.body) {
+  const out = []; const walk = (e, dep) => {
+    if (out.length > 6000 || dep > 40) return; if (!(e instanceof Element)) return;
+    const r = e.getBoundingClientRect(); const v = vis(e);
+    if (!v && !e.querySelector("img, button, [role]")) return;
+    const own = [...e.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent.trim()).join(" ").slice(0, 70);
+    const a = [e.tagName.toLowerCase(), e.id ? "#" + e.id : "", e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).slice(0, 4).join(".") : "", e.getAttribute("role") ? "[" + e.getAttribute("role") + "]" : "", e.getAttribute("aria-label") ? ' aria="' + e.getAttribute("aria-label").slice(0, 60) + '"' : "", e.tagName === "IMG" ? ` img=${e.naturalWidth}x${e.naturalHeight} alt="${(e.alt || "").slice(0, 40)}" src=${(e.currentSrc || e.src).slice(0, 70)}` : "", e.tagName === "INPUT" ? ` type=${e.type}` : "", own ? ' "' + own + '"' : "", v ? ` @${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)}` : " (hidden)"].join("");
+    out.push("  ".repeat(Math.min(dep, 30)) + a);
+    for (const c of e.children) walk(c, dep + 1);
+  };
+  walk(root, 0); return out.join("\n");
 }
-async function signIn() { const b = clickable().find((e) => R("signin", /^(sign in|log in|تسجيل الدخول|ابدأ|get started|try flow|create with flow)$|sign in|تسجيل الدخول/i).test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true }; }
+async function newProject() {
+  const b = clickable().find((e) => R("newProject", /مشروع جديد|new project|إنشاء مشروع|create project/i).test(txt(e)));
+  if (!b) return { ok: false, why: "ما لقيت زر «مشروع جديد»" }; press(b); return { ok: true, t: txt(b) };
+}
 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.sel && typeof m.sel === "object") SEL = m.sel;
   (async () => {
-    if (m.t === "state") return state();
-    if (m.t === "probe") return probe();
-    if (m.t === "model") return pickModel(m.k);
-    if (m.t === "attach") return attach(m.images);
-    if (m.t === "type") return { ok: typeText(m.text) };
-    if (m.t === "submit") { const b = submitBtn(); if (!b || b.disabled) return { ok: false }; press(b); return { ok: true }; }
-    if (m.t === "sub") { // (0.9) مكان زر الإنشاء وحالتو (للكبسة «الحقيقية» من bg.js) + طول النص بالخانة لنعرف إذا انبعت
-      const b = submitBtn(), box = promptBox(); if (b) b.scrollIntoView({ block: "nearest" });
-      const r = b && b.getBoundingClientRect(), rb = box && box.getBoundingClientRect();
-      return { ok: !!b, dis: !b || !!b.disabled || b.getAttribute("aria-disabled") === "true", x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, bx: rb ? rb.left + Math.min(40, rb.width / 2) : 0, by: rb ? rb.top + rb.height / 2 : 0, len: box ? (box.innerText || box.value || "").trim().length : 0, t: b ? txt(b) : "", viewer: !!viewerDone(), busy: [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar, [class*=progress i], [class*=loading i], [class*=generating i]')].filter(vis).length, tiles: document.querySelectorAll("img, video, canvas").length };
+    switch (m.t) {
+      case "state": return state();
+      case "probe": return probe();
+      case "dump": { let pre = null; if (m.open === "picker" && !pickerOpen() && addBtn()) { press(addBtn()); await waitFor(pickerOpen, 5000); await sleep(1500); pre = "picker"; } if (m.open === "settings" && !panelOpen() && settingsBtn()) { press(settingsBtn()); await waitFor(panelOpen, 4000); pre = "settings"; } const d = dump(); if (pre === "picker") await closePicker(); if (pre === "settings") await closePanel(); return { ok: true, d }; }
+      case "settings": return settings(m.k, m.ratio || "1:1");
+      case "clear": return clear();
+      case "asset": return asset(m.name, m.dataUrl);
+      case "type": return typeText(m.text);
+      case "submit": return submit();
+      case "grab": return grab(m.src);
+      case "tidy": return tidy();
+      case "newproject": return newProject();
+      default: return { ok: false, why: "أمر مو معروف: " + m.t };
     }
-    if (m.t === "check") { const n = notes(); return { lim: limCount(), limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
-    if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
-      try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
-    if (m.t === "signout") return signOut();
-    if (m.t === "signin") return signIn();
-    if (m.t === "tidy") { // (1.1) رجّع الصفحة للحالة الأساسية: عارض الصورة ← «تم»، قائمة الإعدادات/القوائم ← Escape، حوارات ← إغلاق
-      const closed = [], esc = () => { for (const t of [document.activeElement, document]) t && t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); };
-      for (let i = 0; i < 5; i++) {
-        const v = viewerDone(); if (v) { press(v); closed.push("viewer"); await sleep(700); continue; }
-        const menu = [...document.querySelectorAll('.cdk-overlay-pane, [role=menu], [role=listbox], [role=dialog], mat-dialog-container')].filter(vis);
-        if (menu.length) { const c = menu.flatMap((d) => [...d.querySelectorAll("button, [role=button]")]).filter(vis).find((b) => /^(close|إغلاق)$|^close\s/i.test(txt(b))); if (c) press(c); else esc(); closed.push(c ? "dialog" : "menu"); await sleep(500); continue; }
-        break;
-      }
-      return { ok: true, closed };
-    }
-    if (m.t === "closeDialogs") { // (1.0) نافذة اختيار/رفع الصور بتضل مفتوحة بعد الرفع: منسكّرها (زر إغلاق/تم جوّا الحوار، وإلا Escape)
-      const what = []; let n = 0;
-      for (let i = 0; i < 4; i++) {
-        const dlg = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .cdk-overlay-pane, [aria-modal=true]')].filter(vis);
-        if (!dlg.length) break;
-        const btn = dlg.flatMap((d) => [...d.querySelectorAll("button, [role=button]")]).filter(vis).find((b) => R("dlgClose", /^(close|إغلاق|done|تم|تمّ|إضافة|add|insert|إدراج|اختيار|select)$|^close |إغلاق/i).test(txt(b)));
-        if (btn) { what.push(txt(btn).slice(0, 30)); press(btn); } else { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); document.activeElement && document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); what.push("Esc"); }
-        n++; await sleep(600);
-      }
-      return { ok: true, n, what };
-    }
-    if (m.t === "clear") { // (0.8) قبل كل صورة: شيل المكوّنات القديمة والنص (قبل كانو يتراكمو: 9 صور بالطلب)
-      let n = 0;
-      for (let i = 0; i < 20; i++) { const c = clickable().find((e) => R("ingDel", /^cancel\s*المكو(ّ)?ن$|^cancel\s*(ingredient|remove)|remove ingredient/i).test(txt(e))); if (!c) break; press(c); n++; await sleep(250); }
-      const cl = clickable().find((e) => R("clearPrompt", /محو الطلب|clear prompt/i).test(txt(e))); if (cl) { press(cl); await sleep(300); }
-      return { ok: true, removed: n, cleared: !!cl };
-    }
-    if (m.t === "ratio") { // (0.7) قائمة «نسبة العرض إلى الارتفاع» بالإعدادات: النسبة نفسها، وإذا مو موجودة الأقرب إلها
-      const want = String(m.r || "1:1"), [w0, h0] = want.split(":").map(Number), num = (s) => { const x = String(s).match(/(\d{1,2})\s*:\s*(\d{1,2})/); return x ? [+x[1], +x[2]] : null; };
-      const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      const findDD = () => clickable().find((e) => R("aspect", /نسبة العرض إلى الارتفاع|aspect ratio/i).test(txt(e)));
-      let dd = findDD();
-      if (!dd) { const op = clickable().find((e) => R("modelOpener", /Nano Banana.*(مشغ|settings)/i).test(txt(e))); if (op) { press(op); await sleep(900); } dd = findDD(); }
-      if (!dd) { esc(); return { ok: false, why: "ما لقيت قائمة الأبعاد" }; }
-      const cur = num(txt(dd)); if (cur && cur[0] === w0 && cur[1] === h0) { esc(); await sleep(300); esc(); return { ok: true, chosen: want, already: true }; }
-      press(dd); await sleep(800);
-      const opts = clickable().filter((e) => e !== dd && num(txt(e)) && txt(e).length < 40);
-      if (!opts.length) { esc(); return { ok: false, why: "قائمة الأبعاد فاضية", menu: clickable().map(txt).filter((t) => t && t.length < 60).slice(0, 60) }; }
-      const score = (e) => { const [a, b] = num(txt(e)); return Math.abs(Math.log((a / b) / (w0 / h0))); };
-      const best = opts.sort((a, b) => score(a) - score(b))[0], got = num(txt(best)).join(":");
-      press(best); await sleep(600); esc(); await sleep(300); esc();
-      return { ok: true, chosen: got, options: [...new Set(opts.map((e) => num(txt(e)).join(":")))] };
-    }
-    if (m.t === "clicks") { // [{click: "نمط", wait: ms, optional: true, esc: true}] بالترتيب: كل وحدة بتكبس أول عنصر ظاهر نصّو بيطابق
-      const miss = []; let menu = null;
-      for (const c of m.list || []) { let re; try { re = new RegExp(c.click, "i"); } catch { continue; }
-        const el = clickable().find((e) => re.test(txt(e)));
-        if (el) { press(el); await sleep(+c.wait || 600); } else { if (!c.optional) miss.push(c.click); menu = menu || clickable().map(txt).filter((t) => t && t.length < 60).slice(0, 60); }
-        if (c.esc) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(300); } }
-      return { ok: !miss.length, miss, menu };
-    }
-    if (m.t === "newproject") { const b = clickable().find((e) => R("newproject", /new project|مشروع جديد|إنشاء مشروع|create project/i).test(txt(e))) || clickable().find((e) => R("start", /^(get started|try (in )?flow|create with flow|ابدأ|create|إنشاء)$/i).test(txt(e))); if (!b) return { ok: false }; press(b); return { ok: true, t: txt(b) }; }
-    return { ok: false };
-  })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
+  })().then(reply, (e) => reply({ ok: false, why: String((e && e.message) || e) }));
   return true;
 });
-
 }

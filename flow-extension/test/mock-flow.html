@@ -1,0 +1,132 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Google Flow (mock)</title>
+<style>
+body{margin:0;background:#111;color:#eee;font:14px system-ui}button,[role=button],[role=radio],[role=menuitem]{cursor:pointer}
+.mi{font-family:monospace;font-size:11px;margin:0 3px}.top{display:flex;gap:6px;padding:8px;align-items:center}
+.grid{display:flex;flex-wrap:wrap;gap:8px;padding:8px;margin-bottom:220px}.tile{width:200px;min-height:150px;background:#222;border-radius:10px;position:relative;overflow:hidden}
+.tile img{width:200px;display:block}.tile .name{position:absolute;bottom:4px;left:6px;font-size:11px;background:#0008;padding:2px 4px}
+.err{padding:8px;font-size:12px}.composer{position:fixed;bottom:10px;left:10px;right:10px;background:#2a2a2a;border-radius:16px;padding:10px}
+.chips{display:flex;gap:6px}.chip{position:relative}.chip img{width:50px;height:50px;object-fit:cover}.chip button{position:absolute;top:0;left:0}
+.ProseMirror{min-height:22px;background:#333;padding:6px;border-radius:8px;margin:6px 0;white-space:pre-wrap}
+.row{display:flex;gap:6px;align-items:center}.cdk-overlay-pane{position:fixed;background:#333;border:1px solid #555;border-radius:10px;padding:10px;z-index:10}
+.panel{bottom:120px;left:20px;width:300px}.menu{bottom:200px;left:340px;width:220px;z-index:20}.picker{bottom:120px;right:20px;width:420px;height:330px;overflow:auto}
+.ptile{display:inline-block;width:110px;margin:4px;background:#444}.ptile img{width:110px;height:80px;object-fit:cover;display:block}.pname{font-size:10px}
+.viewer{position:fixed;inset:0;background:#3a2a10;z-index:30;padding:10px}.viewer img.big{max-width:600px;max-height:500px;display:block;margin:30px auto}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="top">
+  <button aria-label="الصفحة الرئيسية"><span class="mi">home</span></button>
+  <button aria-label="خيارات إضافية للمشروع"><span class="mi">more_vert</span></button>
+  <button aria-label="كل الوسائط"><span class="mi">dashboard</span></button>
+  <button aria-label="قائمة إضافة الوسائط"><span class="mi">add</span></button>
+  <button aria-label="الإعدادات"><span class="mi">settings_2</span></button>
+  <div role="button" class="header-user-button" aria-label="تفاصيل الحساب">👤</div>
+  <a role="button" class="gb_C" id="acct" aria-label="">G</a>
+</div>
+<div id="home" hidden><h2>Flow</h2><button id="np"><span class="mi">add_2</span> مشروع جديد</button></div>
+<div id="proj" hidden>
+  <div class="grid" id="grid"></div>
+  <div class="composer">
+    <div class="chips" id="chips"></div>
+    <div class="row"><button id="clr" aria-label="محو الطلب" hidden><span class="mi">close</span></button></div>
+    <div class="ProseMirror" contenteditable="true" role="textbox" aria-label="ما الذي أردت إنشاءه؟" id="pm"></div>
+    <div class="row">
+      <button id="addI" aria-label="إضافة المكوّنات إلى مربّع الطلب"><span class="mi" id="addIc">add</span></button>
+      <button id="trig" class="mdc-button settings-trigger-button" aria-label="مشغِّل الإعدادات"></button>
+      <button aria-label="وكيل Flow" class="switch"><span class="mi">spark_off</span></button>
+      <button id="go" aria-label="بدء الإنشاء" disabled><span class="mi">arrow_forward</span></button>
+    </div>
+    <div style="font-size:10px">قد ترتكب أداة Google Flow أخطاء، لذا ننصحك بالتحقّق من نتائجها</div>
+  </div>
+</div>
+<div class="cdk-overlay-pane panel" id="panel" hidden>
+  <div role="radio" aria-checked="true"><span class="mi">image</span> صورة</div><div role="radio" aria-checked="false"><span class="mi">videocam</span> فيديو</div>
+  <button id="aspDD"></button>
+  <button id="modDD" aria-label="اختيار فئة النماذج"></button>
+  <div>مستوى التفكير</div><div>متوفّر في الخطط المدفوعة</div><a role="button">ترقية</a>
+  <div class="row" id="cnt"></div><div>ستستهلك عملية الإنشاء 0 من الوحدات</div>
+</div>
+<div class="cdk-overlay-pane menu" id="menu" hidden><div role="menu" id="menuIn"></div></div>
+<div class="cdk-overlay-pane picker" id="picker" hidden>
+  <button>ديسمبر 14 - 23:48 اختيار مشروع</button>
+  <div class="row"><button aria-label="الكل"><span class="mi">dashboard</span></button><button aria-label="الصور"><span class="mi">image</span></button><button aria-label="عمليات التحميل"><span class="mi">drive_folder_upload</span></button>
+  <button id="upl" aria-label="تحميل وسائط"><span class="mi">upload</span></button><button aria-label="ترتيب مواد العرض">الأحدث</button></div>
+  <div id="ptiles"></div>
+</div>
+<div class="viewer" id="viewer" hidden>
+  <div class="row"><button id="vDone">تم</button><button aria-label="إخفاء السجل"><span class="mi">history</span> إخفاء السجل</button><button aria-label="تنزيل"><span class="mi">download</span></button><span id="vName"></span></div>
+  <img class="big" id="vImg">
+  <div class="row"><button><span class="mi">edit</span> تعديل</button><button><span class="mi">movie</span> تحريك</button></div>
+</div>
+<script>
+const U = +(location.pathname.match(/^\/u\/(\d+)\//) || [0, 0])[1];
+const PROJ = (location.pathname.match(/\/project\/([\w-]+)/) || [])[1] || "";
+const $ = (s) => document.querySelector(s);
+let S = null, cfg = {}, comp = { chips: [] }, set = { model: "nb21", ratio: "16:9", count: 4 };
+const MN = { nb3: "Nano Banana 3", nb21: "Nano Banana 2.1", lite: "Nano Banana 2 Lite" };
+const RI = { "16:9": "crop_16_9", "1:1": "crop_square", "9:16": "crop_portrait", "4:3": "crop_landscape", "3:4": "crop_portrait" };
+async function api(p, b) { const r = await fetch("/mock/" + p, b ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) } : {}); return r.json(); }
+async function load() {
+  const j = await api("state?u=" + U); if (j.redirect != null) { location.replace("/u/" + j.redirect + "/"); return; }
+  S = j.acct; cfg = j.cfg; set = j.acct.set || set;
+  $("#acct").setAttribute("aria-label", `حساب Google: ${U} 1 (${S.email})`);
+  if (!PROJ) { $("#home").hidden = false; return; }
+  $("#proj").hidden = false; render();
+}
+$("#np").onclick = async () => { const j = await api("newproject", { u: U }); setTimeout(() => location.assign(`/u/${U}/project/${j.id}`), 300); };
+const save = () => api("save", { u: U, set });
+function render() {
+  const g = $("#grid"); g.innerHTML = "";
+  for (const t of (S.gallery || []).slice().reverse()) {
+    const d = document.createElement("div"); d.className = "tile";
+    if (t.kind === "err") d.innerHTML = `<div class="err"><span class="mi">warning</span> تعذّر إكمال المعالجة<br>${t.why}<br><button aria-label="حذف"><span class="mi">delete</span></button></div>`;
+    else if (t.kind === "pending") d.innerHTML = `<div class="err"><div role="progressbar"></div>${t.p || 37}%</div>`;
+    else { d.innerHTML = `<img src="/asb/${t.thumb}">` + (t.name ? `<span class="name">${t.name}</span>` : ""); d.querySelector("img").onclick = () => openViewer(t); }
+    g.appendChild(d);
+  }
+  $("#trig").innerHTML = `🍌 ${MN[set.model]} <span class="mi">${RI[set.ratio] || "crop"}</span> x${set.count}`;
+  $("#aspDD").innerHTML = `<span>${set.ratio}</span> <span class="mi">arrow_drop_down</span>`; $("#aspDD").setAttribute("aria-label", "نسبة العرض إلى الارتفاع: ‎" + set.ratio);
+  $("#modDD").innerHTML = `🍌 ${MN[set.model]} <span class="mi">arrow_drop_down</span>`;
+  $("#cnt").innerHTML = [1, 2, 3, 4].map((n) => `<div role="radio" aria-checked="${set.count === n}" data-n="${n}">x${n}</div>`).join("");
+  for (const r of $("#cnt").children) r.onclick = () => { set.count = +r.dataset.n; save(); render(); };
+  const ch = $("#chips"); ch.innerHTML = "";
+  comp.chips.forEach((c, i) => { const d = document.createElement("div"); d.className = "chip"; d.innerHTML = `<img src="/asb/${c.id}"><button aria-label="المكوّن"><span class="mi">cancel</span></button>`; d.querySelector("button").onclick = () => { comp.chips.splice(i, 1); render(); }; ch.appendChild(d); });
+  upd();
+}
+function upd() { const has = ($("#pm").innerText || "").trim().length > 0; $("#clr").hidden = !(has || comp.chips.length); $("#go").disabled = !has || comp.uploading > 0; $("#addIc").textContent = $("#picker").hidden ? "add" : "close"; }
+$("#pm").addEventListener("input", upd);
+$("#clr").onclick = () => { $("#pm").innerText = ""; comp.chips = []; render(); };
+$("#trig").onclick = () => { $("#panel").hidden = !$("#panel").hidden; $("#menu").hidden = true; };
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#menu").hidden) $("#menu").hidden = true; else if (!$("#panel").hidden) $("#panel").hidden = true; else if (!$("#picker").hidden && cfg.pickerEsc !== false) { $("#picker").hidden = true; upd(); } else if (!$("#viewer").hidden && cfg.viewerEsc) $("#viewer").hidden = true; });
+function menu(items, onPick) { const m = $("#menuIn"); m.innerHTML = ""; for (const it of items) { const d = document.createElement("div"); d.setAttribute("role", "menuitem"); d.innerHTML = it.html; if (it.off) d.setAttribute("aria-disabled", "true"); d.onclick = () => { if (it.off) return; onPick(it.v); $("#menu").hidden = true; }; m.appendChild(d); } $("#menu").hidden = false; }
+$("#modDD").onclick = () => menu(["nb3", "nb21", "lite"].map((v) => ({ v, html: "🍌 " + MN[v], off: cfg.disableExhausted && (S.used[v] || 0) >= (cfg.quota[v] || 99) })), (v) => { set.model = v; save(); render(); });
+$("#aspDD").onclick = () => menu(["16:9", "1:1", "9:16", "4:3", "3:4"].map((v) => ({ v, html: `<span class="mi">${RI[v]}</span> ${v}` })), (v) => { set.ratio = v; save(); render(); });
+$("#addI").onclick = () => { $("#picker").hidden = !$("#picker").hidden; if (!$("#picker").hidden) renderPicker(); upd(); };
+function renderPicker() {
+  const p = $("#ptiles"); p.innerHTML = "";
+  for (const a of (S.library || []).slice().reverse()) { const d = document.createElement("div"); d.className = "ptile"; d.innerHTML = `<img src="/asb/${a.id}"><div class="pname">${a.name}</div>`; d.onclick = () => { comp.chips.push({ id: a.id, name: a.name }); api("event", { u: U, ev: "pick", name: a.name }); if (cfg.pickerCloseOnSelect) $("#picker").hidden = true; render(); }; p.appendChild(d); }
+}
+$("#upl").onclick = () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.hidden = true; document.body.appendChild(inp);
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; comp.uploading = (comp.uploading || 0) + 1; upd();
+    const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    await new Promise((r) => setTimeout(r, cfg.uploadMs || 1500));
+    const j = await api("upload", { u: U, name: f.name, data, lib: true }); S = j.acct; comp.uploading--;
+    if (cfg.uploadAutoAdd) comp.chips.push({ id: j.id, name: f.name });
+    if (!$("#picker").hidden) renderPicker(); render(); inp.remove(); };
+  inp.click(); };
+function openViewer(t) { $("#viewer").hidden = false; $("#vImg").src = "/asb/" + (t.full || t.thumb); $("#vName").textContent = t.name || "image"; }
+$("#vDone").onclick = () => { $("#viewer").hidden = true; };
+$("#go").onclick = async () => {
+  if ($("#go").disabled) return;
+  const text = $("#pm").innerText, chips = comp.chips.map((c) => c.name);
+  const j = await api("submit", { u: U, text: text.length, chips, set, trusted: event && event.isTrusted });
+  S = j.acct; const keep = { t: $("#pm").innerText, c: comp.chips.slice() }; render(); $("#pm").innerText = keep.t; comp.chips = keep.c; render(); $("#pm").innerText = keep.t; upd(); // المربّع الجديد (انتظار/غلط) بيبيّن فوراً
+  setTimeout(() => { $("#pm").innerText = ""; comp.chips = []; render(); }, cfg.clearMs || 1200);
+  if (j.blocked || j.limit) return;
+  setTimeout(async () => { // النتيجة: صورة مولّدة
+    const [a, b] = set.ratio.split(":").map(Number), W = 1024, H = Math.round(1024 * b / a);
+    const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = `hsl(${Math.random() * 360},60%,80%)`; g.fillRect(0, 0, w, h); g.fillStyle = "#123"; g.font = `${w / 12}px sans-serif`; g.fillText("RESULT " + set.model, w / 10, h / 2); for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${Math.random() * 360},70%,50%)`; g.fillRect(Math.random() * w, Math.random() * h, w / 8, h / 8); } return c.toDataURL("image/jpeg", 0.9); };
+    const r = await api("result", { u: U, gid: j.gid, full: mk(W, H), thumb: mk(512, Math.round(512 * b / a)) }); S = r.acct; render();
+  }, cfg.genMs || 4000);
+};
+load();
+</script></body></html>
