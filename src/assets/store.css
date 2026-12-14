@@ -2971,3 +2971,9 @@ html:has(.sx-on),html:has(.sx-on) body{overscroll-behavior-y:none}
 .wsx-secchips a.on{background:#111;color:#fff;border-color:#111;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 html[data-theme=dark] .wsx-secchips a{background:#1a1a20;border-color:#333}
 html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-color:#c9a45c}
+/* (14/12/2026) العملة والليلي فوق بعض بخانة وحدة، لحتى «متجر» يضل بالنص */
+[data-l-nav=on] .bnav .bn-stack{display:flex;flex-direction:column;justify-content:center;align-items:stretch;height:100%;min-width:0;gap:2px;padding:3px 0}
+[data-l-nav=on] .bnav .bn-stack>button{flex:1 1 0;min-height:0;flex-direction:row;gap:4px;padding:0;font-size:calc(var(--bn-fs,12px) * .9)}
+[data-l-nav=on] .bnav .bn-stack>button svg{width:calc(var(--bn-ic,26px) * .66);height:calc(var(--bn-ic,26px) * .66)}
+[data-l-nav=on] .bnav .bn-stack .bn-cur-ic{width:calc(var(--bn-ic,26px) * .66);height:calc(var(--bn-ic,26px) * .66);border-width:1.5px}
+[data-l-nav=on] .bnav .bn-stack .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .3)}
