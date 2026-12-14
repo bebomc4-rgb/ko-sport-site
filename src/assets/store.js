@@ -2070,6 +2070,18 @@
   };
   // «سجّل / ادخل بالواتساب»: سر صغير من الجهاز (n) بيمشي مع الرمز، والرمز بيوصل للموقع بنفس الكبسة (sendBeacon) حتى لو الموبايل وقّف الصفحة لما ينفتح الواتساب
   const waNonce = () => { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; return [...crypto.getRandomValues(new Uint8Array(22))].map((x) => A[x & 63]).join(""); };
+  // (14/12/2026) صاحب المتجر: «على سفاري ما عم يفتح ليسجّل الزبون، بدي متل الأندرويد فوراً ينتقل للواتس ويأكّد»:
+  // بالآيفون رابط wa.me بتبويب جديد كان يفتح صفحة واتساب ويب جوّا سفاري بدل التطبيق. هلق بالآيفون منفتح تطبيق الواتساب مباشرة
+  // (whatsapp://) بنفس التبويب، والصفحة بتضل ناطرة؛ وإذا الواتساب مو منزّل، بعد ثانية ونص منروح على wa.me العادي
+  const IOS_WA = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const waApp = (text) => `whatsapp://send?phone=${String(C.whatsapp || "").replace(/\D/g, "")}&text=${encodeURIComponent(text)}`;
+  function waOpenIos(text) {
+    const web = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(text)}`;
+    let left = false; const gone = () => { left = true; };
+    document.addEventListener("visibilitychange", gone, { once: true }); addEventListener("pagehide", gone, { once: true }); addEventListener("blur", gone, { once: true });
+    location.href = waApp(text);
+    setTimeout(() => { if (!left && document.visibilityState === "visible") location.href = web; }, 1500);
+  }
   const waBeacon = (body) => { const s = JSON.stringify(body); try { if (navigator.sendBeacon && navigator.sendBeacon("/api/acct/wa-start", s)) return; } catch {} fetch("/api/acct/wa-start", { method: "POST", headers: { "content-type": "application/json" }, body: s, keepalive: true }).catch(() => {}); };
   const ACCT_GOVS = ["دمشق", "ريف دمشق", "حلب", "حمص", "حماة", "اللاذقية", "طرطوس", "إدلب", "درعا", "السويداء", "القنيطرة", "دير الزور", "الرقة", "الحسكة"];
   // sign up / log in, then carry on with what the customer was doing (checkout, account…)
@@ -2160,11 +2172,14 @@
           const login = go.hasAttribute("data-wa-login"), v = Object.fromEntries(new FormData(f));
           if (!login) { const errs = regErrs(v); if (Object.keys(errs).length) { e.preventDefault(); showErrs(errs); return; } }
           const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rb = crypto.getRandomValues(new Uint8Array(6)), code = [...rb].map((x) => A[x % A.length]).join("");
-          go.href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent((login ? "دخول لحسابي بمتجر KO SPORT" : "تأكيد حسابي بمتجر KO SPORT") + "\nKO-" + code)}`;
+          const waTxt = (login ? "دخول لحسابي بمتجر KO SPORT" : "تأكيد حسابي بمتجر KO SPORT") + "\nKO-" + code;
+          go.href = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(waTxt)}`;
+          if (IOS_WA) { e.preventDefault(); go.removeAttribute("target"); }
           const payload = login ? { login: true, t: code } : { t: code, name: v.name, governorate: v.governorate, password: v.password }, n = waNonce();
           store.set("ko_wa_pending", { t: code, login, at: Date.now(), n });
           try { sessionStorage.setItem("ko_wa_pay", JSON.stringify({ t: code, p: payload })); } catch {} // إذا الصفحة انفتحت من جديد بنفس التبويب
           waBeacon({ ...payload, n });
+          if (IOS_WA) waOpenIos(waTxt); // الآيفون: تطبيق الواتساب مباشرة (بنفس الكبسة)
           setTimeout(() => waWait(code, login, payload, n), 60); // after the tap has opened the link
           return; // the link opens WhatsApp
         }
@@ -2263,6 +2278,7 @@
           <button type="button" class="link-btn" data-wa-cancel>إلغاء</button>
           <div class="msg" data-wa-msg></div></div></div>`;
       const msg = app.querySelector("[data-wa-msg]");
+      { const ag = app.querySelector("[data-wa-again]"); if (ag && IOS_WA) ag.addEventListener("click", (ev) => { ev.preventDefault(); waOpenIos((login ? "دخول لحسابي بمتجر KO SPORT" : "تأكيد حسابي بمتجر KO SPORT") + "\nKO-" + code); }); }
       const forget = () => { try { localStorage.removeItem("ko_wa_pending"); sessionStorage.removeItem("ko_wa_pay"); } catch {} };
       const end = () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", vis); };
       app.querySelector("[data-wa-cancel]").onclick = () => { end(); forget(); draw(); };
