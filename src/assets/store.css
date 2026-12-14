@@ -2928,3 +2928,4 @@ html.ipv-in .sl-nav{display:none!important}
   [data-l-pdp=store] body:has(.sticky-buy:not([hidden])) .fx-top{bottom:calc(var(--sb-h,74px) + 14px + env(safe-area-inset-bottom))}
   [data-l-nav=on][data-l-pdp=store] body:has(.sticky-buy:not([hidden])) .fx-top{bottom:calc(var(--bn-h,64px) + var(--bn-b,0px) + var(--sb-h,74px) + 14px + env(safe-area-inset-bottom))}
 }
+.size-note{font-size:12.5px;margin:8px 0}
