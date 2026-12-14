@@ -3420,6 +3420,8 @@ async function wholesaleApi(request, env, path, m) {
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now(), id = String(b.id || "").slice(0, 40);
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === id); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
+    // (v646) صاحب المتجر: «وقّف إضافة Gemini». إضافة Flow بروفايلها بيبلّش بـ «flow-»؛ أي إضافة تانية (Gemini) ما بتاخد ولا منتج (إلا إذا cfg.editBy = "gemini")
+    if (!/^flow-/.test(by) && ((await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {}).editBy !== "gemini") return json({ ok: false, taken: true, off: "gemini" });
     if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
     // (v545) «لسا في صور عم تتكرر»: بروفايلين بنفس الرقم (by) كانو ياخدو نفس المنتج سوا، وبعد ما يخلص واحد، التاني كان يشوف نسخة قديمة (KV لسا ما تحدّث)
     // فيعيدو. هلق القفل لكل نسخة إضافة لحالها (nonce)، والمنتج يلي خلص تعديلو بينقفل يوم كامل (done) حتى لو القائمة لسا قديمة
