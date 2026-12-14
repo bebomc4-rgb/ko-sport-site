@@ -2978,8 +2978,10 @@ html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-co
 .bnav .bn-more-pop[hidden]{display:none}
 @keyframes bnPop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
 [data-l-nav=on] .bnav .bn-more-pop>button{flex:none;flex-direction:row!important;justify-content:flex-start!important;gap:10px!important;width:100%;height:auto!important;padding:12px 14px!important;border-radius:12px!important;background:rgba(255,255,255,.08)!important;font-size:15px!important;font-weight:700}
-[data-l-nav=on] .bnav .bn-more-pop>button svg,[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic{width:26px!important;height:26px!important}
-[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic b{font-size:12px}
+[data-l-nav=on] .bnav .bn-more-pop>button svg{width:26px!important;height:26px!important}
+/* دائرة العملة بالنافذة: بتكبر مع النص لحتى «ل.س» تضل جوّاها */
+[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic{box-sizing:border-box;width:auto!important;min-width:30px;height:30px!important;padding:0 6px;border-radius:999px;transform:none!important}
+[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic b{font-size:12px!important;transform:none!important;letter-spacing:0}
 [data-l-nav=on] .bnav .bn-more-pop>button.bn-cur>span{display:inline!important}
 
 /* (14/12/2026) رقم السلّة بيطلع مع أيقونة السلّة لما تكون الصفحة الحالية (الأيقونة بترتفع 30px) */
