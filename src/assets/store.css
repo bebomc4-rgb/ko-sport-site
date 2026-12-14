@@ -2938,3 +2938,8 @@ html.ipv-in .sl-nav{display:none!important}
 .wso-hint{display:block;font-size:12px;opacity:.75;margin-bottom:6px}
 .wsp-thumbs img,.wsp-sl img{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .wsx-dupbtn.ok.on,.wsx-dupbtn.np.on{background:#111;color:#fff}
+/* (14/12/2026) سحب الصور المصغّرة بالجملة */
+.wsp-thumbs button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wsp-thumbs.wsd{overflow:visible}
+.wsp-thumbs .wsd-on{position:relative;z-index:5;transform-origin:center;box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:.9;transition:none!important}
+.wsp-thumbs .wsd-tg{outline:3px solid #16a34a;outline-offset:2px}

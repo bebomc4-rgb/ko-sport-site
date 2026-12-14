@@ -3692,28 +3692,6 @@
     el.innerHTML = n ? `<span>🛒 بالسلة <b>${n}</b> قطعة جملة</span><a class="btn btn-red" href="#/cart">كمّل الطلب ←</a>` : "";
   }
   // صفحة منتج الجملة: متل صفحة منتج المفرق (المعرض يمين/فوق، والخيارات جنبو/تحتو)
-  // ترتيب صور منتج الجملة (لصاحب المتجر): ⬆ ⬇ أو «أول وحدة»، والأولى بتصير صورة البطاقة
-  function wsOrderSheet(x) {
-    const L = wsPics(x).slice();
-    const row = (p, i) => `<div class="wso-r"><span class="wso-n">${i + 1}</span>${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="">` : `<i class="wso-c" style="background:${esc((p.crop && p.crop.hex) || "#888")}"></i>`}<span class="wso-b"><button type="button" class="wsx-ob" data-wso="${i}" data-d="-1"${i ? "" : " disabled"}>⬆</button><button type="button" class="wsx-ob" data-wso="${i}" data-d="1"${i < L.length - 1 ? "" : " disabled"}>⬇</button>${i ? `<button type="button" class="wsx-ob ok" data-wso="${i}" data-d="first">خليها الأولى</button>` : `<small>صورة البطاقة</small>`}</span></div>`;
-    openSheet("ترتيب الصور", `<p class="sh-sub">${esc(x.name || "")}</p><div class="wso" data-wsol></div><button type="button" class="btn btn-black wide" data-wsosave>💾 احفظ الترتيب</button>`, (body) => {
-      const draw = () => { body.querySelector("[data-wsol]").innerHTML = L.map(row).join(""); };
-      draw();
-      body.onclick = async (e) => {
-        const b = e.target.closest("[data-wso]");
-        if (b) { const i = +b.dataset.wso, d = b.dataset.d, [p] = L.splice(i, 1); L.splice(d === "first" ? 0 : Math.max(0, i + +d), 0, p); draw(); return; }
-        const sv = e.target.closest("[data-wsosave]"); if (!sv) return;
-        sv.disabled = true;
-        try {
-          const order = L.map((p) => p.id);
-          const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ id: x.id, act: "order", order }) });
-          const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
-          x.po = order; WS_DIRTY.set(x.id, "order"); closeSheet(); toast("✅ انحفظ ترتيب الصور");
-          if (curRoute() === "/wholesale/" + x.id) { const y = window.scrollY; await wholesalePage(x.id); window.scrollTo(0, y); }
-        } catch (err) { sv.disabled = false; toast("ما زبط: " + esc(err.message)); }
-      };
-    });
-  }
   async function wsProduct(id) {
     app.onclick = null; app.onchange = null; app.oninput = null;
     let items = WSI;
@@ -3736,7 +3714,7 @@
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
-        ${WS_OWN ? `<div class="wsp-own">${many ? `<small class="wso-hint">✋ اضغط مطوّل على أي صورة لترتّب الصور</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>⚙️ إعدادات المنتج</summary>${wsOwnBar(x)}</details></div>` : ""}
+        ${WS_OWN ? `<div class="wsp-own">${many ? `<small class="wso-hint">✋ اضغط مطوّل على صورة صغيرة واسحبها قبل أو بعد لتغيّر الترتيب</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>⚙️ إعدادات المنتج</summary>${wsOwnBar(x)}</details></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>
@@ -3748,15 +3726,34 @@
       curBox.innerHTML = `<b>${nm}:</b> ` + (p.k === "img" ? (x.ed && !x.job ? B("redesign", "🎨 أعد تصميمها") : "<small>عم تتعدّل…</small>") + B("delete", "🗑 احذف المنتج كلّو", "del")
         : p.k ? B("redopic", "🎨 أعد تصميمها") + B("delpic", "🗑 احذفها", "del") : "<small>صور الألوان بتتغيّر مع «أعد تصميم» الأساسية</small>"); };
     curPic(0);
-    // (14/12/2026) صاحب المتجر: «إذا ضغطت طويلاً عدّل ترتيب الصور بالجملة»
+    // (14/12/2026) صاحب المتجر: «اكبس على الصورة المصغّرة بس، مطوّل، واسحبها قبل أو بعد، بلا تعقيدات» — بينحفظ الترتيب فوراً
     if (WS_OWN && many) {
-      let lt = 0, sx = 0, sy = 0; const stop = () => { if (lt) { clearTimeout(lt); lt = 0; } };
-      app.querySelectorAll(".wsp-thumbs button, [data-wsg] .wsp-sl").forEach((el) => {
-        el.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; stop(); lt = setTimeout(() => { lt = 0; try { navigator.vibrate && navigator.vibrate(30); } catch {} wsOrderSheet(x); }, 550); });
-        el.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) stop(); });
-        ["pointerup", "pointercancel", "pointerleave"].forEach((t) => el.addEventListener(t, stop));
-        el.addEventListener("contextmenu", (e) => e.preventDefault());
-      });
+      const strip = app.querySelector(".wsp-thumbs");
+      let lt = 0, drag = null, sx = 0, sy = 0, skip = false;
+      const pt = (e) => (e.touches ? e.touches[0] || e.changedTouches[0] : e);
+      const btns = () => [...strip.querySelectorAll("button[data-wst]")];
+      const down = (e) => { const b = e.target.closest("button[data-wst]"); if (!b) return; const q = pt(e); sx = q.clientX; sy = q.clientY; clearTimeout(lt);
+        lt = setTimeout(() => { lt = 0; drag = { b, from: btns().indexOf(b), to: null }; b.classList.add("wsd-on"); strip.classList.add("wsd"); try { navigator.vibrate && navigator.vibrate(30); } catch {} }, 450); };
+      const move = (e) => { if (!strip.isConnected) return; const q = pt(e);
+        if (!drag) { if (lt && Math.abs(q.clientX - sx) + Math.abs(q.clientY - sy) > 10) { clearTimeout(lt); lt = 0; } return; }
+        if (e.cancelable) e.preventDefault();
+        drag.b.style.transform = `translate(${q.clientX - sx}px,${q.clientY - sy}px)`;
+        const tg = btns().find((o) => { if (o === drag.b) return false; const r = o.getBoundingClientRect(); return q.clientX >= r.left && q.clientX <= r.right; });
+        btns().forEach((o) => o.classList.toggle("wsd-tg", o === tg)); if (tg) drag.to = btns().indexOf(tg); };
+      const up = async () => { clearTimeout(lt); lt = 0; if (!drag) return; const d = drag; drag = null; skip = true; setTimeout(() => { skip = false; }, 350);
+        d.b.style.transform = ""; d.b.classList.remove("wsd-on"); strip.classList.remove("wsd"); btns().forEach((o) => o.classList.remove("wsd-tg"));
+        if (d.to == null || d.to === d.from) return;
+        const order = pics.map((q) => q.id), [m] = order.splice(d.from, 1); order.splice(d.to, 0, m);
+        try {
+          const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ id: x.id, act: "order", order }) });
+          const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
+          x.po = order; WS_DIRTY.set(x.id, "order"); toast("✅ انحفظ ترتيب الصور");
+          if (curRoute() === "/wholesale/" + x.id) { const y = window.scrollY; await wholesalePage(x.id); window.scrollTo(0, y); }
+        } catch (err) { toast("ما زبط: " + esc(err.message)); } };
+      strip.addEventListener("touchstart", down, { passive: true }); strip.addEventListener("touchmove", move, { passive: false }); strip.addEventListener("touchend", up); strip.addEventListener("touchcancel", up);
+      strip.addEventListener("mousedown", down); window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+      strip.addEventListener("contextmenu", (e) => e.preventDefault());
+      strip.addEventListener("click", (e) => { if (skip) { e.stopPropagation(); e.preventDefault(); } }, true);
     }
     const gal = app.querySelector("[data-wsg]");
     const rtl = () => getComputedStyle(gal).direction === "rtl";
