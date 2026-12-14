@@ -95,10 +95,13 @@ const imgInfo = () => imgs().map((x) => { const r = x.getBoundingClientRect(); r
 const LIMIT_RE = /reached (?:your |the )?(?:daily )?limit|daily limit|quota|limit reached|out of (?:credits|generations)|try again (?:tomorrow|later)|الحد اليومي|وصلت (?:إلى )?الحد|تجاوزت الحد|الحصة|حاول مرة أخرى لاحق/i;
 const FAIL_RE = /couldn.t generate|failed to generate|unable to generate|something went wrong|policy|violat|blocked|لم نتمكن|تعذّر|تعذر إنشاء|حدث خطأ|انتهاك/i;
 function notes() { return [...document.querySelectorAll('[role=alert], [aria-live], [role=status], [class*=toast i], [class*=snack i], [class*=error i], [class*=banner i]')].filter(vis).map((e) => (e.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ").slice(0, 400); }
+// (1.2) رسالة الحد بتطلع جوّا مربّع النتيجة (مو تنبيه): «تعذّر إكمال المعالجة — لقد بلغت الحد الأقصى للاستخدام…». منعدّ كم مرة مكتوبة بالصفحة
+const LIMIT_ANY = /بلغت الحد الأقصى|الحد الأقصى للاستخدام|reached (?:your |the )?(?:maximum |max )?usage limit|usage limit|daily limit|الحد اليومي/gi;
+const limCount = () => ((document.body.innerText || "").match(R("limitAny", LIMIT_ANY)) || []).length;
 function state() {
   const b = submitBtn();
   return { url: location.href, box: !!promptBox(), submit: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"), model: modelNow(), imgs: imgs().map((x) => x.currentSrc || x.src).slice(-40), notes: notes(),
-    signedOut: !!clickable().find((e) => /^(sign in|تسجيل الدخول|log in)$/i.test(txt(e))), email: (document.body.innerText.match(/[\w.+-]+@gmail\.com/i) || [""])[0] };
+    lim: limCount(), signedOut: !!clickable().find((e) => /^(sign in|تسجيل الدخول|log in)$/i.test(txt(e))), email: (document.body.innerText.match(/[\w.+-]+@gmail\.com/i) || [""])[0] };
 }
 
 // ===== فحص الواجهة (لصاحب الإضافة يصلّح الكبسات) =====
@@ -134,7 +137,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       const r = b && b.getBoundingClientRect(), rb = box && box.getBoundingClientRect();
       return { ok: !!b, dis: !b || !!b.disabled || b.getAttribute("aria-disabled") === "true", x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, bx: rb ? rb.left + Math.min(40, rb.width / 2) : 0, by: rb ? rb.top + rb.height / 2 : 0, len: box ? (box.innerText || box.value || "").trim().length : 0, t: b ? txt(b) : "", viewer: !!viewerDone(), busy: [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar, [class*=progress i], [class*=loading i], [class*=generating i]')].filter(vis).length, tiles: document.querySelectorAll("img, video, canvas").length };
     }
-    if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
+    if (m.t === "check") { const n = notes(); return { lim: limCount(), limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
     if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();

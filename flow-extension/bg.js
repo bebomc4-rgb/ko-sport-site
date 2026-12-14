@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (1.1.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (1.2.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -221,6 +221,7 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   await sleep(2500); await seen(); // المكوّنات بتبيّن بالمكتبة متأخّرة شوي
   // (0.9) «ما عم يكبس السهم»: Flow ما بيقبل الكبسة المصطنعة على زر الإنشاء (فيه reCAPTCHA). هلق: ناطرين الزر يتفعّل، كبسة عادية،
   // وإذا النص ضل بالخانة: كبسة حقيقية بالماوس (chrome.debugger) وبعدها Enter حقيقي. منتأكّد إنو انبعت من إنو الخانة فضيت أو الزر تعطّل
+  const lim0 = (await msg(tabId, { t: "state" })).lim || 0; // كم مرة رسالة الحد مكتوبة قبل ما نبعت
   let sent = false, how = "", s0 = null;
   for (let i = 0; i < 60; i++) { s0 = await msg(tabId, { t: "sub" }); if (s0.ok && !s0.dis) break; await sleep(1000); }
   if (!s0 || !s0.ok || s0.dis) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
@@ -242,6 +243,7 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
     await sleep(2500);
     const c = await msg(tabId, { t: "check" });
     if (c.limit) throw Object.assign(new Error(c.limit), { limit: true });
+    if ((c.lim || 0) > lim0) { await shot("limit"); throw Object.assign(new Error("Flow: بلغت الحد الأقصى للاستخدام"), { limit: true }); }
     if (c.fail) throw new Error("Flow رفض: " + c.fail.slice(0, 120));
     if (Date.now() - t0 < 8000) { for (const u of c.imgs || []) prev.add(u); continue; } // أول 8 ثواني ما في نتيجة أكيد: أي صورة بتبيّن هون من الرفع
     const nu = (c.im || []).filter((o) => !prev.has(o.s) && !bad.has(o.s));
@@ -284,7 +286,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "fready") { const f = s.tab && readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } return; }
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
   if (m.t === "chooser") { log(m.ok ? `✅ اخترت ${m.email} بصفحة غوغل` : `⚠️ ${m.why} — بدّل الحساب بإيدك`); return; }
-  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => setSt({ pauseUntil: 0, msg: "▶️ بلّشت…" })).then(() => run(true)); return; }
+  if (m.t === "start") { chrome.storage.local.set({ on: true, perr: 0 }).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => setSt({ pauseUntil: 0, msg: "▶️ بلّشت…" })).then(() => run(true)); return; }
   if (m.t === "report") { remote().then(() => beat("button")).then(() => probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) }))).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "project") { chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => { if (t && FLOW_RE.test(t.url || "")) { chrome.storage.local.set({ project: t.url, tabId: t.id }); log("📌 المشروع: " + t.url); reply({ ok: true }); } else reply({ ok: false }); }); return true; }
@@ -371,7 +373,7 @@ async function loop() {
         if (cs.length > 1 && colors.length < cs.length) for (let i = colors.length; i < cs.length; i++) colors.push(cs[i].img || cs[i].u || from); // اللون يلي ما خلص بيضل بصورتو الأصلية
         await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...got });
       } else await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
-      doneIds.add(x.id); done++; { const { nores = {} } = await L("nores"); if (nores[(a.email || "-") + ":" + k]) { nores[(a.email || "-") + ":" + k] = 0; await chrome.storage.local.set({ nores }); } }
+      doneIds.add(x.id); done++; await chrome.storage.local.set({ perr: 0 }); { const { nores = {} } = await L("nores"); if (nores[(a.email || "-") + ":" + k]) { nores[(a.email || "-") + ":" + k] = 0; await chrome.storage.local.set({ nores }); } }
       const ex = Object.keys(got).map((q) => NM[q]);
       await log(`${isNew ? "✅" : "➕"} ${x.name || x.id}${cs.length > 1 && isNew ? ` (${cs.length} ألوان)` : ""}${ex.length ? (isNew ? " + " : ": ") + ex.join(" و") : ""} — ${kname}`);
       if (lim) throw lim;
@@ -391,6 +393,11 @@ async function loop() {
           else { const lim0 = { ...((await L("lim0")).lim0 || {}), [k]: until }; await chrome.storage.local.set({ lim0 }); }
           await log(`⏸ ${kname} ما عم يطلّع شي${a.email ? " بـ " + a.email : ""} — غالباً خلصت الحصة، عم بدّل`);
         }
+      } else if (e && e.acct && !e.stop && ((await L("perr")).perr || 0) < 3) { // (1.2) غلط بالصفحة: منسكّر نافذة Flow ومنفتحها من جديد ومنكمّل (بدل ما توقف الإضافة)
+        const perr = ((await L("perr")).perr || 0) + 1; await chrome.storage.local.set({ perr });
+        await log(`⚠️ ${m} — عم افتح Flow من جديد (${perr}/3)`); await diag({ step: "page-retry", err: m.slice(0, 200), n: perr }); await shot("page-err");
+        const { tabId: tid } = await L("tabId"); if (tid) { const t = await chrome.tabs.get(tid).catch(() => null); if (t) await chrome.windows.remove(t.windowId).catch(() => {}); }
+        await chrome.storage.local.remove("tabId");
       } else if (e && (e.acct || e.stop)) { await log("⚠️ " + m); await diag({ step: "page", err: m.slice(0, 200) }); await setSt({ msg: "⚠️ " + m + " — اكبس «🔎 افحص Flow» وقول لـ Claude" }); await chrome.storage.local.set({ on: false }); return; }
       else { const F = isNew ? fails : xfails; F[x.id] = (F[x.id] || 0) + 1; await chrome.storage.local.set({ fails, xfails }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
       await sleep(3000);
