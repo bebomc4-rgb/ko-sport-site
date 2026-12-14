@@ -4,7 +4,7 @@
   const KO_PLAY = "https://www.google.com/url?sa=t&source=web&rct=j&opi=89978449&url=https://play.google.com/store/apps/details%3Fid%3Dcom.kosport.app%26referrer%3Dutm_source%253Dgoogle%2526utm_medium%253Dorganic%2526utm_term%253Dko%2Bsport%2Bapk%2B%25D9%2584%25D9%2584%25D8%25A7%25D8%25AF%25D9%2588%25D8%25A7%25D8%25AA%2B%25D8%25A7%25D9%2584%25D8%25B1%25D9%258A%25D8%25A7%25D8%25B6%25D9%258A%25D8%25A9&ved=2ahUKEwiUhZrk1uaXAxWEQfEDHcBzPfwQFnoECBsQAQ&sqi=2&usg=AOvVaw0h_oyvDSLNv6Wk00GosHAb";
   // تحميل التطبيق بالإعلانات (صاحب المتجر، 6 تشرين التاني 2026: متل رسائل الواتس): كل جهاز بيشوف تبعو بس
   const APP_AND = "https://play.google.com/store/apps/details?id=com.kosport.app", APP_IPH = "https://ko-sport.online/iphone";
-  const DEV = (() => { const ua = navigator.userAgent || ""; return /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(ua) ? "android" : "pc"; })();
+  const DEV = (() => { const ua = navigator.userAgent || ""; if (window.name === "ko-ipv" || /[?&]ipv=1(&|$)/.test(location.search)) return "ios"; /* (14/12/2026) معاينة «📱 آيفون» لصاحب المتجر */ return /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(ua) ? "android" : "pc"; })();
   // جوّا تطبيق الأندرويد (أو على ko-sport.pages.dev): أي رابط لـ ko-sport.online بيضل جوّا التطبيق، ما بيفتح المتصفح
   const IN_APP = /; wv\)|appcreator/i.test(navigator.userAgent || "") || location.hostname === "ko-sport.pages.dev";
   if (IN_APP && location.hostname !== "ko-sport.online") document.addEventListener("click", (e) => {
@@ -105,6 +105,17 @@
     }
     return best;
   }
+  // (14/12/2026، معاينة) الحسم التلقائي يلي بيشمل كل المتجر بلا حد أدنى: بالواجهة الجديدة بيبيّن سطر واحد فوق بدل شارة «-5%» على كل منتج
+  function sitePct() {
+    let k = 0;
+    for (const d of S.discounts || []) {
+      if (d.type === "code" || d.on === false || d.kind !== "percent" || +d.min > 0 || (d.scope && d.scope !== "all")) continue;
+      if (d.end && Date.now() > Date.parse(d.end) + 864e5) continue;
+      if (d.start && Date.now() < Date.parse(d.start)) continue;
+      k = Math.max(k, Math.min(100, +d.value || 0));
+    }
+    return k;
+  }
   const netPrice = (p) => { const k = prodPct(p); return k ? Math.round(p.price * (100 - k)) / 100 : p.price; };
   // old price crossed out + the new one
   // the % discount now lives inside the price block (see priceH); offH only shows a plain badge text (e.g. «شحن مجاني»)
@@ -115,6 +126,7 @@
       off: one(z.off, ["above", "beside", "below", "hide"], "above"), txt: one(z.txt, ["pct", "minus", "save"], "pct"), lock: z.lock === "on" ? "on" : "off" }; };
   const priceH = (p, qty = 1) => {
     const k = prodPct(p); if (!k) return moneyH(p.price * qty);
+    if (nui() && k === sitePct()) return moneyH(netPrice(p) * qty); // (14/12/2026، معاينة) الحسم العام بسطر فوق، مو شارة على كل منتج
     const z = pzOf(), net = netPrice(p);
     const off = z.txt === "minus" ? `<bdi>-${k}%</bdi>` : z.txt === "save" ? `وفّر ${money((p.price - net) * qty)}` : `خصم ${k}%`;
     return `<span class="pz"><span class="off-pill pz-off">${off}</span><span class="pz-row"><span class="new-price">${moneyH(net * qty)}</span><s class="old-price">${moneyH(p.price * qty)}</s></span></span>`;
@@ -131,7 +143,10 @@
     return "";
   }
   const stars = (r, cls) => `<span class="stars${cls ? " " + cls : ""}" aria-label="${r ? r + " من 5" : "لا توجد تقييمات"}">${[1, 2, 3, 4, 5].map((i) => `<i class="${r && r >= i - 0.25 ? "on" : ""}">★</i>`).join("")}</span>`;
-  const catLabel = (c) => C.catLabels[c] || c;
+  // (14/12/2026، معاينة) الهمزات بأسماء الأقسام وكتابة الماركة: للعرض بس، الروابط والأقسام نفسها ما بتتغيّر
+  const AR_FIX = [[/(^|\s)ادوات(?=\s|$)/g, "$1أدوات"], [/(^|\s)الاكثر(?=\s|$)/g, "$1الأكثر"], [/(^|\s)اجسام(?=\s|$)/g, "$1أجسام"], [/(^|\s)راس(?=\s|$)/g, "$1رأس"], [/(^|\s)اسنان(?=\s|$)/g, "$1أسنان"], [/(^|\s)اكسسوارات(?=\s|$)/g, "$1إكسسوارات"], [/(^|[\s(])فنوم(?=[\s\-–)]|$)/g, "$1فينوم"]];
+  const fixAr = (t) => { t = String(t == null ? "" : t); for (const [r, v] of AR_FIX) t = t.replace(r, v); return t; };
+  const catLabel = (c) => C.catLabels[c] || (nui() ? fixAr(c) : c);
   const catMeta = (c) => ((S && S.design.catMeta) || {})[c] || {};
   const cHref = (c) => "#/c/" + encodeURIComponent(catMeta(c).slug || c);
   const catFromSlug = (x) => (cats.some((c) => c.name === x) ? x : (Object.entries((S && S.design.catMeta) || {}).find(([, m]) => m.slug === x) || [x])[0]);
@@ -507,12 +522,14 @@
     const logo = d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
-    const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
-    let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
-    const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
-    an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
-    an.hidden = !show;
-    $("[data-footnote]").textContent = C.footerNote || "";
+    // (14/12/2026، معاينة) الحسم العام: سطر واحد أنيق فوق بدل شارة «-5%» على كل منتج
+    const nk = nui() ? sitePct() : 0;
+    const an = $("[data-announce]"), text = nk ? `✦ حسم ${nk}% على كل شي ✦` : C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
+    let closed = false; try { closed = !PREVIEW && !nk && localStorage.getItem("ko_ann_closed") === text; } catch {}
+    const show = !!text && (!!nk || (d.announceOn ?? true)) && !(d.announceClosable && closed);
+    an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable && !nk ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
+    an.hidden = !show; an.classList.toggle("ann-nui", !!nk);
+    $("[data-footnote]").textContent = (nui() && shipNote()) || C.footerNote || "";
   }
 
 
@@ -533,6 +550,7 @@
     useSettings(st);
     applyDesign();
     products = data.filter((p) => !p.hidden && !(S.design.hideOutOfStock && !p.inStock));
+    if (nui()) for (const p of products) p.name = fixAr(p.name); // (14/12/2026، معاينة) الهمزات وكتابة الماركة بأسماء المنتجات
     byId = new Map(products.map((p) => [p.id, p]));
     const m = new Map();
     for (const p of products) {
@@ -717,8 +735,115 @@
       if (CV().kit === false) return "";
       const items = kitPicks(lines, 3);
       if (!items.length) return "";
-      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
+      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) && !(nui() && prodPct(p) === sitePct()) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
     } catch { return ""; } // أي غلط هون ما بيخرّب السلة: القسم بيختفي بس
+  }
+  // ===== (14/12/2026) التحسينات يلي وافق عليها صاحب المتجر (معاينة لحسابو بس، nui()) =====
+  const carShort = (n) => String(n || "").replace(/^شركة\s+/, "").replace(/\s+للشحن$/, "").trim();
+  const hasDoor = () => ((S.shipping && S.shipping.carriers) || []).some((c) => c.on !== false && c.type === "door");
+  // أسعار الشحن من إعدادات الشركات نفسها: «القدموس $1، مسارات والعودة $2» (بتتحدّث لحالها إذا تغيّرت الأسعار)
+  function shipParts() {
+    const by = new Map();
+    for (const c of (S.shipping && S.shipping.carriers) || []) {
+      if (c.on === false || c.type === "door") continue;
+      const t = String(c.feeText || "").trim(), v = t ? null : flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null), k = t || (v == null ? "" : money(v));
+      if (!k) continue;
+      if (!by.has(k)) by.set(k, { n: [], v: v == null ? 1e9 : v });
+      by.get(k).n.push(carShort(c.name));
+    }
+    return [...by.entries()].sort((a, b) => a[1].v - b[1].v).map(([k, x]) => `${x.n.join(" و")} ${k}`);
+  }
+  function shipNote() { const ps = shipParts(); return ps.length ? `${hasDoor() ? "التوصيل داخل دمشق لباب البيت، وشحن لباقي" : "شحن لكل"} المحافظات: ${ps.join("، ")}.` : ""; }
+  // (3) سطور ثقة تحت زر السلة بصفحة المنتج
+  function pdTrustH(p) {
+    const L = [];
+    if ((S.payments || []).some((m) => m && m.enabled !== false && m.id === "cod")) L.push(["💵", "الدفع عند الاستلام"]);
+    if (isHeavy(p)) L.push(["🚚", "شحن لكل المحافظات، وسعر شحن الأغراض التقيلة بيتحدد عند التأكيد"]);
+    else { const ps = shipParts(); if (ps.length) L.push(["🚚", `شحن لكل المحافظات: ${ps.join("، ")}`]); }
+    if (hasDoor()) L.push(["🛵", "توصيل لباب البيت بدمشق"]);
+    return L.length ? `<ul class="pd-trust">${L.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : "";
+  }
+  // (9) جملة وزر «تسوّق هلق» عالصورة الكبيرة
+  const heroCtaH = () => `<div class="nui-cta"><b>معدات رياضية فاخرة بسوريا</b><small>توصيل لكل المحافظات · الدفع عند الاستلام</small><a class="btn" href="#/all">تسوّق هلق</a></div>`;
+  // (7) الرئيسية: أيقونات كل الأقسام تحت الصورة الكبيرة، و«الأكثر مبيعاً» منتجين جنب بعض (6 منتجات + عرض الكل)
+  function nuiHome(secs) {
+    const out = [];
+    for (const x of secs) {
+      out.push(x.type === "products" && /(الاكثر|الأكثر) مبيع/.test(x.title || "") ? { ...x, layout: "grid", perMob: 2, perDesk: 4, count: 6 } : x);
+      if (x.type === "slider") out.push({ type: "categories", title: "تسوّق حسب القسم", showTitle: true, layout: "row", tStyle: "circle", perMob: 4, perDesk: 8, nameSize: "s" });
+    }
+    return out;
+  }
+  // (8) فقرة القسم: سطرين و«اقرا أكتر» (بيبيّن الزر بس إذا النص أطول من سطرين)
+  function lhCheck() { const t = app.querySelector("[data-lh]"), b = app.querySelector("[data-lh-more]"); if (t && b) b.hidden = !(t.scrollHeight > t.clientHeight + 2); }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-lh-more]"); if (!b) return; const t = b.previousElementSibling; if (!t) return; const o = t.classList.toggle("open"); b.textContent = o ? "أقل" : "اقرا أكتر"; });
+  // (6) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
+  // نفس التعريف والحساب حرفياً بالسيرفر (BUNDLES + bundleCalc بـ _worker.js)، يعني السعر يلي بيشوفو الزبون هو نفسو بالطلب.
+  const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", extra: 5, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
+  function bundleCalc(lines) {
+    if (!nui()) return null;
+    let best = null;
+    for (const b of BUNDLES) {
+      const used = new Set();
+      const per = b.slots.map((sl) => { const u = []; lines.forEach((l, k) => { if (used.has(k) || !l.p || l.p.ws || !l.p.inStock || !inCat(l.p, sl.cat)) return; used.add(k); for (let q = 0; q < l.qty; q++) u.push(+l.p.price || 0); }); return u.sort((a, z) => z - a); });
+      const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
+      const base = per.reduce((a, u) => a + u.slice(0, sets).reduce((x, y) => x + y, 0), 0), amount = Math.round(base * b.extra) / 100;
+      if (amount > 0 && (!best || amount > best.amount)) best = { id: b.id, name: b.name, amount };
+    }
+    return best;
+  }
+  // أحسن منتج لخانة بالعدّة: متوفر، بلا قياسات (لينضاف بكبسة)، نفس الماركة إذا في، والأكتر مبيعاً
+  function bunPick(cat, ref) {
+    const bs = new Set(ref ? kitBrands(ref) : []); let best = null, top = -1;
+    for (const x of products) {
+      if (!x.inStock || x.ws || !(+x.price > 0) || !inCat(x, cat)) continue;
+      const sc = (+x.sold || 0) + ((x.options || []).length ? 0 : 3000) + (bs.size && kitBrands(x).some((y) => bs.has(y)) ? 1000 : 0) + (x.image || x.thumb ? 5 : 0);
+      if (sc > top) { top = sc; best = x; }
+    }
+    return best;
+  }
+  const bunItemsH = (list) => `<div class="bun-items">${list.map(([x, lab], i) => `${i ? '<span class="bun-plus" aria-hidden="true">+</span>' : ""}<a class="bun-i" href="#/p/${encodeURIComponent(x.id)}"><img loading="lazy" decoding="async" width="150" height="150" src="${esc(imgW(x.thumb || x.image, 300))}" alt="${esc(x.name)}"><small>${esc(lab)}</small></a>`).join("")}</div>`;
+  function bundleBoxH(p) {
+    if (!nui() || !p || !p.inStock || p.ws) return "";
+    const b = BUNDLES.find((x) => x.slots.some((sl) => inCat(p, sl.cat))); if (!b) return "";
+    const picks = b.slots.map((sl) => (inCat(p, sl.cat) ? p : bunPick(sl.cat, p)));
+    if (picks.some((x) => !x) || new Set(picks.map((x) => x.id)).size !== picks.length) return "";
+    const full = picks.reduce((a, x) => a + (+x.price || 0), 0), net = picks.reduce((a, x) => a + netPrice(x), 0), pay = Math.round((net - (full * b.extra) / 100) * 100) / 100;
+    return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(b.name)}</b><small>خدهن سوا ووفّر ${b.extra}% زيادة فوق الحسم</small></div>${bunItemsH(picks.map((x, i) => [x, b.slots[i].label]))}
+      <div class="bun-pr"><span>سعرهن سوا</span><b>${money(pay)}</b><s>${money(net)}</s></div><button type="button" class="btn btn-black wide" data-bun-add="${esc(picks.map((x) => x.id).join("|"))}">🎁 أضف العدّة للسلّة</button></section>`;
+  }
+  // بالسلة: إذا عندو قطعة أو تنتين من العدّة، منقترح يكمّلها
+  function bunNudgeH(lines) {
+    const live = lines.filter((l) => l.p && l.p.inStock && !l.p.ws);
+    if (!nui() || bundleCalc(live)) return "";
+    for (const b of BUNDLES) {
+      const have = b.slots.filter((sl) => live.some((l) => inCat(l.p, sl.cat)));
+      if (!have.length || have.length === b.slots.length) continue;
+      const ref = live.find((l) => inCat(l.p, have[0].cat)).p;
+      const miss = b.slots.filter((sl) => !have.includes(sl)).map((sl) => [bunPick(sl.cat, ref), sl.label]);
+      if (miss.some(([x]) => !x)) continue;
+      return `<section class="bun bun-nudge"><div class="bun-h"><b>🎁 كمّل «${esc(b.name)}»</b><small>ضيف ${miss.map(([, l]) => esc(l)).join(" و")} وبتاخد ${b.extra}% حسم زيادة على العدّة</small></div>${bunItemsH(miss.map(([x, l]) => [x, `${l} · ${money(netPrice(x))}`]))}
+        <button type="button" class="btn btn-black wide" data-bun-fill="${esc(miss.map(([x]) => x.id).join("|"))}">🎁 كمّل العدّة</button></section>`;
+    }
+    return "";
+  }
+  // إضافة قطع العدّة للسلة (يلي مو بالسلة أصلاً)؛ إذا قطعة إلها قياسات بتطلع نافذة صغيرة يختار منها
+  function bunAdd(ids, opts, done) {
+    const q = ids.map((id) => byId.get(id)).filter((x) => x && !cart.some((l) => l.id === x.id));
+    let n = 0;
+    const next = () => {
+      const x = q.shift();
+      if (!x) { toast(n ? `🎁 انضافت العدّة للسلة <a href="#/cart">عرض السلة</a>` : "العدّة كلها بسلّتك ✓"); if (n) { try { soundOk(); } catch {} } if (done) done(); return; }
+      const o = opts && opts[x.id];
+      if ((x.options || []).length && !o) {
+        openSheet("اختار القياس أو اللون", `<p class="sh-sub">${esc(x.name)}</p><div class="opts kit-opts">${x.options.map((v) => `<button type="button" class="opt" data-kopt="${esc(v)}">${esc(v)}</button>`).join("")}</div>`, (box) => {
+          box.addEventListener("click", (e) => { const b = e.target.closest("[data-kopt]"); if (!b) return; closeSheet(); addToCart(x.id, b.dataset.kopt, 1, true); n++; setTimeout(next, 250); });
+        });
+        return;
+      }
+      addToCart(x.id, o || "", 1, true); n++; next();
+    };
+    next();
   }
   // «+ أضف» من «كمّل عدّتك»: إذا المنتج إلو قياسات/ألوان بتطلع نافذة صغيرة يختار منها، وبعدين بينضاف. الصفحة ما بتنط (منرجّع مكان القسم)
   function kitAdd(id) {
@@ -748,7 +873,7 @@
     };
     tick(); cvT = setInterval(tick, 1000);
   }
-  const secHead = (title, link) => (title ? `<div class="sec-head"><h2>${esc(title)}</h2>${link ? `<a href="${link}">عرض الكل ←</a>` : ""}</div>` : "");
+  const secHead = (title, link) => (title ? `<div class="sec-head"><h2>${esc(nui() ? fixAr(title) : title)}</h2>${link ? `<a href="${link}">عرض الكل ←</a>` : ""}</div>` : "");
   // a product list for a home section: side slider (auto-moving) or grid, with products-per-row for phone and computer
   function listOf(items, sec) {
     sec = typeof sec === "string" ? { layout: sec } : sec || {};
@@ -784,7 +909,7 @@
       return `<section class="slider${fade ? " fx-fade" : ""}${fade && fx !== "fade" ? " fx-" + fx : ""}${fx === "xfade" && D.sliderXk === "soft" ? " xf-kb" : ""}${fx === "xfade" && D.sliderXt === "static" ? " xf-st" : ""}${shape !== "theme" ? " sh-" + shape : ""}"${fx === "xfade" ? ` style="--xf:${Math.min(5, Math.max(0.3, +D.sliderXf || 1.6))}s;--xe:${["ease-in-out", "linear", "ease-out", "ease-in"].includes(D.sliderXe) ? D.sliderXe : "ease-in-out"}"` : ""} data-slider><div class="sl-track" dir="ltr">${slides.map((x, i) => slideHtml(x, i === 0).replace('class="slide"', `class="slide${i ? "" : " on"}"`)).join("")}</div>
         ${slides.length > 1 ? `<div class="dots sl-dots${prog === "dot" ? " fill" : ""}"${fade ? "" : ' dir="ltr"'}>${slides.map((_, i) => `<span data-sl-dot="${i}" class="${i ? "" : "on"}"><i></i></span>`).join("")}</div>
         <button class="sl-nav sl-prev" aria-label="السابقة">‹</button><button class="sl-nav sl-next" aria-label="التالية">›</button>` : ""}
-        ${bar ? `<div class="sl-prog" aria-hidden="true"><i data-sl-bar></i></div>` : ""}</section>`;
+        ${bar ? `<div class="sl-prog" aria-hidden="true"><i data-sl-bar></i></div>` : ""}${nui() ? heroCtaH() : ""}</section>`;
     },
     categories(sec) {
       const order = C.groups.flatMap((g) => g.cats);
@@ -894,7 +1019,8 @@
     return true;
   }
   function home() {
-    const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
+    let secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
+    if (nui()) secs = nuiHome(secs); // (14/12/2026، معاينة) أيقونات الأقسام تحت الصورة الكبيرة، و«الأكثر مبيعاً» منتجين جنب بعض
     const html = secs.map((sec) => {
       try {
         let h = (SECTIONS[sec.type] || (() => ""))(sec); if (!h) return "";
@@ -1499,7 +1625,8 @@
       const active = [...st.brands.map((v) => ["brands", v, v]), ...st.sizes.map((v) => ["sizes", v, v]), ...st.colors.map((v) => ["colors", v, v]), ...(st.min !== "" || st.max !== "" ? [["price", "", st.min !== "" && st.max !== "" ? `$${st.min} - $${st.max}` : st.min !== "" ? `من $${st.min}` : `لـ $${st.max}`]] : [])];
       const activeH = active.length ? `<div class="f-active">${active.map(([k, v, t]) => `<button type="button" class="chip on" data-f-rm="${k}" data-v="${esc(v)}">${esc(t)} ✕</button>`).join("")}<button type="button" class="chip f-clear" data-f-rmall>مسح الكل</button></div>` : "";
       const topCats = key === "all" ? `<div class="all-cats">${cats.filter((c) => c.count).map((c) => `<a class="ac" href="${cHref(c.name)}"><span class="ac-img">${c.image ? `<img src="${esc(img(c.image))}" alt="" loading="lazy">` : ""}</span><b>${esc(catLabel(c.name))}</b></a>`).join("")}</div>` : "";
-      if (LAY.list === "store") app.innerHTML = `<div class="list-hero"><h1>${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}</div>${topCats}
+      if (nui()) setTimeout(lhCheck, 0); // (14/12/2026، معاينة) الفقرة سطرين و«اقرا أكتر»
+      if (LAY.list === "store") app.innerHTML = `<div class="list-hero"><h1>${esc(nui() ? fixAr(title) : title)}</h1>${desc ? (nui() ? `<p class="lh-clamp" data-lh>${esc(desc)}</p><button type="button" class="lh-more" data-lh-more hidden>اقرا أكتر</button>` : `<p>${esc(desc)}</p>`) : ""}</div>${topCats}
         <div class="list-bar"><button type="button" data-open-filter>${ICON.filter}<span>تصفية${nf ? ` (${nf})` : ""}</span></button><i></i><button type="button" data-open-sort>${ICON.sort}<span>ترتيب</span></button></div>${activeH}
         ${list.length ? `<div class="grid">${list.slice(0, st.shown).map(card).join("")}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب تغيّر التصفية أو ابحث باسم المنتج.</div>`}
         ${list.length > st.shown ? `<button class="more" data-more>عرض المزيد</button>` : ""}`;
@@ -1643,7 +1770,7 @@
     };
     const infoStore = `<h1>${esc(p.name)}</h1>
           ${revOn ? `<div class="rate-line">${stars(p.rt)}<span data-rate-txt>${rateTxt(p.rt, p.rc)}</span></div>` : ""}
-          <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>
+          <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>${nui() && p.inStock && prodPct(p) && prodPct(p) === sitePct() ? `<small class="pd-incl">✦ شامل حسم ${sitePct()}% على كل شي</small>` : ""}
           ${optsH}
           ${p.inStock ? `<div class="buy-line" data-buyline>${qtyH}<button class="btn btn-black" data-buy>${ICON.cart}<span>أضف إلى السلّة</span></button></div>
             ${S.design.buyNow ? '<button class="btn btn-outline wide" data-buy data-now>اشتري الآن</button>' : ""}
@@ -1796,7 +1923,7 @@
       app.querySelectorAll("[data-rv-bars]>div").forEach((row, k) => { const c = list.filter((r) => r.rating === 5 - k).length; row.querySelector("em").style.width = (c / n) * 100 + "%"; row.lastElementChild.textContent = num(c); });
       app.querySelector("[data-rv-list]").innerHTML = list.map((r) => `<article class="rv-item"><div class="rv-top"><b>${esc(r.name)}</b>${stars(r.rating)}<small>${new Date(r.at).toLocaleDateString("ar-SY")}</small></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}</article>`).join("");
     }).catch(() => {});
-    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH(); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
+    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? pdTrustH(p) + bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
     // sticky "add to cart" bar when the main button scrolls away (store product page)
     const sticky = $("[data-sticky]"), bl = app.querySelector("[data-buyline]");
     if (ST2 && sticky && bl && "IntersectionObserver" in window) {
@@ -1826,6 +1953,7 @@
       const q = e.target.closest("[data-q]");
       if (q) { qty = Math.max(1, Math.min(99, qty + Number(q.dataset.q))); $("[data-qty]").value = qty; }
       if (e.target.closest("[data-buy]")) doBuy(!!e.target.closest("[data-now]"));
+      { const ba = e.target.closest("[data-bun-add]"); if (ba) { if ((p.options || []).length && !opt && !cart.some((l) => l.id === p.id)) { toast("اختار اللون / المقاس أول"); const o = app.querySelector(".opts"); if (o) o.scrollIntoView({ behavior: "smooth", block: "center" }); } else bunAdd(ba.dataset.bunAdd.split("|"), { [p.id]: opt }); } }
       const sk = e.target.closest("[data-stk-ask],[data-stk-off]");
       if (sk) stkGo(sk.hasAttribute("data-stk-off"), sk);
     };
@@ -2339,7 +2467,44 @@
     } catch (err) { t.disabled = false; toast("ما انحفظ: " + esc(err.message)); }
   }, true);
   setInterval(ownFab, 1500); setTimeout(ownFab, 300);
-  function koOwn() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
+  function koOwnRaw() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
+  // (14/12/2026) صاحب المتجر: «التعديلات بس على 0938986875، وإذا تمام بقلّك ارفعها للزباين»، و«زر شوف كيف الزبون شايف الموقع»، و«زر شوف متل آيفون».
+  // nui() = التحسينات الجديدة (للتعميم: NUI_ALL = true، وBUNDLES_LIVE = true بـ _worker.js). «👁 متل الزبون» (ko_ascust): بيخفي أدوات صاحب المتجر والتحسينات يلي لسا ما انرفعت.
+  var NUI_ALL = false;
+  function ipv() { return window.name === "ko-ipv" || /[?&]ipv=1(&|$)/.test(location.search); }
+  function asCust() { try { return localStorage.getItem("ko_ascust") === "1"; } catch { return false; } }
+  function koOwn() { return koOwnRaw() && !asCust() && !ipv(); }
+  function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
+  function ownTools() {
+    document.documentElement.classList.toggle("nui", nui());
+    let t = document.querySelector(".own-tools");
+    if (!koOwnRaw() || ipv()) { if (t) t.remove(); return; }
+    const c = asCust(), key = c ? "c" : "o";
+    if (t && t.dataset.k === key) return;
+    if (!t) {
+      t = document.createElement("div"); t.className = "own-tools"; document.body.appendChild(t);
+      t.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ot]"); if (!b) return;
+        if (b.dataset.ot === "cust") { try { if (asCust()) localStorage.removeItem("ko_ascust"); else localStorage.setItem("ko_ascust", "1"); } catch {} location.reload(); }
+        else if (b.dataset.ot === "ios") iphoneView();
+      });
+    }
+    t.dataset.k = key; t.classList.toggle("on", c);
+    t.innerHTML = `<button type="button" data-ot="cust">${c ? "👁 هلق متل الزبون · رجوع" : "👁 متل الزبون"}</button><button type="button" data-ot="ios">📱 آيفون</button>`;
+  }
+  setInterval(ownTools, 1500); setTimeout(ownTools, 300);
+  // «📱 آيفون»: نفس الصفحة بإطار آيفون 15 (393×852) مع شريط الساعة وشريط سفاري تحت، والموقع جوّاه بيتصرّف متل آيفون (window.name = ko-ipv)
+  function iphoneView() {
+    if (document.querySelector(".ipv")) return;
+    const u = location.pathname + (location.search ? location.search + "&" : "?") + "ipv=1" + location.hash;
+    const el = document.createElement("div"); el.className = "ipv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "معاينة آيفون");
+    el.innerHTML = `<div class="ipv-bar"><b>📱 آيفون 15</b><span>تقريبي: نفس المقاس وشريط سفاري. الخط والمتصفح الحقيقي ممكن يختلفو شوي.</span><button type="button" data-ipv-x aria-label="إغلاق">✕</button></div>
+      <div class="ipv-stage"><div class="ipv-phone"><div class="ipv-screen"><div class="ipv-status"><b>9:41</b><i class="ipv-island"></i><span>📶 🔋</span></div><iframe name="ko-ipv" title="الموقع متل ما بيبيّن عالآيفون" src="${esc(u)}"></iframe><div class="ipv-safari"><span>🔒 ko-sport.online</span></div><i class="ipv-home"></i></div></div></div>`;
+    document.body.appendChild(el); document.documentElement.classList.add("ipv-open");
+    const ph = el.querySelector(".ipv-phone"), fit = () => { const k = Math.min(1, (innerHeight - 64) / 900, (innerWidth - 16) / 425); ph.style.transform = `scale(${k})`; ph.parentElement.style.height = Math.round(900 * k) + "px"; };
+    fit(); addEventListener("resize", fit);
+    el.addEventListener("click", (e) => { if (e.target.closest("[data-ipv-x]")) { removeEventListener("resize", fit); el.remove(); document.documentElement.classList.remove("ipv-open"); } });
+  }
   // ---------- مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026) ----------
   // تمارين صاحب المتجر (شاريها): الملفات بالـ KV (/exlib/m/<id>.mp4|jpg)، مو بالريبو، والسيرفر ما بيعطيها إلا لحسابو.
   const EXL_M = { Back: "الظهر", "Back:Lats": "الظهر العريض (المجنص)", "Back:Mid": "وسط وأعلى الظهر", "Back:Traps": "الترابيس", "Back:Lower": "أسفل الظهر", "Back:Rot": "مدوّرات الكتف (ورا الكتف)", "Back:Str": "إطالة ومساج الظهر", Biceps: "الباي (البايسبس)", Calves: "السمانة", Cardio: "كارديو", Chest: "الصدر", Forearms: "الساعد", "Full Body": "الجسم كامل", Hamstrings: "الفخذ الخلفي", Hips: "الورك والمؤخرة", Neck: "الرقبة", Other: "منوعات", Plyometrics: "قفز وانفجار", Quadriceps: "الفخذ الأمامي", Shoulders: "الأكتاف", Stretching: "إطالة", Thighs: "الفخاد", Triceps: "التراي (الترايسبس)", "Upper Arms": "الذراع", Waist: "البطن والخصر", Weightlifting: "رفع أثقال", Yoga: "يوغا" };
@@ -3722,14 +3887,15 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
         <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`; }).join("")}</div>
       <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
-        ${(() => { const d = autoDiscount(lines.filter((l) => l.p.inStock)), amt = d && !d.freeShip ? d.amount : 0;
-          return (amt ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div><div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(amt)}</b></div>` : "") +
-            `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
+        ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live), ba = bu ? bu.amount : 0;
+          return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (amt ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(amt)}</b></div>` : "") + (ba ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)}</span><b dir="ltr">−${money(ba)}</b></div>` : "") +
+            `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt - ba)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
         <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
         <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
 ${trustH()}
-      </div></div>${upsellH(lines)}`;
+      </div></div>${nui() ? bunNudgeH(lines) : ""}${upsellH(lines)}`;
     app.onclick = (e) => {
+      { const bf = e.target.closest("[data-bun-fill]"); if (bf) { bunAdd(bf.dataset.bunFill.split("|"), {}, () => { const s0 = app.querySelector(".summary"), y0 = s0 ? s0.getBoundingClientRect().top : null; cartView(); const s2 = app.querySelector(".summary"); if (y0 != null && s2) window.scrollBy(0, s2.getBoundingClientRect().top - y0); }); return; } }
       const cm = e.target.closest("[data-cmode]");
       if (cm) { setCartMode(cm.dataset.cmode); cartView(); return; }
       const q = e.target.closest("[data-lq]");
@@ -3988,9 +4154,10 @@ ${trustH()}
         ${S.delivery.note ? `<div class="note">${esc(S.delivery.note)}</div>` : ""}
       </form>
       <div class="summary co-sum"><h3>🧾 طلبك (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)</h3>
-        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
+        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) && !(nui() && prodPct(l.p) === sitePct()) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
         <div class="sum-row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>المجموع قبل الحسم</span><b>${money(sub)}</b></div>
         <div class="sum-row disc" data-disc-row hidden><span data-disc-name></span><b data-disc-amt dir="auto"></b></div>
+        <div class="sum-row disc" data-bun-row hidden><span data-bun-name></span><b data-bun-amt dir="ltr"></b></div>
         <div class="sum-row"><span>التوصيل</span><span data-fee>اختار المحافظة</span></div>
         <div class="sum-row" data-tax-row hidden><span data-tax-name></span><span data-tax-amt></span></div>
         <div class="sum-row total"><span>الإجمالي</span><span data-total>${money(sub)}</span></div>
@@ -4044,7 +4211,7 @@ ${trustH()}
         const box = q("[data-co3-mini]"); if (!box) return;
         const row = (k, v, cls) => `<div class="co3-r ${cls || ""}"><span>${k}</span><bdi>${v}</bdi></div>`;
         const dr = $("[data-disc-row]"), tot = $("[data-total]"), totTxt = tot ? (tot.firstChild && tot.firstChild.nodeType === 3 ? tot.firstChild.textContent : tot.textContent) : "";
-        box.innerHTML = row("المنتجات", money(sub)) + (dr && !dr.hidden ? row(esc($("[data-disc-name]").textContent.replace(/^🏷\s*/, "")), esc($("[data-disc-amt]").textContent), "disc") : "") + row("التوصيل", esc($("[data-fee]").textContent)) + row("الإجمالي", esc(totTxt), "tot");
+        box.innerHTML = row("المنتجات", money(sub)) + (dr && !dr.hidden ? row(esc($("[data-disc-name]").textContent.replace(/^🏷\s*/, "")), esc($("[data-disc-amt]").textContent), "disc") : "") + (() => { const b = $("[data-bun-row]"); return b && !b.hidden ? row(esc($("[data-bun-name]").textContent), esc($("[data-bun-amt]").textContent), "disc") : ""; })() + row("التوصيل", esc($("[data-fee]").textContent)) + row("الإجمالي", esc(totTxt), "tot");
         const bt = wrap.querySelector("[data-co3-bartot]"); if (bt) bt.textContent = totTxt;
         const sn = q("[data-ship-note]"), ck = f.querySelector("[name=carrier]:checked");
         if (sn) sn.hidden = !ck || !!(YG && ck.value === YG.id);
@@ -4297,7 +4464,8 @@ ${trustH()}
       const d = curDisc();
       if (d && d.freeShip && ready && !heavyCart) { fee = 0; feeTxt = "مجاني 🎉"; }
       const hn = f.querySelector("[data-heavy-note]"); if (hn) hn.hidden = !(heavyCart && ready);
-      const after = Math.max(0, sub - (d ? d.amount : 0)), TX = S.tax || {};
+      const bu = bundleCalc(lines), brow = $("[data-bun-row]"); if (brow) { brow.hidden = !bu; if (bu) { $("[data-bun-name]").textContent = "🎁 " + bu.name; $("[data-bun-amt]").textContent = "−" + money(bu.amount); } } // (14/12/2026) الباقات
+      const after = Math.max(0, sub - (d ? d.amount : 0) - (bu ? bu.amount : 0)), TX = S.tax || {};
       const taxAmt = TX.on && +TX.rate > 0 ? Math.round((TX.mode === "included" ? (after * TX.rate) / (100 + +TX.rate) : (after * TX.rate) / 100) * 100) / 100 : 0;
       const tr = $("[data-tax-row]"); if (tr) { tr.hidden = !taxAmt; $("[data-tax-name]").textContent = `${TX.label || "الضريبة"} (${TX.rate}%${TX.mode === "included" ? " ضمن السعر" : ""})`; $("[data-tax-amt]").textContent = money(taxAmt); }
       const tot = after + (TX.mode === "included" ? 0 : taxAmt) + fee;
@@ -4413,6 +4581,7 @@ ${trustH()}
         ...(nw ? { recv: { name: rn, phone: rp } } : {}), ...(myLoc ? { loc: myLoc } : {}),
         carrier: v.carrier || "", branch: v.branch || "", payment: v.payment, sid, yg: ygOn() && ygQ ? (ygQ.gps ? { lat: ygQ.lat, lng: ygQ.lng } : { area: ygQ.area, at: ygQ.at }) : undefined, cur: FXR > 0 ? curMode() : "usd",
         coupon: coupon && curDisc() === coupon.discount ? coupon.code : "",
+        nui: nui(), // (14/12/2026) معاينة صاحب المتجر: السيرفر بيطبّق الباقات بس إذا هو شايفها
         items: lines.map((l) => ({ id: l.id, opt: l.opt, qty: l.qty, ...(l.ws ? { c: l.ws.c, s: l.ws.s } : {}) }))
       };
       try {
@@ -4442,7 +4611,7 @@ ${trustH()}
     const sub = fee == null ? o.total : o.total - (fee || 0);
     return `<div class="ob">
       <div class="ob-items">${o.items.map((i) => `<a class="ob-i" href="#/p/${encodeURIComponent(i.id)}"><img src="${esc(img(i.image))}" alt="" loading="lazy"><span class="ob-n">${esc(i.name)}${i.opt ? `<small>${esc(i.opt)}</small>` : ""}</span><span class="ob-q">× ${i.qty}</span><b>${m(i.price * i.qty)}</b></a>`).join("")}</div>
-      ${disc ? `<div class="ob-r disc"><span>🏷 الحسم: ${esc(disc.name)}</span><b>−${m(disc.amount)}</b></div>` : ""}
+      ${disc ? `<div class="ob-r disc"><span>🏷 الحسم: ${esc(disc.name)}</span><b>−${m(disc.amount)}</b></div>` : ""}${o.bundle ? `<div class="ob-r disc"><span>🎁 ${esc(o.bundle.name)}</span><b>−${m(o.bundle.amount)}</b></div>` : ""}
       <div class="ob-r"><span>المجموع (بدون توصيل)</span><b>${m(sub)}</b></div>
       <div class="ob-r sub"><span>التوصيل</span><span>${fee == null ? (o.delivery && o.delivery.feeText ? esc(o.delivery.feeText) + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee)}</span></div>
       <div class="ob-r tot"><span>الإجمالي</span><b>${m(o.total)}${fee > 0 ? `<small class="tot-split">${m(sub)} + ${m(fee)} توصيل</small>` : ""}</b></div>
@@ -4466,7 +4635,7 @@ ${trustH()}
     const wrap = (t, w, max) => { const out = []; let line = ""; for (const wd of String(t || "").split(/\s+/)) { const nx = line ? line + " " + wd : wd; if (line && c.measureText(nx).width > w) { out.push(line); line = wd; } else line = nx; } if (line) out.push(line); return out.length > max ? [...out.slice(0, max - 1), fit(out.slice(max - 1).join(" "), w)] : out; };
     const ship = [dl.carrier ? "الشحن: " + dl.carrier : "", dl.branch ? "الفرع: " + dl.branch + (dl.branchAddress ? " — " + dl.branchAddress : "") : ""].filter(Boolean);
     font(14, true); const shipLines = ship.flatMap((t, i) => (i ? (font(14), wrap(t, R - L - 28, 3)) : [t]));
-    const rowH = 56, rows = [disc ? 1 : 0, 1, 1].reduce((a, b) => a + b, 0);
+    const rowH = 56, rows = [disc ? 1 : 0, o.bundle ? 1 : 0, 1, 1].reduce((a, b) => a + b, 0);
     const cardH = 12 + o.items.length * rowH + rows * 34 + 50 + 8;
     const H = P + 40 + cardH + 24 + 26 + 54 + (shipLines.length ? 20 + shipLines.length * 24 + 24 : 0) + P;
     cv.width = W * X; cv.height = H * X; c.scale(X, X); c.direction = "rtl"; c.textBaseline = "middle";
@@ -4499,6 +4668,7 @@ ${trustH()}
     });
     const line = (a, b, opt = {}) => { dash(y); const cy = y + 17; font(opt.px || 14, opt.bold); txt(a, R - 12, cy, "right", opt.col); font(opt.px || 14, opt.boldVal !== false); txt(b, L + 12, cy, "left", opt.col); y += 34; };
     if (disc) line("🏷 الحسم: " + disc.name, "−" + m(disc.amount), { col: "#16a34a" });
+    if (o.bundle) line("🎁 " + o.bundle.name, "−" + m(o.bundle.amount), { col: "#16a34a" });
     line("المجموع (بدون توصيل)", m(sub));
     line("التوصيل", fee == null ? (dl.feeText ? dl.feeText + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee), { col: "#777", px: 13, boldVal: false });
     dash(y); font(18, true); txt("الإجمالي", R - 12, y + 25, "right"); txt(m(o.total), L + 12, y + 25, "left");
@@ -4751,6 +4921,7 @@ ${trustH()}
     // jump to the top BEFORE the new page is drawn (instantly, even if smooth scrolling is on), so it opens in place
     if (!keepScroll && !revisit) toTop();
     document.documentElement.classList.toggle("ko-own", co3()); // (v581) تجارب بتبيّن بس لصاحب المتجر قبل ما تنرفع للكل
+    document.documentElement.classList.toggle("nui", nui()); // (14/12/2026) معاينة التحسينات الجديدة
     document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
@@ -5171,6 +5342,7 @@ ${trustH()}
       const ua = navigator.userAgent || "";
       if (DEV !== "android" || /; wv\)|appcreator|AppCreator24/i.test(ua) || matchMedia("(display-mode: standalone)").matches) return;
       if (localStorage.getItem("ko-app-hide") || document.querySelector(".app-bar")) return;
+      if (nui()) { if (localStorage.getItem("ko-app-once")) return; localStorage.setItem("ko-app-once", "1"); } // (14/12/2026، معاينة) مرة وحدة بس، وبالرئيسية بس (CSS)
       const b = document.createElement("div");
       b.className = "app-bar";
       b.innerHTML = DEV === "ios"

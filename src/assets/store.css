@@ -2851,3 +2851,66 @@ html.ko-own .bnav a:focus,html.ko-own .bnav button:focus{outline:none;box-shadow
 html.ko-own .bnav a:focus-visible,html.ko-own .bnav button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:12px}
 html.ko-own .bnav a svg,html.ko-own .bnav button svg{transition:margin .16s ease,padding .16s ease,transform .12s ease}
 html.ko-own .bnav a:active svg,html.ko-own .bnav button:active svg{transform:scale(.9)}
+
+/* ===== (14/12/2026) معاينة صاحب المتجر (html.nui = التحسينات الجديدة لحسابو بس لحتى يقول «ارفعها») ===== */
+/* أزرار صاحب المتجر: «👁 متل الزبون» و«📱 آيفون» (فوق زر «تعديل») */
+.own-tools{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);z-index:90;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.own-tools button{font:600 12.5px/1.2 inherit;font-family:inherit;padding:8px 13px;border-radius:999px;border:1px solid rgba(201,164,92,.65);background:rgba(18,18,18,.9);color:#f4d98b;box-shadow:0 4px 14px rgba(0,0,0,.22);cursor:pointer}
+.own-tools.on button[data-ot=cust]{background:#c9a45c;color:#121212;border-color:#c9a45c}
+/* «📱 آيفون»: إطار آيفون 15 (393×852) مع شريط الساعة فوق وشريط سفاري تحت */
+html.ipv-open{overflow:hidden}
+.ipv{position:fixed;inset:0;z-index:3000;background:rgba(12,12,12,.88);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center}
+.ipv-bar{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff;font-size:13px}
+.ipv-bar span{flex:1;opacity:.72;font-size:12px;line-height:1.4}
+.ipv-bar button{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#111;font-size:16px;cursor:pointer}
+.ipv-stage{width:425px;max-width:100%;display:flex;justify-content:center}
+.ipv-phone{flex:none;width:417px;height:900px;box-sizing:border-box;padding:12px;border-radius:64px;background:#0b0b0b;box-shadow:0 0 0 2px #3a3a3a,0 0 0 5px #151515,0 30px 80px rgba(0,0,0,.55);transform-origin:top center}
+.ipv-screen{position:relative;width:393px;height:852px;border-radius:52px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.ipv-status{position:relative;height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 36px;direction:ltr;background:#fff;color:#111;font:600 15px/1 -apple-system,"SF Pro Text",system-ui,sans-serif}
+.ipv-status span{font-size:11px}
+.ipv-island{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000}
+.ipv-screen iframe{flex:1;width:393px;border:0;display:block;background:#fff}
+.ipv-safari{height:80px;flex:none;box-sizing:border-box;background:#f2f2f4;border-top:1px solid #dcdcdf;display:flex;justify-content:center;align-items:flex-start;padding-top:10px}
+.ipv-safari span{direction:ltr;background:#fff;border-radius:12px;padding:9px 18px;font:500 14px/1 -apple-system,"SF Pro Text",system-ui,sans-serif;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ipv-home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111}
+/* (1) شريط «حمّل التطبيق» بالرئيسية بس، ومرة وحدة: ما بيغطّي زر «أضف» الثابت بصفحة المنتج ولا السلة والطلب */
+html.nui body:not([data-page="home"]) .app-bar{display:none!important}
+/* (10) سطر «حسم 5% على كل شي» فوق بدل الشارة على كل منتج */
+.announce.ann-nui{background:#121212;color:#f4d98b;font-weight:600;letter-spacing:.2px;font-size:13.5px}
+.pd-incl{display:block;margin:2px 0 8px;color:#a8843f;font-size:12.5px;font-weight:600}
+html[data-theme=dark] .pd-incl{color:#f4d98b}
+/* (3) سطور الثقة تحت زر السلة */
+.pd-trust{list-style:none;margin:12px 0 6px;padding:12px 14px;display:grid;gap:8px;border:1px solid var(--line);border-radius:var(--radius,14px);background:var(--c-card-bg,#fff);color:var(--c-card-fg,inherit);font-size:14px;line-height:1.5}
+.pd-trust li{display:flex;gap:9px;align-items:flex-start}
+.pd-trust li>span:first-child{flex:none;width:20px;text-align:center}
+/* (9) الصورة الكبيرة: بالموبايل 4:5 (ما عاد تنقصّ الصور)، وجملة وزر «تسوّق هلق» */
+@media (max-width:640px){html.nui [data-l-hero="edge"] .slide{aspect-ratio:4/5}}
+.nui-cta{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:5px;padding:64px 16px 38px;text-align:center;color:#fff;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.3) 62%,transparent)}
+.nui-cta b{font-family:var(--head);font-size:23px;line-height:1.25;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.nui-cta small{font-size:13px;opacity:.94}
+.nui-cta .btn{pointer-events:auto;margin-top:7px;padding:11px 30px;border:0;border-radius:999px;background:#c9a45c;color:#121212;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+html.nui .slider .sl-dots{z-index:4}
+@media (min-width:641px){.nui-cta{padding:70px 16px 44px}.nui-cta b{font-size:30px}}
+/* (8) فقرة القسم: سطرين و«اقرا أكتر» */
+.list-hero .lh-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.list-hero .lh-clamp.open{display:block;-webkit-line-clamp:unset}
+.lh-more{background:none;border:0;padding:2px 0;margin-top:2px;color:#a8843f;font:600 13px/1.4 inherit;font-family:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+html[data-theme=dark] .lh-more{color:#f4d98b}
+/* (6) الباقات */
+.bun{margin:14px 0;padding:14px;border-radius:16px;border:1px solid rgba(201,164,92,.55);background:#fbf6ea;color:#121212}
+html[data-theme=dark] .bun{background:#2a2416;color:#f5f3ef}
+.bun-h{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;text-align:center}
+.bun-h b{font-family:var(--head);font-size:17px}
+.bun-h small{color:#8a6d32;font-size:13px}
+html[data-theme=dark] .bun-h small{color:#f4d98b}
+.bun-items{display:flex;align-items:center;justify-content:center;gap:4px}
+.bun-i{display:flex;flex-direction:column;align-items:center;gap:4px;width:90px;text-decoration:none;color:inherit;text-align:center}
+.bun-i img{width:80px;height:80px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid rgba(201,164,92,.4)}
+.bun-i small{font-size:12px;line-height:1.3;opacity:.82}
+.bun-plus{font-weight:800;color:#a8843f}
+.bun-pr{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:12px 0 10px}
+.bun-pr span{font-size:13px;opacity:.75}
+.bun-pr b{font-size:21px}
+.bun-pr s{font-size:13px;opacity:.6}
+.bun .btn.wide{width:100%}
+.bun-nudge{margin:16px 0}

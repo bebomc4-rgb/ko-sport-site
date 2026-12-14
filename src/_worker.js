@@ -699,10 +699,11 @@ async function ordersPost(request, env, ctx) {
   const pd = pickDiscount([...(settings.discounts || []), ...(await predCpList(env, body.coupon, customer.phone))], full, retailSub, body.coupon, used);
   if (pd.wanted && !pd.coupon) return json({ error: "كود الخصم مو صالح أو انتهى" }, 400);
   const disc = pd.best;
+  const bun = BUNDLES_LIVE || (PRED_TESTERS.includes(acct.phone) && body.nui === true) ? bundleCalc(full) : null; // (14/12/2026) الباقات
   const free = (settings.delivery.freeOver > 0 && subtotal >= settings.delivery.freeOver) || (disc && disc.freeShip);
   const heavy = items.some((i) => i.ws || isHeavy(byId.get(i.id), (settings.shipping || {}).heavy)); // الجملة: أجرة الشحن بتتحدد بالتأكيد (كميات كبيرة)
   const fee = heavy ? null : free ? 0 : zone.fee; // null = يُحدد لاحقاً (heavy things always)
-  const afterDisc = Math.max(0, subtotal - (disc ? disc.amount : 0));
+  const afterDisc = Math.max(0, subtotal - (disc ? disc.amount : 0) - (bun ? bun.amount : 0));
   const T = settings.tax || {};
   const tax = T.on && +T.rate > 0 ? { rate: +T.rate, mode: T.mode === "included" ? "included" : "added", label: T.label || "الضريبة",
     amount: round(T.mode === "included" ? (afterDisc * +T.rate) / (100 + +T.rate) : (afterDisc * +T.rate) / 100) } : null;
@@ -718,7 +719,7 @@ async function ordersPost(request, env, ctx) {
   const id = `KO-${md}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
   const order = {
     id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
-    discount: disc ? { name: disc.name, code: disc.code, amount: disc.amount, freeShip: disc.freeShip } : null, tax,
+    discount: disc ? { name: disc.name, code: disc.code, amount: disc.amount, freeShip: disc.freeShip } : null, ...(bun ? { bundle: { name: bun.name, amount: bun.amount } } : {}), tax,
     delivery: { method: zone.method, fee, ...(fee == null && !heavy && zone.feeText ? { feeText: zone.feeText } : {}), carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
     payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual }, display,
   };
@@ -1361,6 +1362,22 @@ async function botCall(env, kind, t) {
   } catch { return null; }
 }
 
+// (14/12/2026) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
+// نفس التعريف والحساب حرفياً بـ store.js (BUNDLES + bundleCalc). BUNDLES_LIVE = false: معاينة لحساب صاحب المتجر بس (PRED_TESTERS) لحتى يقول «ارفعها».
+const BUNDLES_LIVE = false;
+const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", extra: 5, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
+function bundleCalc(items) {
+  const inC = (i, c) => i.category === c || (i.also || []).includes(c);
+  let best = null;
+  for (const b of BUNDLES) {
+    const used = new Set();
+    const per = b.slots.map((sl) => { const u = []; items.forEach((it, k) => { if (used.has(k) || !inC(it, sl.cat)) return; used.add(k); for (let q = 0; q < it.qty; q++) u.push(+it.price || 0); }); return u.sort((a, z) => z - a); });
+    const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
+    const base = per.reduce((a, u) => a + u.slice(0, sets).reduce((x, y) => x + y, 0), 0), amount = Math.round(base * b.extra) / 100;
+    if (amount > 0 && (!best || amount > best.amount)) best = { id: b.id, name: b.name, amount };
+  }
+  return best;
+}
 const CARRIER_MIN = { masarat: 25, awda: 25 }; // حد أدنى للمشتريات حسب شركة الشحن (14/12/2026)
 // ---------- الكاشير (صاحب المتجر 13/12/2026) ----------
 // «صوّر المنتج واكتب كم وحدة بعنا… مخزون جديد… يوم الجرد»: صفحة لحساب صاحب المتجر بس (#/cashier، وملف assets/cashier.js بيتحمّل
@@ -2474,8 +2491,8 @@ async function acctOrdKeys(env, ph) {
 const ordPublic = (o) => ({
   id: o.id, createdAt: o.createdAt, status: o.status, total: o.total, subtotal: o.subtotal, display: o.display || null,
   items: (o.items || []).map(({ id, name, opt, qty, price, image }) => ({ id, name, opt, qty, price, image })),
-  discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null,
-  delivery: o.delivery ? { carrier: o.delivery.carrier, carrierId: o.delivery.carrierId, branch: o.delivery.branch, fee: o.delivery.fee, yg: o.delivery.yg ? { area: o.delivery.yg.area, syp: o.delivery.yg.syp } : undefined } : null,
+  discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, bundle: o.bundle || null,
+  delivery: o.delivery ? { carrier: o.delivery.carrier, carrierId: o.delivery.carrierId, branch: o.delivery.branch, fee: o.delivery.fee, feeText: o.delivery.feeText || "", yg: o.delivery.yg ? { area: o.delivery.yg.area, syp: o.delivery.yg.syp } : undefined } : null,
   address: (o.customer && o.customer.address) || "", governorate: (o.customer && o.customer.governorate) || "",
 });
 async function acctOrders(request, env) {
@@ -4743,14 +4760,15 @@ function orderText(o, origin, syp) {
   // «القدموس: المحافظة - الفرع» (صاحب المتجر، 5 تشرين التاني 2026)
   const co = yg ? dl.carrier || "يلا غو" : company, place = [c.governorate, yg || !branch ? "" : "فرع " + branch].filter(Boolean).join(" - ");
   const whereLine = co ? `${co}${place ? ": " + place : ""}` : place;
-  const after = Math.max(0, o.subtotal - (o.discount ? o.discount.amount : 0));
+  const after = Math.max(0, o.subtotal - (o.discount ? o.discount.amount : 0) - (o.bundle ? o.bundle.amount : 0));
   // صاحب المتجر (5 تشرين التاني 2026): الملاحظة أول شي، كود الطلب بسطر لحالو وتحتو الرابط، والسعر النهائي: «دولار:» و«سوري:» بس
-  const final = o.discount && o.discount.amount > 0 ? after : o.subtotal;
+  const final = (o.discount && o.discount.amount > 0) || o.bundle ? after : o.subtotal;
   // صاحب المتجر (6 تشرين التاني 2026): 🔴 جنب العملة يلي كان الزبون مختارها بالموقع، ووقت الطلب تحت السعر
   const isSyp = o.display && o.display.cur === "syp" && syp > 0;
   const tot = [`دولار: ${Math.round(Number(final) * 100) / 100}$${isSyp ? "" : " 🔴"}`];
   if (syp > 0) tot.push(`سوري: ${Math.round(Number(final) * syp).toLocaleString("en-US")}${isSyp ? " 🔴" : ""}`);
   if (o.discount && o.discount.amount > 0) tot.push(`(بعد الحسم${o.discount.name ? ": " + o.discount.name : ""})`);
+  if (o.bundle) tot.push(`(🎁 ${o.bundle.name}: −${o.bundle.amount}$)`);
   if (o.delivery.fee == null) tot.push(o.delivery.feeText ? `التوصيل: ${o.delivery.feeText} (بيتأكد مع الطلب)` : "التوصيل: بيتحدد عند التأكيد");
   else if (dl.yg) tot.push(`التوصيل (يلا غو): ${dl.yg.syp.toLocaleString("en-US")} ل.س تقريباً${o.delivery.fee === 0 ? " — عالمتجر (مجاني للزبون)" : ""}`);
   else if (o.delivery.fee > 0) tot.push(`التوصيل: ${sy(o.delivery.fee) || usd(o.delivery.fee)}`);
@@ -4976,7 +4994,7 @@ async function orderItemsGet(request, env) {
   if (!/^KO-\d{4}-[A-Z0-9]{4}$/.test(id)) return json({ error: "رقم طلب غلط" }, 400);
   const key = await env.STORE.get("orderid:" + id); if (!key) return json({ error: "الطلب مو موجود" }, 404);
   const o = await env.STORE.get(key, "json"); if (!o) return json({ error: "الطلب مو موجود" }, 404);
-  return json({ id: o.id, createdAt: o.createdAt, items: o.items.map((i) => ({ id: i.id, name: i.name, opt: i.opt, qty: i.qty, price: i.price, image: i.image })), subtotal: o.subtotal, discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, fee: o.delivery ? o.delivery.fee : null, total: o.total, display: o.display || null, status: o.status });
+  return json({ id: o.id, createdAt: o.createdAt, items: o.items.map((i) => ({ id: i.id, name: i.name, opt: i.opt, qty: i.qty, price: i.price, image: i.image })), subtotal: o.subtotal, discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, bundle: o.bundle || null, fee: o.delivery ? o.delivery.fee : null, total: o.total, display: o.display || null, status: o.status });
 }
 
 // the Telegram message of a new order (its number), kept for an hour: the edge cache answers at once
