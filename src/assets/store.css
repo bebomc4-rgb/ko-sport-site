@@ -3141,3 +3141,7 @@ html[data-theme=dark] .wsx-subchips a.on{background:#ecc867;color:#141414}
 .wsx2 .wsx-sec-t{inset-inline-end:12px}
 .wsx2 .wsx-sec-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:759px){.wsx2 .wsx-sec-t b{font-size:15px}}
+.wsx-npnote{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fff4e0;color:#9a4b00;font-size:13px;font-weight:700;line-height:1.5}
+.wsx-npnote[hidden]{display:none}.wsx-npnote .wsi{width:18px;height:18px;flex:none}
+.wsx-npnote a{margin-inline-start:auto;flex:none;white-space:nowrap;color:inherit;text-decoration:underline}
+html[data-theme=dark] .wsx-npnote{background:#2e2414;color:#fbbf6a}

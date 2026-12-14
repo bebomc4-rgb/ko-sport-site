@@ -3811,7 +3811,7 @@
     const panel = view ? "" : koOwn()
       ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis">${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}</div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
-    const chips = sec ? `<nav class="wsx-secchips">${WS_SEC_ORDER.map((k) => wsSecOf(k)).map((c) => `<a href="#/wholesale/~sec-${c.id}"${c.id === secMain ? ' class="on" aria-current="page"' : ""}>${wsIc(c.icon)}${esc(c.name)}</a>`).join("")}</nav>${(sec.subs || []).length ? `<nav class="wsx-subchips" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}` : "";
+    const chips = sec ? `<nav class="wsx-secchips">${WS_SEC_ORDER.map((k) => wsSecOf(k)).map((c) => `<a href="#/wholesale/~sec-${c.id}"${c.id === secMain ? ' class="on" aria-current="page"' : ""}>${wsIc(c.icon)}${esc(c.name)}</a>`).join("")}</nav>${(sec.subs || []).length ? `<nav class="wsx-subchips" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${koOwn() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
     const listHead = view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view ? " sm" : ""}"><h2>${view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
     app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>${secSub ? ` / <a href="#/wholesale/~sec-${secMain}">${esc(sec.name)}</a>` : ""}` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>تسوّق حسب القسم</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (secId) { const on = app.querySelector(".wsx-secchips .on"); if (on) { const y = window.scrollY; try { on.scrollIntoView({ inline: "center", block: "nearest" }); } catch {} window.scrollTo(0, y); } } // القسم المفتوح بالنص (بيمشي صح مع العربي)
@@ -3850,6 +3850,10 @@
           const top = (c.subs || []).filter((q) => sc[q[0]]).sort((p, q) => sc[q[0]] - sc[p[0]]).map((q) => q[2] || q[1]);
           return `<a class="wsx-sec" href="#/wholesale/~sec-${c.id}">${cov ? `<img loading="lazy" decoding="async" src="${esc(imgW(cov, 480))}" alt="">` : ""}<span class="wsx-sec-ic">${wsIc(c.icon)}</span><span class="wsx-sec-t"><b>${esc(c.name)}</b><small>${a.length} منتج</small>${top.length > 1 ? `<em class="wsx-sec-subs">${esc(top.slice(0, 4).join(" · "))}</em>` : ""}</span><span class="wsx-sec-go">${wsIc("go")}</span></a>`; }).join("");
       }
+      // لصاحب المتجر: كم منتج بهالقسم لسا بلا سعر (ما بيبيّنو بالأقسام، بيضلّو بـ «بلا سعر» لحتى ينحطلن سعر)
+      const npn = app.querySelector("[data-wsx-npnote]");
+      if (npn && sec) { const k = live.filter((x) => !x.inbox && wsMinPrice(x) == null && wsSec(x) === secMain && (!secSub || wsSubOf(x) === secSub)).length;
+        npn.hidden = !k; npn.innerHTML = k ? `${wsIc("np")}<span>في كمان ${k === 1 ? "<b>منتج واحد</b>" : k === 2 ? "<b>منتجين</b>" : `<b>${k}</b> ${k <= 10 ? "منتجات" : "منتج"}`} بهالقسم لسا بلا سعر، فما بيبيّنو هون.</span><a href="#/wholesale/~np">حط سعرن</a>` : ""; }
       // الأقسام الفرعية للقسم المفتوح، مع عدد منتجات كل واحد (بيتحدّث بعد أي تعديل)
       const sbs = app.querySelector("[data-wsx-subs]");
       if (sbs && sec) {
