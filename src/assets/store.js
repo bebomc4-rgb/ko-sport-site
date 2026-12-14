@@ -3465,7 +3465,8 @@
   let WS_REGROUP = null;
   // بأي مجموعة المنتج: wa واتساب، np بلا سعر، ok تم التأكيد (لصاحب المتجر)، "" الكل
   const wsGrp = (x) => (x.inbox ? "wa" : wsMinPrice(x) == null ? "np" : WS_OWN && x.ok ? "ok" : "");
-  const wsViewNow = () => { try { return sessionStorage.getItem("ko_wsdup") === "1" ? null : sessionStorage.getItem("ko_wsview") || ""; } catch { return ""; } };
+  const wsViewNow = () => { const m = curRoute().match(/^\/wholesale\/~(\w+)/), v = m ? m[1] : ""; return v === "dup" ? null : v; };
+  const WS_VIEWS = { wa: "📥 واتساب", np: "💲 بلا سعر", ok: "✅ تم التأكيد", dup: "🔁 المنتجات المكررة" };
   const WS_GRP_TXT = { np: "💲 انتقل لـ «بلا سعر»", ok: "✅ انتقل لـ «تم التأكيد»", "": "📦 رجع للكل", wa: "📥 بالواتساب" };
   addEventListener("popstate", () => { let wb = null; try { wb = sessionStorage.getItem("ko_wsback"); } catch {} if (!wb && !/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); addEventListener("hashchange", () => { if (!/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
   let wsPhLoaded = false; const wsPhLoad = () => { if (wsPhLoaded) return; wsPhLoaded = true; // (v530) بتنقرا بس لما تفتح المكرر، مو مع كل فتحة للموقع
@@ -3532,10 +3533,10 @@
       else if (act === "ok") x.ok = Date.now();
       else if (act === "unok") delete x.ok;
       else if (act === "delete") { const i = WSI.indexOf(x); if (i >= 0) WSI.splice(i, 1); }
-      const pid = (curRoute().match(/^\/wholesale\/(.+)$/) || [])[1];
+      const pid = (curRoute().match(/^\/wholesale\/([^~].*)$/) || [])[1];
       if (pid) WS_DIRTY.set(id, act);
       if (pid) { if (act === "delete") history.back(); else { const y = window.scrollY; await wholesalePage(decodeURIComponent(pid)); window.scrollTo(0, y); } return; }
-      const vw = wsViewNow(), gone = act === "delete" ? "🗑 انحذف" : act === "move" && document.querySelector("[data-wsx-wa].on") ? "📦 انتقل للجملة" : ["ok", "unok", "price"].includes(act) && vw != null && wsGrp(x) !== vw ? WS_GRP_TXT[wsGrp(x)] : "";
+      const vw = wsViewNow(), gone = act === "delete" ? "🗑 انحذف" : act === "move" && wsViewNow() === "wa" ? "📦 انتقل للجملة" : ["ok", "unok", "price"].includes(act) && vw != null && wsGrp(x) !== vw ? WS_GRP_TXT[wsGrp(x)] : "";
       document.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(id)}"]`).forEach((c) => {
         if (gone) { const h = c.offsetHeight; c.outerHTML = `<article class="card wsx-card wsx-gone" style="min-height:${h}px"><b>${gone}</b></article>`; }
         else c.outerHTML = wsCard(x);
@@ -3576,14 +3577,20 @@
   // (v534) «برجع من منتج وبيصير تعليق»: الرجوع كان يجيب كل الجملة من السيرفر من جديد ويرسم 760 بطاقة ويعيد المكرر والبحث. هلق لما تفوت على منتج
   // منخبّي صفحة الجملة نفسها (العناصر، الصور المحمّلة، الفلتر، مكانك)، وبالرجوع منرجّعها متل ما هي فوراً. ويلي تغيّر جوّا المنتج بتتحدّث بطاقتو بس
   async function wholesalePage(id) {
+    // (14/12/2026) صاحب المتجر: «لما اكبس المكررة أو بلا سعر أو تم التأكيد بدي انتقل لصفحة تانية فيها المنتجات المقصودة»: كل مجموعة إلها صفحة #/wholesale/~np|~ok|~wa|~dup
+    const view = id && id[0] === "~" ? id.slice(1) : ""; if (view) id = "";
+    if (view && !WS_VIEWS[view]) { location.replace("#/wholesale"); return; }
+    if (view && view !== "np" && !koOwn()) { location.replace("#/wholesale"); return; }
     if (id) {
       try { sessionStorage.setItem("ko_wsback", "1"); } catch {}
-      if (app.querySelector("[data-wsx]")) WS_KEEP = { nodes: [...app.childNodes], y: window.scrollY, at: Date.now(), onclick: app.onclick, onchange: app.onchange, title: document.title };
+      const gl = app.querySelector("[data-wsx]");
+      if (gl) WS_KEEP = { nodes: [...app.childNodes], y: window.scrollY, at: Date.now(), onclick: app.onclick, onchange: app.onchange, title: document.title, view: gl.dataset.wsxView || "" };
       return wsProduct(id);
     }
+    if (WS_KEEP && WS_KEEP.view !== view) WS_KEEP = null;
     if (WS_KEEP && Date.now() - WS_KEEP.at < 20 * 60_000) {
       const k = WS_KEEP; WS_KEEP = null;
-      app.replaceChildren(...k.nodes); app.onclick = k.onclick; app.onchange = k.onchange; document.title = "الجملة | " + (C.name || "KO SPORT");
+      app.replaceChildren(...k.nodes); app.onclick = k.onclick; app.onchange = k.onchange; document.title = k.title;
       for (const [pid, how] of WS_DIRTY) app.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(pid)}"]`).forEach((c) => {
         const x = (WSI || []).find((o) => o.id === pid);
         const vw = wsViewNow(), moved = x && vw != null && wsGrp(x) !== vw && ["ok", "unok", "price"].includes(how);
@@ -3594,9 +3601,9 @@
       return;
     }
     WS_DIRTY.clear();
-    document.title = "الجملة | " + (C.name || "KO SPORT");
     app.onclick = null; app.onchange = null;
-    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">📦 الجملة</h1><p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p><div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="ابحث عن منتج جملة: الاسم أو رقم الموديل…" autocomplete="off"></div>${koOwn() ? `<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn" data-wsx-dup>🔁 المنتجات المكررة</button><button type="button" class="wsx-dupbtn wa" data-wsx-wa data-wsx-v="wa" hidden>📥 واتساب</button><button type="button" class="wsx-dupbtn ok" data-wsx-v="ok">✅ تم التأكيد</button></div>` : ""}<div class="wsx-ownbtns"><button type="button" class="wsx-dupbtn np" data-wsx-np data-wsx-v="np" hidden>💲 بلا سعر</button></div><div class="grid wsx-grid" data-wsx>${WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">جاري التحميل…</div>`}</div></section>`;
+    const vName = view ? WS_VIEWS[view] : "📦 الجملة"; document.title = (view ? vName.replace(/^\S+\s/, "") + " | الجملة" : "الجملة") + " | " + (C.name || "KO SPORT");
+    app.innerHTML = `<section class="wsx"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>` : `<a href="#/account">حسابي</a>`}</div><h1 class="page-title">${vName}</h1>${view ? "" : `<p class="wsx-sub">منتجات الجملة بالموديل والسعر بالدولار. اكبس على أي منتج لتشوف صورو وتختار اللون والقياس والعدد.</p>`}<div class="wsx-cartbar" data-wsx-cart hidden></div><div class="wsx-search"><span>🔍</span><input type="search" data-wsx-q placeholder="${view ? "ابحث بهالمجموعة…" : "ابحث عن منتج جملة: الاسم أو رقم الموديل…"}" autocomplete="off"></div>${view ? "" : `${koOwn() ? `<div class="wsx-ownbtns"><a class="wsx-dupbtn" href="#/wholesale/~dup">🔁 المنتجات المكررة</a><a class="wsx-dupbtn wa" href="#/wholesale/~wa" data-wsx-v="wa" hidden>📥 واتساب</a><a class="wsx-dupbtn ok" href="#/wholesale/~ok" data-wsx-v="ok">✅ تم التأكيد</a></div>` : ""}<div class="wsx-ownbtns"><a class="wsx-dupbtn np" href="#/wholesale/~np" data-wsx-v="np" hidden>💲 بلا سعر</a></div>`}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? WSI.map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     wsMigrate(); wsCartRender();
     let items = await wsFetch(true);
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
@@ -3609,38 +3616,31 @@
     // (14/12/2026) صاحب المتجر: «الجملة متل المفرق مجموعات: يلي بلا سعر بمجموعة لحال، والمكرر لحال، وزر تأكيد بينقل المنتج لمجموعة «تم التأكيد»»
     // المجموعات: الكل (مسعّر ولسا ما تأكّد) · 💲 بلا سعر · ✅ تم التأكيد (لصاحب المتجر) · 📥 واتساب · 🔁 المكرر. regroup بتحسبهن من جديد بعد أي تعديل
     const allItems = items; let inb = [], np = [], okL = [];
-    const views = { wa: ["📥 واتساب", "ما في صور جديدة من الواتساب"], np: ["💲 بلا سعر", "كل منتجات الجملة مسعّرة"], ok: ["✅ تم التأكيد", "لسا ما أكّدت ولا منتج — اكبس «✅ تمام، أكّد» على أي منتج"] };
-    const lists = () => ({ wa: inb, np, ok: okL });
-    const curV = () => { const b = app.querySelector("[data-wsx-v].on"); return b ? b.dataset.wsxV : ""; };
+    const lists = () => ({ wa: inb, np, ok: okL, dup: allItems });
+    const empt = { "": "لسا ما في منتجات جملة", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة ✅", ok: "لسا ما أكّدت ولا منتج — اكبس «✅ تمام، أكّد» على أي منتج" };
     const regroup = () => {
       const live = allItems.filter((x) => (WSI || []).includes(x));
       inb = live.filter((x) => x.inbox); const rest = live.filter((x) => !x.inbox);
       np = rest.filter((x) => wsMinPrice(x) == null); const pr = rest.filter((x) => wsMinPrice(x) != null);
       okL = WS_OWN ? pr.filter((x) => x.ok) : []; items = WS_OWN ? pr.filter((x) => !x.ok) : pr;
-      const L = lists(), v = curV();
-      app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV; b.textContent = k === v ? "↩ رجّع الكل" : `${views[k][0]} (${L[k].length})`; b.hidden = k !== v && k !== "ok" && !L[k].length; });
+      const L = lists();
+      app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV; b.textContent = `${WS_VIEWS[k]} (${L[k].length})`; b.hidden = k !== "ok" && !L[k].length; });
     };
-    const setView = (v) => {
-      app.querySelectorAll("[data-wsx-v]").forEach((b) => b.classList.toggle("on", b.dataset.wsxV === v));
-      try { v ? sessionStorage.setItem("ko_wsview", v) : sessionStorage.removeItem("ko_wsview"); sessionStorage.removeItem("ko_wsdup"); } catch {}
-      regroup(); wsFill(g, v ? lists()[v] : items, `<div class="empty"><b>${v ? views[v][1] : "لسا ما في منتجات جملة"}</b></div>`); if (v) window.scrollTo(0, 0);
-    };
+    const cur = () => (view ? lists()[view] : items);
     WS_REGROUP = regroup; regroup();
-    app.querySelectorAll("[data-wsx-v]").forEach((b) => { b.onclick = () => setView(b.classList.contains("on") ? "" : b.dataset.wsxV); });
-    { let v0 = ""; try { v0 = sessionStorage.getItem("ko_wsview") || ""; } catch {}
-      if (v0 && views[v0] && app.querySelector(`[data-wsx-v="${v0}"]`)) setView(v0); else wsFill(g, items, `<div class="empty"><b>لسا ما في منتجات جملة</b></div>`); }
+    if (view !== "dup") wsFill(g, cur(), `<div class="empty"><b>${empt[view]}</b></div>`);
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
-    const srch = allItems.filter((x) => !x.inbox), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
+    const srch = view ? cur() : allItems.filter((x) => !x.inbox), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
     q.oninput = () => {
       const w = nz(q.value).split(/\s+/).filter(Boolean);
-      const list = w.length ? srch.filter((x) => w.every((t) => hay.get(x).includes(t))) : items;
+      const list = w.length ? srch.filter((x) => w.every((t) => hay.get(x).includes(t))) : cur();
       wsFill(g, list, `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`);
     };
     if (q.value) q.oninput();
     // (v519) صاحب المتجر بس: زر بيقارن الصور نفسها وبيعرض المنتجات المكررة (كل مجموعة ورا بعض)
-    const db = app.querySelector("[data-wsx-dup]"); if (!db) return;
+    if (view !== "dup") return; const db = { textContent: "", disabled: false };
     let dupOn = false;
     const ph = (u) => new Promise((res) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11); const a = v.reduce((m, n) => m + n, 0) / v.length; res(v.map((n) => (n > a ? 1 : 0))); } catch { res(null); } }; im.onerror = () => res(null); im.src = imgW(u, 240); });
     // (v526) «بفوت على بطاقة من المكرر وبرجع، برجعني لقسم الجملة مو للمكرر»: منحفظ إنو المكرر مفتوح، والبصمات بتضل محسوبة، فالرجوع بيرجّعو فوراً
@@ -3663,13 +3663,12 @@
       const gid = new Map(); let G = 0; const grp = allItems.map((_, i) => (cnt.get(fd(i)) > 1 ? (gid.has(fd(i)) ? gid.get(fd(i)) : (gid.set(fd(i), G), G++)) : -1));
       db.disabled = false;
       const list = allItems.map((x, i) => [x, grp[i]]).filter(([, gg]) => gg >= 0).sort((a, b) => a[1] - b[1]);
-      if (!list.length) { db.textContent = "🔁 المنتجات المكررة"; try { sessionStorage.removeItem("ko_wsdup"); } catch {} toast("✅ ما في منتجات مكررة"); return; }
+      if (!list.length) { g.innerHTML = `<div class="empty"><b>✅ ما في منتجات مكررة</b></div>`; return; }
       dupOn = true; db.textContent = `↩ رجّع الكل (${G} مجموعة مكررة)`;
       if (WS_DUPY != null) { window.scrollTo(0, WS_DUPY); WS_DUPY = null; }
       wsFillN++; g.innerHTML = list.map(([x, gg], i) => (i && list[i - 1][1] !== gg ? `<div class="wsx-dupsep"></div>` : "") + wsCard(x)).join("");
     };
-    let was = false; try { was = sessionStorage.getItem("ko_wsdup") === "1"; } catch {}
-    if (was) db.onclick();
+    db.onclick();
   }
   // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
   const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty, 0);
@@ -5060,7 +5059,7 @@ ${trustH()}
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
     else if (["predict", "me", "rank", "u", "exlib", "cashier"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
-    else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b ? "[data-wsi]" : "[data-wsx]")) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
+    else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
