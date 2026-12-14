@@ -83,6 +83,11 @@ async function attach(list) {
   return { ok: true, how: "paste" };
 }
 
+// (1.1) عارض الصورة الكبير (لما تنكبس صورة بالمكتبة): فيه «تم» و«إخفاء السجل» و«تعديل/تحريك»
+function viewerDone() {
+  const B = clickable(); if (!B.some((b) => /إخفاء السجل|hide history|تحريك|animate/i.test(txt(b)))) return null;
+  return B.find((b) => /^(تم|done|close|إغلاق)$/i.test(txt(b))) || B.find((b) => /^arrow_(back|forward)$|رجوع|^back$/i.test(txt(b))) || null;
+}
 // ===== النتيجة =====
 const imgs = () => [...document.querySelectorAll("img")].filter((x) => x.complete && x.naturalWidth >= 384 && (x.currentSrc || x.src));
 // (0.8) كل صورة بالصفحة مع حجمها الحقيقي وحجمها عالشاشة: لحتى ما ناخد الشعار أو صورة المنتج يلي رفعناهن (المكوّنات) كأنهن النتيجة
@@ -127,13 +132,23 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "sub") { // (0.9) مكان زر الإنشاء وحالتو (للكبسة «الحقيقية» من bg.js) + طول النص بالخانة لنعرف إذا انبعت
       const b = submitBtn(), box = promptBox(); if (b) b.scrollIntoView({ block: "nearest" });
       const r = b && b.getBoundingClientRect(), rb = box && box.getBoundingClientRect();
-      return { ok: !!b, dis: !b || !!b.disabled || b.getAttribute("aria-disabled") === "true", x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, bx: rb ? rb.left + Math.min(40, rb.width / 2) : 0, by: rb ? rb.top + rb.height / 2 : 0, len: box ? (box.innerText || box.value || "").trim().length : 0, t: b ? txt(b) : "", busy: [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar, [class*=progress i], [class*=loading i], [class*=generating i]')].filter(vis).length, tiles: document.querySelectorAll("img, video, canvas").length };
+      return { ok: !!b, dis: !b || !!b.disabled || b.getAttribute("aria-disabled") === "true", x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, bx: rb ? rb.left + Math.min(40, rb.width / 2) : 0, by: rb ? rb.top + rb.height / 2 : 0, len: box ? (box.innerText || box.value || "").trim().length : 0, t: b ? txt(b) : "", viewer: !!viewerDone(), busy: [...document.querySelectorAll('[role=progressbar], mat-progress-spinner, mat-spinner, mat-progress-bar, [class*=progress i], [class*=loading i], [class*=generating i]')].filter(vis).length, tiles: document.querySelectorAll("img, video, canvas").length };
     }
     if (m.t === "check") { const n = notes(); return { limit: R("limit", LIMIT_RE).test(n) ? n : "", fail: R("fail", FAIL_RE).test(n) ? n : "", imgs: imgs().map((x) => x.currentSrc || x.src), im: imgInfo() }; }
     if (m.t === "grab") { const x = imgs().find((i) => (i.currentSrc || i.src) === m.src); if (!x) return { ok: false };
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "tidy") { // (1.1) رجّع الصفحة للحالة الأساسية: عارض الصورة ← «تم»، قائمة الإعدادات/القوائم ← Escape، حوارات ← إغلاق
+      const closed = [], esc = () => { for (const t of [document.activeElement, document]) t && t.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true })); };
+      for (let i = 0; i < 5; i++) {
+        const v = viewerDone(); if (v) { press(v); closed.push("viewer"); await sleep(700); continue; }
+        const menu = [...document.querySelectorAll('.cdk-overlay-pane, [role=menu], [role=listbox], [role=dialog], mat-dialog-container')].filter(vis);
+        if (menu.length) { const c = menu.flatMap((d) => [...d.querySelectorAll("button, [role=button]")]).filter(vis).find((b) => /^(close|إغلاق)$|^close\s/i.test(txt(b))); if (c) press(c); else esc(); closed.push(c ? "dialog" : "menu"); await sleep(500); continue; }
+        break;
+      }
+      return { ok: true, closed };
+    }
     if (m.t === "closeDialogs") { // (1.0) نافذة اختيار/رفع الصور بتضل مفتوحة بعد الرفع: منسكّرها (زر إغلاق/تم جوّا الحوار، وإلا Escape)
       const what = []; let n = 0;
       for (let i = 0; i < 4; i++) {

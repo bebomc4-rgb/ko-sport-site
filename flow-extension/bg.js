@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (1.0.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (1.1.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -191,14 +191,20 @@ async function shot(tag) {
   } catch (e) { await report({ step: "shot-err", tag, err: String(e.message || e).slice(0, 200) }); return ""; }
 }
 
+// (1.1) صاحب المتجر: «خليها تمشي خطوة خطوة بالترتيب وتسكّر نوافذ الخطوة يلي بتخلصها». قبل وبعد كل خطوة: منرجّع الصفحة لحالتها
+// الأساسية (مشروع + خانة الطلب): بيسكّر عارض الصورة («تم»)، وقائمة الإعدادات، وأي حوار مفتوح
+async function tidy(tabId, why) { const r = await msg(tabId, { t: "tidy" }).catch(() => ({})); if (r.closed && r.closed.length) await (STEPDIAG ? STEPDIAG({ step: "tidy", why, closed: r.closed }) : null); return r; }
+
 // ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
 async function gen(k, images, prompt, diag, ratio = "1:1") {
   prompt = fitRatio(prompt, ratio);
   const tabId = await flowTab();
+  await tidy(tabId, "before-model");
   await step("🎛️ عم اختار " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1"));
   const pm = await msg(tabId, { t: "model", k });
   if (!pm.ok) { await diag({ step: "model", k, why: pm.why, menu: pm.menu }); throw Object.assign(new Error(pm.why || "ما قدرت اختار الموديل"), { acct: true }); }
   { const c = await msg(tabId, { t: "clear" }); if (c.removed) await diag({ step: "cleared", n: c.removed }); }
+  await tidy(tabId, "before-attach");
   await step("📎 عم ارفع صورة المنتج والشعار لـ Flow");
   const at = await msg(tabId, { t: "attach", images });
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
@@ -207,7 +213,9 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []); // كل صورة موجودة قبل الإنشاء (حتى المكوّنات يلي رفعناها) مو نتيجة
   const seen = async () => { for (const u of (await msg(tabId, { t: "state" })).imgs || []) prev.add(u); };
   if (Array.isArray(RC.pre) && RC.pre.length) { const r = await msg(tabId, { t: "clicks", list: RC.pre }); if (r.miss && r.miss.length) await diag({ step: "pre-miss", miss: r.miss, menu: r.menu }); } // (0.6) كبسات من بعيد قبل كل صورة (مثلاً x1 ومربّع)
+  await tidy(tabId, "before-settings");
   { const r = await msg(tabId, { t: "ratio", r: ratio }); if (!r.ok || r.chosen !== ratio) await diag({ step: "ratio", want: ratio, r }); if (r.ok) { await step("📐 الأبعاد: " + r.chosen); if (/^\d+:\d+$/.test(r.chosen)) ratio = r.chosen; } }
+  await tidy(tabId, "before-type");
   await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   await sleep(2500); await seen(); // المكوّنات بتبيّن بالمكتبة متأخّرة شوي
@@ -216,10 +224,13 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
   let sent = false, how = "", s0 = null;
   for (let i = 0; i < 60; i++) { s0 = await msg(tabId, { t: "sub" }); if (s0.ok && !s0.dis) break; await sleep(1000); }
   if (!s0 || !s0.ok || s0.dis) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
-  const gone = async () => { await sleep(2500); const s1 = await msg(tabId, { t: "sub" }); return !s1.ok || s1.len < Math.max(5, s0.len / 3) || s1.dis || s1.busy > s0.busy || s1.tiles > s0.tiles; }; // انبعت: الخانة فضيت، أو الزر تعطّل، أو بيّن تحميل أو مربّع جديد
+  // «بلّش» = الخانة فضيت، أو الزر تعطّل، أو بيّن تحميل. منستنّى لـ 10 ثواني قبل ما نجرّب طريقة تانية (قبل كانت 2.5 ثانية، فكانت كبسة
+  // الماوس التانية توقع على صورة بالمكتبة وتفتح العارض)
+  const gone = async () => { for (let i = 0; i < 5; i++) { await sleep(2000); const s1 = await msg(tabId, { t: "sub" }); if (!s1.ok || s1.len < Math.max(5, s0.len / 3) || s1.dis || s1.busy > s0.busy) return true; } return false; };
   await msg(tabId, { t: "submit" }); if (await gone()) { sent = true; how = "click"; }
-  if (!sent) { await realClick(tabId, s0.x, s0.y); if (await gone()) { sent = true; how = "mouse"; } }
-  if (!sent) { await realClick(tabId, s0.bx, s0.by); await realKey(tabId, "Enter"); if (await gone()) { sent = true; how = "enter"; } }
+  if (!sent) { await tidy(tabId, "before-mouse"); const s2 = await msg(tabId, { t: "sub" }); if (s2.ok && !s2.dis && !s2.viewer) { await realClick(tabId, s2.x, s2.y); if (await gone()) { sent = true; how = "mouse"; } } }
+  if (!sent) { await tidy(tabId, "before-enter"); const s3 = await msg(tabId, { t: "sub" }); if (s3.ok && !s3.dis && s3.len > 5) { await realClick(tabId, s3.bx, s3.by); await realKey(tabId, "Enter"); if (await gone()) { sent = true; how = "enter"; } } }
+  await tidy(tabId, "after-submit");
   await diag({ step: "submit", how: how || "none", btn: s0.t, len: s0.len });
   if (!sent) throw Object.assign(new Error("كبست زر الإنشاء بس Flow ما بلّش (ولا بالماوس ولا بـ Enter)"), { acct: true });
   await step("🎨 Flow عم يرسم…");
@@ -242,6 +253,7 @@ async function gen(k, images, prompt, diag, ratio = "1:1") {
       const d = g.dataUrl || (g.src ? await asDataUrl(g.src, true) : null);
       if (!d) throw new Error("طلعت صورة بس ما قدرت اسحبها");
       try { const bm = await createImageBitmap(await (await fetch(d)).blob()); if (!fits(bm.width, bm.height)) { bad.add(ok[ok.length - 1].s); await diag({ step: "skip-grab", w: bm.width, h: bm.height, want: ratio }); continue; } } catch {}
+      await tidy(tabId, "after-result");
       return d;
     }
   }
