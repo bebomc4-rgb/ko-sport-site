@@ -2948,3 +2948,8 @@ html.ipv-in .sl-nav{display:none!important}
 .wsx-tr img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
 .wsx-trb{display:flex;flex-direction:column;gap:4px;padding:10px}
 .wsx-trb small{opacity:.75;font-size:12px}
+/* (14/12/2026) صاحب المتجر: «بالبحث لما قلّب يمين أو يسار بين المنتجات بيحدّث الصفحة»: السحبة الجانبية كان فيها شوية نزول،
+   وكروم الموبايل يعتبرها «اسحب لتحدّث» (الصفحة بأولها). هلق صف المنتجات بيقبل سحب جانبي بس، ووقت البحث مفتوح ما في سحب-للتحديث */
+.sx-row{touch-action:pan-x;overscroll-behavior:contain}
+.sx{touch-action:pan-x pan-y}
+html:has(.sx-on),html:has(.sx-on) body{overscroll-behavior-y:none}
