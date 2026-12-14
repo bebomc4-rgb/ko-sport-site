@@ -516,7 +516,7 @@
     const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
     an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
     an.hidden = !show;
-    $("[data-footnote]").textContent = (nui() && shipNote()) || C.footerNote || "";
+    { const fn = $("[data-footnote]"); fn.textContent = ""; fn.hidden = true; } // (14/12/2026) صاحب المتجر: «الجملة تحت قيّمنا على جوجل شلها»
   }
 
 
