@@ -2876,22 +2876,8 @@ html.ipv-open{overflow:hidden}
 .ipv-home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111}
 /* (1) شريط «حمّل التطبيق» بالرئيسية بس، ومرة وحدة: ما بيغطّي زر «أضف» الثابت بصفحة المنتج ولا السلة والطلب */
 html.nui body:not([data-page="home"]) .app-bar{display:none!important}
-/* (10) سطر «حسم 5% على كل شي» فوق بدل الشارة على كل منتج */
+/* (10) سطر «حسم 5% على كل شي» فوق (شارة الحسم رجعت على كل منتج بطلب صاحب المتجر) */
 .announce.ann-nui{background:#121212;color:#f4d98b;font-weight:600;letter-spacing:.2px;font-size:13.5px}
-.pd-incl{display:block;margin:2px 0 8px;color:#a8843f;font-size:12.5px;font-weight:600}
-html[data-theme=dark] .pd-incl{color:#f4d98b}
-/* (3) سطور الثقة تحت زر السلة */
-.pd-trust{list-style:none;margin:12px 0 6px;padding:12px 14px;display:grid;gap:8px;border:1px solid var(--line);border-radius:var(--radius,14px);background:var(--c-card-bg,#fff);color:var(--c-card-fg,inherit);font-size:14px;line-height:1.5}
-.pd-trust li{display:flex;gap:9px;align-items:flex-start}
-.pd-trust li>span:first-child{flex:none;width:20px;text-align:center}
-/* (9) الصورة الكبيرة: بالموبايل 4:5 (ما عاد تنقصّ الصور)، وجملة وزر «تسوّق هلق» */
-@media (max-width:640px){html.nui [data-l-hero="edge"] .slide{aspect-ratio:4/5}}
-.nui-cta{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:5px;padding:64px 16px 38px;text-align:center;color:#fff;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.66),rgba(0,0,0,.3) 62%,transparent)}
-.nui-cta b{font-family:var(--head);font-size:23px;line-height:1.25;text-shadow:0 2px 12px rgba(0,0,0,.35)}
-.nui-cta small{font-size:13px;opacity:.94}
-.nui-cta .btn{pointer-events:auto;margin-top:7px;padding:11px 30px;border:0;border-radius:999px;background:#c9a45c;color:#121212;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-html.nui .slider .sl-dots{z-index:4}
-@media (min-width:641px){.nui-cta{padding:70px 16px 44px}.nui-cta b{font-size:30px}}
 /* (8) فقرة القسم: سطرين و«اقرا أكتر» */
 .list-hero .lh-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .list-hero .lh-clamp.open{display:block;-webkit-line-clamp:unset}

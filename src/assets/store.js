@@ -126,7 +126,6 @@
       off: one(z.off, ["above", "beside", "below", "hide"], "above"), txt: one(z.txt, ["pct", "minus", "save"], "pct"), lock: z.lock === "on" ? "on" : "off" }; };
   const priceH = (p, qty = 1) => {
     const k = prodPct(p); if (!k) return moneyH(p.price * qty);
-    if (nui() && k === sitePct()) return moneyH(netPrice(p) * qty); // (14/12/2026، معاينة) الحسم العام بسطر فوق، مو شارة على كل منتج
     const z = pzOf(), net = netPrice(p);
     const off = z.txt === "minus" ? `<bdi>-${k}%</bdi>` : z.txt === "save" ? `وفّر ${money((p.price - net) * qty)}` : `خصم ${k}%`;
     return `<span class="pz"><span class="off-pill pz-off">${off}</span><span class="pz-row"><span class="new-price">${moneyH(net * qty)}</span><s class="old-price">${moneyH(p.price * qty)}</s></span></span>`;
@@ -736,7 +735,7 @@
       if (CV().kit === false) return "";
       const items = kitPicks(lines, 3);
       if (!items.length) return "";
-      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) && !(nui() && prodPct(p) === sitePct()) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
+      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
     } catch { return ""; } // أي غلط هون ما بيخرّب السلة: القسم بيختفي بس
   }
   // ===== (14/12/2026) التحسينات يلي وافق عليها صاحب المتجر (معاينة لحسابو بس، nui()) =====
@@ -755,22 +754,11 @@
     return [...by.entries()].sort((a, b) => a[1].v - b[1].v).map(([k, x]) => `${x.n.sort((a, b) => (/مسارات/.test(a) ? 0 : 1) - (/مسارات/.test(b) ? 0 : 1)).join(" و")} ${k}`);
   }
   function shipNote() { const ps = shipParts(); return ps.length ? `${hasDoor() ? "التوصيل داخل دمشق لباب البيت، وشحن لباقي" : "شحن لكل"} المحافظات: ${ps.join("، ")}.` : ""; }
-  // (3) سطور ثقة تحت زر السلة بصفحة المنتج
-  function pdTrustH(p) {
-    const L = [];
-    if ((S.payments || []).some((m) => m && m.enabled !== false && m.id === "cod")) L.push(["💵", "الدفع عند الاستلام"]);
-    if (isHeavy(p)) L.push(["🚚", "شحن لكل المحافظات، وسعر شحن الأغراض التقيلة بيتحدد عند التأكيد"]);
-    else { const ps = shipParts(); if (ps.length) L.push(["🚚", `شحن لكل المحافظات: ${ps.join("، ")}`]); }
-    if (hasDoor()) L.push(["🛵", "توصيل لباب البيت بدمشق"]);
-    return L.length ? `<ul class="pd-trust">${L.map(([i, t]) => `<li><span aria-hidden="true">${i}</span><span>${esc(t)}</span></li>`).join("")}</ul>` : "";
-  }
-  // (9) جملة وزر «تسوّق هلق» عالصورة الكبيرة
-  const heroCtaH = () => `<div class="nui-cta"><b>معدات رياضية فاخرة بسوريا</b><small>توصيل لكل المحافظات · الدفع عند الاستلام</small><a class="btn" href="#/all">تسوّق هلق</a></div>`;
-  // (7) الرئيسية: أيقونات كل الأقسام تحت الصورة الكبيرة، و«الأكثر مبيعاً» منتجين جنب بعض (6 منتجات + عرض الكل)
+  // (7) الرئيسية: أيقونات كل الأقسام تحت الصورة الكبيرة (صاحب المتجر رجّع «الأكثر مبيعاً» متل ما كان)
   function nuiHome(secs) {
     const out = [];
     for (const x of secs) {
-      out.push(x.type === "products" && /(الاكثر|الأكثر) مبيع/.test(x.title || "") ? { ...x, layout: "grid", perMob: 2, perDesk: 4, count: 6 } : x);
+      out.push(x);
       if (x.type === "slider") out.push({ type: "categories", title: "تسوّق حسب القسم", showTitle: true, layout: "row", tStyle: "circle", perMob: 4, perDesk: 8, nameSize: "s" });
     }
     return out;
@@ -910,7 +898,7 @@
       return `<section class="slider${fade ? " fx-fade" : ""}${fade && fx !== "fade" ? " fx-" + fx : ""}${fx === "xfade" && D.sliderXk === "soft" ? " xf-kb" : ""}${fx === "xfade" && D.sliderXt === "static" ? " xf-st" : ""}${shape !== "theme" ? " sh-" + shape : ""}"${fx === "xfade" ? ` style="--xf:${Math.min(5, Math.max(0.3, +D.sliderXf || 1.6))}s;--xe:${["ease-in-out", "linear", "ease-out", "ease-in"].includes(D.sliderXe) ? D.sliderXe : "ease-in-out"}"` : ""} data-slider><div class="sl-track" dir="ltr">${slides.map((x, i) => slideHtml(x, i === 0).replace('class="slide"', `class="slide${i ? "" : " on"}"`)).join("")}</div>
         ${slides.length > 1 ? `<div class="dots sl-dots${prog === "dot" ? " fill" : ""}"${fade ? "" : ' dir="ltr"'}>${slides.map((_, i) => `<span data-sl-dot="${i}" class="${i ? "" : "on"}"><i></i></span>`).join("")}</div>
         <button class="sl-nav sl-prev" aria-label="السابقة">‹</button><button class="sl-nav sl-next" aria-label="التالية">›</button>` : ""}
-        ${bar ? `<div class="sl-prog" aria-hidden="true"><i data-sl-bar></i></div>` : ""}${nui() ? heroCtaH() : ""}</section>`;
+        ${bar ? `<div class="sl-prog" aria-hidden="true"><i data-sl-bar></i></div>` : ""}</section>`;
     },
     categories(sec) {
       const order = C.groups.flatMap((g) => g.cats);
@@ -1021,7 +1009,7 @@
   }
   function home() {
     let secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
-    if (nui()) secs = nuiHome(secs); // (14/12/2026، معاينة) أيقونات الأقسام تحت الصورة الكبيرة، و«الأكثر مبيعاً» منتجين جنب بعض
+    if (nui()) secs = nuiHome(secs); // (14/12/2026، معاينة) أيقونات الأقسام تحت الصورة الكبيرة
     const html = secs.map((sec) => {
       try {
         let h = (SECTIONS[sec.type] || (() => ""))(sec); if (!h) return "";
@@ -1771,7 +1759,7 @@
     };
     const infoStore = `<h1>${esc(p.name)}</h1>
           ${revOn ? `<div class="rate-line">${stars(p.rt)}<span data-rate-txt>${rateTxt(p.rt, p.rc)}</span></div>` : ""}
-          <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>${nui() && p.inStock && prodPct(p) && prodPct(p) === sitePct() ? `<small class="pd-incl">✦ شامل حسم ${sitePct()}% على كل شي</small>` : ""}
+          <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>
           ${optsH}
           ${p.inStock ? `<div class="buy-line" data-buyline>${qtyH}<button class="btn btn-black" data-buy>${ICON.cart}<span>أضف إلى السلّة</span></button></div>
             ${S.design.buyNow ? '<button class="btn btn-outline wide" data-buy data-now>اشتري الآن</button>' : ""}
@@ -1924,7 +1912,7 @@
       app.querySelectorAll("[data-rv-bars]>div").forEach((row, k) => { const c = list.filter((r) => r.rating === 5 - k).length; row.querySelector("em").style.width = (c / n) * 100 + "%"; row.lastElementChild.textContent = num(c); });
       app.querySelector("[data-rv-list]").innerHTML = list.map((r) => `<article class="rv-item"><div class="rv-top"><b>${esc(r.name)}</b>${stars(r.rating)}<small>${new Date(r.at).toLocaleDateString("ar-SY")}</small></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}</article>`).join("");
     }).catch(() => {});
-    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? pdTrustH(p) + bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
+    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
     // sticky "add to cart" bar when the main button scrolls away (store product page)
     const sticky = $("[data-sticky]"), bl = app.querySelector("[data-buyline]");
     if (ST2 && sticky && bl && "IntersectionObserver" in window) {
@@ -4159,7 +4147,7 @@ ${trustH()}
         ${S.delivery.note ? `<div class="note">${esc(S.delivery.note)}</div>` : ""}
       </form>
       <div class="summary co-sum"><h3>🧾 طلبك (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)</h3>
-        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) && !(nui() && prodPct(l.p) === sitePct()) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
+        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
         <div class="sum-row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>المجموع قبل الحسم</span><b>${money(sub)}</b></div>
         <div class="sum-row disc" data-disc-row hidden><span data-disc-name></span><b data-disc-amt dir="auto"></b></div>
         <div class="sum-row disc" data-bun-row hidden><span data-bun-name></span><b data-bun-amt dir="ltr"></b></div>
