@@ -205,12 +205,13 @@
   function cartLines() {
     const all = cart.map((l, i) => ({ ...l, i, p: byId.get(l.id) || wsProd(l) })).filter((l) => l.p);
     const w = all.filter(isWsL), r = all.filter((l) => !isWsL(l));
+    if (!wsVis()) return r; // وضع الزبون: سلة المفرق بس
     if (!w.length || !r.length) return all; // نوع واحد بس: منعرضو متل ما هو
     return cartMode === "w" ? w : r;
   }
   const cartTotal = () => cartLines().reduce((s, l) => s + l.p.price * l.qty, 0);
   function renderCount() {
-    const n = cart.reduce((s, l) => s + l.qty, 0);
+    const n = cart.reduce((s, l) => s + (isWsL(l) && !wsVis() ? 0 : l.qty), 0);
     document.querySelectorAll("[data-cart-count]").forEach((el) => { el.textContent = n; el.hidden = n === 0; });
   }
 
@@ -2475,6 +2476,8 @@
   function asCust() { try { return localStorage.getItem("ko_ascust") === "1"; } catch { return false; } }
   function koOwn() { return koOwnRaw() && !asCust() && !ipv(); }
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
+  // (14/12/2026) صاحب المتجر: «الجملة ليش ظاهر للزباين؟»: رقمو مسموحلو بالجملة، فكانت تضل تبيّن بوضع «متل الزبون». هلق بوضع الزبون وبإطار الآيفون الجملة مخفية متل أي زبون عادي
+  function wsVis() { return koOwn() || (!asCust() && !ipv() && !!(acct() && acct().account && acct().account.ws)); }
   function ownTools() {
     document.documentElement.classList.toggle("nui", nui());
     let t = document.querySelector(".own-tools");
@@ -3806,7 +3809,7 @@
         <span class="qd-cta"><span>افتح البوت</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/cashier"><span class="apr-l"><b>🧾 الكاشير</b><small>بيع، وصل مخزون، وجرد بالكاميرا</small></span><span class="apr-go">افتح ›</span></a>` : ""}
-${koOwn() || (acct() && acct().account && acct().account.ws) ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
@@ -3879,7 +3882,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   function cartView() {
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
-    const nW = cart.filter(isWsL).length, nR = cart.length - nW, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
+    const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
       <div class="lines">${lines.map((l) => { const i = l.i; return `<div class="line">
@@ -4959,7 +4962,7 @@ ${trustH()}
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
     else if (["predict", "me", "rank", "u", "exlib", "cashier"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
-    else if (a === "wholesale") { if (!(koOwn() || (acct() && acct().account && acct().account.ws))) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b ? "[data-wsi]" : "[data-wsx]")) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
+    else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b ? "[data-wsi]" : "[data-wsx]")) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
