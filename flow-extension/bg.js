@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.4.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.5.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -100,10 +100,12 @@ const modelFor = (a, now) => (MODELS.find(([k]) => !((a.lim || {})[k] > now)) ||
 
 // ===== تبويب Flow =====
 const readyWait = new Map();
-const HOME = "https://labs.google/fx/tools/flow";
+// (0.5) Flow صار على flow.google.com (مو labs.google): لهيك ما كانت الصفحة ترد عالإضافة
+const HOME = "https://flow.google.com/";
+const FLOW_RE = /^https:\/\/(flow\.google\.com|labs\.google)\//;
 async function flowTab() {
   const { tabId } = await L("tabId");
-  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /^https:\/\/labs\.google\//.test(t.url || t.pendingUrl || "") && (await chrome.windows.get(t.windowId).catch(() => ({}))).type === "popup") { if (!(await L("project")).project) await newProject(t.id); return t.id; } }
+  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && FLOW_RE.test(t.url || t.pendingUrl || "") && (await chrome.windows.get(t.windowId).catch(() => ({}))).type === "popup") { if (!(await L("project")).project) await newProject(t.id); return t.id; } }
   const { project } = await L("project");
   await step("🪟 عم افتح نافذة Google Flow");
   // (0.3) نافذة لحالها ظاهرة (مو تبويب مخفي): إيدج بينيّم التبويبات المخفية وFlow بيوقف. flow-awake.js بيخلّي الصفحة تفكّر حالها ظاهرة
@@ -135,6 +137,7 @@ function waitReady(tabId, ms) { return new Promise((res) => { const to = setTime
 async function msg(tabId, m, tries = 3) {
   for (let i = 0; i < tries; i++) {
     try { const r = await Promise.race([chrome.tabs.sendMessage(tabId, { ...m, sel: RC.sel || {} }), sleep(90_000).then(() => null)]); if (r) return r; } catch {}
+    if (i === 0) await chrome.scripting.executeScript({ target: { tabId }, files: ["flow.js"] }).catch(() => {}); // الصفحة ما فيها سكربت الإضافة (رابط جديد؟): منحطّو بإيدنا
     await sleep(1500);
   }
   throw Object.assign(new Error("صفحة Flow ما عم ترد"), { acct: true });
@@ -186,7 +189,7 @@ async function switchTo(a) {
   if (s.signedOut) { await msg(tabId, { t: "signin" }).catch(() => null); }
   for (let i = 0; i < 40; i++) { // صفحة اختيار الحساب (chooser.js) بتكبس عالإيميل، وبعدها بترجع لـ Flow
     await sleep(2000); const t = await chrome.tabs.get(tabId).catch(() => null);
-    if (t && /^https:\/\/labs\.google\//.test(t.url || "") && !/signin|auth/.test(t.url || "")) { const s2 = await msg(tabId, { t: "state" }).catch(() => ({})); if (s2.box) { if (!/flow\/project|project/.test(t.url) ) await chrome.tabs.update(tabId, { url: project }); await sleep(3000); await chrome.storage.local.set({ cur: a.email, want: "" }); return true; } }
+    if (t && FLOW_RE.test(t.url || "") && !/signin|auth/.test(t.url || "")) { const s2 = await msg(tabId, { t: "state" }).catch(() => ({})); if (s2.box) { if (!/flow\/project|project/.test(t.url) ) await chrome.tabs.update(tabId, { url: project }); await sleep(3000); await chrome.storage.local.set({ cur: a.email, want: "" }); return true; } }
   }
   await chrome.storage.local.set({ want: "" });
   return false;
@@ -200,7 +203,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => setSt({ pauseUntil: 0, msg: "▶️ بلّشت…" })).then(() => run(true)); return; }
   if (m.t === "report") { remote().then(() => beat("button")).then(() => probeNow().catch((e) => report({ step: "err", where: "probe", err: String(e.message || e) }))).then(() => reply({ ok: true }), () => reply({ ok: false })); return true; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
-  if (m.t === "project") { chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => { if (t && /^https:\/\/labs\.google\//.test(t.url || "")) { chrome.storage.local.set({ project: t.url, tabId: t.id }); log("📌 المشروع: " + t.url); reply({ ok: true }); } else reply({ ok: false }); }); return true; }
+  if (m.t === "project") { chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => { if (t && FLOW_RE.test(t.url || "")) { chrome.storage.local.set({ project: t.url, tabId: t.id }); log("📌 المشروع: " + t.url); reply({ ok: true }); } else reply({ ok: false }); }); return true; }
   if (m.t === "accts") { setAccts(m.list.map((e) => ({ email: e, on: true, lim: {} }))).then(() => reply({ ok: true })); return true; }
   if (m.t === "probe") { probeNow().then(reply, (e) => reply({ ok: false, err: String(e.message || e) })); return true; }
   if (m.t === "reset") { accts().then((A) => setAccts(A.map((a) => ({ ...a, lim: {} })))).then(() => setSt({ pauseUntil: 0 })).then(() => reply({ ok: true })); return true; }

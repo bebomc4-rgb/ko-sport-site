@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KO SPORT — صور الجملة بـ Google Flow",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "بتاخد صور الجملة من موقع KO SPORT وبتعدّلها بـ Google Flow: أول شي Nano Banana 3، ولما تخلص حصّتو Nano Banana 2.1، ولما يخلصو التنين بتنقل عالحساب يلي بعدو.",
   "permissions": [
     "storage",
@@ -18,7 +18,9 @@
     "https://www.ko-sport.online/*",
     "https://*.googleusercontent.com/*",
     "https://storage.googleapis.com/*",
-    "https://raw.githubusercontent.com/*"
+    "https://raw.githubusercontent.com/*",
+    "https://flow.google.com/*",
+    "https://*.google.com/*"
   ],
   "background": {
     "service_worker": "bg.js"
@@ -30,7 +32,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://labs.google/*"
+        "https://labs.google/*",
+        "https://flow.google.com/*"
       ],
       "js": [
         "flow-awake.js"
@@ -51,7 +54,8 @@
     },
     {
       "matches": [
-        "https://labs.google/*"
+        "https://labs.google/*",
+        "https://flow.google.com/*"
       ],
       "js": [
         "flow.js"

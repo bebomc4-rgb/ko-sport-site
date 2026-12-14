@@ -1,3 +1,4 @@
+if (!window.__koFlow) { window.__koFlow = 1;
 // على labs.google (Google Flow): الصفحة بس بتنفّذ أوامر صغيرة، وكل الانتظار والخطوات بـ bg.js
 // 0.1.0: انكتبت بلا ما نشوف واجهة Flow من جوّا (Flow مسكّر بسوريا على متصفح Claude). لهيك في أمر «probe»
 // بيبعت وصف الأزرار والخانات للموقع (سجل الإضافة)، ومنصلّح الكبسات على الواجهة الحقيقية بعدها.
@@ -131,3 +132,5 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   })().then(reply, (e) => reply({ ok: false, err: String((e && e.message) || e) }));
   return true;
 });
+
+}
