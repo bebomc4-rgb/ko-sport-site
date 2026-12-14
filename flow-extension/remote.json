@@ -1,12 +1,13 @@
 {
-  "rev": 3,
+  "rev": 4,
   "probe": 0,
   "sel": {
     "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
     "modelOpener": "Nano Banana.*(مشغ|settings)|settings-trigger",
     "modelNow": "Nano Banana",
     "add": "إضافة المكو(ّ)?نات|add ingredients|add_photo_alternate",
-    "upload": "upload|رفع|تحميل|من جهازك|from (your )?(computer|device)"
+    "upload": "upload|رفع|تحميل|من جهازك|from (your )?(computer|device)",
+    "modelSub": "اختيار فئة النماذج|arrow_drop_down.*Nano Banana"
   },
   "reset": 1,
   "pre": [
@@ -15,7 +16,21 @@
       "wait": 900
     },
     {
-      "click": "__show_me_the_settings_menu__",
+      "click": "^x1$",
+      "wait": 400
+    },
+    {
+      "click": "نسبة العرض إلى الارتفاع|aspect ratio",
+      "wait": 700
+    },
+    {
+      "click": "(^|\\s)1:1(\\s|$)|crop_square|مربع",
+      "wait": 500,
+      "esc": true
+    },
+    {
+      "click": "__close__",
+      "optional": true,
       "esc": true
     }
   ]
