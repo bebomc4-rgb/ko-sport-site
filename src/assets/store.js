@@ -5438,6 +5438,8 @@ ${trustH()}
     let mainI = items.findIndex((it) => it.link === "menu" || it.link === "explore"); if (mainI < 0) mainI = items.findIndex((it) => it.link === "#/all"); if (mainI < 0) mainI = Math.floor(items.length / 2);
     const fxIdx = (i, it) => fx !== "none" && (fxOn === "all" || (fxOn === "cart" ? it.link === "#/cart" : i === mainI));
     const allTaken = items.some((it) => it.link === "#/all" || it.link === "#/browse");
+    const popWas = !!(nav.querySelector("[data-bn-pop]") && !nav.querySelector("[data-bn-pop]").hidden);
+    queueMicrotask(() => { if (popWas) bnPop(true); }); // الليلي بيعيد رسم الشريط: رجّع نافذة «المزيد» مفتوحة
     nav.innerHTML = items.map((it, i) => {
       const link = String(it.link || "") /* صاحب المتجر (16 تشرين التاني 2026): «متجر» بيفتح كل المنتجات فوراً، وشريط الأقسام فوقها */, path = BIC[it.icon] || BIC.star, label = esc(it.label || ""), fc = (fxIdx(i, it) ? ' class="bn-fx"' : "") + (HX.test(it.color || "") ? ` data-bi style="--bi:${it.color}"` : "");
       const svg = `<svg viewBox="0 0 24 24"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
