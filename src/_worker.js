@@ -731,7 +731,8 @@ async function ordersPost(request, env, ctx) {
   const shot = tgOn ? newKey() : "";
   // discount usage + the abandoned cart of this visitor is now an order
   if (disc) ctx.waitUntil((async () => { const u = (await env.STORE.get("disc_used", "json")) || {}; u[disc.id] = (u[disc.id] || 0) + 1; await env.STORE.put("disc_used", JSON.stringify(u)); })().catch(() => {}));
-  if (/^[a-z0-9]{8,32}$/.test(body.sid || "")) ctx.waitUntil(env.STORE.delete("cart:" + body.sid).catch(() => {}));
+  if (/^[a-z0-9]{8,32}$/.test(body.sid || "")) ctx.waitUntil(Promise.all([env.STORE.delete("cart:" + body.sid), env.STORE.delete("lc:s:" + body.sid)]).catch(() => {}));
+  if (acct && acct.phone) ctx.waitUntil(env.STORE.delete("lc:p:" + acct.phone).catch(() => {})); // طلب = السلة ما عادت «بالسلة»
   // best-sellers counter
   ctx.waitUntil((async () => {
     const sales = (await env.STORE.get("sales", "json")) || {};
@@ -1028,6 +1029,33 @@ async function cartSave(request, env) {
   const cart = { sid: b.sid, at: new Date().toISOString(), name: clip(b.name, 80), phone, gov: clip(b.governorate, 40), items, total: Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100 };
   await env.STORE.put("cart:" + b.sid, JSON.stringify(cart), { expirationTtl: 30 * 86400 });
   return json({ ok: true });
+}
+// (14/12/2026) «السلات هلق»: كل زبون (أو زائر) عندو أغراض بالسلة. lc:p:<رقم> للحسابات، lc:s:<sid> للزوار. addAt بيتحدّث بس لما ينضاف شي جديد (فبيطلع فوق)
+async function cartLiveSave(request, env, ctx) {
+  if (await throttle(request, "lcart", 120, 3600)) return json({ ok: false }, 429);
+  const b = await request.json().catch(() => null);
+  if (!b || !/^[a-z0-9]{8,32}$/.test(b.sid || "") || !Array.isArray(b.items)) return json({ error: "ناقص" }, 400);
+  const a = await acctFromReq(request, env).catch(() => null);
+  if (a && PRED_TESTERS.includes(a.phone)) return json({ ok: true });
+  const key = "lc:" + (a ? "p:" + a.phone : "s:" + b.sid);
+  if (a) ctx.waitUntil(env.STORE.delete("lc:s:" + b.sid).catch(() => {}));
+  const products = await getProducts(env, request), byId = new Map(products.map((p) => [p.id, p]));
+  const items = b.items.slice(0, 60).map((i) => { const p = byId.get(i.id); return p && { id: p.id, name: p.name, opt: clip(i.opt, 40), qty: Math.max(1, Math.min(99, parseInt(i.qty) || 1)), price: p.price, image: p.thumb || p.image || "" }; }).filter(Boolean);
+  if (!items.length) { await env.STORE.delete(key).catch(() => {}); return json({ ok: true }); }
+  const old = (await env.STORE.get(key, "json").catch(() => null)) || null, now = new Date().toISOString();
+  const was = new Map(((old && old.items) || []).map((i) => [i.id + "|" + i.opt, i.qty]));
+  const more = items.filter((i) => i.qty > (was.get(i.id + "|" + i.opt) || 0));
+  const cart = { key, sid: b.sid, phone: a ? a.phone : "", name: a ? a.name || "" : "", at: now, addAt: more.length || !old ? now : old.addAt || now, added: more.length ? more[more.length - 1].name : (old && old.added) || "", items, total: Math.round(items.reduce((x, i) => x + i.price * i.qty, 0) * 100) / 100 };
+  await env.STORE.put(key, JSON.stringify(cart), { expirationTtl: 30 * 86400, metadata: { addAt: cart.addAt } });
+  return json({ ok: true });
+}
+async function cartLiveGet(request, env) {
+  if (!isAdmin(request, env, "orders")) return denied();
+  const keys = []; let cursor;
+  for (let i = 0; i < 5; i++) { const r = await env.STORE.list({ prefix: "lc:", limit: 1000, cursor }); keys.push(...r.keys); if (r.list_complete) break; cursor = r.cursor; }
+  keys.sort((x, y) => String((y.metadata || {}).addAt || "").localeCompare(String((x.metadata || {}).addAt || "")));
+  const carts = (await Promise.all(keys.slice(0, 200).map((k) => env.STORE.get(k.name, "json")))).filter(Boolean).sort((x, y) => y.addAt.localeCompare(x.addAt));
+  return json({ carts, n: keys.length });
 }
 async function cartsGet(request, env) {
   if (!isAdmin(request, env, "orders")) return denied();
@@ -7737,6 +7765,9 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         return hitsApi(request, env);
       } else if (path === "/api/subs") {
         return subsApi(request, env, m);
+      } else if (path === "/api/cartlive") {
+        if (m === "POST") return cartLiveSave(request, env, ctx);
+        return cartLiveGet(request, env);
       } else if (path === "/api/carts") {
         if (m === "POST") return cartSave(request, env);
         if (m === "GET") return cartsGet(request, env);

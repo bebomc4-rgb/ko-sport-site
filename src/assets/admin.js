@@ -94,7 +94,7 @@
     if (tab === "reviews") loadReviews();
     if (tab === "push") loadPush();
     if (tab === "dash") renderDash();
-    if (tab === "carts") loadCarts();
+    if (tab === "carts") { loadCarts(); loadLive(); }
     if (tab === "subs") loadSubs();
     if (tab === "exlib") { loadExlib(); progStat(); refreshExlTranslation(); }
     if (tab === "pred") { const fr = $("[data-pred-fr]"); if (fr && !fr.src) { fr.src = "/predict?manage"; addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.koPredH) fr.style.height = Math.max(500, +e.data.koPredH) + "px"; }); } }
@@ -934,6 +934,22 @@
     const d = e.target.closest("[data-cart-del]"); if (!d) return;
     try { await api("/api/carts/" + encodeURIComponent(d.dataset.cartDel), { method: "DELETE" }); CARTS = CARTS.filter((c) => c.sid !== d.dataset.cartDel); renderCarts(); loadCarts(true); } catch (err) { toast(err.message); }
   });
+
+  // ---------- (14/12/2026) السلات هلق: كل مين عندو أغراض بالسلة، آخر واحد حط شي جديد فوق ----------
+  async function loadLive() {
+    const box = $("[data-lc-list]"); if (!box) return;
+    let j; try { j = await api("/api/cartlive"); } catch (e) { box.innerHTML = `<div class="w-card dc-empty"><b>ما قدرنا نجيب السلات</b><p class="hint">${esc(e.message)}</p></div>`; return; }
+    const L = j.carts || [], n = $("[data-lc-n]"); if (n) n.textContent = L.length ? `${nf(L.length)} سلة` : "";
+    const store = (ST && ST.store.name) || "KO SPORT";
+    box.innerHTML = L.map((c) => {
+      const wa = c.phone ? String(c.phone).replace(/\D/g, "").replace(/^0/, "963") : "";
+      const msg = `مرحبا ${c.name || ""} 👋\nمعك ${store}. شفنا عندك بالسلة:\n${c.items.map((i) => `- ${i.name}${i.opt ? " (" + i.opt + ")" : ""} × ${i.qty}`).join("\n")}\nإذا عندك أي سؤال أو بدك نساعدك تكمّل الطلب، نحنا جاهزين 🙏`;
+      return `<div class="w-card ab-cart"><div class="ab-head"><div><b>${esc(c.name || (c.phone ? "زبون" : "زائر بلا حساب"))}</b>${c.phone ? `<small dir="ltr">${esc(c.phone)}</small>` : ""}<small>آخر إضافة ${ago(c.addAt)}${c.added ? ` · ${esc(c.added)}` : ""}</small></div><b dir="ltr">${money(c.total)}</b></div>
+        <div class="ab-items">${c.items.map((i) => `<div><img src="${esc(i.image || NOIMG)}" alt="">${esc(i.name)}${i.opt ? ` · ${esc(i.opt)}` : ""} × ${i.qty}</div>`).join("")}</div>
+        ${wa ? `<div class="ab-acts"><a class="btn btn-red sm" target="_blank" rel="noopener" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(msg)}">📲 راسله على واتساب</a></div>` : ""}</div>`;
+    }).join("") || `<div class="w-card dc-empty"><b>ما حدا عندو أغراض بالسلة هلق</b><p class="hint">أول ما زبون يحط شي بالسلة بيطلع هون.</p></div>`;
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-lc-refresh]")) loadLive(); });
 
   // ---------- الاشتراكات ----------
   let SUBS = [], SUBS_TODAY = "";

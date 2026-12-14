@@ -149,7 +149,15 @@
 
   // ---------- cart ----------
   let cart = store.get("ko_cart", []); // [{id, opt, qty}]
-  const saveCart = () => { store.set("ko_cart", cart); renderCount(); };
+  // (14/12/2026) صاحب المتجر: «قسم بلوحة التحكم للزباين يلي حاطين أغراض بالسلة، وكل ما حدا حط شي جديد رفعو لفوق» — السلة بتنبعت للسيرفر (بعد ثانيتين من آخر تغيير)
+  let lcT = 0;
+  const lcSend = () => { clearTimeout(lcT); lcT = setTimeout(() => { try {
+    if (koOwnRaw()) return;
+    let sid = store.get("ko_sid", ""); if (!/^[a-z0-9]{8,32}$/.test(sid)) { sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store.set("ko_sid", sid); }
+    const a = acct() || {}, items = cart.filter((l) => !/^ws:/.test(l.id)).map((l) => ({ id: l.id, opt: l.opt || "", qty: l.qty }));
+    fetch("/api/cartlive", { method: "POST", keepalive: true, headers: { "content-type": "application/json", ...(a.token ? { authorization: "Bearer " + a.token } : {}) }, body: JSON.stringify({ sid, items }) }).catch(() => {});
+  } catch {} }, 2000); };
+  const saveCart = () => { store.set("ko_cart", cart); renderCount(); lcSend(); };
   const cartKey = (id, opt) => id + "||" + (opt || "");
   const pixel = (ev, data) => { try { if (window.fbq) fbq("track", ev, data); if (window.gtag) gtag("event", ev === "AddToCart" ? "add_to_cart" : ev === "Purchase" ? "purchase" : ev.toLowerCase(), data); if (window.ttq) ttq.track(ev === "AddToCart" ? "AddToCart" : ev === "Purchase" ? "CompletePayment" : ev, data); } catch {} };
   function addToCart(id, opt, qty = 1, silent = false) {
@@ -4528,7 +4536,9 @@ ${trustH()}
         // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس)
         // [السعر بخانة السعر، أو جملة صغيرة تحت الاسم] — للأغراض التقيلة ما منكتب شي لأن الملاحظة فوق بتقول إنو السعر بيتحدد عند التأكيد
         const carFee = (c) => {
-          if (heavyCart) return ["", ""]; if (freeOver > 0 && sub >= freeOver) return ["مجاني", ""]; if (c !== YG && String(c.feeText || "").trim()) return [String(c.feeText).trim(), ""]; // (14/12/2026) سعر كنص متل 1-2$
+          if (heavyCart) return ["", ""];
+          if (!(c === YG || c.type === "door")) return ["", ""]; // (14/12/2026) صاحب المتجر: «لا تكتب جنب القدموس أو مسارات 1 أو 2$، بس تحت عند التوصيل حسب الشركة»
+          if (freeOver > 0 && sub >= freeOver) return ["مجاني", ""]; if (c !== YG && String(c.feeText || "").trim()) return [String(c.feeText).trim(), ""]; // (14/12/2026) سعر كنص متل 1-2$
           if (c === YG || c.type === "door") return ygQ ? [FXR > 0 ? money(Math.round((ygQ.syp / FXR) * 100) / 100) : ygQ.syp.toLocaleString("en-US") + " ل.س", ""] : ["", "السعر حسب منطقتك"];
           const gx = (c.govs || []).find((x) => x.name === (twoWay ? f.governorate.value : g));
           const v = gx ? gx.fee ?? flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
