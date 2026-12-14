@@ -2875,9 +2875,7 @@ html.ipv-open{overflow:hidden}
 .ipv-safari span{direction:ltr;background:#fff;border-radius:12px;padding:9px 18px;font:500 14px/1 -apple-system,"SF Pro Text",system-ui,sans-serif;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .ipv-home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#111}
 /* (1) شريط «حمّل التطبيق» بالرئيسية بس، ومرة وحدة: ما بيغطّي زر «أضف» الثابت بصفحة المنتج ولا السلة والطلب */
-html.nui body:not([data-page="home"]) .app-bar{display:none!important}
-/* (10) سطر «حسم 5% على كل شي» فوق (شارة الحسم رجعت على كل منتج بطلب صاحب المتجر) */
-.announce.ann-nui{background:#121212;color:#f4d98b;font-weight:600;letter-spacing:.2px;font-size:13.5px}
+body:not([data-page="home"]) .app-bar{display:none!important}
 /* (8) فقرة القسم: سطرين و«اقرا أكتر» */
 .list-hero .lh-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .list-hero .lh-clamp.open{display:block;-webkit-line-clamp:unset}
@@ -2905,3 +2903,15 @@ html[data-theme=dark] .bun-h small{color:#f4d98b}
 html.ipv-in{scrollbar-width:none}
 html.ipv-in::-webkit-scrollbar{display:none}
 html.ipv-in .sl-nav{display:none!important}
+/* «🤖 أندرويد»: إطار 412×915 (سامسونج/بيكسل) مع شريط كروم فوق وأزرار أندرويد تحت */
+.ipv.apv .ipv-phone{width:436px;height:963px;border-radius:44px;padding:12px}
+.ipv.apv .ipv-screen{width:412px;height:939px;border-radius:32px}
+.apv-status{position:relative;height:28px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 18px;direction:ltr;background:#fff;color:#111;font:500 13px/1 Roboto,system-ui,sans-serif}
+.apv-status span{font-size:11px}
+.apv-cam{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:#111}
+.apv-chrome{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:#fff;border-bottom:1px solid #e6e6e6;direction:ltr}
+.apv-chrome span{flex:1;background:#f1f3f4;border-radius:999px;padding:10px 16px;font:400 14px/1 Roboto,system-ui,sans-serif;color:#202124}
+.apv-chrome i{font-style:normal;font-size:18px;color:#5f6368}
+.apv-nav{height:48px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;border-top:1px solid #eee}
+.apv-nav i{width:110px;height:4px;border-radius:3px;background:#202124}
+.ipv.apv .ipv-stage{width:444px}

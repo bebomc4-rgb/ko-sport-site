@@ -4,7 +4,7 @@
   const KO_PLAY = "https://www.google.com/url?sa=t&source=web&rct=j&opi=89978449&url=https://play.google.com/store/apps/details%3Fid%3Dcom.kosport.app%26referrer%3Dutm_source%253Dgoogle%2526utm_medium%253Dorganic%2526utm_term%253Dko%2Bsport%2Bapk%2B%25D9%2584%25D9%2584%25D8%25A7%25D8%25AF%25D9%2588%25D8%25A7%25D8%25AA%2B%25D8%25A7%25D9%2584%25D8%25B1%25D9%258A%25D8%25A7%25D8%25B6%25D9%258A%25D8%25A9&ved=2ahUKEwiUhZrk1uaXAxWEQfEDHcBzPfwQFnoECBsQAQ&sqi=2&usg=AOvVaw0h_oyvDSLNv6Wk00GosHAb";
   // تحميل التطبيق بالإعلانات (صاحب المتجر، 6 تشرين التاني 2026: متل رسائل الواتس): كل جهاز بيشوف تبعو بس
   const APP_AND = "https://play.google.com/store/apps/details?id=com.kosport.app", APP_IPH = "https://ko-sport.online/iphone";
-  const DEV = (() => { const ua = navigator.userAgent || ""; if (window.name === "ko-ipv" || /[?&]ipv=1(&|$)/.test(location.search)) return "ios"; /* (14/12/2026) معاينة «📱 آيفون» لصاحب المتجر */ return /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(ua) ? "android" : "pc"; })();
+  const DEV = (() => { const ua = navigator.userAgent || ""; if (window.name === "ko-ipv" || /[?&]ipv=1(&|$)/.test(location.search)) return "ios"; if (window.name === "ko-apv" || /[?&]apv=1(&|$)/.test(location.search)) return "android"; /* «🤖 أندرويد» */ /* (14/12/2026) معاينة «📱 آيفون» لصاحب المتجر */ return /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(ua) ? "android" : "pc"; })();
   // جوّا تطبيق الأندرويد (أو على ko-sport.pages.dev): أي رابط لـ ko-sport.online بيضل جوّا التطبيق، ما بيفتح المتصفح
   const IN_APP = /; wv\)|appcreator/i.test(navigator.userAgent || "") || location.hostname === "ko-sport.pages.dev";
   if (IN_APP && location.hostname !== "ko-sport.online") document.addEventListener("click", (e) => {
@@ -104,17 +104,6 @@
       if (ok) best = Math.max(best, Math.min(100, +d.value || 0));
     }
     return best;
-  }
-  // (14/12/2026، معاينة) الحسم التلقائي يلي بيشمل كل المتجر بلا حد أدنى: بالواجهة الجديدة بيبيّن سطر واحد فوق بدل شارة «-5%» على كل منتج
-  function sitePct() {
-    let k = 0;
-    for (const d of S.discounts || []) {
-      if (d.type === "code" || d.on === false || d.kind !== "percent" || +d.min > 0 || (d.scope && d.scope !== "all")) continue;
-      if (d.end && Date.now() > Date.parse(d.end) + 864e5) continue;
-      if (d.start && Date.now() < Date.parse(d.start)) continue;
-      k = Math.max(k, Math.min(100, +d.value || 0));
-    }
-    return k;
   }
   const netPrice = (p) => { const k = prodPct(p); return k ? Math.round(p.price * (100 - k)) / 100 : p.price; };
   // old price crossed out + the new one
@@ -522,13 +511,11 @@
     const logo = d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
-    // (14/12/2026، معاينة) الحسم العام: سطر واحد أنيق فوق بدل شارة «-5%» على كل منتج
-    const nk = nui() ? sitePct() : 0;
-    const an = $("[data-announce]"), text = nk ? `✦ حسم ${nk}% على كل شي ✦` : C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
-    let closed = false; try { closed = !PREVIEW && !nk && localStorage.getItem("ko_ann_closed") === text; } catch {}
-    const show = !!text && (!!nk || (d.announceOn ?? true)) && !(d.announceClosable && closed);
-    an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable && !nk ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
-    an.hidden = !show; an.classList.toggle("ann-nui", !!nk);
+    const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
+    let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
+    const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
+    an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
+    an.hidden = !show;
     $("[data-footnote]").textContent = (nui() && shipNote()) || C.footerNote || "";
   }
 
@@ -2449,8 +2436,8 @@
   function koOwnRaw() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
   // (14/12/2026) صاحب المتجر: «التعديلات بس على 0938986875، وإذا تمام بقلّك ارفعها للزباين»، و«زر شوف كيف الزبون شايف الموقع»، و«زر شوف متل آيفون».
   // nui() = التحسينات الجديدة (للتعميم: NUI_ALL = true، وBUNDLES_LIVE = true بـ _worker.js). «👁 متل الزبون» (ko_ascust): بيخفي أدوات صاحب المتجر والتحسينات يلي لسا ما انرفعت.
-  var NUI_ALL = false;
-  function ipv() { return window.name === "ko-ipv" || /[?&]ipv=1(&|$)/.test(location.search); }
+  var NUI_ALL = true; // (14/12/2026) صاحب المتجر: «ارفعها» — صارت للزباين كلن
+  function ipv() { return /^ko-[ia]pv$/.test(window.name) || /[?&][ia]pv=1(&|$)/.test(location.search); } // جوّا إطار الآيفون أو الأندرويد
   function asCust() { try { return localStorage.getItem("ko_ascust") === "1"; } catch { return false; } }
   function koOwn() { return koOwnRaw() && !asCust() && !ipv(); }
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
@@ -2468,23 +2455,29 @@
         const b = e.target.closest("[data-ot]"); if (!b) return;
         if (b.dataset.ot === "cust") { try { if (asCust()) localStorage.removeItem("ko_ascust"); else localStorage.setItem("ko_ascust", "1"); } catch {} location.reload(); }
         else if (b.dataset.ot === "ios") iphoneView();
+        else if (b.dataset.ot === "and") iphoneView(true);
       });
     }
     t.dataset.k = key; t.classList.toggle("on", c);
     { const h = document.querySelector(".hdr, header"); t.style.top = Math.max(56, Math.round((h ? h.getBoundingClientRect().bottom : 56) + 8)) + "px"; }
-    t.innerHTML = `<button type="button" data-ot="cust">${c ? "👁 هلق متل الزبون · رجوع" : "👁 متل الزبون"}</button><button type="button" data-ot="ios">📱 آيفون</button>`;
+    t.innerHTML = `<button type="button" data-ot="cust">${c ? "👁 هلق متل الزبون · رجوع" : "👁 متل الزبون"}</button><button type="button" data-ot="ios">📱 آيفون</button><button type="button" data-ot="and">🤖 أندرويد</button>`;
   }
   setInterval(ownTools, 1500); setTimeout(ownTools, 300);
   if (ipv()) document.documentElement.classList.add("ipv-in");
   // «📱 آيفون»: نفس الصفحة بإطار آيفون 15 (393×852) مع شريط الساعة وشريط سفاري تحت، والموقع جوّاه بيتصرّف متل آيفون (window.name = ko-ipv)
-  function iphoneView() {
+  // and = true: «🤖 أندرويد» (412×915 متل سامسونج/بيكسل، شريط كروم فوق)، الموقع جوّاه بيتصرّف متل أندرويد (window.name = ko-apv)
+  function iphoneView(and) {
     if (document.querySelector(".ipv")) return;
-    const u = location.pathname + (location.search ? location.search + "&" : "?") + "ipv=1" + location.hash;
-    const el = document.createElement("div"); el.className = "ipv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "معاينة آيفون");
-    el.innerHTML = `<div class="ipv-bar"><b>📱 آيفون 15</b><span>تقريبي: نفس المقاس وشريط سفاري. الخط والمتصفح الحقيقي ممكن يختلفو شوي.</span><button type="button" data-ipv-x aria-label="إغلاق">✕</button></div>
+    const u = location.pathname + (location.search ? location.search + "&" : "?") + (and ? "apv=1" : "ipv=1") + location.hash;
+    const el = document.createElement("div"); el.className = "ipv" + (and ? " apv" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-label", and ? "معاينة أندرويد" : "معاينة آيفون");
+    el.innerHTML = and
+      ? `<div class="ipv-bar"><b>🤖 أندرويد</b><span>تقريبي: نفس المقاس وشريط كروم. الخط والمتصفح الحقيقي ممكن يختلفو شوي.</span><button type="button" data-ipv-x aria-label="إغلاق">✕</button></div>
+      <div class="ipv-stage"><div class="ipv-phone"><div class="ipv-screen"><div class="apv-status"><b>9:41</b><i class="apv-cam"></i><span>📶 🔋</span></div><div class="apv-chrome"><span>🔒 ko-sport.online</span><i>⋮</i></div><iframe name="ko-apv" title="الموقع متل ما بيبيّن عالأندرويد" src="${esc(u)}"></iframe><div class="apv-nav"><i></i></div></div></div></div>`
+      : `<div class="ipv-bar"><b>📱 آيفون 15</b><span>تقريبي: نفس المقاس وشريط سفاري. الخط والمتصفح الحقيقي ممكن يختلفو شوي.</span><button type="button" data-ipv-x aria-label="إغلاق">✕</button></div>
       <div class="ipv-stage"><div class="ipv-phone"><div class="ipv-screen"><div class="ipv-status"><b>9:41</b><i class="ipv-island"></i><span>📶 🔋</span></div><iframe name="ko-ipv" title="الموقع متل ما بيبيّن عالآيفون" src="${esc(u)}"></iframe><div class="ipv-safari"><span>🔒 ko-sport.online</span></div><i class="ipv-home"></i></div></div></div>`;
     document.body.appendChild(el); document.documentElement.classList.add("ipv-open");
-    const ph = el.querySelector(".ipv-phone"), fit = () => { const k = Math.min(1, (innerHeight - 64) / 900, (innerWidth - 16) / 425); ph.style.transform = `scale(${k})`; ph.parentElement.style.height = Math.round(900 * k) + "px"; };
+    const PW = and ? 436 : 417, PH = and ? 963 : 900;
+    const ph = el.querySelector(".ipv-phone"), fit = () => { const k = Math.min(1, (innerHeight - 64) / PH, (innerWidth - 16) / (PW + 8)); ph.style.transform = `scale(${k})`; ph.parentElement.style.height = Math.round(PH * k) + "px"; };
     fit(); addEventListener("resize", fit);
     el.addEventListener("click", (e) => { if (e.target.closest("[data-ipv-x]")) { removeEventListener("resize", fit); el.remove(); document.documentElement.classList.remove("ipv-open"); } });
   }
@@ -5323,15 +5316,17 @@ ${trustH()}
   function appBanner() {
     try {
       const ua = navigator.userAgent || "";
-      if (DEV !== "android" || /; wv\)|appcreator|AppCreator24/i.test(ua) || matchMedia("(display-mode: standalone)").matches) return;
-      if (localStorage.getItem("ko-app-hide") || document.querySelector(".app-bar")) return;
-      if (nui()) { if (localStorage.getItem("ko-app-once")) return; localStorage.setItem("ko-app-once", "1"); } // (14/12/2026، معاينة) مرة وحدة بس، وبالرئيسية بس (CSS)
+      // (14/12/2026) صاحب المتجر: الشريط بالرئيسية بس، بكل زيارة، للآيفون والأندرويد لحتى يثبّت التطبيق؛ جوّا التطبيق ما بيطلع أبداً؛
+      // «✕» بيسكّرو لهالزيارة بس (sessionStorage)، ولما يطلع من الموقع ويرجع بيرجع يطلع
+      if ((DEV !== "android" && DEV !== "ios") || /; wv\)|appcreator|AppCreator24/i.test(ua) || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) return;
+      try { localStorage.removeItem("ko-app-hide"); localStorage.removeItem("ko-app-once"); } catch {} // الإغلاق القديم كان للأبد
+      if (sessionStorage.getItem("ko-app-hide") || document.querySelector(".app-bar")) return;
       const b = document.createElement("div");
       b.className = "app-bar";
       b.innerHTML = DEV === "ios"
         ? `<img src="/brand/fav-96.png?v=3" alt="" width="34" height="34"><span><b>تطبيق KO SPORT للآيفون</b><small>تسوّق أسرع من موبايلك</small></span><a href="${APP_IPH}" data-ios-install>حمّل</a><button type="button" aria-label="إغلاق">✕</button>`
         : `<img src="/brand/fav-96.png?v=3" alt="" width="34" height="34"><span><b>تطبيق KO SPORT لأندرويد</b><small>تسوّق أسرع من موبايلك</small></span><a href="${APP_AND}" target="_blank" rel="noopener">حمّل</a><button type="button" aria-label="إغلاق">✕</button>`;
-      b.querySelector("button").onclick = () => { b.remove(); try { localStorage.setItem("ko-app-hide", "1"); } catch {} };
+      b.querySelector("button").onclick = () => { b.remove(); try { sessionStorage.setItem("ko-app-hide", "1"); } catch {} };
       document.body.appendChild(b);
     } catch {}
   }

@@ -1362,9 +1362,12 @@ async function botCall(env, kind, t) {
   } catch { return null; }
 }
 
+// (14/12/2026) الهمزات بأسماء الأقسام وكتابة الماركة (نفس fixAr بـ store.js): للعرض بس، الروابط ما بتتغيّر
+const AR_FIX = [[/(^|\s)ادوات(?=\s|$)/g, "$1أدوات"], [/(^|\s)الاكثر(?=\s|$)/g, "$1الأكثر"], [/(^|\s)اجسام(?=\s|$)/g, "$1أجسام"], [/(^|\s)راس(?=\s|$)/g, "$1رأس"], [/(^|\s)اسنان(?=\s|$)/g, "$1أسنان"], [/(^|\s)اكسسوارات(?=\s|$)/g, "$1إكسسوارات"], [/(^|[\s(])فنوم(?=[\s\-–)]|$)/g, "$1فينوم"]];
+const arFix = (t) => { t = String(t == null ? "" : t); for (const [r, v] of AR_FIX) t = t.replace(r, v); return t; };
 // (14/12/2026) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
 // نفس التعريف والحساب حرفياً بـ store.js (BUNDLES + bundleCalc). BUNDLES_LIVE = false: معاينة لحساب صاحب المتجر بس (PRED_TESTERS) لحتى يقول «ارفعها».
-const BUNDLES_LIVE = false;
+const BUNDLES_LIVE = true; // (14/12/2026) صاحب المتجر: «ارفعها»
 const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", extra: 5, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
 function bundleCalc(items) {
   const inC = (i, c) => i.category === c || (i.also || []).includes(c);
@@ -4463,7 +4466,7 @@ async function siteFiles(request, env, path, ctx) {
   }
   const data = await seoData(request, env, ctx).catch(() => ({ products: [], store: {} }));
   const list = data.products || [], cats = [...new Set(list.flatMap((x) => x.collections))];
-  const label = (c) => (D.catLabels || {})[c] || c;
+  const label = (c) => (D.catLabels || {})[c] || arFix(c);
   const curl = (c) => origin + "/ar/c/" + encodeURIComponent(catSlugOf(st, c));
   const groups = (D.groups || []).filter((g) => g.cats.some((c) => cats.includes(c)));
   if (path === "/sitemap.xml") {
@@ -5243,7 +5246,7 @@ async function pageSeo(request, env, ctx, st) {
   try { p = decodeURIComponent(p); } catch {}
   const [, a, b = ""] = p.split("/");
   const S = st.store || {}, D = st.design || {}, name = S.name || "KO SPORT";
-  const label = (c) => (D.catLabels || {})[c] || c;
+  const label = (c) => (D.catLabels || {})[c] || arFix(c);
   // pages that must not show up in Google
   if (a === "o" && b) {
     // the order link in Telegram: a preview with the first product's photo, the number and the total (no name, no phone)
