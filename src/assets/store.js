@@ -3940,6 +3940,7 @@ ${trustH()}
     const saved = { ...(store.get("ko_customer", {}) || {}), name: A.account.name, phone: A.account.phone };
     if (!saved.governorate) saved.governorate = A.account.governorate;
     const sub = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
+    const CMIN = { masarat: 25, awda: 25 }, low = (c) => !!c && !!CMIN[c.id] && sub < CMIN[c.id]; // (14/12/2026) مسارات والعودة: مشتريات 25$ أو أكتر (نفس CARRIER_MIN بالسيرفر)
     const freeOver = Number(S.delivery.freeOver) || 0;
     const heavyCart = lines.some((l) => isHeavy(l.p));
     const CO = S.checkout || {};
@@ -4245,8 +4246,8 @@ ${trustH()}
           return v == null ? ["", "السعر بيتحدد عند التأكيد"] : [v ? money(v) : "مجاني", ""];
         };
         const carRow = (c) => { const [fee, fn] = carFee(c); return { fee: fee ? `<em class="co-car-fee"><bdi>${esc(fee)}</bdi></em>` : "", fn: fn ? `<small class="co-car-eta co-car-fn">${esc(fn)}</small>` : "" }; };
-        const CMIN = { masarat: 25, awda: 25 }, low = (c) => !!CMIN[c.id] && sub < CMIN[c.id]; // (14/12/2026) مسارات والعودة: مشتريات 25$ أو أكتر
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car${low(c) ? " is-off" : ""}" data-cid="${esc(c.id)}"${low(c) ? ' style="opacity:.55"' : ""}><input type="radio" name="carrier" value="${esc(c.id)}" ${low(c) ? "disabled" : (opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${low(c) ? `<small class="co-car-fn">⚠️ بدها مشتريات ${CMIN[c.id]}$ أو أكتر (مركز الشحن بعيد عن المحل)</small>` : ""}${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        // الشركة يلي ما وصلت حدّها: باهتة وما بتنكبس، وتحتها السبب وقديش ناقص (co-car-min ما بيتخبّى متل باقي الـ small بالتصميم الجديد)
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car${low(c) ? " is-off" : ""}" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${low(c) ? "disabled" : (opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${low(c) ? `<small class="co-car-min">⚠️ بدها مشتريات ${CMIN[c.id]}$ أو أكتر (مركز الشحن بعيد عن المحل). ضيف بـ ${money(CMIN[c.id] - sub)} كمان</small>` : ""}${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)
@@ -4376,7 +4377,7 @@ ${trustH()}
       if (digits.length < 9 || digits.length > 13) errs.phone = digits ? "رقم الموبايل مو صحيح" : "اكتب رقم الموبايل";
       const em = "";
       if (!v.governorate) errs.governorate = "اختار المحافظة";
-      else if (useCarriers && !c) errs.carrier = "اختار طريقة الشحن";
+      else if (useCarriers && !c) { const o = ygOn() ? [] : carrierOpts(v.governorate), m = o.length && o.every(low) ? Math.max(...o.map((x) => CMIN[x.id])) : 0; errs.carrier = m ? `الشحن لمحافظتك بدو مشتريات ${m}$ أو أكتر. ضيف بـ ${money(m - sub)} كمان` : "اختار طريقة الشحن"; }
       else if (useCarriers && c.type === "branch" && !v.branch && ((c.govs || []).find((x) => x.name === v.governorate) || {}).branches?.length) errs.branch = isArea(((c.govs || []).find((x) => x.name === v.governorate) || {}).branches) ? "اختار المنطقة" : "اختار الفرع";
       if (!useCarriers && v.governorate && !door && (v.center || "").trim().length < 3) errs.center = "اكتب اسم مركز القدموس";
       if (ygOn() && !ygQ) errs.yg = "اكتب منطقتك واختارها من القائمة، أو حدد موقعك";
