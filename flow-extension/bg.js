@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.6.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.7.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -145,8 +145,23 @@ async function msg(tabId, m, tries = 3) {
   throw Object.assign(new Error("صفحة Flow ما عم ترد"), { acct: true });
 }
 
+// (0.7) صاحب المتجر: «خلي الإضافة تحط الأبعاد بناءً على السكربت؛ إذا كاتب 4:5 تعرف وتحط». منقرا النسبة من سكربت قسم الجملة:
+// رقمين بينهن «:» أو «x» أو «/» (بالأرقام العربية أو الإنكليزية)، أو كلمة (مربع/طولي/ستوري/عرضي). إذا ما في شي: 1:1
+function ratioOf(text) {
+  const t = String(text || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  const m = t.match(/(?<![\d:.])(\d{1,2})\s*[:×xX\/]\s*(\d{1,2})(?![\d:.])/);
+  if (m && +m[1] > 0 && +m[2] > 0 && +m[1] <= 21 && +m[2] <= 21) return m[1] + ":" + m[2];
+  if (/ستوري|story|reel|ريلز|9\s*على\s*16/i.test(t)) return "9:16";
+  const W = "(?:صور[ةه]|ابعاد|أبعاد|مقاس|قياس)[^.،,\\n]{0,15}"; // الكلمة لازم تكون عن الصورة (مو «خط طولي»)
+  if (new RegExp(W + "(?:طولي|عمودي)").test(t) || /\bportrait\b/i.test(t)) return "3:4";
+  if (new RegExp(W + "(?:عرضي|أفقي|افقي)").test(t) || /\blandscape\b/i.test(t)) return "16:9";
+  return "1:1";
+}
+const fitRatio = (pr, r) => (r === "1:1" ? pr : pr.replace("Return exactly ONE square image (1:1)", `Return exactly ONE image in ${r} aspect ratio (width:height)`).replace(/\bsquare\b/gi, (w) => w));
+
 // ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
-async function gen(k, images, prompt, diag) {
+async function gen(k, images, prompt, diag, ratio = "1:1") {
+  prompt = fitRatio(prompt, ratio);
   const tabId = await flowTab();
   await step("🎛️ عم اختار " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1"));
   const pm = await msg(tabId, { t: "model", k });
@@ -157,6 +172,7 @@ async function gen(k, images, prompt, diag) {
   await sleep(4000); // الصور عم ترتفع
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []);
   if (Array.isArray(RC.pre) && RC.pre.length) { const r = await msg(tabId, { t: "clicks", list: RC.pre }); if (r.miss && r.miss.length) await diag({ step: "pre-miss", miss: r.miss, menu: r.menu }); } // (0.6) كبسات من بعيد قبل كل صورة (مثلاً x1 ومربّع)
+  { const r = await msg(tabId, { t: "ratio", r: ratio }); if (!r.ok || r.chosen !== ratio) await diag({ step: "ratio", want: ratio, r }); if (r.ok) await step("📐 الأبعاد: " + r.chosen); }
   await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   let sent = false;
@@ -278,7 +294,8 @@ async function loop() {
     let main = "", lim = null;
     try {
       const src = await shrink(await asDataUrl(S + from), 1536, 0.88), imgs = logo ? [src, logo] : [src];
-      const make = async (pr) => upload(S, tok, await gen(k, imgs, pr, diag));
+      const ratio = ratioOf(base); // نفس الأبعاد لكل صور المنتج (الأساسية والألوان والزيادة)
+      const make = async (pr) => upload(S, tok, await gen(k, imgs, pr, diag, ratio));
       if (isNew) main = await make(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : ""));
       try {
         if (isNew) for (const c of cs.length > 1 ? cs : []) colors.push(await make(base + RULES + COLOR(c, cs.length)));

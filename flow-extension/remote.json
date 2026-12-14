@@ -1,5 +1,5 @@
 {
-  "rev": 4,
+  "rev": 5,
   "probe": 0,
   "sel": {
     "submit": "^arrow_forward بدء الإنشاء$|بدء الإنشاء|^arrow_forward$",
@@ -17,20 +17,7 @@
     },
     {
       "click": "^x1$",
-      "wait": 400
-    },
-    {
-      "click": "نسبة العرض إلى الارتفاع|aspect ratio",
-      "wait": 700
-    },
-    {
-      "click": "(^|\\s)1:1(\\s|$)|crop_square|مربع",
-      "wait": 500,
-      "esc": true
-    },
-    {
-      "click": "__close__",
-      "optional": true,
+      "wait": 400,
       "esc": true
     }
   ]

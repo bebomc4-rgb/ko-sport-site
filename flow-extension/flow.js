@@ -127,6 +127,22 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       try { const c = document.createElement("canvas"); c.width = x.naturalWidth; c.height = x.naturalHeight; c.getContext("2d").drawImage(x, 0, 0); return { ok: true, dataUrl: c.toDataURL("image/jpeg", 0.93) }; } catch { return { ok: true, src: m.src }; } }
     if (m.t === "signout") return signOut();
     if (m.t === "signin") return signIn();
+    if (m.t === "ratio") { // (0.7) قائمة «نسبة العرض إلى الارتفاع» بالإعدادات: النسبة نفسها، وإذا مو موجودة الأقرب إلها
+      const want = String(m.r || "1:1"), [w0, h0] = want.split(":").map(Number), num = (s) => { const x = String(s).match(/(\d{1,2})\s*:\s*(\d{1,2})/); return x ? [+x[1], +x[2]] : null; };
+      const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const findDD = () => clickable().find((e) => R("aspect", /نسبة العرض إلى الارتفاع|aspect ratio/i).test(txt(e)));
+      let dd = findDD();
+      if (!dd) { const op = clickable().find((e) => R("modelOpener", /Nano Banana.*(مشغ|settings)/i).test(txt(e))); if (op) { press(op); await sleep(900); } dd = findDD(); }
+      if (!dd) { esc(); return { ok: false, why: "ما لقيت قائمة الأبعاد" }; }
+      const cur = num(txt(dd)); if (cur && cur[0] === w0 && cur[1] === h0) { esc(); await sleep(300); esc(); return { ok: true, chosen: want, already: true }; }
+      press(dd); await sleep(800);
+      const opts = clickable().filter((e) => e !== dd && num(txt(e)) && txt(e).length < 40);
+      if (!opts.length) { esc(); return { ok: false, why: "قائمة الأبعاد فاضية", menu: clickable().map(txt).filter((t) => t && t.length < 60).slice(0, 60) }; }
+      const score = (e) => { const [a, b] = num(txt(e)); return Math.abs(Math.log((a / b) / (w0 / h0))); };
+      const best = opts.sort((a, b) => score(a) - score(b))[0], got = num(txt(best)).join(":");
+      press(best); await sleep(600); esc(); await sleep(300); esc();
+      return { ok: true, chosen: got, options: [...new Set(opts.map((e) => num(txt(e)).join(":")))] };
+    }
     if (m.t === "clicks") { // [{click: "نمط", wait: ms, optional: true, esc: true}] بالترتيب: كل وحدة بتكبس أول عنصر ظاهر نصّو بيطابق
       const miss = []; let menu = null;
       for (const c of m.list || []) { let re; try { re = new RegExp(c.click, "i"); } catch { continue; }
