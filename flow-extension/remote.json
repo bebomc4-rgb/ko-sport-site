@@ -1,9 +1,10 @@
 {
-  "rev": 10,
+  "rev": 11,
   "probe": 2,
   "reset": 3,
   "stop": true,
   "stop2": true,
   "sel": {},
-  "reload": 2
+  "reload": 2,
+  "stop3": true
 }
