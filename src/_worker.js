@@ -3464,6 +3464,11 @@ async function wholesaleApi(request, env, path, m) {
         const k = String(b.k || ""); if (!["img2", "img3", "img4"].includes(k)) return json({ error: "صورة غلط" }, 400);
         delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
         if (nx.size) x.nox = [...nx]; else delete x.nox; }
+      // (14/12/2026) صاحب المتجر: تعديل السعر، زر «تمام» (مجموعة «تم التأكيد»)، وترتيب الصور
+      else if (act === "price") { const v = String(b.price == null ? "" : b.price).trim(); if (v === "") delete x.price; else { const n = +v; if (!isFinite(n) || n < 0 || n > 100000) return json({ error: "سعر غلط" }, 400); x.price = Math.round(n * 100) / 100; } }
+      else if (act === "ok") { x.ok = Date.now(); }
+      else if (act === "unok") { delete x.ok; }
+      else if (act === "order") { const o = Array.isArray(b.order) ? b.order.map(String).filter((k) => /^(img|img2|img3|img4|c\d{1,2})$/.test(k)).slice(0, 40) : []; if (!o.length) return json({ error: "ترتيب غلط" }, 400); x.po = [...new Set(o)]; }
       else if (act === "keepnew") { delete x.cmp; }
       else if (act === "keepold") { if (x.cmp && x.cmp.old) { x.img = x.cmp.old; x.ed = 1; } delete x.cmp; delete x.job; delete x.jobE; x.edAt = Date.now(); }
       else return json({ error: "أمر مو معروف" }, 400);
@@ -3597,6 +3602,8 @@ async function wholesaleApi(request, env, path, m) {
         const sv = srv.get(x.id) || {}, v = x[k] || (sv.img === x.img ? sv[k] : "");
         return [k, /^\/img\/[\w-]{4,80}$/.test(v || "") ? v : ""];
       }).filter((e) => e[1])),
+      // (14/12/2026) «تم التأكيد» وترتيب الصور بيتغيّرو بس من الموقع (/api/wholesale/own)، فحفظ اللوحة ما بيمسحهن
+      ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}),
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت

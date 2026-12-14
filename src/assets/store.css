@@ -2929,3 +2929,12 @@ html.ipv-in .sl-nav{display:none!important}
   [data-l-nav=on][data-l-pdp=store] body:has(.sticky-buy:not([hidden])) .fx-top{bottom:calc(var(--bn-h,64px) + var(--bn-b,0px) + var(--sb-h,74px) + 14px + env(safe-area-inset-bottom))}
 }
 .size-note{font-size:12.5px;margin:8px 0}
+/* (14/12/2026) الجملة: ترتيب الصور بالضغط المطوّل + زر «تم التأكيد» */
+.wso{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}
+.wso-r{display:flex;align-items:center;gap:10px;padding:6px;border:1px solid var(--line);border-radius:12px}
+.wso-r img,.wso-c{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none;display:block}
+.wso-n{font-weight:800;min-width:18px;text-align:center}
+.wso-b{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-inline-start:auto}
+.wso-hint{display:block;font-size:12px;opacity:.75;margin-bottom:6px}
+.wsp-thumbs img,.wsp-sl img{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.wsx-dupbtn.ok.on,.wsx-dupbtn.np.on{background:#111;color:#fff}
