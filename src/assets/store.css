@@ -2974,10 +2974,10 @@ html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-co
 /* (14/12/2026) زر «المزيد» (3 نقاط) بالشريط تحت: بيفتح نافذة صغيرة فوقو فيها العملة والليلي بحجم كبير وواضح */
 [data-l-nav=on] .bnav .bn-more{position:static;height:100%;min-width:0;display:flex}
 [data-l-nav=on] .bnav .bn-more>.bn-more-btn{flex:1}
-.bnav .bn-more-pop{position:absolute;left:10px;right:10px;bottom:calc(100% + 30px);display:flex;flex-direction:row;gap:8px;padding:8px;border-radius:16px;background:var(--bn-bg,#121212);color:var(--bn-fg,#fff);box-shadow:0 14px 34px rgba(0,0,0,.35);z-index:5;animation:bnPop .18s ease-out}
+.bnav .bn-more-pop{position:absolute;left:8px;width:150px;bottom:calc(100% + 10px);display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;background:var(--bn-bg,#121212);color:var(--bn-fg,#fff);box-shadow:0 14px 34px rgba(0,0,0,.35);z-index:5;animation:bnPop .18s ease-out}
 .bnav .bn-more-pop[hidden]{display:none}
 @keyframes bnPop{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
-[data-l-nav=on] .bnav .bn-more-pop>button{flex:1;flex-direction:row!important;justify-content:center!important;gap:10px!important;width:auto;height:auto!important;padding:12px 14px!important;border-radius:12px!important;background:rgba(255,255,255,.08)!important;font-size:15px!important;font-weight:700}
+[data-l-nav=on] .bnav .bn-more-pop>button{flex:none;flex-direction:row!important;justify-content:flex-start!important;gap:10px!important;width:100%;height:auto!important;padding:12px 14px!important;border-radius:12px!important;background:rgba(255,255,255,.08)!important;font-size:15px!important;font-weight:700}
 [data-l-nav=on] .bnav .bn-more-pop>button svg,[data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic{width:26px!important;height:26px!important}
 [data-l-nav=on] .bnav .bn-more-pop .bn-cur-ic b{font-size:12px}
 [data-l-nav=on] .bnav .bn-more-pop>button.bn-cur>span{display:inline!important}
