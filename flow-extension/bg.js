@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (0.2.0)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (0.3.0)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة).
 // الموديل: Nano Banana 3 أول شي؛ لما تخلص حصّتو بالحساب ← Nano Banana 2.1؛ لما يخلصو التنين ← الحساب يلي بعدو.
 // الحصة بترجع بعد 24 ساعة من أول صورة (صفحة مساعدة Flow)، فالحساب/الموديل بيرتاح 24 ساعة من لحظة ما وصل للحد.
@@ -12,6 +12,9 @@ const MODELS = [["nb3", "Nano Banana 3"], ["nb21", "Nano Banana 2.1"]];
 const st = async () => (await L("st")).st || {};
 const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
 const log = async (line) => { const v = await st(); await setSt({ log: [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 50) }); };
+// (0.3) كل خطوة بتبيّن بالإضافة وبتنبعت لسجل الموقع، لحتى نعرف وين علقت
+let STEPDIAG = null;
+const step = async (t) => { await setSt({ msg: t }); if (STEPDIAG) STEPDIAG({ step: "s", t }); };
 const hhmm = (t) => new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
 let PROF = "";
 const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("prof"); PROF = p || "flow-" + Math.random().toString(36).slice(2, 8); if (!p) await chrome.storage.local.set({ prof: PROF }); return PROF; };
@@ -69,9 +72,15 @@ const readyWait = new Map();
 const HOME = "https://labs.google/fx/tools/flow";
 async function flowTab() {
   const { tabId } = await L("tabId");
-  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /^https:\/\/labs\.google\//.test(t.url || t.pendingUrl || "")) { if (!(await L("project")).project) await newProject(t.id); return t.id; } }
+  if (tabId) { const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /^https:\/\/labs\.google\//.test(t.url || t.pendingUrl || "") && (await chrome.windows.get(t.windowId).catch(() => ({}))).type === "popup") { if (!(await L("project")).project) await newProject(t.id); return t.id; } }
   const { project } = await L("project");
-  const t = await chrome.tabs.create({ url: project || HOME, active: false, pinned: true });
+  await step("🪟 عم افتح نافذة Google Flow");
+  // (0.3) نافذة لحالها ظاهرة (مو تبويب مخفي): إيدج بينيّم التبويبات المخفية وFlow بيوقف. flow-awake.js بيخلّي الصفحة تفكّر حالها ظاهرة
+  let wa = { left: 0, top: 0, width: 1366, height: 728 };
+  try { const D = await chrome.system.display.getInfo(); const p = D.find((d) => d.isPrimary) || D[0]; if (p && p.workArea) wa = p.workArea; } catch {}
+  const W0 = Math.min(1000, Math.floor(wa.width * 0.6)), H0 = Math.min(820, wa.height);
+  const w = await chrome.windows.create({ url: project || HOME, type: "popup", focused: false, width: W0, height: H0, left: wa.left + wa.width - W0, top: wa.top });
+  const t = w.tabs[0]; try { await chrome.tabs.update(t.id, { autoDiscardable: false }); } catch {}
   await chrome.storage.local.set({ tabId: t.id }); await waitReady(t.id, 45000); await sleep(3000);
   if (!project) await newProject(t.id);
   return t.id;
@@ -81,7 +90,9 @@ async function newProject(tabId) {
   const t0 = await chrome.tabs.get(tabId); if (/\/project\//.test(t0.url || "")) { await chrome.storage.local.set({ project: t0.url }); await log("📌 المشروع: " + t0.url); return; }
   if (!/\/flow/.test(t0.url || "")) { await chrome.tabs.update(tabId, { url: HOME }); await waitReady(tabId, 45000); await sleep(3000); }
   for (let i = 0; i < 3; i++) {
+    await step("🆕 عم افتح مشروع جديد بـ Flow");
     const r = await msg(tabId, { t: "newproject" }).catch(() => ({}));
+    if (STEPDIAG) STEPDIAG({ step: "newproject", r, url: (await chrome.tabs.get(tabId).catch(() => ({}))).url });
     for (let w = 0; w < 15; w++) { await sleep(2000); const t = await chrome.tabs.get(tabId).catch(() => null); if (t && /\/project\//.test(t.url || "")) { await chrome.storage.local.set({ project: t.url }); await log("📌 فتحت مشروع جديد بـ Flow"); await waitReady(tabId, 20000); await sleep(3000); return; } }
     if (!r.ok) break;
   }
@@ -91,23 +102,30 @@ async function newProject(tabId) {
 }
 function waitReady(tabId, ms) { return new Promise((res) => { const to = setTimeout(() => { readyWait.delete(tabId); res(false); }, ms); readyWait.set(tabId, () => { clearTimeout(to); res(true); }); }); }
 async function msg(tabId, m, tries = 3) {
-  for (let i = 0; i < tries; i++) { try { const r = await chrome.tabs.sendMessage(tabId, m); if (r) return r; } catch {} await sleep(1500); }
+  for (let i = 0; i < tries; i++) {
+    try { const r = await Promise.race([chrome.tabs.sendMessage(tabId, m), sleep(90_000).then(() => null)]); if (r) return r; } catch {}
+    await sleep(1500);
+  }
   throw Object.assign(new Error("صفحة Flow ما عم ترد"), { acct: true });
 }
 
 // ===== صورة وحدة: الموديل ← الصور (المنتج + الشعار) ← السكربت ← إنشاء ← الصورة الجديدة =====
 async function gen(k, images, prompt, diag) {
   const tabId = await flowTab();
+  await step("🎛️ عم اختار " + (k === "nb3" ? "Nano Banana 3" : "Nano Banana 2.1"));
   const pm = await msg(tabId, { t: "model", k });
   if (!pm.ok) { await diag({ step: "model", k, why: pm.why, menu: pm.menu }); throw Object.assign(new Error(pm.why || "ما قدرت اختار الموديل"), { acct: true }); }
+  await step("📎 عم ارفع صورة المنتج والشعار لـ Flow");
   const at = await msg(tabId, { t: "attach", images });
   if (!at.ok) { await diag({ step: "attach", why: at.why }); throw Object.assign(new Error(at.why || "ما قدرت ارفع الصور"), { acct: true }); }
   await sleep(4000); // الصور عم ترتفع
   const prev = new Set((await msg(tabId, { t: "state" })).imgs || []);
+  await step("✍️ عم اكتب السكربت");
   if (!(await msg(tabId, { t: "type", text: prompt })).ok) throw Object.assign(new Error("ما لقيت خانة الكتابة"), { acct: true });
   let sent = false;
   for (let i = 0; i < 60 && !sent; i++) { sent = !!(await msg(tabId, { t: "submit" })).ok; if (!sent) await sleep(1000); } // زر الإنشاء بيتفعّل بعد ما يخلص رفع الصور
   if (!sent) throw Object.assign(new Error("زر الإنشاء ما تفعّل (يمكن الصور لسا عم ترتفع)"), { acct: true });
+  await step("🎨 Flow عم يرسم…");
   const t0 = Date.now();
   while (Date.now() - t0 < 5 * 60_000) {
     await sleep(2500);
@@ -148,7 +166,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "fready") { const f = s.tab && readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } return; }
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
   if (m.t === "chooser") { log(m.ok ? `✅ اخترت ${m.email} بصفحة غوغل` : `⚠️ ${m.why} — بدّل الحساب بإيدك`); return; }
-  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => run(true)); return; }
+  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => setSt({ pauseUntil: 0, msg: "▶️ بلّشت…" })).then(() => run(true)); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "project") { chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => { if (t && /^https:\/\/labs\.google\//.test(t.url || "")) { chrome.storage.local.set({ project: t.url, tabId: t.id }); log("📌 المشروع: " + t.url); reply({ ok: true }); } else reply({ ok: false }); }); return true; }
   if (m.t === "accts") { setAccts(m.list.map((e) => ({ email: e, on: true, lim: {} }))).then(() => reply({ ok: true })); return true; }
@@ -179,6 +197,7 @@ async function loop() {
   const A0 = await auth(); if (!A0) { await setSt({ msg: "افتح لوحة التحكم بالموقع مرة وحدة لحتى تاخد الإضافة مفتاحها" }); return; }
   const S = A0.site, tok = A0.tok, by = await prof(), ver = chrome.runtime.getManifest().version;
   const diag = (o) => post(S, tok, "/api/wholesale/extlog", { v: ver, flow: 1, ...o }).catch(() => {});
+  STEPDIAG = diag;
   const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
   let { fails = {}, xfails = {} } = await L(["fails", "xfails"]);
   const doneIds = new Set(); let done = 0;
