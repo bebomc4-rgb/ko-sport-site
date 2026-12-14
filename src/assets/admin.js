@@ -3792,6 +3792,7 @@
           <div class="field"><label>النوع</label><div class="seg" data-seg="${p}.type"><button type="button" data-v="branch">استلام من فرع</button><button type="button" data-v="door">توصيل لباب البيت</button></div></div></div>
         <div class="field"><label>سطر صغير تحت الاسم</label><input data-k="${p}.note" maxlength="120"></div>
         <div class="field"><label>سعر شحن ثابت لكل المحافظات ($)</label><input type="number" min="0" step="0.5" dir="ltr" data-k="${p}.flatFee" data-numopt placeholder="فاضي = بيتحدد عند التأكيد"><small class="hint">إذا محافظة إلها سعر خاص تحت، بيمشي سعرها. الطلبات يلي فيها أغراض تقيلة سعر شحنها دايماً «بيتحدد عند التأكيد».</small></div>
+        <div class="field"><label>سعر الشحن كنص للزبون (اختياري)</label><input data-k="${p}.feeText" maxlength="20" dir="ltr" placeholder="مثلاً 1-2$"><small class="hint">إذا كتبت هون (متل 1-2$) بيبيّن للزبون هيك بدل السعر، وما بينضاف عالمجموع: السعر بيتأكد مع الطلب. الأغراض التقيلة بتضل «بيتحدد عند التأكيد».</small></div>
         <div class="field"><label>طرق الدفع المسموحة مع هالشركة</label><div class="pay-checks">${pays.map((py) => `<label class="check"><input type="checkbox" data-carpay="${i}:${esc(py.id)}" ${(c.payments || []).includes(py.id) ? "checked" : ""}> ${esc(py.name)}</label>`).join("")}</div>
           <small class="hint">إذا ما علّمت شي، بتطلع كل طرق الدفع المفعّلة.</small></div>
         <div class="field"><label>المحافظات${c.type === "branch" ? " والفروع" : ""}</label>

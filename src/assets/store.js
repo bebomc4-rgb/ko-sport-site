@@ -4239,7 +4239,7 @@ ${trustH()}
         // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس)
         // [السعر بخانة السعر، أو جملة صغيرة تحت الاسم] — للأغراض التقيلة ما منكتب شي لأن الملاحظة فوق بتقول إنو السعر بيتحدد عند التأكيد
         const carFee = (c) => {
-          if (heavyCart) return ["", ""]; if (freeOver > 0 && sub >= freeOver) return ["مجاني", ""];
+          if (heavyCart) return ["", ""]; if (freeOver > 0 && sub >= freeOver) return ["مجاني", ""]; if (c !== YG && String(c.feeText || "").trim()) return [String(c.feeText).trim(), ""]; // (14/12/2026) سعر كنص متل 1-2$
           if (c === YG || c.type === "door") return ygQ ? [FXR > 0 ? money(Math.round((ygQ.syp / FXR) * 100) / 100) : ygQ.syp.toLocaleString("en-US") + " ل.س", ""] : ["", "السعر حسب منطقتك"];
           const gx = (c.govs || []).find((x) => x.name === (twoWay ? f.governorate.value : g));
           const v = gx ? gx.fee ?? flatOf(c) ?? (c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
@@ -4267,9 +4267,11 @@ ${trustH()}
           pk.classList.toggle("on", !!b); pk.classList.toggle("one", one);
           pk.innerHTML = b ? `<span class="qb-in">${brCard(b)}</span>${one ? "" : `<span class="qb-chg">تغيير</span>`}` : `<span class="qb-ph">📍 ${area ? "اختار المنطقة يلي بدك تستلم فيها" : "اختار الفرع يلي بدك تستلم منه"}</span><span class="qb-chg">اختار</span>`;
         }
+        // (14/12/2026، صاحب المتجر: «خليه يكبس عالشركة ويختار الفرع، وبعدها قلّو ما فيك لحتى يصير 25$»): سبب الحد بيبيّن بعد ما يختار الفرع (أو فوراً إذا ما في فروع لهالشركة بمحافظتو)
+        { const mn = box.querySelector(".co-car-min"); if (mn) mn.hidden = !!(c && c.type === "branch" && gv && (gv.branches || []).length && !f.branch.value); }
         ready = !!gv;
         const gfee = gv ? gv.fee ?? flatOf(c) ?? (c && c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
-        if (gv) { if (heavyCart) feeTxt = "بيتحدد عند التأكيد"; else if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (gfee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = gfee; feeTxt = gfee ? money(gfee) : "مجاني"; } }
+        if (gv) { if (heavyCart) feeTxt = "بيتحدد عند التأكيد"; else if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (c && c !== YG && String(c.feeText || "").trim()) feeTxt = String(c.feeText).trim(); else if (gfee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = gfee; feeTxt = gfee ? money(gfee) : "مجاني"; } }
         else if (g) feeTxt = "اختار طريقة الشحن";
       } else {
         const z = zoneOf(g); door = !z || z.method === "door";
@@ -4442,7 +4444,7 @@ ${trustH()}
       <div class="ob-items">${o.items.map((i) => `<a class="ob-i" href="#/p/${encodeURIComponent(i.id)}"><img src="${esc(img(i.image))}" alt="" loading="lazy"><span class="ob-n">${esc(i.name)}${i.opt ? `<small>${esc(i.opt)}</small>` : ""}</span><span class="ob-q">× ${i.qty}</span><b>${m(i.price * i.qty)}</b></a>`).join("")}</div>
       ${disc ? `<div class="ob-r disc"><span>🏷 الحسم: ${esc(disc.name)}</span><b>−${m(disc.amount)}</b></div>` : ""}
       <div class="ob-r"><span>المجموع (بدون توصيل)</span><b>${m(sub)}</b></div>
-      <div class="ob-r sub"><span>التوصيل</span><span>${fee == null ? "بيتحدد عند التأكيد" : fee === 0 ? "مجاني" : m(fee)}</span></div>
+      <div class="ob-r sub"><span>التوصيل</span><span>${fee == null ? (o.delivery && o.delivery.feeText ? esc(o.delivery.feeText) + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee)}</span></div>
       <div class="ob-r tot"><span>الإجمالي</span><b>${m(o.total)}${fee > 0 ? `<small class="tot-split">${m(sub)} + ${m(fee)} توصيل</small>` : ""}</b></div>
     </div>`;
   }
@@ -4498,7 +4500,7 @@ ${trustH()}
     const line = (a, b, opt = {}) => { dash(y); const cy = y + 17; font(opt.px || 14, opt.bold); txt(a, R - 12, cy, "right", opt.col); font(opt.px || 14, opt.boldVal !== false); txt(b, L + 12, cy, "left", opt.col); y += 34; };
     if (disc) line("🏷 الحسم: " + disc.name, "−" + m(disc.amount), { col: "#16a34a" });
     line("المجموع (بدون توصيل)", m(sub));
-    line("التوصيل", fee == null ? "بيتحدد عند التأكيد" : fee === 0 ? "مجاني" : m(fee), { col: "#777", px: 13, boldVal: false });
+    line("التوصيل", fee == null ? (dl.feeText ? dl.feeText + " (بيتأكد مع الطلب)" : "بيتحدد عند التأكيد") : fee === 0 ? "مجاني" : m(fee), { col: "#777", px: 13, boldVal: false });
     dash(y); font(18, true); txt("الإجمالي", R - 12, y + 25, "right"); txt(m(o.total), L + 12, y + 25, "left");
     y = top + cardH + 24;
     // the order number, like on the page

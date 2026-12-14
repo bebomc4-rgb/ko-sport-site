@@ -372,6 +372,7 @@ async function settingsPut(request, env) {
     }
     if (s.shipping && s.shipping.heavy != null) { const H = s.shipping.heavy; if (typeof H !== "object" || !Array.isArray(H.cats || []) || !Array.isArray(H.words || []) || (H.words || []).length > 100 || (H.words || []).some((x) => String(x).length > 40)) return json({ error: "قائمة الأغراض التقيلة غلط" }, 400); }
     if (s.shipping && (s.shipping.carriers || []).some((c) => c.flatFee != null && c.flatFee !== "" && !(+c.flatFee >= 0 && +c.flatFee <= 1000))) return json({ error: "سعر الشحن الثابت غلط" }, 400);
+    if (s.shipping && (s.shipping.carriers || []).some((c) => c.feeText != null && (typeof c.feeText !== "string" || c.feeText.length > 20 || /[<>]/.test(c.feeText)))) return json({ error: "سعر الشحن (النص) لازم يكون قصير، متل 1-2$" }, 400);
     { const K = d.kx; if (K != null && (typeof K !== "object" || !oneOf(K.gStyle, ["cards", "words", "grid", "circles"]) || !oneOf(K.cStyle, ["tiles", "circles", "list"]) || !oneOf(K.anim, ["pop", "slide", "zoom", "fade", "flip", "drop"]) || !oneOf(K.speed, ["fast", "normal", "slow"]) || !num(K.blur, 0, 40) || !num(K.dim, 0, 90) || !num(K.cCols, 1, 4) || !num(K.cStart, 0, 75) || !oneOf(K.gPos, ["top", "center", "bottom"]) || !colOk(K.tint) || (K.gIcons && Object.values(K.gIcons).some((x) => String(x).length > 8)))) return json({ error: "إعدادات نافذة الأقسام غلط" }, 400); }
     if (s.fx != null) { const f = s.fx; if (typeof f !== "object" || Array.isArray(f) || !oneOf(f.mode, ["usd", "syp"]) || !num(f.margin, -1000, 1000) || !num(f.manual, 0, 1000000)) return json({ error: "إعدادات العملة غلط" }, 400); }
     if (!Object.values(d.darkPal || {}).every(colOk)) return json({ error: "ألوان الوضع الداكن غلط" }, 400);
@@ -624,7 +625,9 @@ async function ordersPost(request, env, ctx) {
       customer.center = branch.name; customer.address = "";
     } else customer.center = ""; // home delivery: the address is optional, the shop confirms it on WhatsApp
     const flat = carrier.flatFee === "" || carrier.flatFee == null || isNaN(+carrier.flatFee) ? null : +carrier.flatFee;
-    zone = { method: carrier.type === "branch" ? "qadmous" : "door", fee: g.fee ?? flat };
+    // (14/12/2026) «سعر الشحن كنص» (متل 1-2$): بيبيّن للزبون هيك وما بينضاف عالمجموع، السعر بيتأكد مع الطلب
+    const feeText = String(carrier.feeText || "").trim().slice(0, 20);
+    zone = { method: carrier.type === "branch" ? "qadmous" : "door", fee: feeText ? null : g.fee ?? flat, feeText };
     // يلا غو: الأجرة من موقع الزبون (منطقة أو لوكيشن)، بالليرة الجديدة ← دولار بسعر اليوم
     if (carrier.type === "door" && /yalla|يلا/i.test(carrier.id + " " + carrier.name)) {
       const q = ygQuote(body.yg, await ygPlaces(env, ctx, false));
@@ -716,7 +719,7 @@ async function ordersPost(request, env, ctx) {
   const order = {
     id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
     discount: disc ? { name: disc.name, code: disc.code, amount: disc.amount, freeShip: disc.freeShip } : null, tax,
-    delivery: { method: zone.method, fee, carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
+    delivery: { method: zone.method, fee, ...(fee == null && !heavy && zone.feeText ? { feeText: zone.feeText } : {}), carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
     payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual }, display,
   };
   await env.STORE.put(orderKey(ts, id), JSON.stringify(order));
@@ -4748,7 +4751,7 @@ function orderText(o, origin, syp) {
   const tot = [`دولار: ${Math.round(Number(final) * 100) / 100}$${isSyp ? "" : " 🔴"}`];
   if (syp > 0) tot.push(`سوري: ${Math.round(Number(final) * syp).toLocaleString("en-US")}${isSyp ? " 🔴" : ""}`);
   if (o.discount && o.discount.amount > 0) tot.push(`(بعد الحسم${o.discount.name ? ": " + o.discount.name : ""})`);
-  if (o.delivery.fee == null) tot.push("التوصيل: بيتحدد عند التأكيد");
+  if (o.delivery.fee == null) tot.push(o.delivery.feeText ? `التوصيل: ${o.delivery.feeText} (بيتأكد مع الطلب)` : "التوصيل: بيتحدد عند التأكيد");
   else if (dl.yg) tot.push(`التوصيل (يلا غو): ${dl.yg.syp.toLocaleString("en-US")} ل.س تقريباً${o.delivery.fee === 0 ? " — عالمتجر (مجاني للزبون)" : ""}`);
   else if (o.delivery.fee > 0) tot.push(`التوصيل: ${sy(o.delivery.fee) || usd(o.delivery.fee)}`);
   const rv = o.recv && o.recv.name ? `📦 الشحن باسم: ${o.recv.name} · ${o.recv.phone}` : ""; // (v552) المستلم إذا غير صاحب الحساب
