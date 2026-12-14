@@ -84,6 +84,9 @@ async function settings(k, ratio) {
   if (!panelOpen()) { press(trig); await waitFor(panelOpen, 4000); }
   if (!panelOpen()) return { ok: false, why: "قائمة الإعدادات ما انفتحت" };
   const out = {};
+  // 0) صورة (مو فيديو)
+  const imgR = clickable().find((e) => e.getAttribute("role") === "radio" && R("imageMode", /^\S*\s*صورة$|^\S*\s*image$/i).test(txt(e)));
+  if (imgR && !checked(imgR)) { press(imgR); await sleep(700); out.mode = "image"; }
   // 1) الموديل
   let dd = modelDD();
   if (dd && !want.test(txt(dd))) {
@@ -235,9 +238,20 @@ function dump(root = document.body) {
   };
   walk(root, 0); return out.join("\n");
 }
+// صفحة Flow الرئيسية ما فيها زر «مشروع جديد» (فحص 15/12): فيها تبويب «المشاريع» وبطاقات «Create Image». بالترتيب:
+// 1) مشروع موجود بهالحساب (رابط /project/) 2) زر «مشروع جديد» إذا موجود 3) بطاقة «Create Image» (بتفتح مشروع جديد)
 async function newProject() {
+  const link = () => [...document.querySelectorAll('a[href*="/project/"]')].find(vis);
+  let a = link();
+  if (!a) { const tab = clickable().find((e) => R("projectsTab", /(^|\s)المشاريع$|(^|\s)projects$/i).test(txt(e))); if (tab) { press(tab); a = await waitFor(link, 6000, 300); } }
+  if (a) { location.assign(a.href); return { ok: true, how: "existing", href: a.href }; }
+  const card = () => clickable().find((e) => /project|مشروع/i.test(String(e.className || "") + " " + txt(e)) && e.querySelector("img") && !/academy|الأكاديمية/i.test(txt(e)));
+  const c = await waitFor(card, 2000, 300); if (c) { press(c); return { ok: true, how: "card", t: txt(c).slice(0, 60) }; }
   const b = clickable().find((e) => R("newProject", /مشروع جديد|new project|إنشاء مشروع|create project/i).test(txt(e)));
-  if (!b) return { ok: false, why: "ما لقيت زر «مشروع جديد»" }; press(b); return { ok: true, t: txt(b) };
+  if (b) { press(b); return { ok: true, how: "new", t: txt(b) }; }
+  const q = clickable().find((e) => R("quickImage", /^create image$|^إنشاء صورة$/i).test(txt(e)));
+  if (q) { press(q); return { ok: true, how: "quick-image" }; }
+  return { ok: false, why: "ما لقيت مشروع ولا زر «مشروع جديد» ولا «Create Image»" };
 }
 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
