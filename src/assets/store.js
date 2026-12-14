@@ -2497,6 +2497,8 @@
   function ownTools() {
     document.documentElement.classList.toggle("nui", nui());
     let t = document.querySelector(".own-tools");
+    // (14/12/2026) صاحب المتجر: «شيل زر شوف متل الزبون والأندرويد والآيفون» — الأزرار انشالت (الكود باقي إذا رجع طلبها)
+    if (true) { if (t) t.remove(); try { localStorage.removeItem("ko_ascust"); } catch {} return; }
     if (!koOwnRaw() || ipv()) { if (t) t.remove(); return; }
     const c = asCust(), key = c ? "c" : "o";
     if (t && t.dataset.k === key) { const h = document.querySelector(".hdr, header"); t.style.top = Math.max(56, Math.round((h ? h.getBoundingClientRect().bottom : 56) + 8)) + "px"; return; }
