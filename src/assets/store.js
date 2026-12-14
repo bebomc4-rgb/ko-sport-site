@@ -5403,6 +5403,8 @@ ${trustH()}
     const b = d.bnav || {}, root = document.documentElement.style, HX = /^#[0-9a-f]{6}$/i;
     let items = Array.isArray(b.items) && b.items.length ? b.items : BN_DEF.map(([label, icon, link]) => ({ label, icon, link }));
     items = items.slice(0, 6);
+    // (14/12/2026) صاحب المتجر: «اضف زر السلة جنب زر المتجر بالشريط تحت»: إذا الشريط ما فيه سلة، منحطها لحالها جنب «متجر» (مع عدد القطع)
+    if (!items.some((it) => it.link === "#/cart")) { let si = items.findIndex((it) => it.link === "#/all" || it.link === "#/browse"); if (si < 0) si = items.findIndex((it) => it.link === "menu" || it.link === "explore"); items = items.slice(); items.splice(si < 0 ? items.length : si + 1, 0, { label: "السلّة", icon: "cart", link: "#/cart" }); }
     const set = (k, v) => (v === "" || v == null ? root.removeProperty(k) : root.setProperty(k, v));
     const n = (v, lo, hi) => (v !== "" && v != null && +v >= lo && +v <= hi ? +v : null);
     set("--bn-h", n(b.height, 44, 120) ? n(b.height, 44, 120) + "px" : ""); set("--bn-w", n(b.width, 50, 100) ? n(b.width, 50, 100) + "%" : "");
