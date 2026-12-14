@@ -199,6 +199,14 @@ function typeText(text) {
   return { ok: true, len: boxLen() };
 }
 function submit() { const b = submitBtn(); if (!b) return { ok: false, why: "ما لقيت زر «بدء الإنشاء»" }; if (isOff(b)) return { ok: false, off: true, why: "زر «بدء الإنشاء» مطفي" }; press(b); return { ok: true }; }
+// (1.3.3) صاحب المتجر: «كبست Enter بعد ما انحطّت الصورة والسكربت واشتغل». Enter عادي بخانة الكتابة (نفس الكبسات العادية، بلا debugger)
+function enter() {
+  const el = promptBox(); if (!el) return { ok: false, why: "ما لقيت خانة الكتابة" };
+  el.focus(); const s = getSelection(), r = document.createRange(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r);
+  const o = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+  el.dispatchEvent(new KeyboardEvent("keydown", o)); el.dispatchEvent(new KeyboardEvent("keypress", o)); el.dispatchEvent(new KeyboardEvent("keyup", o));
+  return { ok: true };
+}
 
 // ===== أخد النتيجة: بالعارض الكبير (الدقة الكاملة) وبعدين «تم» =====
 async function grab(src) {
@@ -278,6 +286,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       case "asset": return asset(m.name, m.dataUrl);
       case "type": return typeText(m.text);
       case "submit": return submit();
+      case "enter": return enter();
       case "grab": return grab(m.src);
       case "tidy": return tidy();
       case "newproject": return newProject();

@@ -8,7 +8,7 @@ async function draw() {
   $("#log").textContent = (st.log || []).join("\n");
   if (document.activeElement !== $("#acc")) $("#acc").value = accts.map((a) => a.email).join("\n");
   const now = Date.now();
-  $("#acs").innerHTML = accts.map((a) => `<div style="padding:3px;border-radius:6px;${a.email === cur ? "background:#e7f7ea" : ""}">${a.email === cur ? "👉 " : ""}${a.email}: ${a.skip > now ? `⚠️ مو مسجّل دخول بإيدج؟ (برجع جرّبو ${hhmm(a.skip)})` : [["nb3", "NB3"], ["nb21", "NB2.1"]].map(([k, n]) => (a.lim || {})[k] > now ? `${n} ⏸ لـ ${hhmm(a.lim[k])}` : `${n} ✅`).join(" · ")}</div>`).join("");
+  $("#acs").innerHTML = accts.map((a) => `<div style="padding:3px;border-radius:6px;${a.email === cur ? "background:#e7f7ea" : ""}">${a.email === cur ? "👉 " : ""}${a.email}: ${a.skip > now ? `⚠️ مو مسجّل دخول بإيدج؟ (برجع جرّبو ${hhmm(a.skip)})` : [["nb21", "NB2.1"]].map(([k, n]) => (a.lim || {})[k] > now ? `${n} ⏸ لـ ${hhmm(a.lim[k])}` : `${n} ✅`).join(" · ")}</div>`).join("");
 }
 $("#go").onclick = () => { send({ t: "start" }); setTimeout(draw, 300); };
 $("#stop").onclick = () => { send({ t: "stop" }); setTimeout(draw, 300); };

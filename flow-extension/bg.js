@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (1.3.2)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (1.3.3)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة وسكربتات الإضافة القديمة).
 // 1.3 (صاحب المتجر 15/12: «خليها تمشي خطوة خطوة بالترتيب وتسكّر نوافذ الخطوة يلي بتخلصها… الشعار مرة وحدة يرفعو ويضل يستخدمو من المشروع…
 // لما خلصت نانو 3 قلب على 2.1 بس ما حط ولا صورة ولا سكربت… انهي الموضوع بشكل صحيح»):
@@ -11,8 +11,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const L = (k) => chrome.storage.local.get(k);
 const SS = (k) => chrome.storage.session.get(k);
 const DAY = 24 * 3600_000;
-const MODELS = [["nb3", "Nano Banana 3"], ["nb21", "Nano Banana 2.1"]];
-const KNAME = Object.fromEntries(MODELS);
+// (1.3.3) صاحب المتجر: «خلّي كل التعديل على نانو 2.1 فقط وبدّل بين الحسابات»
+const MODELS = [["nb21", "Nano Banana 2.1"]];
+const KNAME_ALL = { nb3: "Nano Banana 3", nb21: "Nano Banana 2.1" };
+const KNAME = KNAME_ALL;
 const VER = chrome.runtime.getManifest().version;
 
 // ===== الحالة والسجل =====
@@ -286,14 +288,15 @@ async function gen(job) {
   if (before.chips !== assets.length || before.len < want * 0.9) await fail("before-submit", "خانة الطلب تغيّرت قبل الإرسال");
   const prev = new Set(before.imgs.map((o) => o.s));
   const sb = await msg(tabId, { t: "submit" }); if (!sb.ok) await fail("submit", sb.why);
-  let started = null;
-  for (let i = 0; i < 25 && !started; i++) {
+  let started = null, how = "click";
+  for (let i = 0; i < 30 && !started; i++) {
+    if (i === 8) { const x0 = await msg(tabId, { t: "state" }); if (x0.len >= before.len * 0.9 && x0.chips === before.chips) { await msg(tabId, { t: "enter" }); how = "enter"; } } // الكبسة ما مشيت: Enter بخانة الكتابة
     await sleep(1000); const x = await msg(tabId, { t: "state" });
     if (x.errs.blocked > before.errs.blocked) { await shot("blocked"); throw E.blocked("غوغل: «لاحظنا بعض الأنشطة غير المعتادة»"); }
     if (x.len < before.len / 3 || x.chips < before.chips || x.errs.total > before.errs.total || x.busy > before.busy || x.imgs.some((o) => !prev.has(o.s) && o.rw >= 120)) started = x;
   }
   if (!started) await fail("not-started", "Flow ما قبل الطلب (ما بلّش)");
-  await diag({ step: "submitted" });
+  await diag({ step: "submitted", how });
 
   await step("7/8 🎨 Flow عم يرسم…");
   const [rw0, rh0] = ratio.split(":").map(Number), wantR = rw0 / rh0, bad = new Set();
@@ -353,6 +356,7 @@ chrome.alarms.onAlarm.addListener(async () => {
   const once = async (key, fn) => { const v = RC[key]; if (!v) return; const doneKey = key + "Done", { [doneKey]: d = 0 } = await L(doneKey); if (v === d) return; await chrome.storage.local.set({ [doneKey]: v }); await fn().catch((e) => report({ step: "err", where: key, err: String(e.message || e) })); };
   await once("reload", async () => { await report({ step: "reload", from: VER }); setTimeout(() => chrome.runtime.reload(), 500); });
   await once("shot", () => shot("remote"));
+  await once("start", async () => { await chrome.storage.local.set({ on: true, perr: 0 }); await chrome.storage.session.set({ lockAt: 0 }); await setSt({ pauseUntil: 0, msg: "▶️ بلّشت (من بعيد)" }); });
   await once("probe", () => probeNow());
   await once("dump", async () => { const { tabId } = await L("tabId"); if (tabId) await dumpPage(tabId, RC.dumpOpen || ""); });
   await once("reset", async () => { await chrome.storage.local.set({ fails: {}, xfails: {}, lim0: {}, nores: {}, perr: 0 }); const A = await accts(); await setAccts(A.map((a) => ({ ...a, lim: {}, skip: 0 }))); await chrome.storage.session.set({ lockAt: 0 }); await setSt({ pauseUntil: 0 }); await report({ step: "reset", n: RC.reset }); });
