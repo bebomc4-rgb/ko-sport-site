@@ -1,4 +1,4 @@
-// KO SPORT — تعديل صور الجملة بـ Google Flow (1.3.4)
+// KO SPORT — تعديل صور الجملة بـ Google Flow (1.3.5)
 // لكل منتج: صورة المنتج + الشعار ← Flow ← الصورة المعدّلة بترجع للموقع (بنفس سكربت قسم الجملة وسكربتات الإضافة القديمة).
 // 1.3 (صاحب المتجر 15/12: «خليها تمشي خطوة خطوة بالترتيب وتسكّر نوافذ الخطوة يلي بتخلصها… الشعار مرة وحدة يرفعو ويضل يستخدمو من المشروع…
 // لما خلصت نانو 3 قلب على 2.1 بس ما حط ولا صورة ولا سكربت… انهي الموضوع بشكل صحيح»):
@@ -287,12 +287,16 @@ async function gen(job) {
   if (before.subOff) await fail("submit-off", "زر «بدء الإنشاء» ضل مطفي");
   if (before.chips !== assets.length || before.len < want * 0.9) await fail("before-submit", "خانة الطلب تغيّرت قبل الإرسال");
   const prev = new Set(before.imgs.map((o) => o.s));
+  // (1.3.5) إضافات Flow المعروفة بتشتغل بـ «تبويب Flow فعّال/ظاهر قدّامك». بـ 0.9–1.0 الكبسة كانت تمشي لأنو flow-awake كان يخلّي الصفحة تفكّر حالها
+  // مركّزة؛ انشال (غوغل اشتكى من تعديل الصفحة). هلق منجيب نافذة Flow لقدّام فعلياً قبل الكبسة (متل ما بيعمل الإنسان)
+  try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await chrome.tabs.update(tabId, { active: true }); await sleep(1200); } catch {}
   const sb = await msg(tabId, { t: "submit" }); if (!sb.ok) await fail("submit", sb.why);
   let started = null, how = "click", asked = false;
   // (1.3.4) Flow ما بيقبل الإرسال إلا من إيد إنسان (الكبسة وEnter المصطنعين ما بيمشو، والمقلّدين جابو «أنشطة غير معتادة»).
   // فبعد 8 ثواني: نافذة Flow بتطلع لقدّام وبتنبّه صاحب المتجر يكبس Enter، والإضافة بتستنّى لـ 15 دقيقة وبتكمّل الباقي لحالها
   for (let i = 0; i < 900 && !started; i++) {
-    if (i === 8 && !asked) { asked = true; how = "human"; await step("👆 اكبس Enter بنافذة Flow (كلشي جاهز: الصور والسكربت) — والباقي عليّ"); try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true, drawAttention: true }); chrome.notifications && chrome.notifications.create("ko-press", { type: "basic", iconUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", title: "KO SPORT — Flow", message: "اكبس Enter بنافذة Flow: الصورة والسكربت جاهزين", requireInteraction: false, priority: 2 }); } catch {} }
+    if (i === 5 && how === "click") { const x0 = await msg(tabId, { t: "state" }); if (x0.len >= before.len * 0.9 && x0.chips === before.chips) { await msg(tabId, { t: "enter" }); how = "enter"; } }
+    if (i === 12 && !asked) { asked = true; how = "human"; await step("👆 اكبس Enter بنافذة Flow (كلشي جاهز: الصور والسكربت) — والباقي عليّ"); try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true, drawAttention: true }); chrome.notifications && chrome.notifications.create("ko-press", { type: "basic", iconUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", title: "KO SPORT — Flow", message: "اكبس Enter بنافذة Flow: الصورة والسكربت جاهزين", requireInteraction: false, priority: 2 }); } catch {} }
     await sleep(1000); const x = await msg(tabId, { t: "state" });
     if (x.errs.blocked > before.errs.blocked) { await shot("blocked"); throw E.blocked("غوغل: «لاحظنا بعض الأنشطة غير المعتادة»"); }
     if (x.len < before.len / 3 || x.chips < before.chips || x.errs.total > before.errs.total || x.busy > before.busy || x.imgs.some((o) => !prev.has(o.s) && o.rw >= 120)) started = x;
