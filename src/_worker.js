@@ -1409,7 +1409,7 @@ function setsCalc(units, D) {
   const base = found.reduce((a, x) => a + x.base, 0), full = Math.round(base * SETS_PCT) / 100;
   const inD = D ? found.reduce((a, x) => a + x.top.reduce((t, i) => t + (covers(D, units[i]) ? ((+units[i].price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0), 0) : 0;
   const part = Math.min(full, Math.round(inD * 100) / 100);
-  return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100 };
+  return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100, ids: [...used].map((i) => units[i].id) };
 }
 function bundleCalc(items, disc, discounts) {
   const D = disc && !disc.code && (discounts || []).find((d) => d.id === disc.id && d.kind === "percent");

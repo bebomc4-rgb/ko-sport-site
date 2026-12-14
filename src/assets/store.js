@@ -788,7 +788,7 @@
     const base = found.reduce((a, x) => a + x.base, 0), full = Math.round(base * SETS_PCT) / 100;
     const inD = D ? found.reduce((a, x) => a + x.top.reduce((t, i) => t + (covers(D, units[i]) ? ((+units[i].price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0), 0) : 0;
     const part = Math.min(full, Math.round(inD * 100) / 100);
-    return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100 };
+    return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100, ids: [...used].map((i) => units[i].id) };
   }
   function bundleCalc(lines, disc) {
     if (!nui()) return null;
@@ -3901,18 +3901,24 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       d.showModal();
     });
   }
+  // (14/12/2026) صاحب المتجر: القطع يلي داخلة بعرض الطقم بالسلة بيبيّن عليها «خصم 10%» (مو 5%) وتحتها «🎁 عرض» صغيرة
+  const setLineH = (p, qty, n) => {
+    const z = pzOf(), net = Math.round((p.price * (100 - SETS_PCT) / 100 * n + netPrice(p) * (qty - n)) * 100) / 100;
+    const off = z.txt === "minus" ? `<bdi>-${SETS_PCT}%</bdi>` : z.txt === "save" ? `وفّر ${money(p.price * qty - net)}` : `خصم ${SETS_PCT}%`;
+    return `<span class="pz"><span class="off-pill pz-off">${off}</span><span class="pz-row"><span class="new-price">${moneyH(net)}</span><s class="old-price">${moneyH(p.price * qty)}</s></span><small class="set-tag">🎁 عرض${n < qty ? ` (${n} من ${qty})` : ""}</small></span>`;
+  };
   function cartView() {
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
-      <div class="lines">${lines.map((l) => { const i = l.i; return `<div class="line">
+      <div class="lines">${(() => { const bu = bundleCalc(lines, autoDiscount(lines)), inSet = {}; for (const id of (bu && bu.ids) || []) inSet[id] = (inSet[id] || 0) + 1; return lines.map((l) => { const i = l.i, n = Math.min(l.qty, inSet[l.p.id] || 0); if (n) inSet[l.p.id] -= n; return `<div class="line">
         <img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" decoding="async">
         <div><a class="nm" href="${l.p.ws ? "#/wholesale/" + encodeURIComponent(String(l.p.id).replace(/^ws:/, "")) : "#/p/" + encodeURIComponent(l.p.id)}">${l.p.ws ? "📦 جملة: " : ""}${esc(l.p.name)}${l.p.ws && l.p.model ? ` <small dir="ltr">#${esc(l.p.model)}</small>` : ""}</a>${l.opt ? `<div class="op">${esc(l.opt)}</div>` : ""}
           ${l.p.inStock ? "" : `<div class="op" style="color:var(--red)">صار خالص — شيله من السلة</div>`}
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
-        <div class="price" style="font-size:18px">${priceH(l.p, l.qty)}</div></div>`; }).join("")}</div>
+        <div class="price" style="font-size:18px">${n ? setLineH(l.p, l.qty, n) : priceH(l.p, l.qty)}</div></div>`; }).join(""); })()}</div>
       <div class="summary"><h3>ملخص الطلب</h3>${shipBarH(cartTotal())}
         ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live, d), ba = bu ? bu.amount : 0, shown = Math.round((amt - (bu ? bu.part : 0)) * 100) / 100;
           return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (shown > 0 ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(shown)}</b></div>` : "") + (bu ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)} (حسم ${bu.pct}%)</span><b dir="ltr">−${money(bu.full)}</b></div>` : "") +
