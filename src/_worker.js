@@ -1365,26 +1365,56 @@ async function botCall(env, kind, t) {
 // (14/12/2026) الهمزات بأسماء الأقسام وكتابة الماركة (نفس fixAr بـ store.js): للعرض بس، الروابط ما بتتغيّر
 const AR_FIX = [[/(^|\s)ادوات(?=\s|$)/g, "$1أدوات"], [/(^|\s)الاكثر(?=\s|$)/g, "$1الأكثر"], [/(^|\s)اجسام(?=\s|$)/g, "$1أجسام"], [/(^|\s)راس(?=\s|$)/g, "$1رأس"], [/(^|\s)اسنان(?=\s|$)/g, "$1أسنان"], [/(^|\s)اكسسوارات(?=\s|$)/g, "$1إكسسوارات"], [/(^|[\s(])فنوم(?=[\s\-–)]|$)/g, "$1فينوم"]];
 const arFix = (t) => { t = String(t == null ? "" : t); for (const [r, v] of AR_FIX) t = t.replace(r, v); return t; };
-// (14/12/2026) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
-// نفس التعريف والحساب حرفياً بـ store.js (BUNDLES + bundleCalc). BUNDLES_LIVE = false: معاينة لحساب صاحب المتجر بس (PRED_TESTERS) لحتى يقول «ارفعها».
+// (14/12/2026) الطقوم (صاحب المتجر): أي 3 أقسام أو أكتر من نفس الطقم بالطلب = حسم 10% على قطعها كاملة (شامل الحسم العام).
+// نفس التعريف والحساب حرفياً بـ store.js (SETS + setsCalc). BUNDLES_LIVE = true: للزباين كلن.
 const BUNDLES_LIVE = true; // (14/12/2026) صاحب المتجر: «ارفعها»
-// (14/12/2026) «حسم العدّة 10% كامل»: pct = حسم العدّة كلو (شامل الحسم العام). amount = الزيادة فوق الحسم العام، part = حصة الحسم العام من قطع العدّة
-const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", pct: 10, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
-function bundleCalc(items, disc, discounts) {
-  const inC = (i, c) => i.category === c || (i.also || []).includes(c);
-  const covers = (d, i) => (d.scope === "cats" ? (d.cats || []).some((c) => inC(i, c)) : d.scope === "products" ? (d.pids || []).includes(i.id) : true);
-  const D = disc && !disc.code && (discounts || []).find((d) => d.id === disc.id && d.kind === "percent");
-  let best = null;
-  for (const b of BUNDLES) {
-    const used = new Set();
-    const per = b.slots.map((sl) => { const u = []; items.forEach((it, k) => { if (used.has(k) || !inC(it, sl.cat)) return; used.add(k); for (let q = 0; q < it.qty; q++) u.push(it); }); return u.sort((a, z) => (+z.price || 0) - (+a.price || 0)); });
-    const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
-    const units = per.flatMap((u) => u.slice(0, sets)), base = units.reduce((a, it) => a + (+it.price || 0), 0);
-    const inD = D ? units.reduce((a, it) => a + (covers(D, it) ? ((+it.price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0) : 0;
-    const full = Math.round(base * b.pct) / 100, part = Math.min(full, Math.round(inD * 100) / 100), amount = Math.round((full - part) * 100) / 100;
-    if (full > 0 && (!best || full > best.full)) best = { id: b.id, name: b.name, pct: b.pct, full, part, amount };
+const SETS_PCT = 10;
+const SETS = [
+  { id: "box", name: "طقم الملاكمة", cats: ["قفازات ملاكمة", "باندج", "واقية اسنان", "واقية راس", "حبل قفز", "شورتات"] },
+  { id: "mma", name: "طقم الـ MMA", cats: ["قفاز MMA", "واقية قصبة", "واقية اسنان", "شورتات", "باندج", "واقية مقتل"] },
+  { id: "coach", name: "طقم المدرّب", cats: ["ادوات مدرب", "قفازات ملاكمة", "باندج", "حبل قفز"] },
+  { id: "gym", name: "طقم الجيم", cats: ["كفوف جيم", "سترابس", "حزام ظهر", "شيكرات", "مشدات", "ملابس تمرين"] },
+  { id: "wts", name: "طقم الأوزان", cats: ["أوزان", "كفوف جيم", "حزام ظهر", "مشدات", "سترابس"] },
+  { id: "home", name: "طقم اللياقة بالبيت", cats: ["مطاط مقاومة", "حبل قفز", "هاند غريب", "معدات تمرين", "شيكرات"] },
+  { id: "cal", name: "طقم الكالستنكس", cats: ["ادوات كالستنكس", "مطاط مقاومة", "كفوف جيم", "مشدات", "شيكرات"] },
+  { id: "belt", name: "طقم الفنون القتالية", cats: ["أحزمة", "واقية قصبة", "واقية اسنان", "شورتات", "ملابس تمرين"] },
+  { id: "foot", name: "طقم الملعب", cats: ["كرات قدم", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+  { id: "bask", name: "طقم السلة", cats: ["كرة سلة", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+  { id: "rack", name: "طقم المضرب", cats: ["ادوات كرة المضرب", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+  { id: "swim", name: "طقم السباحة", cats: ["ادوات سباحة", "اكسسوارات متنوعة", "ملابس تمرين", "شيكرات"] },
+  { id: "skate", name: "طقم التزلج", cats: ["ادوات تزلج", "مشدات", "اكسسوارات متنوعة", "ملابس تمرين"] },
+  { id: "more", name: "طقم الرياضي", cats: ["منتجات أخرى", "اكسسوارات متنوعة", "شيكرات", "ملابس تمرين"] },
+];
+function setsCalc(units, D) {
+  const inC = (u, c) => u.category === c || (u.also || []).includes(c);
+  const covers = (d, u) => (d.scope === "cats" ? (d.cats || []).some((c) => inC(u, c)) : d.scope === "products" ? (d.pids || []).includes(u.id) : true);
+  const used = new Set(), found = [];
+  for (let r = 0; r < 4; r++) {
+    let best = null;
+    for (const f of SETS) {
+      const here = new Set(), pick = [];
+      for (const c of f.cats) {
+        let bi = -1, bp = -1;
+        units.forEach((u, i) => { if (used.has(i) || here.has(i) || !inC(u, c)) return; if ((+u.price || 0) > bp) { bp = +u.price || 0; bi = i; } });
+        if (bi >= 0) { here.add(bi); pick.push(bi); }
+      }
+      if (pick.length < 3) continue;
+      const top = pick.sort((a, b) => (+units[b].price || 0) - (+units[a].price || 0)).slice(0, 5), base = top.reduce((a, i) => a + (+units[i].price || 0), 0);
+      if (!best || base > best.base) best = { f, top, base };
+    }
+    if (!best) break;
+    best.top.forEach((i) => used.add(i)); found.push(best);
   }
-  return best;
+  if (!found.length) return null;
+  const base = found.reduce((a, x) => a + x.base, 0), full = Math.round(base * SETS_PCT) / 100;
+  const inD = D ? found.reduce((a, x) => a + x.top.reduce((t, i) => t + (covers(D, units[i]) ? ((+units[i].price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0), 0) : 0;
+  const part = Math.min(full, Math.round(inD * 100) / 100);
+  return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100 };
+}
+function bundleCalc(items, disc, discounts) {
+  const D = disc && !disc.code && (discounts || []).find((d) => d.id === disc.id && d.kind === "percent");
+  const units = []; for (const it of items) for (let q = 0; q < it.qty; q++) units.push(it);
+  return setsCalc(units, D || null);
 }
 const CARRIER_MIN = { masarat: 25, awda: 25 }; // حد أدنى للمشتريات حسب شركة الشحن (14/12/2026)
 // ---------- الكاشير (صاحب المتجر 13/12/2026) ----------

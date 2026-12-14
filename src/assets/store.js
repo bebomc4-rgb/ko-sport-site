@@ -744,69 +744,113 @@
   // (8) فقرة القسم: سطرين و«اقرا أكتر» (بيبيّن الزر بس إذا النص أطول من سطرين)
   function lhCheck() { const t = app.querySelector("[data-lh]"), b = app.querySelector("[data-lh-more]"); if (t && b) b.hidden = !(t.scrollHeight > t.clientHeight + 2); }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-lh-more]"); if (!b) return; const t = b.previousElementSibling; if (!t) return; const o = t.classList.toggle("open"); b.textContent = o ? "أقل" : "اقرا أكتر"; });
-  // (6) الباقات: «عدّة الملاكم» قفاز + باندج + واقية أسنان = حسم إضافي (extra%) على قطع العدّة فوق الحسم العام.
-  // نفس التعريف والحساب حرفياً بالسيرفر (BUNDLES + bundleCalc بـ _worker.js)، يعني السعر يلي بيشوفو الزبون هو نفسو بالطلب.
-  // (14/12/2026) صاحب المتجر: «حسم العدّة حسبو كامل، يعني 10% كامل»: pct = حسم العدّة كلو (شامل الحسم العام). الحسم العام بيضل عالباقي،
-  // وسطر العدّة بيبيّن 10% من قطعها كاملة. الزبون بيدفع نفس الشي: amount = الزيادة فوق الحسم العام، part = حصة الحسم العام من قطع العدّة (بتنتقل لسطر العدّة)
-  const BUNDLES = [{ id: "boxer", name: "عدّة الملاكم", pct: 10, slots: [{ cat: "قفازات ملاكمة", label: "قفاز" }, { cat: "باندج", label: "باندج" }, { cat: "واقية اسنان", label: "واقية أسنان" }] }];
-  const dCovers = (d, p) => (d.scope === "cats" ? (d.cats || []).some((c) => p.category === c || (p.also || []).includes(c)) : d.scope === "products" ? (d.pids || []).includes(p.id) : true);
+  // (6) الطقوم (14/12/2026، صاحب المتجر): «اعمل طقوم تحت كل منتج بين 3-5 منتجات على جميع الأقسام، ونوّع بالباندج وواقي الأسنان»، و«حسم العدّة 10% كامل».
+  // كل طقم = أقسام بتكمّل بعض (أولها الأساسي). أي 3 أقسام أو أكتر من نفس الطقم بالسلة = حسم 10% على قطعها كاملة (شامل الحسم العام: part بتنتقل من سطر الحسم العام).
+  // نفس التعريف والحساب حرفياً بالسيرفر (SETS + setsCalc بـ _worker.js). القطع يلي بتطلع بالطقم بتتغيّر من منتج لمنتج ومن يوم ليوم.
+  const SETS_PCT = 10;
+  const SETS = [
+    { id: "box", name: "طقم الملاكمة", cats: ["قفازات ملاكمة", "باندج", "واقية اسنان", "واقية راس", "حبل قفز", "شورتات"] },
+    { id: "mma", name: "طقم الـ MMA", cats: ["قفاز MMA", "واقية قصبة", "واقية اسنان", "شورتات", "باندج", "واقية مقتل"] },
+    { id: "coach", name: "طقم المدرّب", cats: ["ادوات مدرب", "قفازات ملاكمة", "باندج", "حبل قفز"] },
+    { id: "gym", name: "طقم الجيم", cats: ["كفوف جيم", "سترابس", "حزام ظهر", "شيكرات", "مشدات", "ملابس تمرين"] },
+    { id: "wts", name: "طقم الأوزان", cats: ["أوزان", "كفوف جيم", "حزام ظهر", "مشدات", "سترابس"] },
+    { id: "home", name: "طقم اللياقة بالبيت", cats: ["مطاط مقاومة", "حبل قفز", "هاند غريب", "معدات تمرين", "شيكرات"] },
+    { id: "cal", name: "طقم الكالستنكس", cats: ["ادوات كالستنكس", "مطاط مقاومة", "كفوف جيم", "مشدات", "شيكرات"] },
+    { id: "belt", name: "طقم الفنون القتالية", cats: ["أحزمة", "واقية قصبة", "واقية اسنان", "شورتات", "ملابس تمرين"] },
+    { id: "foot", name: "طقم الملعب", cats: ["كرات قدم", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+    { id: "bask", name: "طقم السلة", cats: ["كرة سلة", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+    { id: "rack", name: "طقم المضرب", cats: ["ادوات كرة المضرب", "ملابس تمرين", "مشدات", "شيكرات", "اكسسوارات متنوعة"] },
+    { id: "swim", name: "طقم السباحة", cats: ["ادوات سباحة", "اكسسوارات متنوعة", "ملابس تمرين", "شيكرات"] },
+    { id: "skate", name: "طقم التزلج", cats: ["ادوات تزلج", "مشدات", "اكسسوارات متنوعة", "ملابس تمرين"] },
+    { id: "more", name: "طقم الرياضي", cats: ["منتجات أخرى", "اكسسوارات متنوعة", "شيكرات", "ملابس تمرين"] },
+  ];
+  function setsCalc(units, D) {
+    const inC = (u, c) => u.category === c || (u.also || []).includes(c);
+    const covers = (d, u) => (d.scope === "cats" ? (d.cats || []).some((c) => inC(u, c)) : d.scope === "products" ? (d.pids || []).includes(u.id) : true);
+    const used = new Set(), found = [];
+    for (let r = 0; r < 4; r++) {
+      let best = null;
+      for (const f of SETS) {
+        const here = new Set(), pick = [];
+        for (const c of f.cats) {
+          let bi = -1, bp = -1;
+          units.forEach((u, i) => { if (used.has(i) || here.has(i) || !inC(u, c)) return; if ((+u.price || 0) > bp) { bp = +u.price || 0; bi = i; } });
+          if (bi >= 0) { here.add(bi); pick.push(bi); }
+        }
+        if (pick.length < 3) continue;
+        const top = pick.sort((a, b) => (+units[b].price || 0) - (+units[a].price || 0)).slice(0, 5), base = top.reduce((a, i) => a + (+units[i].price || 0), 0);
+        if (!best || base > best.base) best = { f, top, base };
+      }
+      if (!best) break;
+      best.top.forEach((i) => used.add(i)); found.push(best);
+    }
+    if (!found.length) return null;
+    const base = found.reduce((a, x) => a + x.base, 0), full = Math.round(base * SETS_PCT) / 100;
+    const inD = D ? found.reduce((a, x) => a + x.top.reduce((t, i) => t + (covers(D, units[i]) ? ((+units[i].price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0), 0) : 0;
+    const part = Math.min(full, Math.round(inD * 100) / 100);
+    return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100 };
+  }
   function bundleCalc(lines, disc) {
     if (!nui()) return null;
     const D = disc && !disc.code && (S.discounts || []).find((x) => x.id === disc.id && x.kind === "percent");
-    let best = null;
-    for (const b of BUNDLES) {
-      const used = new Set();
-      const per = b.slots.map((sl) => { const u = []; lines.forEach((l, k) => { if (used.has(k) || !l.p || l.p.ws || !l.p.inStock || !inCat(l.p, sl.cat)) return; used.add(k); for (let q = 0; q < l.qty; q++) u.push(l.p); }); return u.sort((a, z) => (+z.price || 0) - (+a.price || 0)); });
-      const sets = Math.min(...per.map((u) => u.length)); if (!sets) continue;
-      const units = per.flatMap((u) => u.slice(0, sets)), base = units.reduce((a, x) => a + (+x.price || 0), 0);
-      const inD = D ? units.reduce((a, x) => a + (dCovers(D, x) ? ((+x.price || 0) * Math.min(100, +D.value || 0)) / 100 : 0), 0) : 0;
-      const full = Math.round(base * b.pct) / 100, part = Math.min(full, Math.round(inD * 100) / 100), amount = Math.round((full - part) * 100) / 100;
-      if (full > 0 && (!best || full > best.full)) best = { id: b.id, name: b.name, pct: b.pct, full, part, amount };
-    }
-    return best;
+    const units = []; for (const l of lines) { if (!l.p || l.p.ws || !l.p.inStock) continue; for (let q = 0; q < l.qty; q++) units.push(l.p); }
+    return setsCalc(units, D || null);
   }
-  // أحسن منتج لخانة بالعدّة: متوفر، بلا قياسات (لينضاف بكبسة)، نفس الماركة إذا في، والأكتر مبيعاً
-  function bunPick(cat, ref) {
+  const setHash = (t) => { let h = 2166136261; for (const ch of String(t)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+  const setDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  // قطعة لقسم بالطقم: متوفرة، نفس الماركة أحسن، وبلا قياسات أحسن شوي، وفيها عشوائية (بتتغيّر من منتج لمنتج ومن يوم ليوم) لحتى ما تطلع دايماً نفس القطعة
+  function setPick(cat, ref, seed, not) {
     const bs = new Set(ref ? kitBrands(ref) : []); let best = null, top = -1;
     for (const x of products) {
-      if (!x.inStock || x.ws || !(+x.price > 0) || !inCat(x, cat)) continue;
-      const sc = (+x.sold || 0) + ((x.options || []).length ? 0 : 3000) + (bs.size && kitBrands(x).some((y) => bs.has(y)) ? 1000 : 0) + (x.image || x.thumb ? 5 : 0);
+      if (!x.inStock || x.ws || !(+x.price > 0) || !inCat(x, cat) || (not && not.has(x.id))) continue;
+      const sc = (bs.size && kitBrands(x).some((y) => bs.has(y)) ? 40 : 0) + ((x.options || []).length ? 0 : 15) + Math.min(20, +x.sold || 0) + (x.image || x.thumb ? 5 : 0) + setHash(seed + "|" + x.id) * 60;
       if (sc > top) { top = sc; best = x; }
     }
     return best;
   }
-  const bunItemsH = (list) => `<div class="bun-items">${list.map(([x, lab], i) => `${i ? '<span class="bun-plus" aria-hidden="true">+</span>' : ""}<a class="bun-i" href="#/p/${encodeURIComponent(x.id)}"><img loading="lazy" decoding="async" width="150" height="150" src="${esc(imgW(x.thumb || x.image, 300))}" alt="${esc(x.name)}"><small>${esc(lab)}</small></a>`).join("")}</div>`;
+  const setOf = (p) => SETS.find((f) => inCat(p, f.cats[0])) || SETS.find((f) => f.cats.some((c) => inCat(p, c)));
+  function setFor(p) {
+    const f = setOf(p); if (!f) return null;
+    const mine = f.cats.find((c) => inCat(p, c)), seed = p.id + "|" + setDay(), items = [[p, catLabel(mine)]], not = new Set([p.id]);
+    for (const c of f.cats) {
+      if (items.length >= 5) break;
+      if (inCat(p, c)) continue;
+      const x = setPick(c, p, seed + "|" + c, not); if (x) { items.push([x, catLabel(c)]); not.add(x.id); }
+    }
+    return items.length >= 3 ? { f, items } : null;
+  }
+  const bunItemsH = (list) => `<div class="bun-items n${list.length}">${list.map(([x, lab], i) => `${i ? '<span class="bun-plus" aria-hidden="true">+</span>' : ""}<a class="bun-i" href="#/p/${encodeURIComponent(x.id)}"><img loading="lazy" decoding="async" width="150" height="150" src="${esc(imgW(x.thumb || x.image, 300))}" alt="${esc(x.name)}"><small>${esc(lab)}</small></a>`).join("")}</div>`;
   function bundleBoxH(p) {
     if (!nui() || !p || !p.inStock || p.ws) return "";
-    const b = BUNDLES.find((x) => x.slots.some((sl) => inCat(p, sl.cat))); if (!b) return "";
-    const picks = b.slots.map((sl) => (inCat(p, sl.cat) ? p : bunPick(sl.cat, p)));
-    if (picks.some((x) => !x) || new Set(picks.map((x) => x.id)).size !== picks.length) return "";
-    const full = picks.reduce((a, x) => a + (+x.price || 0), 0), pay = Math.round(full * (100 - b.pct)) / 100;
-    return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(b.name)}</b><small>خدهن سوا وخود حسم ${b.pct}% على العدّة كاملة</small></div>${bunItemsH(picks.map((x, i) => [x, b.slots[i].label]))}
-      <div class="bun-pr"><span>سعرهن سوا</span><b>${money(pay)}</b><s>${money(full)}</s></div><button type="button" class="btn btn-black wide" data-bun-add="${esc(picks.map((x) => x.id).join("|"))}">🎁 أضف العدّة للسلّة</button></section>`;
+    const st = setFor(p); if (!st) return "";
+    const full = st.items.reduce((a, [x]) => a + (+x.price || 0), 0), pay = Math.round(full * (100 - SETS_PCT)) / 100;
+    return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(st.f.name)}</b><small>خدهن سوا وخود حسم ${SETS_PCT}% على الطقم كامل</small></div>${bunItemsH(st.items)}
+      <div class="bun-pr"><span>سعر الطقم</span><b>${money(pay)}</b><s>${money(full)}</s></div><button type="button" class="btn btn-black wide" data-bun-add="${esc(st.items.map(([x]) => x.id).join("|"))}">🎁 أضف الطقم للسلّة</button></section>`;
   }
-  // بالسلة: إذا عندو قطعة أو تنتين من العدّة، منقترح يكمّلها
+  // بالسلة: إذا عندو قسم أو تنين من طقم، منقترح قطع لحتى يصيرو 3 ويطلعلو الحسم
   function bunNudgeH(lines) {
     const live = lines.filter((l) => l.p && l.p.inStock && !l.p.ws);
-    if (!nui() || bundleCalc(live, autoDiscount(live))) return "";
-    for (const b of BUNDLES) {
-      const have = b.slots.filter((sl) => live.some((l) => inCat(l.p, sl.cat)));
-      if (!have.length || have.length === b.slots.length) continue;
-      const ref = live.find((l) => inCat(l.p, have[0].cat)).p;
-      const miss = b.slots.filter((sl) => !have.includes(sl)).map((sl) => [bunPick(sl.cat, ref), sl.label]);
-      if (miss.some(([x]) => !x)) continue;
-      return `<section class="bun bun-nudge"><div class="bun-h"><b>🎁 كمّل «${esc(b.name)}»</b><small>ضيف ${miss.map(([, l]) => esc(l)).join(" و")} وبتاخد حسم ${b.pct}% على العدّة كاملة</small></div>${bunItemsH(miss.map(([x, l]) => [x, `${l} · ${money(netPrice(x))}`]))}
-        <button type="button" class="btn btn-black wide" data-bun-fill="${esc(miss.map(([x]) => x.id).join("|"))}">🎁 كمّل العدّة</button></section>`;
+    if (!nui() || !live.length || bundleCalc(live, autoDiscount(live))) return "";
+    let best = null;
+    for (const f of SETS) { const have = f.cats.filter((c) => live.some((l) => inCat(l.p, c))); if (have.length && have.length < 3 && (!best || have.length > best.have.length)) best = { f, have }; }
+    if (!best) return "";
+    const ref = live.find((l) => inCat(l.p, best.have[0])).p, seed = "cart|" + ref.id + "|" + setDay(), not = new Set(live.map((l) => l.p.id)), miss = [];
+    for (const c of best.f.cats) {
+      if (best.have.length + miss.length >= 3) break;
+      if (best.have.includes(c)) continue;
+      const x = setPick(c, ref, seed + "|" + c, not); if (x) { miss.push([x, catLabel(c)]); not.add(x.id); }
     }
-    return "";
+    if (best.have.length + miss.length < 3) return "";
+    return `<section class="bun bun-nudge"><div class="bun-h"><b>🎁 كمّل «${esc(best.f.name)}»</b><small>ضيف ${miss.map(([, l]) => esc(l)).join(" و")} وبتاخد حسم ${SETS_PCT}% على الطقم كامل</small></div>${bunItemsH(miss.map(([x, l]) => [x, `${l} · ${money(netPrice(x))}`]))}
+      <button type="button" class="btn btn-black wide" data-bun-fill="${esc(miss.map(([x]) => x.id).join("|"))}">🎁 كمّل الطقم</button></section>`;
   }
-  // إضافة قطع العدّة للسلة (يلي مو بالسلة أصلاً)؛ إذا قطعة إلها قياسات بتطلع نافذة صغيرة يختار منها
+  // إضافة قطع الطقم للسلة (يلي مو بالسلة أصلاً)؛ إذا قطعة إلها قياسات بتطلع نافذة صغيرة يختار منها
   function bunAdd(ids, opts, done) {
     const q = ids.map((id) => byId.get(id)).filter((x) => x && !cart.some((l) => l.id === x.id));
     let n = 0;
     const next = () => {
       const x = q.shift();
-      if (!x) { toast(n ? `🎁 انضافت العدّة للسلة <a href="#/cart">عرض السلة</a>` : "العدّة كلها بسلّتك ✓"); if (n) { try { soundOk(); } catch {} } if (done) done(); return; }
+      if (!x) { toast(n ? `🎁 انضاف الطقم للسلة <a href="#/cart">عرض السلة</a>` : "الطقم كلو بسلّتك ✓"); if (n) { try { soundOk(); } catch {} } if (done) done(); return; }
       const o = opts && opts[x.id];
       if ((x.options || []).length && !o) {
         openSheet("اختار القياس أو اللون", `<p class="sh-sub">${esc(x.name)}</p><div class="opts kit-opts">${x.options.map((v) => `<button type="button" class="opt" data-kopt="${esc(v)}">${esc(v)}</button>`).join("")}</div>`, (box) => {

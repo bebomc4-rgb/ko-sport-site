@@ -2915,3 +2915,9 @@ html.ipv-in .sl-nav{display:none!important}
 .apv-nav{height:48px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;border-top:1px solid #eee}
 .apv-nav i{width:110px;height:4px;border-radius:3px;background:#202124}
 .ipv.apv .ipv-stage{width:444px}
+/* (14/12/2026) الطقوم 3-5 قطع: الصور بتصغر لحتى يوسعو بسطر واحد عالموبايل */
+.bun-items{flex-wrap:wrap;row-gap:8px}
+.bun-items.n4 .bun-i{width:64px}.bun-items.n4 .bun-i img{width:58px;height:58px}
+.bun-items.n5 .bun-i{width:54px}.bun-items.n5 .bun-i img{width:50px;height:50px}
+.bun-items.n4 .bun-plus,.bun-items.n5 .bun-plus{font-size:12px}
+.bun-items.n4 .bun-i small,.bun-items.n5 .bun-i small{font-size:10.5px}
