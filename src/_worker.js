@@ -276,6 +276,7 @@ async function getSettings(env, request) {
     const V = "?v=4"; // (14/12/2026) v4: الأيقونات مربعة صفرا كاملة (بلا زوايا شفافة) لحتى ما يطلع إطار أبيض حول اللوغو بغوغل // رقم النسخة: بيتغيّر مع كل لوغو جديد لحتى ما يضل عند الزباين نسخة قديمة محفوظة
     const swap = { logoImage: ["/img/e2d9e7cd456c4eecb50e", B + "logo.webp" + V], favicon: ["/img/25ad8223c25042b58daa", B + "fav-96.png" + V], appIcon192: ["/img/5922c27023d94d55add6", B + "icon-192.png" + V], appIcon512: ["/img/9288386963554941ae39", B + "icon-512.png" + V] };
     for (const [k, [old, nu]] of Object.entries(swap)) if (D[k] === old) D[k] = nu;
+    for (const k of Object.keys(swap)) if (typeof D[k] === "string" && D[k].startsWith(B) && /\?v=\d+$/.test(D[k])) D[k] = D[k].replace(/\?v=\d+$/, V); // روابط /brand/ المحفوظة بنسخة قديمة بتاخد الجديدة
     if (out.store && out.store.shareImage === "/img/591b294983754600b73d") out.store = { ...out.store, shareImage: B + "share.jpg" + V }; }
   return out;
 }
