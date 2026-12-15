@@ -670,13 +670,15 @@ async function ordersPost(request, env, ctx) {
       const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
       const col = clip(it.c, 30), size = clip(it.s, 20);
       const cs = (x.colors || []).filter((c) => c && c.name), sz = x.sizes || [];
-      if (cs.length && !cs.some((c) => same(c.name, col))) return json({ error: `اختار اللون لـ «${x.name}»` }, 400);
+      // (15/12/2026) صاحب المتجر: «المنتج يلي فيه ألوان كتير، حط زر اسمو تشكيلة: التاجر بيحط العدد ونحنا منشكّل الألوان»
+      const mix = cs.length > 1 && /^تشكيلة/.test(String(col || "").trim()), colN = mix ? "تشكيلة ألوان" : "";
+      if (cs.length && !mix && !cs.some((c) => same(c.name, col))) return json({ error: `اختار اللون لـ «${x.name}»` }, 400);
       const ser = wsSerieW(x);
       if (ser) { // حذاء كرة قدم: السطر = كم سيري، وسعرو سعر السيري كلو (قطعة من كل نمرة)
         if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
         if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
         const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), d1 = wsDiscW(WOFF, wsLoyal, ser.price, sq * ser.n);
-        items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [c1 ? c1.name : "", `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`, d1.txt].filter(Boolean).join(" · "), qty: sq, price: d1.price, image: (c1 && c1.img) || x.img, ws: 1, ...(d1.pct ? { base: ser.price, off: d1.pct } : {}) });
+        items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [colN || (c1 ? c1.name : ""), `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`, d1.txt].filter(Boolean).join(" · "), qty: sq, price: d1.price, image: (c1 && c1.img) || x.img, ws: 1, ...(d1.pct ? { base: ser.price, off: d1.pct } : {}) });
         continue;
       }
       if (sz.length && !sz.some((z) => same(z, size))) return json({ error: `اختار القياس لـ «${x.name}»` }, 400);
@@ -686,7 +688,7 @@ async function ordersPost(request, env, ctx) {
       const c0 = cs.find((c) => same(c.name, col));
       const md = (v && v.model) || x.model || "";
       const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), d0 = wsDiscW(WOFF, wsLoyal, price, wq);
-      items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [c0 ? c0.name : "", size, d0.txt].filter(Boolean).join(" · "), qty: wq, price: d0.price, image: (c0 && c0.img) || x.img, ws: 1, ...(d0.pct ? { base: price, off: d0.pct } : {}) });
+      items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [colN || (c0 ? c0.name : ""), size, d0.txt].filter(Boolean).join(" · "), qty: wq, price: d0.price, image: (c0 && c0.img) || x.img, ws: 1, ...(d0.pct ? { base: price, off: d0.pct } : {}) });
       continue;
     }
     const p = byId.get(it.id);

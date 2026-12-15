@@ -3671,6 +3671,8 @@
     } catch { return null; }
   }
   const wsCs = (x) => (Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : []);
+  // (15/12/2026) صاحب المتجر: «المنتج يلي فيه ألوان كتير، حط زر اسمو تشكيلة: التاجر بيحط العدد ونحنا منشكّل الألوان». السيرفر بيقبل «تشكيلة…» بدل لون
+  const WS_MIX = { name: "تشكيلة ألوان", mix: 1 };
   function wsPics(x) { // كل صور المنتج بالترتيب: الأساسية، الواقعية، وبعدين كل لون (صورتو المعدّلة، أو قصّة من الصورة الأصلية)
     const L = [{ u: x.img, k: "img" }];
     if (x.img4) L.push({ u: x.img4, k: "img4" }); // (v515) دقة عالية بزاوية تانية
@@ -3947,7 +3949,7 @@
     for (const it of L) {
       const x = (WSI || []).find((o) => "ws:" + o.id === it.id); if (!x) { miss++; continue; }
       const parts = String(it.opt || "").split(" · ").map((t) => t.trim()).filter((t) => t && !/^خصم /.test(t));
-      const c0 = wsCs(x).find((c) => parts.includes(c.name)) || null, ser = wsSerie(x), md = x.model || "", q = Math.max(1, +it.qty || 1);
+      const c0 = parts.some((t) => /^تشكيلة/.test(t)) ? WS_MIX : wsCs(x).find((c) => parts.includes(c.name)) || null, ser = wsSerie(x), md = x.model || "", q = Math.max(1, +it.qty || 1);
       if (wsCs(x).length && !c0) { miss++; continue; }
       if (ser) { if (ser.price == null) { miss++; continue; } wsCartAdd(x, c0, "سيري", ser.price, md, q, ser); n++; continue; }
       const size = parts.find((t) => (x.sizes || []).some((z) => wsSame(z, t))) || "", v = wsVar(x, size), pr = v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price);
@@ -4005,7 +4007,7 @@
     document.title = (x.name || "منتج جملة") + " | الجملة";
     const cs = wsCs(x), sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [], pics = wsPics(x), many = pics.length > 1;
     const ser = wsSerie(x); // حذاء كرة قدم: الشرا بالسيري (قطعة من كل نمرة)، والعدد = كم سيري
-    const st = { ci: cs.length === 1 ? 0 : -1, si: sz.length === 1 && !ser ? 0 : -1, q: ser ? 1 : 12, custom: false, added: "", sell: null }; // (15/12/2026) البداية دزينة
+    const st = { ci: cs.length === 1 ? 0 : cs.length > 1 ? -2 : -1, /* -2 = «تشكيلة» (مختارة من الأول) */ si: sz.length === 1 && !ser ? 0 : -1, q: ser ? 1 : 12, custom: false, added: "", sell: null }; // (15/12/2026) البداية دزينة
     const slide = (p, i) => `<div class="wsp-sl" data-wsz="${i}">${p.u ? `<img src="${esc(imgW(p.u, 1080))}"${imgSet(p.u, PDP_W, PDP_SIZES)} alt="${esc(x.name || "")} ${i + 1}" ${i ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'} draggable="false">` : wsCropHtml(x, p.crop)}</div>`;
     app.innerHTML = `<div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/wholesale">الجملة</a></div>
       <div class="pdp wsp">
@@ -4081,7 +4083,7 @@
         + (on ? `<div class="wsx-hint ok">${wsIc("ok")}<span>عم تاخد خصم الكمية ${T.pct}% على هالمنتج</span></div>` : `<div class="wsx-hint">${wsIc("np")}<span>من ${ser ? `${need} سيري (${wsPcs(need * ser.n)})` : `${T.min} قطعة`} وطالع بينزل سعر ${u} لـ ${esc(wsMoney(lo))}</span><button type="button" class="wsx-hint-b" data-qn="${need}">خليها ${need}</button></div>`); };
     const loyalH = () => { const L = WS_OFF.loyal; if (!(L.pct > 0)) return ""; return wsLoyalOn() ? `<div class="wsx-hint ok">${wsIc("clock")}<span>إنت تاجر دائم: ${L.pct}% زيادة على هالطلب، بيضل ${wsN(wsLoyalLeft(), "يوم", "يومين", "أيام", "يوم")} كمان</span></div>` : `<div class="wsx-hint">${wsIc("clock")}<span>${WS_LOYAL.last ? "اطلب" : "بعد أول طلب جملة، اطلب"} مرة تانية خلال ${L.days} يوم وبتاخد ${L.pct}% زيادة على كل الطلب</span></div>`; };
     const qLbl = () => (ser ? `${st.q} سيري = ${wsPcs(st.q * ser.n)}` : wsPcs(st.q));
-    const pick = () => { const c = st.ci >= 0 ? cs[st.ci] : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
+    const pick = () => { const c = st.ci >= 0 ? cs[st.ci] : st.ci === -2 ? WS_MIX : null, s = st.si >= 0 ? sz[st.si] : "", v = wsVar(x, s); return { c, s, pr: v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price), md: (v && v.model) || x.model || "" }; };
     const info = app.querySelector("[data-wsi]"); if (ser) info.classList.add("ser");
     const draw = () => {
       const { pr, md } = pick(), mp = wsMinPrice(x), showP = st.si >= 0 || !wsFrom(x) ? pr : mp;
@@ -4090,7 +4092,8 @@
         <div class="wsp-price">${showP != null ? `<span class="price">${showP === mp && st.si < 0 && wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(showP))}</bdi></span><small>للقطعة</small>` : `<small>السعر بيتأكّد</small>`}</div>
         ${ser && ser.price != null ? `<div class="wsp-serp"><span>سعر السيري (${wsPcs(ser.n)}):</span><b dir="ltr">${esc(wsMoney(ser.price))}</b><small>الشرا بالسيري بس</small></div>` : ""}
         <div class="wsx-dyn" data-wsdyn>${tierH()}${loyalH()}</div>
-        ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips wsp-wrap">${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
+        ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips wsp-wrap">${cs.length > 1 ? `<button type="button" class="wsx-c wsx-mix${st.ci === -2 ? " on" : ""}" data-c="mix" aria-pressed="${st.ci === -2}"><i style="background:conic-gradient(${esc(cs.map((k) => k.hex || "#888").join(","))})"></i>تشكيلة</button>` : ""}${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
+        ${st.ci === -2 ? `<div class="wsx-mixn">${wsIc("misc")}<span>بتحط العدد بس، ونحنا منشكّلك من الألوان المتوفرة (${wsN(cs.length, "لون", "لونين", "ألوان", "لون")})</span></div>` : ""}
         ${ser ? `<div class="wsx-row"><span class="wsx-lb">السيري</span><div class="wsx-ser"><div class="wsx-ser-sz">${ser.sizes.map((z) => `<span dir="ltr">${esc(z)}</span>`).join("")}</div><small>قطعة من كل نمرة · مجموع القطع ${wsPcs(ser.n)}</small></div></div>` : ""}
         ${sz.length && !ser ? `<div class="wsx-row"><span class="wsx-lb">القياس</span><div class="wsx-chips wsp-wrap">${sz.map((k, j) => `<button type="button" class="wsx-s${j === st.si ? " on" : ""}" data-s="${j}" dir="ltr" aria-pressed="${j === st.si}">${esc(k)}</button>`).join("")}</div></div>` : ""}
         <div class="wsx-row"><span class="wsx-lb">${ser ? "كم سيري" : "العدد"}</span><div class="wsx-chips wsp-wrap">${(ser ? [1, 2, 5, 10] : [6, 12, 24, 50, 100]).map((n) => `<button type="button" class="wsx-q${!st.custom && st.q === n ? " on" : ""}" data-qn="${n}" aria-pressed="${!st.custom && st.q === n}">${n}</button>`).join("")}<input class="wsx-qi${st.custom ? " on" : ""}" type="number" min="1" max="100000" inputmode="numeric" dir="ltr" data-qi value="${st.custom ? st.q : ""}" placeholder="عدد تاني" aria-label="عدد تاني"></div></div>
@@ -4120,11 +4123,12 @@
       if (e.target.closest("[data-wsorig]")) { openViewer([x.orig, ...pics.filter((p) => p.u).map((p) => p.u)], 0, "الأصلية والمعدّلة"); return; }
       const z = e.target.closest("[data-wsz]"); if (z) { openViewer(pics.map((p) => p.u || x.orig || x.img), +z.dataset.wsz, x.name || ""); return; }
       const c = e.target.closest("[data-c]"), s2 = e.target.closest("[data-s]"), qn = e.target.closest("[data-qn]");
+      if (c && c.dataset.c === "mix") { st.ci = st.ci === -2 ? -1 : -2; st.added = ""; draw(); go(0); return; }
       if (c) { st.ci = +c.dataset.c === st.ci && cs.length > 1 ? -1 : +c.dataset.c; st.added = ""; draw(); const k = pics.findIndex((p) => p.ci === st.ci); go(k >= 0 ? k : 0); return; }
       if (s2) { st.si = +s2.dataset.s; st.added = ""; draw(); return; }
       if (qn) { st.q = +qn.dataset.qn; st.custom = false; st.added = ""; draw(); return; }
       if (e.target.closest("[data-wsadd]")) {
-        if (cs.length && st.ci < 0) return toast("اختار اللون أول");
+        if (cs.length && st.ci === -1) return toast("اختار لون، أو «تشكيلة» ونحنا منشكّل الألوان");
         if (sz.length && st.si < 0 && !ser) return toast("اختار القياس أول");
         const { c: c0, s, pr, md } = pick();
         if ((ser ? ser.price : pr) == null) return toast("سعر هالمنتج مو محدد لسا، اسألنا عالواتساب"); // السيرفر كمان بيرفض طلب بلا سعر
