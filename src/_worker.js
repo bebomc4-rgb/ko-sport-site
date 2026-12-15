@@ -661,6 +661,8 @@ async function ordersPost(request, env, ctx) {
     if (!(await wsPhones(env)).includes(acct.phone)) return json({ error: "منتجات الجملة متاحة لحسابات معيّنة بس، شيلها من السلة" }, 403);
     WSI = new Map(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false).map((x) => [x.id, x]));
   }
+  const WOFF = WSI ? await wsOffers(env) : null, wsLast = WSI ? await wsLastOrder(env, acct.phone) : 0;
+  const wsLoyal = !!(WOFF && wsLast && Date.now() - wsLast <= WOFF.loyal.days * 864e5 && WOFF.loyal.pct > 0);
   for (const it of body.items) {
     if (isWs(it.id)) {
       const x = WSI.get(String(it.id).slice(3));
@@ -673,8 +675,8 @@ async function ordersPost(request, env, ctx) {
       if (ser) { // حذاء كرة قدم: السطر = كم سيري، وسعرو سعر السيري كلو (قطعة من كل نمرة)
         if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
         if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
-        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "";
-        items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [c1 ? c1.name : "", `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`].filter(Boolean).join(" · "), qty: Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), price: ser.price, image: (c1 && c1.img) || x.img, ws: 1 });
+        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), d1 = wsDiscW(WOFF, wsLoyal, ser.price, sq * ser.n);
+        items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [c1 ? c1.name : "", `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`, d1.txt].filter(Boolean).join(" · "), qty: sq, price: d1.price, image: (c1 && c1.img) || x.img, ws: 1, ...(d1.pct ? { base: ser.price, off: d1.pct } : {}) });
         continue;
       }
       if (sz.length && !sz.some((z) => same(z, size))) return json({ error: `اختار القياس لـ «${x.name}»` }, 400);
@@ -683,7 +685,8 @@ async function ordersPost(request, env, ctx) {
       if (price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
       const c0 = cs.find((c) => same(c.name, col));
       const md = (v && v.model) || x.model || "";
-      items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [c0 ? c0.name : "", size].filter(Boolean).join(" · "), qty: Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), price, image: (c0 && c0.img) || x.img, ws: 1 });
+      const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), d0 = wsDiscW(WOFF, wsLoyal, price, wq);
+      items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [c0 ? c0.name : "", size, d0.txt].filter(Boolean).join(" · "), qty: wq, price: d0.price, image: (c0 && c0.img) || x.img, ws: 1, ...(d0.pct ? { base: price, off: d0.pct } : {}) });
       continue;
     }
     const p = byId.get(it.id);
@@ -736,6 +739,10 @@ async function ordersPost(request, env, ctx) {
   await env.STORE.put(`orderid:${id}`, orderKey(ts, id));
   // طلبات الزبون بحسابو (متل المواقع العالمية): بتبيّن من أي جهاز
   ctx.waitUntil(acctOrdAdd(env, customer.phone, orderKey(ts, id)).catch(() => {}));
+  if (items.some((i) => i.ws)) { // (15/12/2026) آخر طلب جملة (لخصم التاجر الدائم) + عدّاد «الأكثر طلباً» (كل منتج مرة بالطلب)
+    await env.STORE.put("wsl:" + ordPhone(customer.phone), JSON.stringify({ ts, key: orderKey(ts, id) })).catch(() => {});
+    ctx.waitUntil((async () => { const S2 = (await env.STORE.get("wholesale:sold", "json")) || {}, cut = ts - 120 * 864e5; for (const k of new Set(items.filter((i) => i.ws).map((i) => String(i.id).slice(3)))) S2[k] = [...(S2[k] || []).filter((t) => t > cut), ts].slice(-60); await env.STORE.put("wholesale:sold", JSON.stringify(S2)); })().catch(() => {}));
+  }
   const tgOn = !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID);
   const shot = tgOn ? newKey() : "";
   // discount usage + the abandoned cart of this visitor is now an order
@@ -3316,6 +3323,35 @@ function wsSerieW(x) {
   const run = L.length > 2 && L.every((z, i) => !i || +z === +L[i - 1] + 1);
   return { sizes: L, n: L.length, label: run ? `${L[0]}-${L[L.length - 1]}` : L.join("، "), price: sp == null ? null : Math.round(sp * 100) / 100 };
 }
+// (15/12/2026) صاحب المتجر: «تصميم الجملة يخلّي التاجر ياخد أكبر كمية ويحس إنو رح يربح أكتر إذا اشترى أكتر وبشكل دوري».
+// العروض (هو اختارها): خصم 2% على سعر القطعة إذا أخد 24 قطعة أو أكتر من نفس المنتج، و2% زيادة للتاجر يلي طلب جملة خلال آخر 30 يوم.
+// ما في خصم على مجموع الطلب. بيتعدّلو من «عروض الجملة» بصفحة الجملة (wholesale:offers). نفس الحساب بـ store.js (wsDiscOf)
+const WS_OFF0 = { tier: { min: 24, pct: 2 }, loyal: { days: 30, pct: 2 } };
+async function wsOffers(env) {
+  const o = await env.STORE.get("wholesale:offers", "json").catch(() => null), t = (o && o.tier) || {}, l = (o && o.loyal) || {};
+  const num = (v, d, a, b) => { const n = +v; return v !== "" && v != null && isFinite(n) && n >= a && n <= b ? n : d; };
+  return { tier: { min: Math.round(num(t.min, WS_OFF0.tier.min, 1, 100000)), pct: num(t.pct, WS_OFF0.tier.pct, 0, 30) }, loyal: { days: Math.round(num(l.days, WS_OFF0.loyal.days, 1, 365)), pct: num(l.pct, WS_OFF0.loyal.pct, 0, 30) } };
+}
+// آخر طلب جملة (مو ملغى) لهالرقم: wsl:<رقم> = {ts, key}. إذا ما في، منفتّش آخر 30 طلب للحساب مرة وحدة (وإذا ما لقينا، منحفظ «ما في» 6 ساعات)
+async function wsLastOrder(env, phone) {
+  const ph = ordPhone(phone); if (!ph) return 0;
+  const v = await env.STORE.get("wsl:" + ph, "json").catch(() => null);
+  if (v && !v.key) return 0;
+  if (v && v.key) { const o = await env.STORE.get(v.key, "json").catch(() => null); if (o && o.status !== "cancelled") return +v.ts || 0; }
+  const keys = [...(await acctOrdKeys(env, ph).catch(() => []))].sort().slice(0, 30);
+  for (let i = 0; i < keys.length; i += 10) {
+    const os = await Promise.all(keys.slice(i, i + 10).map((k) => env.STORE.get(k, "json").catch(() => null)));
+    for (let j = 0; j < os.length; j++) { const o = os[j]; if (o && o.status !== "cancelled" && (o.items || []).some((it) => it.ws)) { const ts = Date.parse(o.createdAt) || 0; await env.STORE.put("wsl:" + ph, JSON.stringify({ ts, key: keys[i + j] })).catch(() => {}); return ts; } }
+  }
+  await env.STORE.put("wsl:" + ph, JSON.stringify({ ts: 0, key: "" }), { expirationTtl: 21600 }).catch(() => {});
+  return 0;
+}
+// خصم سطر جملة: الكمية (عدد القطع من نفس المنتج) + التاجر الدائم. السعر بعد الخصم = round(السعر × (100 − النسبة)) / 100 (نفس المتصفح)
+function wsDiscW(OFF, loyalOn, base, pieces) {
+  const tp = OFF && OFF.tier.pct > 0 && pieces >= OFF.tier.min ? OFF.tier.pct : 0, lp = OFF && loyalOn ? OFF.loyal.pct : 0, pct = tp + lp, parts = [];
+  if (tp) parts.push(`كمية ${tp}%`); if (lp) parts.push(`تاجر دائم ${lp}%`);
+  return { price: pct ? Math.round(base * (100 - pct)) / 100 : base, pct, txt: parts.length ? "خصم " + parts.join(" + ") : "" };
+}
 const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
@@ -3375,7 +3411,7 @@ async function wholesaleApi(request, env, path, m) {
     // (v524) صاحب المتجر: «بدي أول شي تتعدّل على Gemini بعدين تنرفع». المنتج يلي لسا عم ينقرا/يتعدّل (أو ناطر رصيد) ما بيبيّن بالمتجر؛
     // بيبيّن بس للوحة والإضافة (لحتى يشتغلو عليه). بعد التعديل بيطلع لحالو فوق، والأصلية محفوظة بـ orig متل الباقي
     const staff = isAdmin(request, env, "wsext");
-    const own = isAdmin(request, env) || WS_PHONES0.includes(((await acctFromReq(request, env).catch(() => null)) || {}).phone);
+    const me = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env) || WS_PHONES0.includes((me || {}).phone);
     // (v525) «📥 جديد من الواتساب»: صندوق لصاحب المتجر بس (inbox)، ما بيبيّن للزباين لحتى ينقلو للأساسي
     // (v546) «ما بدي نهائياً يستهلك حصتي على تعديل صور مكررة من الواتساب»: صور الواتساب ما بتتعدّل لحالها. بتضل بصندوق الواتساب بصورتها الأصلية،
     // وإنت بتقرّر: «📦 انقل وعدّل» = هلق بس بتوصل للإضافة وبتتعدّل وبتطلع للزباين؛ «🗑 احذف» للمكرر = ولا صورة انصرفت عليها
@@ -3383,7 +3419,11 @@ async function wholesaleApi(request, env, path, m) {
     const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
-    return json({ items, own, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+    // (15/12/2026) عروض الجملة، وآخر طلب جملة لهالتاجر (لعدّاد خصم التاجر الدائم)، وكم مرة انطلب كل منتج بآخر 60 يوم
+    const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
+    const soldAll = (await env.STORE.get("wholesale:sold", "json").catch(() => null)) || {}, scut = Date.now() - 60 * 864e5, sold = {};
+    for (const [k, L] of Object.entries(soldAll)) { const n = (Array.isArray(L) ? L : []).filter((t) => t > scut).length; if (n) sold[k] = n; }
+    return json({ items, own, offers, loyal: { last }, sold, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
@@ -3513,6 +3553,11 @@ async function wholesaleApi(request, env, path, m) {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
     const b = await request.json().catch(() => ({})), id = String(b.id || ""), act = String(b.act || "");
+    if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والكمية والأيام
+      const t = b.tier || {}, l = b.loyal || {}, v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct } };
+      if (![v.tier.min, v.tier.pct, v.loyal.days, v.loyal.pct].every((n) => isFinite(n) && n >= 0)) return json({ error: "أرقام غلط" }, 400);
+      await env.STORE.put("wholesale:offers", JSON.stringify(v)); return json({ ok: true, offers: await wsOffers(env) });
+    }
     // (14/12/2026) صاحب المتجر حذف منتجات بالغلط: الحذف بيروح لـ «🗑 المحذوف» يومين (wholesale:trash)، ومنو بيرجع بكبسة
     if (act === "restore") {
       const tr = await wsTrashGet(env), k = tr.findIndex((o) => o.x && o.x.id === id); if (k < 0) return json({ error: "مو موجود بالمحذوف" }, 404);
