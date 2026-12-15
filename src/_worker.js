@@ -3482,7 +3482,8 @@ async function wholesaleApi(request, env, path, m) {
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === id); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
     // (v646) صاحب المتجر: «وقّف إضافة Gemini». إضافة Flow بروفايلها بيبلّش بـ «flow-»؛ أي إضافة تانية (Gemini) ما بتاخد ولا منتج (إلا إذا cfg.editBy = "gemini")
-    if (!/^flow-/.test(by) && ((await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {}).editBy !== "gemini") return json({ ok: false, taken: true, off: "gemini" });
+    // (v652) صاحب المتجر 15/12: «رجّع Gemini لكلشي». إضافة Gemini رجعت تاخد المنتجات؛ الحصر على Flow بس إذا cfg.editBy = "flow"
+    if (!/^flow-/.test(by) && ((await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {}).editBy === "flow") return json({ ok: false, taken: true, off: "gemini" });
     if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
     // (v545) «لسا في صور عم تتكرر»: بروفايلين بنفس الرقم (by) كانو ياخدو نفس المنتج سوا، وبعد ما يخلص واحد، التاني كان يشوف نسخة قديمة (KV لسا ما تحدّث)
     // فيعيدو. هلق القفل لكل نسخة إضافة لحالها (nonce)، والمنتج يلي خلص تعديلو بينقفل يوم كامل (done) حتى لو القائمة لسا قديمة
@@ -3821,7 +3822,7 @@ async function wsWorkOne(env, request) {
   // (v645) صاحب المتجر 15/12/2026: «لما حط بالموقع أعد تصميمها خلّيها على Google Flow مو Gemini؛ هلق وقّفو، Google Flow أحسن».
   // الموقع ما عاد يعدّل الصور بـ Gemini: بيقرا المعلومات بس (الاسم والموديل والسعر)، وبعدها المنتج بيضل «مو معدّل» بلا job، فإضافة Flow بتاخدو.
   // (للرجوع لـ Gemini: cfg.editBy = "gemini")
-  const viaFlow = cfg.editBy !== "gemini";
+  const viaFlow = cfg.editBy === "flow"; // (v652) رجع Gemini (الموقع بيعدّل لحالو متل قبل v645)
   if (viaFlow && x.jobE) delete x.jobE;
   if (!viaFlow && x.rd && x.jobE && prompt && !x.ed) {
     try {

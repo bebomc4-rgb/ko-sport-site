@@ -1,11 +1,11 @@
 {
-  "rev": 14,
+  "rev": 15,
   "probe": 2,
   "reset": 5,
   "stop": true,
   "stop2": true,
   "sel": {},
   "reload": 5,
-  "stop3": false,
+  "stop3": true,
   "start": 3
 }
