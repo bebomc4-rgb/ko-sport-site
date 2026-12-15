@@ -3824,7 +3824,9 @@ async function wsWorkOne(env, request) {
   // (v645) صاحب المتجر 15/12/2026: «لما حط بالموقع أعد تصميمها خلّيها على Google Flow مو Gemini؛ هلق وقّفو، Google Flow أحسن».
   // الموقع ما عاد يعدّل الصور بـ Gemini: بيقرا المعلومات بس (الاسم والموديل والسعر)، وبعدها المنتج بيضل «مو معدّل» بلا job، فإضافة Flow بتاخدو.
   // (للرجوع لـ Gemini: cfg.editBy = "gemini")
-  const viaFlow = cfg.editBy === "flow"; // (v652) رجع Gemini (الموقع بيعدّل لحالو متل قبل v645)
+  // (v654) صاحب المتجر 15/12: «بس المجاني بدي، يلي على إيدج». الموقع ما بيعدّل الصور بـ Gemini API المدفوع: بيقرا المعلومات بس،
+  // والمنتج بيضل «مو معدّل» بلا job فإضافة Gemini بإيدج بتاخدو. (للتعديل بالـ API: cfg.editBy = "api")
+  const viaFlow = cfg.editBy !== "api";
   if (viaFlow && x.jobE) delete x.jobE;
   if (!viaFlow && x.rd && x.jobE && prompt && !x.ed) {
     try {
