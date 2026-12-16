@@ -701,8 +701,6 @@ async function ordersPost(request, env, ctx) {
   }
   const round = (n) => Math.round(n * 100) / 100;
   const subtotal = round(items.reduce((s, i) => s + i.price * i.qty, 0));
-  // (14/12/2026، صاحب المتجر) مسارات والعودة: مركز الشحن بعيد عن المحل، فلازم المشتريات 25$ أو أكتر
-  if (carrier && CARRIER_MIN[carrier.id] && subtotal < CARRIER_MIN[carrier.id]) return json({ error: `الشحن مع ${carrier.name} بدو مشتريات ${CARRIER_MIN[carrier.id]}$ أو أكتر (مركز الشحن بعيد عن المحل). زيد عالسلة أو اختار شركة تانية.` }, 400);
   const custs = (await env.STORE.get("customers", "json").catch(() => null)) || {};
   const ck = custKey(customer.phone, customer.email);
   if (ck && custs[ck] && custs[ck].blocked) return json({ error: "ما فينا نستقبل طلبات من هالحساب حالياً، تواصل معنا على واتساب" }, 403);
@@ -713,7 +711,7 @@ async function ordersPost(request, env, ctx) {
   const pd = pickDiscount([...(settings.discounts || []), ...(await predCpList(env, body.coupon, customer.phone))], full, retailSub, body.coupon, used);
   if (pd.wanted && !pd.coupon) return json({ error: "كود الخصم مو صالح أو انتهى" }, 400);
   const disc = pd.best;
-  const bun = BUNDLES_LIVE || (PRED_TESTERS.includes(acct.phone) && body.nui === true) ? bundleCalc(full, disc, settings.discounts) : null; // (14/12/2026) الباقات
+  const bun = BUNDLES_LIVE ? bundleCalc(full, disc, settings.discounts) : null; // الطقوم (مطفية من 16/12/2026)
   const free = (settings.delivery.freeOver > 0 && subtotal >= settings.delivery.freeOver) || (disc && disc.freeShip);
   const heavy = items.some((i) => i.ws || isHeavy(byId.get(i.id), (settings.shipping || {}).heavy)); // الجملة: أجرة الشحن بتتحدد بالتأكيد (كميات كبيرة)
   const fee = heavy ? null : free ? 0 : zone.fee; // null = يُحدد لاحقاً (heavy things always)
@@ -1133,14 +1131,21 @@ async function hmacWith(secret, msg) {
 // التوكن بيتقبّل بأي سر انستعمل قبل (شوف acctSecrets)
 async function hmacOk(env, msg, sig) { sig = String(sig || ""); for (const x of (await acctSecrets(env)).all) if (sameStr(await hmacWith(x, msg), sig)) return true; return false; }
 // عدّادات الدخول والتسجيل لـ /api/diag (بلا أرقام ولا أسماء): مفتاح لكل ساعة acct:st:<YYYYMMDDHH>
-const ST = { c: {}, at: 0 };
+// (16/12/2026) نفس المفاتيح صارت كمان لعدّاد «وين عم يوقف الزبون» (fn:…)، فبتضل 15 يوم. الكتابة مرة كل 20 ثانية بالأكتر لكل نسخة،
+// والعدّ ما بيضيع: إذا ما مرّت 20 ثانية منكتب لحالنا بعد ما تخلص (بدل ما نستنّى زيارة تانية ممكن ما تجي)
+const ST = { c: {}, at: 0, p: null };
+function stFlush(env) {
+  ST.at = Date.now(); const c = ST.c; ST.c = {};
+  if (!Object.keys(c).length) return Promise.resolve();
+  const key = "acct:st:" + new Date().toISOString().slice(0, 13).replace(/\D/g, "");
+  return (async () => { const o = (await env.STORE.get(key, "json")) || {}; for (const [x, n] of Object.entries(c)) o[x] = (o[x] || 0) + n; await env.STORE.put(key, JSON.stringify(o), { expirationTtl: 15 * 86400 }); })().catch(() => {});
+}
 function stat(env, ctx, k) {
   ST.c[k] = (ST.c[k] || 0) + 1;
-  if (!env.STORE || Date.now() - ST.at < 20e3) return;
-  ST.at = Date.now(); const c = ST.c; ST.c = {};
-  const key = "acct:st:" + new Date().toISOString().slice(0, 13).replace(/\D/g, "");
-  const p = (async () => { const o = (await env.STORE.get(key, "json")) || {}; for (const [x, n] of Object.entries(c)) o[x] = (o[x] || 0) + n; await env.STORE.put(key, JSON.stringify(o), { expirationTtl: 4 * 86400 }); })().catch(() => {});
-  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  if (!env.STORE || ST.p) return; // في كتابة مستنّية: العدّ بيروح معها
+  const wait = 20e3 - (Date.now() - ST.at);
+  if (wait <= 0) { const p = stFlush(env); if (ctx && ctx.waitUntil) ctx.waitUntil(p); return; }
+  if (ctx && ctx.waitUntil) { ST.p = new Promise((r) => setTimeout(r, Math.min(wait, 25e3) + 50)).then(() => { ST.p = null; return stFlush(env); }); ctx.waitUntil(ST.p); }
 }
 async function passHash(pw, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
@@ -1412,8 +1417,8 @@ async function botCall(env, kind, t) {
 const AR_FIX = [[/(^|\s)ادوات(?=\s|$)/g, "$1أدوات"], [/(^|\s)الاكثر(?=\s|$)/g, "$1الأكثر"], [/(^|\s)اجسام(?=\s|$)/g, "$1أجسام"], [/(^|\s)راس(?=\s|$)/g, "$1رأس"], [/(^|\s)اسنان(?=\s|$)/g, "$1أسنان"], [/(^|\s)اكسسوارات(?=\s|$)/g, "$1إكسسوارات"], [/(^|[\s(])فنوم(?=[\s\-–)]|$)/g, "$1فينوم"]];
 const arFix = (t) => { t = String(t == null ? "" : t); for (const [r, v] of AR_FIX) t = t.replace(r, v); return t; };
 // (14/12/2026) الطقوم (صاحب المتجر): أي 3 أقسام أو أكتر من نفس الطقم بالطلب = حسم 10% على قطعها كاملة (شامل الحسم العام).
-// نفس التعريف والحساب حرفياً بـ store.js (SETS + setsCalc). BUNDLES_LIVE = true: للزباين كلن.
-const BUNDLES_LIVE = true; // (14/12/2026) صاحب المتجر: «ارفعها»
+// نفس التعريف والحساب حرفياً بـ store.js (SETS + setsCalc). BUNDLES_LIVE = false (ومع SETS_ON = false بـ store.js): مطفية للكل.
+const BUNDLES_LIVE = false; // (16/12/2026) صاحب المتجر: «شيل طقوم العروض» — مطفية للكل (كانت true من 14/12)
 const SETS_PCT = 10;
 const SETS = [
   { id: "box", name: "طقم الملاكمة", cats: ["قفازات ملاكمة", "باندج", "واقية اسنان", "واقية راس", "حبل قفز", "شورتات"] },
@@ -1468,183 +1473,6 @@ async function wsTrashGet(env) {
   if (live.length !== tr.length) await env.STORE.put("wholesale:trash", JSON.stringify(live)).catch(() => {});
   return live;
 }
-const CARRIER_MIN = { masarat: 25, awda: 25 }; // حد أدنى للمشتريات حسب شركة الشحن (14/12/2026)
-// ---------- الكاشير (صاحب المتجر 13/12/2026) ----------
-// «صوّر المنتج واكتب كم وحدة بعنا… مخزون جديد… يوم الجرد»: صفحة لحساب صاحب المتجر بس (#/cashier، وملف assets/cashier.js بيتحمّل
-// بس لما تنفتح، فما بيوصل شي للزباين) + نفس الشي بالواتساب لرقم البوت («بيع 2» / «وصل 20» / «جرد 5» مع صورة).
-// التعرّف على الصورة عند البوت (مفاتيح Gemini المجانية، بلا مصروف): الموقع بيبعتلو الصورة موقّعة (cashscan).
-// المخزون بمفتاح لحالو (inv = {id: كمية}) مو جوّا قائمة المنتجات: البيع ما بيبرّد كاش المنتجات عند الزباين.
-// قائمة المنتجات بتتغيّر بس لما منتج محسوب يخلص (بيصير «خالص») أو يرجع (بيصير «متوفر»، وبتشتغل «خبّرني لما يرجع»).
-// السجل: inv:log (أحدث شي أول، لحد 1500 عملية). كل عملية إلها رقم (op)، ونفس الرقم مرتين ما بينحسب مرتين (inv:op:<رقم>).
-const CASH_MODES = ["sell", "in", "count"];
-const cashDay = (t) => new Date((+t || Date.now()) + 3 * 3600e3).toISOString().slice(0, 10); // سوريا UTC+3
-const cashHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-async function cashIsOwner(request, env) {
-  if (isAdmin(request, env, "owner")) return true;
-  const a = await acctFromReq(request, env).catch(() => null);
-  return !!(a && PRED_TESTERS.includes(a.phone));
-}
-const cashImg = (p) => String(p.thumb || p.image || (Array.isArray(p.images) && p.images[0]) || "");
-async function cashState(env) {
-  const [inv, log] = await Promise.all([env.STORE.get("inv", "json").catch(() => null), env.STORE.get("inv:log", "json").catch(() => null)]);
-  return { inv: inv && typeof inv === "object" && !Array.isArray(inv) ? inv : {}, log: Array.isArray(log) ? log : [] };
-}
-async function cashApply(env, request, { mode, items, via, op }) {
-  if (!CASH_MODES.includes(mode)) return { error: "نوع العملية غلط" };
-  op = /^[A-Za-z0-9_-]{8,40}$/.test(op || "") ? op : newKey();
-  const done = await env.STORE.get("inv:op:" + op, "json").catch(() => null);
-  if (done) return done; // نفس العملية وصلت مرتين (البوت عاد المحاولة، أو كبسة مرتين): ما بتنحسب مرتين
-  const list = await getProducts(env, request), byId = new Map(list.map((p) => [String(p.id), p]));
-  const { inv, log } = await cashState(env);
-  const out = [], flips = [];
-  for (const it of (Array.isArray(items) ? items : []).slice(0, 30)) {
-    const p = byId.get(String(it && it.id)); if (!p) continue;
-    const q = Math.round(+it.qty);
-    if (!Number.isFinite(q) || q < 0 || q > 100000 || (mode !== "count" && q === 0)) continue;
-    const id = String(p.id), b = cashHas(inv, id) ? Math.max(0, +inv[id] || 0) : null;
-    const a = mode === "sell" ? (b == null ? null : Math.max(0, b - q)) : mode === "in" ? (b || 0) + q : q;
-    if (a != null) inv[id] = a;
-    if (a != null && a <= 0 && p.inStock) { p.inStock = false; flips.push({ id, name: p.name, s: 0 }); }
-    else if (a != null && a > 0 && !p.inStock && mode !== "sell") { p.inStock = true; flips.push({ id, name: p.name, s: 1 }); }
-    out.push({ id, name: p.name, q, b, a, ...(mode === "sell" && b != null && q > b ? { over: 1 } : {}) });
-  }
-  if (!out.length) return { error: "ما في ولا منتج بكمية صحيحة" };
-  log.unshift({ op, at: Date.now(), mode, via: via === "wa" ? "wa" : "site", items: out, ...(flips.length ? { flips } : {}) });
-  if (log.length > 1500) log.length = 1500;
-  await env.STORE.put("inv", JSON.stringify(inv));
-  await env.STORE.put("inv:log", JSON.stringify(log));
-  if (flips.length) await saveProducts(env, list);
-  const res = { ok: true, op, mode, items: out, flips };
-  await env.STORE.put("inv:op:" + op, JSON.stringify(res), { expirationTtl: 3 * 86400 }).catch(() => {});
-  return res;
-}
-// التراجع: الكمية بترجع بالفرق (حتى لو صار بعدها بيع تاني)، و«خالص/متوفر» يلي غيّرتو العملية بيرجع متل ما كان
-async function cashUndo(env, request, op) {
-  const { inv, log } = await cashState(env);
-  const e = log.find((x) => x && x.op === op);
-  if (!e) return { error: "ما لقيت العملية" };
-  if (e.u) return { error: "رجّعتها من قبل" };
-  const list = await getProducts(env, request), byId = new Map(list.map((p) => [String(p.id), p]));
-  const items = [];
-  for (const it of e.items.slice().reverse()) {
-    if (it.a == null) { items.push({ id: it.id, name: it.name, a: cashHas(inv, it.id) ? inv[it.id] : null }); continue; }
-    const cur = cashHas(inv, it.id) ? Math.max(0, +inv[it.id] || 0) : 0;
-    if (it.b == null && cur === it.a) delete inv[it.id];
-    else inv[it.id] = Math.max(0, cur - (it.a - (it.b == null ? 0 : it.b)));
-    items.push({ id: it.id, name: it.name, a: cashHas(inv, it.id) ? inv[it.id] : null });
-  }
-  const flips = [];
-  for (const f of e.flips || []) { const p = byId.get(f.id); if (p && !!p.inStock === !!f.s) { p.inStock = !f.s; flips.push({ id: f.id, name: p.name, s: f.s ? 0 : 1 }); } }
-  e.u = Date.now();
-  await env.STORE.put("inv", JSON.stringify(inv));
-  await env.STORE.put("inv:log", JSON.stringify(log));
-  if (flips.length) await saveProducts(env, list);
-  return { ok: true, op, items, flips };
-}
-function cashSum(log, byId) {
-  const d = cashDay(), L = log.filter((e) => e && !e.u && cashDay(e.at) === d);
-  let sold = 0, val = 0, inn = 0, cnt = 0;
-  for (const e of L) for (const it of e.items || []) {
-    if (e.mode === "sell") { sold += it.q; const p = byId.get(it.id); val += (p ? +p.price || 0 : 0) * it.q; }
-    else if (e.mode === "in") inn += it.q; else cnt++;
-  }
-  return { day: d, ops: L.length, sold, val: Math.round(val * 100) / 100, inn, cnt };
-}
-// الصورة للبوت ليتعرّف عليها: موقّعة بمفتاح الموقع (بصمة الصورة + نوع العملية + كلام صاحب المتجر)
-async function botCashScan(env, img, mode, hint) {
-  const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
-  const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`cashscan|${await sha(img)}|${mode}|${hint}|${ts}|${nonce}`)));
-  const body = JSON.stringify({ img, mode, hint, ts, nonce, sig });
-  for (const h of OTP_HOSTS) {
-    try {
-      const r = await fetch(h + "/api/otp/ko-cashscan", { method: "POST", headers: { "content-type": "application/json" }, body, signal: AbortSignal.timeout(85000) });
-      const j = await r.json().catch(() => null);
-      if (r.ok && j) return j;
-      if (r.status < 500) return { error: (j && j.error) || "البوت رفض (" + r.status + ")" };
-    } catch (e) { if (e && e.name === "TimeoutError") return { error: "التعرّف طوّل كتير، جرّب كمان مرة" }; }
-  }
-  return null;
-}
-async function botCashLearn(env, scan, picks) {
-  const k = await otpKeys(env), ts = Date.now(), nonce = b64u(crypto.getRandomValues(new Uint8Array(12)));
-  const key = await crypto.subtle.importKey("jwk", k.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const p = JSON.stringify({ scan, picks });
-  const sig = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`cashlearn|${p}|${ts}|${nonce}`)));
-  await botPost("/api/otp/ko-cashlearn", JSON.stringify({ p, ts, nonce, sig }), 10000).catch(() => null);
-}
-async function cashierApi(request, env, path, m, ctx) {
-  // ===== طلبات البوت (موقّعة بمفتاحو، /api/otp/bot-pub) =====
-  if (path === "/api/cashier/bot-list" && m === "GET") {
-    const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
-    if (!(await botVerify(env, `cashlist|${ts}`, U.searchParams.get("sig") || "", ts))) return json({ error: "forbidden" }, 403);
-    const list = await getProducts(env, request), { inv } = await cashState(env);
-    // im: لحد 3 صور للمنتج (البوت بيعمل «بصمة» لكل صورة، فبيعرف المنتج من أكتر من زاوية)
-    return json({ ok: true, at: Date.now(), list: list.map((p) => { const id = String(p.id); const im = [...new Set([p.image, ...(Array.isArray(p.images) ? p.images : [])].filter((u) => typeof u === "string" && u))].slice(0, 3); return { id, n: p.name, c: p.category || "", i: cashImg(p), im, p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }) });
-  }
-  if ((path === "/api/cashier/bot-apply" || path === "/api/cashier/bot-undo") && m === "POST") {
-    const b = await request.json().catch(() => ({})), ts = +b.ts || 0, p = String(b.p || ""), kind = path.endsWith("undo") ? "cashundo" : "cashapply";
-    if (p.length > 20000 || !(await botVerify(env, `${kind}|${ts}|${p}`, String(b.sig || ""), ts))) return json({ error: "forbidden" }, 403);
-    let x = null; try { x = JSON.parse(p); } catch {}
-    if (!x) return json({ error: "ناقص" }, 400);
-    const r = kind === "cashundo" ? await cashUndo(env, request, String(x.op || "")) : await cashApply(env, request, { mode: x.mode, items: x.items, via: "wa", op: x.op });
-    return json(r, r.error ? 400 : 200);
-  }
-  // (13/12/2026) Gemini المجاني ما بيقبل طلبات سيرفر البوت (كل المفاتيح العشرة: 429 «Request limit per minute for a region»)،
-  // فالبوت بيبعت طلب Gemini عن طريق الموقع (Cloudflare) وبيرجعلو الجواب متل ما هو. الطلب موقّع بمفتاح البوت (مو باب مفتوح لحدا)،
-  // والمفتاح بيمرق بالذاكرة بس: ما بينحفظ ولا بينكتب بأي مكان.
-  if (path === "/api/cashier/gem" && m === "POST") {
-    const raw = await request.text();
-    if (raw.length > 9e6) return json({ error: "كبير كتير" }, 413);
-    let b = null; try { b = JSON.parse(raw); } catch {}
-    const ts = +(b && b.ts) || 0, mdl = String((b && b.m) || ""), k = String((b && b.k) || ""), body = String((b && b.b) || "");
-    if (!/^[a-z0-9.\-]{3,60}$/.test(mdl) || !k || k.length > 200 || !body) return json({ error: "ناقص" }, 400);
-    if (!(await botVerify(env, `cashgem|${ts}|${await sha(mdl + "|" + k + "|" + body)}`, String(b.sig || ""), ts))) return json({ error: "forbidden" }, 403);
-    try {
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(mdl) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": k }, body, signal: AbortSignal.timeout(55000) });
-      return json({ st: r.status, body: await r.text() }); // دايماً 200 (Cloudflare بيبدّل 502/503 بصفحتو)
-    } catch (e) { return json({ st: 0, body: String((e && e.message) || e).slice(0, 200) }); }
-  }
-  // ===== صفحة الكاشير (حساب صاحب المتجر بس) =====
-  if (!(await cashIsOwner(request, env))) return json({ error: "مو مسموح" }, 403);
-  if (path === "/api/cashier/list" && m === "GET") {
-    const list = await getProducts(env, request), { inv, log } = await cashState(env), byId = new Map(list.map((p) => [String(p.id), p]));
-    const d = cashDay();
-    return json({ ok: true, list: list.map((p) => { const id = String(p.id); return { id, n: p.name, c: p.category || "", i: cashImg(p), p: +p.price || 0, s: p.inStock ? 1 : 0, h: p.hidden ? 1 : 0, q: cashHas(inv, id) ? inv[id] : null }; }),
-      log: log.filter((e, i) => e && (i < 30 || cashDay(e.at) === d)).slice(0, 200), sum: cashSum(log, byId) });
-  }
-  if (path === "/api/cashier/scan" && m === "POST") {
-    const b = await request.json().catch(() => ({}));
-    const img = String(b.img || "").replace(/^data:image\/[a-z]+;base64,/i, "");
-    if (img.length < 1000 || img.length > 5e6 || !/^[A-Za-z0-9+/=]+$/.test(img.slice(0, 200))) return json({ error: "الصورة مو واضحة، صوّر كمان مرة" }, 400);
-    const mode = CASH_MODES.includes(b.mode) ? b.mode : "sell", hint = clip(b.hint, 200).replace(/\|/g, " ");
-    const r = await botCashScan(env, img, mode, hint);
-    // (422 مو 502: Cloudflare بيبدّل أي 502 من الموقع بصفحة «Bad gateway» تبعو، فكانت رسالة الغلط ما توصل للصفحة)
-    if (!r || r.error || !Array.isArray(r.items)) return json({ error: (r && r.error) || "البوت ما ردّ هلق. جرّب كمان شوي، أو دوّر بالاسم" }, 422);
-    return json({ ok: true, scan: String(r.scan || ""), ms: +r.ms || 0, weak: r.weak ? 1 : 0, ...(r.warm != null ? { warm: Math.max(0, Math.min(100, +r.warm || 0)) } : {}), items: r.items.slice(0, 8).map((x) => ({ box: Array.isArray(x.box) ? x.box.slice(0, 4).map((v) => +v || 0) : null, what: clip(x.what, 160), qty: x.qty == null ? null : +x.qty, sure: +x.sure || 0, rank: (Array.isArray(x.rank) ? x.rank : []).slice(0, 6).map(String) })) });
-  }
-  if (path === "/api/cashier/apply" && m === "POST") {
-    const b = await request.json().catch(() => ({}));
-    const r = await cashApply(env, request, { mode: b.mode, items: b.items, via: "site", op: b.op });
-    if (r.error) return json(r, 400);
-    if (b.scan && Array.isArray(b.picks) && b.picks.length) later(ctx, botCashLearn(env, clip(b.scan, 40), b.picks.slice(0, 12).map((x) => ({ k: +x.k || 0, id: String(x.id || "") }))));
-    return json(r);
-  }
-  if (path === "/api/cashier/undo" && m === "POST") {
-    const b = await request.json().catch(() => ({}));
-    const r = await cashUndo(env, request, String(b.op || ""));
-    return json(r, r.error ? 400 : 200);
-  }
-  // رسالة واتساب وحدة لصاحب المتجر إنو الكاشير جاهز (مرة وحدة بس)
-  if (path === "/api/cashier/hello" && m === "POST") {
-    if (await env.STORE.get("note:cashier1")) return json({ ok: true, sent: 0 });
-    await env.STORE.put("note:cashier1", String(Date.now()));
-    later(ctx, ownerNotify(env, request, "✅ خلص الكاشير، وهو شغّال:\n\n1. بالموقع: حسابي ← «🧾 الكاشير» (لحسابك بس): بيع، وصل مخزون، وجرد. صوّر المنتج واكتب العدد، وبتطلعلك أقرب المنتجات لتأكد.\n2. بالواتساب لرقم البوت: صورة مع «بيع 2» أو «وصل 20» أو «جرد 5» (أو «جرد خالصة»). وصورة جماعية مع «بيع من اليمين 10، 5، 1». بيرد عليك بشو عرف، وإنت بتكتب «تم».\n3. غلط؟ «تراجع» بالواتساب، أو زر «↩️ تراجع» بالصفحة.\n4. التعرّف بموديل صور عالسيرفر تبع البوت، ببلاش وبلا حدود، وكل ما تأكد صورة بيتعلّم المنتج أكتر. ما في أي مصروف."));
-    return json({ ok: true, sent: 1 });
-  }
-  return json({ error: "غير موجود" }, 404);
-}
-
 // ---------- الاشتراكات (صاحب المتجر، 9 تشرين التاني 2026): قائمة بلوحة التحكم + تذكير عالواتساب قبل التجديد بـ 3 أيام ----------
 const SUBS_TO = "963938986875";
 const SUBS_SEED = [
@@ -2468,6 +2296,38 @@ async function predImg(request, url, ctx, env) {
 async function predPage(request, env) {
   const r = await env.ASSETS.fetch(new URL("/predict.html", request.url));
   return new Response(r.body, { status: r.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "private, max-age=300", "x-robots-tag": "noindex, nofollow" } });
+}
+
+// ---------- (16/12/2026) وين عم يوقف الزبون — صاحب المتجر: «ضيف العدّاد المجاني» ----------
+// المتصفح بيبعت حدث صغير بلا أسماء ولا أرقام (/api/fn)، والعدّ بيتجمّع بنفس مفاتيح stat (acct:st:<ساعة>، 15 يوم). حساب صاحب المتجر ما بيبعت شي.
+// v زار · cart ضاف عالسلة · cartv فتح السلة · auth طلبنا منو يسجّل · in سجّل/دخل · co فتح إتمام الطلب · sub كبس «تأكيد» · bad:<حقل> وقف عند حقل · ok انبعت · fail:<السبب> ما انبعت
+const FN_EV = /^(v|cart|cartv|co|auth|in|sub|ok|bad|fail)$/;
+const FN_BAD = /^(fullname|phone|governorate|carrier|branch|center|yg|rname|rphone|payment)$/;
+const fnTxt = (t) => clip(String(t || "").replace(/<[^>]*>/g, " ").replace(/[\r\n|]+/g, " ").replace(/\s+/g, " ").trim(), 60);
+async function fnApi(request, env, ctx) {
+  const ok = () => new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  if (HIT_BOT.test(request.headers.get("user-agent") || "")) return ok();
+  let b = null; try { b = JSON.parse(await request.text()); } catch {}
+  const e = String((b && b.e) || "");
+  if (!FN_EV.test(e)) return ok();
+  let r = "";
+  if (e === "bad") { r = String(b.r || ""); if (!FN_BAD.test(r)) return ok(); }
+  if (e === "fail") r = fnTxt(b.r) || "؟";
+  if (await throttle(request, "fn", 300, 3600)) return ok();
+  stat(env, ctx, "fn:" + e + (r ? ":" + r : ""));
+  return ok();
+}
+async function funnelApi(request, env) {
+  if (!isAdmin(request, env, "orders")) return denied();
+  const days = Math.min(14, Math.max(1, Math.round(+new URL(request.url).searchParams.get("days") || 1)));
+  const d0 = Math.floor((Date.now() + 3 * 3600e3) / 864e5) * 864e5 - (days - 1) * 864e5 - 3 * 3600e3; // منتصف ليل دمشق
+  const from = new Date(d0).toISOString().slice(0, 13).replace(/\D/g, "");
+  let keys = [], cur = undefined;
+  do { const L = await env.STORE.list({ prefix: "acct:st:", ...(cur ? { cursor: cur } : {}) }); keys.push(...L.keys.map((k) => k.name)); cur = L.list_complete ? null : L.cursor; } while (cur);
+  keys = keys.filter((k) => k.slice(8) >= from);
+  const vals = await Promise.all(keys.map((k) => env.STORE.get(k, "json").catch(() => null)));
+  const c = {}; for (const o of vals) if (o) for (const [k, n] of Object.entries(o)) if (k.startsWith("fn:")) c[k] = (c[k] || 0) + (+n || 0);
+  return new Response(JSON.stringify({ days, since: new Date(d0 + 3 * 3600e3).toISOString().slice(0, 10), hours: keys.length, c }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
 
 // ---------- views: how many times customers opened each product / section (صاحب المتجر، 16 تشرين التاني 2026) ----------
@@ -7754,7 +7614,6 @@ const koMain = {
         return json({ error: "Method not allowed" }, 405);
       }
       if (path === "/api/bot/job" && m === "POST") return botJob(request, env);
-      if (path.startsWith("/api/cashier/")) return cashierApi(request, env, path, m, ctx); // الكاشير (13/12/2026)
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
       if (path === "/api/pred-pics" && m === "GET") { const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
       if ((path === "/api/studies" || path === "/api/studies/tick" || path === "/api/studies/logo") && m === "GET") {
@@ -7798,7 +7657,11 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         if (m === "GET") return productsGet(request, env, ctx);
         if (m === "PUT") { const r = await productsPut(request, env); if (r.ok && ctx) ctx.waitUntil(indexNowAll(request, env, ctx, true).catch(() => {})); return r; }
       } else if (path === "/api/orders") {
-        if (m === "POST") return ordersPost(request, env, ctx);
+        if (m === "POST") { // (16/12/2026) عدّاد «وين عم يوقف الزبون»: كل طلب انبعت أو انرفض وليش
+          let r; try { r = await ordersPost(request, env, ctx); } catch (e) { stat(env, ctx, "fn:srv-err:" + (fnTxt("خطأ بالسيرفر: " + ((e && e.message) || e)) || "خطأ")); throw e; }
+          if (r.status < 300) stat(env, ctx, "fn:srv-ok"); else { let er = ""; try { er = (await r.clone().json()).error || ""; } catch {} stat(env, ctx, "fn:srv-err:" + (fnTxt(er) || String(r.status))); }
+          return r;
+        }
         if (m === "GET") return ordersGet(request, env);
       } else if (path.startsWith("/api/orders/")) {
         const id = decodeURIComponent(path.slice("/api/orders/".length));
@@ -7841,6 +7704,10 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         return discountsUsed(request, env);
       } else if (path === "/api/hit" && m === "POST") {
         return hitApi(request, env, ctx);
+      } else if (path === "/api/fn" && m === "POST") {
+        return fnApi(request, env, ctx);
+      } else if (path === "/api/funnel" && m === "GET") {
+        return funnelApi(request, env);
       } else if (path === "/api/hits" && m === "GET") {
         return hitsApi(request, env);
       } else if (path === "/api/subs") {

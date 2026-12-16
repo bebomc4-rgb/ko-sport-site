@@ -94,7 +94,7 @@
     if (tab === "reviews") loadReviews();
     if (tab === "push") loadPush();
     if (tab === "dash") renderDash();
-    if (tab === "carts") { loadCarts(); loadLive(); }
+    if (tab === "carts") { loadCarts(); loadLive(); loadFunnel(); }
     if (tab === "subs") loadSubs();
     if (tab === "exlib") { loadExlib(); progStat(); refreshExlTranslation(); }
     if (tab === "pred") { const fr = $("[data-pred-fr]"); if (fr && !fr.src) { fr.src = "/predict?manage"; addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.koPredH) fr.style.height = Math.max(500, +e.data.koPredH) + "px"; }); } }
@@ -950,6 +950,29 @@
     }).join("") || `<div class="w-card dc-empty"><b>ما حدا عندو أغراض بالسلة هلق</b><p class="hint">أول ما زبون يحط شي بالسلة بيطلع هون.</p></div>`;
   }
   document.addEventListener("click", (e) => { if (e.target.closest("[data-lc-refresh]")) loadLive(); });
+
+  // ---------- (16/12/2026) وين عم يوقف الزبون: عدّاد مجاني (بلا أسماء ولا أرقام) ----------
+  let FN_D = 1;
+  const FN_BADL = { fullname: "الاسم", phone: "رقم الموبايل", governorate: "المحافظة", carrier: "شركة الشحن", branch: "الفرع أو المنطقة", center: "مركز القدموس", yg: "منطقة التوصيل (يلا غو)", rname: "اسم المستلم", rphone: "رقم المستلم", payment: "طريقة الدفع" };
+  async function loadFunnel() {
+    const box = $("[data-fn-body]"); if (!box) return;
+    let j; try { j = await api("/api/funnel?days=" + FN_D); } catch (e) { box.innerHTML = `<p class="hint">ما قدرنا نجيب العدّاد: ${esc(e.message)}</p>`; return; }
+    const c = j.c || {}, g = (k) => +c["fn:" + k] || 0;
+    const steps = [["👀", "فتحو الموقع", g("v")], ["🛒", "ضافو شي عالسلة", g("cart")], ["🧺", "فتحو السلة", g("cartv")], ["🔐", "طلبنا منهن يسجّلو أو يدخلو", g("auth")], ["✅", "سجّلو أو دخلو", g("in")], ["📝", "فتحو صفحة إتمام الطلب", g("co")], ["👆", "كبسو «تأكيد الطلب»", g("sub")], ["🎉", "انبعت الطلب", Math.max(g("ok"), g("srv-ok"))]];
+    const top = Math.max(1, ...steps.map((x) => x[2]));
+    const list = (pre, lab) => Object.entries(c).filter(([k]) => k.startsWith("fn:" + pre)).map(([k, n]) => [lab(k.slice(3 + pre.length)), +n || 0]).sort((a, b) => b[1] - a[1]);
+    const bad = list("bad:", (k) => FN_BADL[k] || k), fail = list("fail:", (k) => k), srv = list("srv-err:", (k) => k);
+    const rows = (L) => L.map(([t, n]) => `<div class="fn-li"><span>${esc(t)}</span><b>${nf(n)}</b></div>`).join("");
+    box.innerHTML = `<div class="fn-steps">${steps.map(([i, t, n]) => `<div class="fn-st"><span class="fn-t">${i} ${esc(t)}</span><span class="fn-bar"><i style="width:${Math.round((n / top) * 100)}%"></i></span><b>${nf(n)}</b></div>`).join("")}</div>
+      ${bad.length ? `<div class="fn-sub"><b>⚠️ وقفو عند خانة ناقصة أو غلط</b>${rows(bad)}</div>` : ""}
+      ${fail.length ? `<div class="fn-sub"><b>❌ ما انبعت الطلب (شو طلعلهن)</b>${rows(fail)}</div>` : ""}
+      ${srv.length ? `<div class="fn-sub"><b>🖥 رفض السيرفر (للفحص)</b>${rows(srv)}</div>` : ""}
+      ${!steps.some((x) => x[2]) ? `<p class="hint">لسا ما في أرقام بهالفترة.</p>` : ""}`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fn-days] button"); if (!b) return;
+    FN_D = +b.dataset.v || 1; b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); loadFunnel();
+  });
 
   // ---------- الاشتراكات ----------
   let SUBS = [], SUBS_TODAY = "";

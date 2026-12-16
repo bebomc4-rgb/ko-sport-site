@@ -1143,3 +1143,16 @@ body.m-dragging{cursor:grabbing;user-select:none}
 
 .rev-who{cursor:pointer;text-decoration:underline dotted}.rev-acc{margin:8px 0;padding:10px;border-radius:10px;background:rgba(0,0,0,.04);display:grid;gap:4px;font-size:13px}
 .rev-cand{padding:6px 0;border-top:1px solid rgba(0,0,0,.06)}
+/* (16/12/2026) وين عم يوقف الزبون */
+.fn-card{margin-bottom:16px}
+.fn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.fn-head b{font-size:17px}
+.fn-steps{display:flex;flex-direction:column;gap:8px}
+.fn-st{display:grid;grid-template-columns:minmax(150px,auto) 1fr 48px;align-items:center;gap:10px;font-size:14px}
+.fn-st b{text-align:left;font-variant-numeric:tabular-nums}
+.fn-bar{height:10px;border-radius:6px;background:rgba(0,0,0,.07);overflow:hidden}
+.fn-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#f6c445,#e0a800)}
+.fn-sub{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line,#ddd)}
+.fn-sub>b{display:block;margin-bottom:6px;font-size:14px}
+.fn-li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+@media (max-width:560px){.fn-st{grid-template-columns:1fr 40px}.fn-bar{grid-column:1/-1;grid-row:2}}

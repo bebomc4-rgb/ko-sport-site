@@ -32,6 +32,9 @@
   const imgW = (u, w, q) => LOCAL_IMG.test(u || "") ? `/imgs/${w}${imgQ(w, q) !== 90 ? "q" + imgQ(w, q) : ""}/${u.slice(5)}` : (u || NOIMG);
   // product page photo: same sizes as the <link rel=preload> the server puts in the page head
   const PDP_W = [640, 828, 1080], PDP_SIZES = "(max-width:900px) 100vw, 560px";
+  // (16/12/2026، صاحب المتجر: «خلي الموقع سريع»): الكروت والأقسام كانت تنزّل صور 720 و900 بكسل لكرت عرضو 90–240 بكسل (الرئيسية لحالها ~1.8 ميغا).
+  // هلق كل صورة على قد مطرحها: «auto» = المتصفح بيختار حسب عرض الكرت الحقيقي (كروم الجديد)، والباقي حسب الشاشة. المقاسات كلها محضّرة مسبقاً بالسيرفر (IMG_WARM_MAIN)
+  const CARD_W = [240, 360, 540, 720], CARD_SIZES = "auto, (max-width:640px) 48vw, 340px", TILE_SIZES = "auto, (max-width:640px) 46vw, 300px";
   const imgSet = (u, ws, sizes) => LOCAL_IMG.test(u || "") ? ` srcset="${ws.map((w) => imgW(u, w) + " " + w + "w").join(", ")}" sizes="${sizes}"` : "";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // phone numbers inside Arabic text («011-2223034») keep their order instead of flipping around the dash
@@ -160,12 +163,22 @@
   const saveCart = () => { store.set("ko_cart", cart); renderCount(); lcSend(); };
   const cartKey = (id, opt) => id + "||" + (opt || "");
   const pixel = (ev, data) => { try { if (window.fbq) fbq("track", ev, data); if (window.gtag) gtag("event", ev === "AddToCart" ? "add_to_cart" : ev === "Purchase" ? "purchase" : ev.toLowerCase(), data); if (window.ttq) ttq.track(ev === "AddToCart" ? "AddToCart" : ev === "Purchase" ? "CompletePayment" : ev, data); } catch {} };
+  // (16/12/2026) صاحب المتجر: «ضيف العدّاد المجاني» — وين عم يوقف الزبون (بلا أسماء ولا أرقام؛ حساب صاحب المتجر ما بينحسب).
+  // once = مرة وحدة بالزيارة (نفس التبويب). بيوصل للوحة التحكم: «🛒 السلات هلق» ← «📊 وين عم يوقف الزبون؟»
+  function fnEv(e, r, once) {
+    try {
+      if (koOwnRaw()) return;
+      if (once) { const k = "ko_fn_" + e + (r ? ":" + r : ""); if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); }
+      const body = JSON.stringify(r ? { e, r: String(r).slice(0, 120) } : { e });
+      if (!(navigator.sendBeacon && navigator.sendBeacon("/api/fn", new Blob([body], { type: "application/json" })))) fetch("/api/fn", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+    } catch (x) {}
+  }
   function addToCart(id, opt, qty = 1, silent = false) {
     { const p0 = byId.get(id); if (p0) pixel("AddToCart", { value: p0.price * qty, currency: "USD", content_ids: [id] }); }
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
     if (line) line.qty += qty; else cart.push({ id, opt: opt || "", qty });
     setCartMode(/^ws:/.test(id) ? "w" : "r");
-    saveCart();
+    saveCart(); fnEv("cart", "", 1);
     if (window.KOMedia) KOMedia.sfx("pop");
     const p = byId.get(id);
     if (!silent) toast(`انضاف «${esc(p?.name)}» للسلة <a href="#/cart">عرض السلة</a>`);
@@ -589,7 +602,7 @@
     return `<article class="card${p.inStock ? "" : " out"}" data-pid="${esc(p.id)}">
       ${promo}
       ${ownEdit() ? `<button type="button" class="own-st ${p.inStock ? "in" : "out"}" data-ownst="${esc(p.id)}">${p.inStock ? "✅ موجود" : "⛔ خالص"}</button>` : ""}
-      <a class="pic" href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(p.image || p.thumb, 720))}"${imgSet(p.image || p.thumb, [360, 540, 720, 900], "(max-width:640px) 86vw, 340px")} alt="${esc(p.name)}">${p.inStock ? "" : '<span class="out-stamp">خالص</span>'}</a>
+      <a class="pic" href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(p.image || p.thumb, 360))}"${imgSet(p.image || p.thumb, CARD_W, CARD_SIZES)} alt="${esc(p.name)}">${p.inStock ? "" : '<span class="out-stamp">خالص</span>'}</a>
       <div class="body">
         <a class="name" href="#/p/${encodeURIComponent(p.id)}">${esc(p.name)}</a>
         ${stars(p.rt)}
@@ -627,12 +640,13 @@
   }
 
   // ---------- home page: sections chosen in the dashboard ----------
-  function slideHtml(sl, first) {
+  function slideHtml(sl, first, defer) {
     const al = ["start", "center", "end"].includes(sl.align) ? sl.align : "center";
     const size = Math.min(30, Math.max(14, +sl.size || 18));
     const btn = (b, cls) => (b && b.text ? `<a class="btn ${cls}" href="${esc(b.link || "#/all")}">${esc(b.text)}</a>` : "");
     return `<div class="slide" data-align="${al}" style="--tc:${esc(sl.color || "#ffffff")};--ts:${size}px">` +
-      (sl.img ? `<picture><source media="(max-width:640px)" srcset="${esc(imgW(sl.imgMobile || sl.img, 828))}"><img src="${esc(imgW(sl.img, 1280))}" alt="${esc(sl.title || "")}" width="1600" height="500" ${first ? 'fetchpriority="high" data-nofx' : 'loading="lazy" decoding="async"'}></picture>` : "") +
+      // (16/12/2026) defer: صورة الشريحة ما بتنزل لحتى يقرّب دورها (startSlider ← warm)، بدل ما تنزل كل الشرايح سوا بأول ثانية
+      (sl.img ? `<picture><source media="(max-width:640px)" ${defer ? "data-" : ""}srcset="${esc(imgW(sl.imgMobile || sl.img, 828))}"><img ${defer ? "data-" : ""}src="${esc(imgW(sl.img, 1280))}" alt="${esc(sl.title || "")}" width="1600" height="500" ${first ? 'fetchpriority="high" data-nofx' : 'loading="lazy" decoding="async"'}></picture>` : "") +
       `<div class="sl-text">${sl.title ? `<h2>${esc(sl.title)}</h2>` : ""}${sl.subtitle ? `<p>${esc(sl.subtitle)}</p>` : ""}<div class="sl-btns">${btn(sl.btn1, "btn-red")}${btn(sl.btn2, "btn-light")}</div></div></div>`;
   }
   const HERO_FX = ["fade", "zoom", "blur", "wipe", "dip", "slide", "flip", "rise", "circle", "spin", "split", "xfade"], HERO_SH = ["theme", "full", "round", "curve", "peek"];
@@ -742,7 +756,7 @@
       if (CV().kit === false) return "";
       const items = kitPicks(lines, 3);
       if (!items.length) return "";
-      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 300))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
+      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 240))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
     } catch { return ""; } // أي غلط هون ما بيخرّب السلة: القسم بيختفي بس
   }
   // ===== (14/12/2026) التحسينات يلي وافق عليها صاحب المتجر (معاينة لحسابو بس، nui()) =====
@@ -767,6 +781,8 @@
   // (6) الطقوم (14/12/2026، صاحب المتجر): «اعمل طقوم تحت كل منتج بين 3-5 منتجات على جميع الأقسام، ونوّع بالباندج وواقي الأسنان»، و«حسم العدّة 10% كامل».
   // كل طقم = أقسام بتكمّل بعض (أولها الأساسي). أي 3 أقسام أو أكتر من نفس الطقم بالسلة = حسم 10% على قطعها كاملة (شامل الحسم العام: part بتنتقل من سطر الحسم العام).
   // نفس التعريف والحساب حرفياً بالسيرفر (SETS + setsCalc بـ _worker.js). القطع يلي بتطلع بالطقم بتتغيّر من منتج لمنتج ومن يوم ليوم.
+  // (16/12/2026) صاحب المتجر: «شيل طقوم العروض» — مطفية لكل الناس (الزبون وصاحب المتجر). SETS_ON بالسيرفر كمان.
+  const SETS_ON = false;
   const SETS_PCT = 10;
   const SETS = [
     { id: "box", name: "طقم الملاكمة", cats: ["قفازات ملاكمة", "باندج", "واقية اسنان", "واقية راس", "حبل قفز", "شورتات"] },
@@ -811,7 +827,7 @@
     return { name: found.map((x) => x.f.name).join(" + "), pct: SETS_PCT, full, part, amount: Math.round((full - part) * 100) / 100, ids: [...used].map((i) => units[i].id) };
   }
   function bundleCalc(lines, disc) {
-    if (!nui()) return null;
+    if (!SETS_ON || !nui()) return null;
     const D = disc && !disc.code && (S.discounts || []).find((x) => x.id === disc.id && x.kind === "percent");
     const units = []; for (const l of lines) { if (!l.p || l.p.ws || !l.p.inStock) continue; for (let q = 0; q < l.qty; q++) units.push(l.p); }
     return setsCalc(units, D || null);
@@ -842,7 +858,7 @@
   }
   const bunItemsH = (list) => `<div class="bun-items n${list.length}">${list.map(([x, lab], i) => `${i ? '<span class="bun-plus" aria-hidden="true">+</span>' : ""}<a class="bun-i" href="#/p/${encodeURIComponent(x.id)}"><img loading="lazy" decoding="async" width="150" height="150" src="${esc(imgW(x.thumb || x.image, 300))}" alt="${esc(x.name)}"><small>${esc(lab)}</small></a>`).join("")}</div>`;
   function bundleBoxH(p) {
-    if (!nui() || !p || !p.inStock || p.ws) return "";
+    if (!SETS_ON || !nui() || !p || !p.inStock || p.ws) return "";
     const st = setFor(p); if (!st) return "";
     const full = st.items.reduce((a, [x]) => a + (+x.price || 0), 0), pay = Math.round(full * (100 - SETS_PCT)) / 100;
     return `<section class="bun"><div class="bun-h"><b>🎁 ${esc(st.f.name)}</b><small>خدهن سوا وخود حسم ${SETS_PCT}% على الطقم كامل</small></div>${bunItemsH(st.items)}
@@ -851,7 +867,7 @@
   // بالسلة: إذا عندو قسم أو تنين من طقم، منقترح قطع لحتى يصيرو 3 ويطلعلو الحسم
   function bunNudgeH(lines) {
     const live = lines.filter((l) => l.p && l.p.inStock && !l.p.ws);
-    if (!nui() || !live.length || bundleCalc(live, autoDiscount(live))) return "";
+    if (!SETS_ON || !nui() || !live.length || bundleCalc(live, autoDiscount(live))) return "";
     let best = null;
     for (const f of SETS) { const have = f.cats.filter((c) => live.some((l) => inCat(l.p, c))); if (have.length && have.length < 3 && (!best || have.length > best.have.length)) best = { f, have }; }
     if (!best) return "";
@@ -944,7 +960,7 @@
         return carousel({ cSize: D.sliderSize, cGap: D.sliderGap, cFx: D.sliderCarFx || "scale", cSide: D.sliderSide, cShape: "round", speed: D.sliderSpeed, auto: "on", cDots: prog !== "off", cLoop: true },
           slides.map((x, i) => slideHtml(x, i === 0)), "car-hero car-wide", { size: 80, gap: 10, fill: prog === "dot", maxDots: 20, speedMax: 15, speedDef: 5 });
       const fx = HERO_FX.includes(D.sliderFx) ? D.sliderFx : "fade", fade = fx !== "slide", bar = prog === "bar" && slides.length > 1;
-      return `<section class="slider${fade ? " fx-fade" : ""}${fade && fx !== "fade" ? " fx-" + fx : ""}${fx === "xfade" && D.sliderXk === "soft" ? " xf-kb" : ""}${fx === "xfade" && D.sliderXt === "static" ? " xf-st" : ""}${shape !== "theme" ? " sh-" + shape : ""}"${fx === "xfade" ? ` style="--xf:${Math.min(5, Math.max(0.3, +D.sliderXf || 1.6))}s;--xe:${["ease-in-out", "linear", "ease-out", "ease-in"].includes(D.sliderXe) ? D.sliderXe : "ease-in-out"}"` : ""} data-slider><div class="sl-track" dir="ltr">${slides.map((x, i) => slideHtml(x, i === 0).replace('class="slide"', `class="slide${i ? "" : " on"}"`)).join("")}</div>
+      return `<section class="slider${fade ? " fx-fade" : ""}${fade && fx !== "fade" ? " fx-" + fx : ""}${fx === "xfade" && D.sliderXk === "soft" ? " xf-kb" : ""}${fx === "xfade" && D.sliderXt === "static" ? " xf-st" : ""}${shape !== "theme" ? " sh-" + shape : ""}"${fx === "xfade" ? ` style="--xf:${Math.min(5, Math.max(0.3, +D.sliderXf || 1.6))}s;--xe:${["ease-in-out", "linear", "ease-out", "ease-in"].includes(D.sliderXe) ? D.sliderXe : "ease-in-out"}"` : ""} data-slider><div class="sl-track" dir="ltr">${slides.map((x, i) => slideHtml(x, i === 0, fade && i > 1).replace('class="slide"', `class="slide${i ? "" : " on"}"`)).join("")}</div>
         ${slides.length > 1 ? `<div class="dots sl-dots${prog === "dot" ? " fill" : ""}"${fade ? "" : ' dir="ltr"'}>${slides.map((_, i) => `<span data-sl-dot="${i}" class="${i ? "" : "on"}"><i></i></span>`).join("")}</div>
         <button class="sl-nav sl-prev" aria-label="السابقة">‹</button><button class="sl-nav sl-next" aria-label="التالية">›</button>` : ""}
         ${bar ? `<div class="sl-prog" aria-hidden="true"><i data-sl-bar></i></div>` : ""}</section>`;
@@ -957,7 +973,7 @@
       // look of each collection (sec.tStyle), its texts (count word, button) and name size
       const tst = ["classic", "circle", "overlay", "chip", "btn", "card", "luxe"].includes(sec.tStyle) ? sec.tStyle : "classic";
       const btnT = String(sec.btnText || "").slice(0, 24).trim(); // no product counts anywhere in the shop (owner's choice)
-      const tileH = (c) => `<a class="cat-tile" href="${cHref(c.name)}">${tst === "btn" ? "" : `<img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 900, 90))}" alt="${esc(catLabel(c.name))}">`}<b>${esc(catLabel(c.name))}</b>${btnT ? `<i class="ct-btn">${esc(btnT)}</i>` : ""}</a>`;
+      const tileH = (c) => `<a class="cat-tile" href="${cHref(c.name)}">${tst === "btn" ? "" : `<img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}"${imgSet(c.image, CARD_W, TILE_SIZES)} alt="${esc(catLabel(c.name))}">`}<b>${esc(catLabel(c.name))}</b>${btnT ? `<i class="ct-btn">${esc(btnT)}</i>` : ""}</a>`;
       const look = ["cst-" + tst, ["s", "l"].includes(sec.nameSize) ? "cns-" + sec.nameSize : ""].filter(Boolean).join(" ");
       if (sec.layout === "spot") return secHead(sec.showTitle === false ? "" : sec.title, "#/all") + `<div class="${look}">${spot(sec, sorted.map(tileH), "spot-cats")}</div>`;
       if (sec.layout === "car") return secHead(sec.showTitle === false ? "" : sec.title, "#/all") + `<div class="${look}">${carousel(sec, sorted.map(tileH), "car-cats")}</div>`;
@@ -1220,11 +1236,20 @@
     const visS = () => { if (document.hidden) freezeS(); else thawS(); };
     document.addEventListener("visibilitychange", visS);
     sl.style.setProperty("--kb", dur / 1000 + 1.5 + "s");
-    // load + decode the other photos in the background so the first change never waits for the network
-    setTimeout(() => slides.forEach((s, k) => { const im = s.querySelector("img"); if (im && k) { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); } }), 700);
+    // (16/12/2026، «خلي الموقع سريع»): قبل كانت كل صور الشرايح تنزل بأول ثانية (13 صورة ≈ 600KB) مع إنو بتبين وحدة وحدة.
+    // هلق بس الشريحة الجاية بتنزل وبتنفك قبل دورها، فالتبديل ما بيستنّى النت والصفحة بتخف
+    const warm = (k) => {
+      const s = slides[((k % n) + n) % n]; if (!s) return;
+      s.querySelectorAll("source[data-srcset]").forEach((x) => { x.srcset = x.dataset.srcset; x.removeAttribute("data-srcset"); });
+      const im = s.querySelector("img"); if (!im) return;
+      if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute("data-src"); }
+      if (im.loading !== "eager") { im.loading = "eager"; if (im.decode) im.decode().catch(() => {}); }
+    };
+    setTimeout(() => warm(1), 700);
     // dir: +1 = next (new slide comes from the right, old one leaves to the left), −1 = previous
     const go = (i, dir, fromDrag) => {
       i = (i + n) % n; if (i === cur && fade) return;
+      warm(i); warm(i + 1); if (dir < 0) warm(i - 1);
       if (fade) {
         dir = (dir || 1) * DIR;
         sl.style.setProperty("--in", dir > 0 ? "42px" : "-42px"); sl.style.setProperty("--out", dir > 0 ? "-42px" : "42px");
@@ -1237,7 +1262,7 @@
       } else tr.scrollTo({ left: i * tr.clientWidth, behavior: "smooth" });
       restartS();
     };
-    if (!fade) tr.addEventListener("scroll", () => { const c = Math.round(tr.scrollLeft / tr.clientWidth); if (c !== cur) { cur = c; setDots(c); restartS(); } }, { passive: true });
+    if (!fade) tr.addEventListener("scroll", () => { const c = Math.round(tr.scrollLeft / tr.clientWidth); if (c !== cur) { cur = c; setDots(c); restartS(); warm(Math.abs(c)); warm(Math.abs(c) + 1); } }, { passive: true });
     sl.querySelector(".sl-prev").onclick = () => go(cur - 1, -1);
     sl.querySelector(".sl-next").onclick = () => go(cur + 1, 1);
     dots.forEach((d, k) => (d.onclick = () => go(k, k > cur ? 1 : -1)));
@@ -2069,7 +2094,7 @@
     else if (!ckGet()) ckSet(a);
     return a && a.token && a.account ? a : null;
   };
-  const acctSet = (j) => { const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); };
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2494,17 +2519,6 @@
       else if (d.koPredView) { try { const r = fr.getBoundingClientRect(); fr.contentWindow.postMessage({ koPredV: { t: Math.max(0, Math.round(-r.top)), h: window.innerHeight } }, location.origin); } catch (x) {} }
       else if (d.koPredLock != null) document.documentElement.classList.toggle("sheet-lock", !!d.koPredLock);
     };
-  }
-  // الكاشير (صاحب المتجر 13/12/2026): بيع / وصل مخزون / جرد بالكاميرا. لحساب صاحب المتجر بس، وملفو (assets/cashier.js) بيتحمّل بس لما تنفتح الصفحة
-  function cashierPage() {
-    document.title = "الكاشير | " + (C.name || "");
-    app.onclick = null; app.onchange = null;
-    const go = () => { if (window.KOCash && curRoute().indexOf("/cashier") === 0) window.KOCash.page(app, { toast, esc, imgW, askConfirm, acct }); };
-    if (window.KOCash) return go();
-    app.innerHTML = '<div class="loading">جاري التحميل…</div>';
-    const sc = document.createElement("script"); sc.src = "/assets/cashier.js?v=595"; sc.onload = go;
-    sc.onerror = () => { if (curRoute().indexOf("/cashier") === 0) app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; };
-    document.head.appendChild(sc);
   }
   // «اعمل برنامجك» جوّا المتجر نفسو (22/11/2026): نفس صفحة المولّد بإطار، بدل ما تفتح برابط خارجي
   function buildPage() {
@@ -3775,7 +3789,7 @@
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), pk = wsPics(x), n = pk.length, href = wsHref(x), cov = (pk.find((q) => q.u) || {}).u || x.img, ser = wsSerie(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
-      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(cov, 720))}"${imgSet(cov, [360, 540, 720, 900], "(max-width:640px) 50vw, 340px")} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n" title="${n} صور">${wsIc("pics")}${n}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}${(WS_SOLD[x.id] || 0) >= 3 ? `<span class="wsx-badge hot">${wsIc("fire")}الأكثر طلباً</span>` : Date.now() - (+x.at || +x.edAt || 0) < 7 * 864e5 ? `<span class="wsx-badge new">جديد</span>` : ""}</a>
+      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(cov, 360))}"${imgSet(cov, CARD_W, CARD_SIZES)} alt="${esc(x.name || "")}">${n > 1 ? `<span class="wsx-n" title="${n} صور">${wsIc("pics")}${n}</span>` : ""}${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}${(WS_SOLD[x.id] || 0) >= 3 ? `<span class="wsx-badge hot">${wsIc("fire")}الأكثر طلباً</span>` : Date.now() - (+x.at || +x.edAt || 0) < 7 * 864e5 ? `<span class="wsx-badge new">جديد</span>` : ""}</a>
       <div class="body">
         ${WS_OWN ? `<div class="wsx-meta">${+x.edAt ? `<small class="wsx-edt" title="${x.ed ? "تعدّلت" : "وصلت"}: ${esc(new Date(+x.edAt).toLocaleString("ar-SY", { dateStyle: "short", timeStyle: "short" }))}">${wsIc(x.ed ? "wand" : "clock")}<span>${wsAgo(+x.edAt)}</span></small>` : `<small class="wsx-edt">${wsIc("wand")}${x.ed ? "تعديل قديم" : "بلا تعديل"}</small>`}<button type="button" class="wsx-mbtn" data-wsx-menu="${esc(x.id)}" aria-label="خيارات أكتر" title="خيارات أكتر">${wsIc("more")}</button></div>` : ""}
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
@@ -3983,7 +3997,7 @@
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
     if (line) { line.qty = Math.min(100000, line.qty + qty); line.wsp = wsp; } else cart.push({ id, opt, qty, wsp, ws: { c: c0 ? c0.name : "", s: ser ? "سيري" : size || "", ...(ser ? { n: ser.n } : {}) } });
     setCartMode("w");
-    saveCart(); wsCartRender();
+    saveCart(); wsCartRender(); fnEv("cart", "", 1);
   }
   function wsMigrate() { // سلة الجملة القديمة (v480–v485، ko_wscart) بتنتقل لسلة الموقع مرة وحدة
     const old = store.get("ko_wscart", null); if (!Array.isArray(old) || !old.length) return;
@@ -4224,7 +4238,7 @@
         <span class="qd-note"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 10.5v6M12 7.4v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>لازم يكون التلغرام على نفس الرقم المسجّل على الوصل</span>
         <span class="qd-cta"><span>افتح البوت</span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
-${koOwn() ? `<a class="acc-card acc-pred" href="#/cashier"><span class="apr-l"><b>🧾 الكاشير</b><small>بيع، وصل مخزون، وجرد بالكاميرا</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
@@ -4314,13 +4328,14 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   // (14/12/2026) صاحب المتجر: «حطلي دايماً عبارة: الشحن بيختلف إذا الحجم كبير أو الوزن تقيل…» ثم «بس بصفحة الدفع»
   const SIZE_NOTE = `<div class="note size-note">📦 سعر الشحن بيختلف إذا كان الغرض حجمو كبير أو وزنو تقيل، متل الأوزان أو كيس الملاكمة.</div>`;
   function cartView() {
+    fnEv("cartv", "", 1);
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
       <div class="lines">${(() => { const bu = bundleCalc(lines, autoDiscount(lines)), inSet = {}; for (const id of (bu && bu.ids) || []) inSet[id] = (inSet[id] || 0) + 1; return lines.map((l) => { const i = l.i, n = Math.min(l.qty, inSet[l.p.id] || 0); if (n) inSet[l.p.id] -= n; return `<div class="line">
-        <img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" decoding="async">
+        <img src="${esc(imgW(l.p.image || l.p.thumb, 240))}" alt="" decoding="async">
         <div><a class="nm" href="${l.p.ws ? "#/wholesale/" + encodeURIComponent(String(l.p.id).replace(/^ws:/, "")) : "#/p/" + encodeURIComponent(l.p.id)}">${l.p.ws ? "📦 جملة: " : ""}${esc(l.p.name)}${l.p.ws && l.p.model ? ` <small dir="ltr">#${esc(l.p.model)}</small>` : ""}</a>${l.opt ? `<div class="op">${esc(l.opt)}</div>` : ""}
           ${l.p.inStock ? "" : `<div class="op" style="color:var(--red)">صار خالص — شيله من السلة</div>`}${l.p.ws ? wsNudgeH(l, i) : ""}
           <div class="ctrl"><div class="qty"><button data-lq="${i}" data-d="1">+</button><input value="${l.qty}" readonly aria-label="الكمية"><button data-lq="${i}" data-d="-1">−</button></div><button class="rm" data-rm="${i}" aria-label="حذف المنتج">🗑 حذف</button></div></div>
@@ -4542,11 +4557,12 @@ ${trustH()}
     const lines = cartLines().filter((l) => l.p.inStock);
     if (!lines.length) { navTo("#/cart"); return; }
     const A = acct();
-    if (!A) { authView(() => checkout(), "لتكمّل طلبك، سجّل حساب (مرة وحدة بس) أو ادخل على حسابك."); return; }
+    if (!A) { fnEv("auth", "", 1); authView(() => checkout(), "لتكمّل طلبك، سجّل حساب (مرة وحدة بس) أو ادخل على حسابك."); return; }
+    fnEv("co", "", 1);
     const saved = { ...(store.get("ko_customer", {}) || {}), name: A.account.name, phone: A.account.phone };
     if (!saved.governorate) saved.governorate = A.account.governorate;
     const sub = lines.reduce((s, l) => s + l.p.price * l.qty, 0);
-    const CMIN = { masarat: 25, awda: 25 }, low = (c) => !!c && !!CMIN[c.id] && sub < CMIN[c.id]; // (14/12/2026) مسارات والعودة: مشتريات 25$ أو أكتر (نفس CARRIER_MIN بالسيرفر)
+    // (16/12/2026) صاحب المتجر: «شيل الحد الأدنى» — ما عاد في حد أدنى للمشتريات مع أي شركة شحن (كان 25$ لمسارات والعودة)
     const freeOver = Number(S.delivery.freeOver) || 0;
     const heavyCart = lines.some((l) => isHeavy(l.p));
     const CO = S.checkout || {};
@@ -4595,7 +4611,7 @@ ${trustH()}
         ${S.delivery.note ? `<div class="note">${esc(S.delivery.note)}</div>` : ""}
       </form>
       <div class="summary co-sum"><h3>🧾 طلبك (${lines.reduce((a, l) => a + l.qty, 0)} قطعة)</h3>
-        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 300))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
+        <div class="co-items">${lines.map((l) => `<div class="co-i"><img src="${esc(imgW(l.p.image || l.p.thumb, 240))}" alt="" loading="lazy"><span class="co-n">${esc(l.p.name)}${l.opt ? `<small>${esc(l.opt)}</small>` : ""}<small>الكمية: ${l.qty}${prodPct(l.p) ? ` · <b class="co-pct">حسم ${prodPct(l.p)}%</b>` : ""}</small></span><span class="co-p">${priceH(l.p, l.qty)}</span></div>`).join("")}</div>
         <div class="sum-row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><span>المجموع قبل الحسم</span><b>${money(sub)}</b></div>
         <div class="sum-row disc" data-disc-row hidden><span data-disc-name></span><b data-disc-amt dir="auto"></b></div>
         <div class="sum-row disc" data-bun-row hidden><span data-bun-name></span><b data-bun-amt dir="ltr"></b></div>
@@ -4859,10 +4875,8 @@ ${trustH()}
           return v == null ? ["", "السعر بيتحدد عند التأكيد"] : [v ? money(v) : "مجاني", ""];
         };
         const carRow = (c) => { const [fee, fn] = carFee(c); return { fee: fee ? `<em class="co-car-fee"><bdi>${esc(fee)}</bdi></em>` : "", fn: fn ? `<small class="co-car-eta co-car-fn">${esc(fn)}</small>` : "" }; };
-        // (14/12/2026، صاحب المتجر: «بدي يختار الفرع وكلشي والشركة، بس قبل ما يطلب يطلعلو إنو ما في لحتى يصير 25»):
-        // الشركة يلي ما وصلت حدّها بتنكبس عادي، ولما تكون مختارة بيطلع تحتها السبب وقديش ناقص، وزر الطلب بيوقف (co-car-min ما بيتخبّى بالتصميم الجديد)
         const isOn = (c, i) => (opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0);
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${low(c) && isOn(c, i) ? `<small class="co-car-min">⚠️ ما فينا نشحن مع هالشركة لحتى تصير مشترياتك ${CMIN[c.id]}$ أو أكتر (مركز الشحن بعيد عن المحل). ضيف بـ ${money(CMIN[c.id] - sub)} كمان</small>` : ""}${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)
@@ -4880,8 +4894,6 @@ ${trustH()}
           pk.classList.toggle("on", !!b); pk.classList.toggle("one", one);
           pk.innerHTML = b ? `<span class="qb-in">${brCard(b)}</span>${one ? "" : `<span class="qb-chg">تغيير</span>`}` : `<span class="qb-ph">📍 ${area ? "اختار المنطقة يلي بدك تستلم فيها" : "اختار الفرع يلي بدك تستلم منه"}</span><span class="qb-chg">اختار</span>`;
         }
-        // (14/12/2026، صاحب المتجر: «خليه يكبس عالشركة ويختار الفرع، وبعدها قلّو ما فيك لحتى يصير 25$»): سبب الحد بيبيّن بعد ما يختار الفرع (أو فوراً إذا ما في فروع لهالشركة بمحافظتو)
-        { const mn = box.querySelector(".co-car-min"); if (mn) mn.hidden = !!(c && c.type === "branch" && gv && (gv.branches || []).length && !f.branch.value); }
         ready = !!gv;
         const gfee = gv ? gv.fee ?? flatOf(c) ?? (c && c.flatFee === undefined && c.id === "qadmous" ? 1 : null) : null;
         if (gv) { if (heavyCart) feeTxt = "بيتحدد عند التأكيد"; else if (freeOver > 0 && sub >= freeOver) feeTxt = "مجاني"; else if (c && c !== YG && String(c.feeText || "").trim()) feeTxt = String(c.feeText).trim(); else if (gfee == null) feeTxt = "بيتحدد عند التأكيد"; else { fee = gfee; feeTxt = gfee ? money(gfee) : "مجاني"; } }
@@ -4982,7 +4994,7 @@ ${trustH()}
     f.addEventListener("input", (e) => { const fl = e.target.closest(".field.err"); if (fl) { fl.classList.remove("err"); fl.querySelector(".msg").textContent = ""; } });
     app.onclick = null; app.onchange = null;
     f.addEventListener("submit", async (e) => {
-      e.preventDefault();
+      e.preventDefault(); fnEv("sub", "", 1);
       f.querySelectorAll(".field").forEach((x) => { x.classList.remove("err"); const m = x.querySelector(".msg"); if (m) m.textContent = ""; });
       const v = Object.fromEntries(new FormData(f));
       v.name = String(v.fullname || "").trim().replace(/\s+/g, " ");
@@ -4996,7 +5008,6 @@ ${trustH()}
       const em = "";
       if (!v.governorate) errs.governorate = "اختار المحافظة";
       else if (useCarriers && !c) errs.carrier = "اختار طريقة الشحن";
-      else if (useCarriers && low(c)) errs.carrier = `ما فيك تكمّل الطلب مع هالشركة قبل ما تصير مشترياتك ${CMIN[c.id]}$ أو أكتر${carrierOpts(v.governorate).some((x) => !low(x)) ? "، أو اختار شركة تانية" : ""}`; // (14/12/2026) حد مسارات والعودة
       else if (useCarriers && c.type === "branch" && !v.branch && ((c.govs || []).find((x) => x.name === v.governorate) || {}).branches?.length) errs.branch = isArea(((c.govs || []).find((x) => x.name === v.governorate) || {}).branches) ? "اختار المنطقة" : "اختار الفرع";
       if (!useCarriers && v.governorate && !door && (v.center || "").trim().length < 3) errs.center = "اكتب اسم مركز القدموس";
       if (ygOn() && !ygQ) errs.yg = "اكتب منطقتك واختارها من القائمة، أو حدد موقعك";
@@ -5011,6 +5022,7 @@ ${trustH()}
         if (!/^(09\d{8}|\+[1-9]\d{9,14})$/.test(rp)) errs.rphone = String(v.rphone || "").trim() ? "رقم الموبايل مو صحيح (09xxxxxxxx أو مع رمز الدولة)" : "اكتب رقم موبايل المستلم";
       }
       if (Object.keys(errs).length) {
+        for (const k of Object.keys(errs)) fnEv("bad", k, 1);
         for (const [k, m] of Object.entries(errs)) {
           const el = k === "payment" ? f.querySelector("[data-pays]") : k === "carrier" ? f.querySelector("[data-carriers]") : k === "yg" ? f.querySelector("[data-yg-area]") : f[k];
           const fl = el && el.closest && el.closest(".field"); if (fl) { fl.classList.add("err"); fl.querySelector(".msg").textContent = m; }
@@ -5033,18 +5045,18 @@ ${trustH()}
       try {
         const r = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
-        if (r.status === 401 && j.needLogin) { if (j.logout || !acct()) acctOut(); authView(() => checkout(), "انتهت جلستك، ادخل على حسابك من جديد لتكمّل الطلب.", "login"); return; }
+        if (r.status === 401 && j.needLogin) { fnEv("fail", "انتهت الجلسة وطلبنا يدخل من جديد"); if (j.logout || !acct()) acctOut(); authView(() => checkout(), "انتهت جلستك، ادخل على حسابك من جديد لتكمّل الطلب.", "login"); return; }
         if (!r.ok) throw new Error(j.error || "صار خطأ");
         { const sentK = new Set(lines.map((l) => cartKey(l.id, l.opt))); cart = cart.filter((l) => !sentK.has(cartKey(l.id, l.opt))); } // بس السلة يلي انطلبت
         if (cart.length) setCartMode(cart.some(isWsL) ? "w" : "r");
         saveCart(); store.set("ko_sid", ""); clearTimeout(draftT); try { localStorage.removeItem("ko_co_draft"); } catch (e) {} // (v570) الطلب انبعت: المسودة خلصت
         store.set("ko_last_order", j.order);
         if (j.shot) cartShot(j.order, j.shot).catch(() => {});
-        pixel("Purchase", { value: j.order.total, currency: "USD" });
+        pixel("Purchase", { value: j.order.total, currency: "USD" }); fnEv("ok");
         store.set("ko_orders", [{ id: j.order.id, phone: body.customer.phone, at: j.order.createdAt, total: j.order.total, n: j.order.items.reduce((a, i) => a + i.qty, 0) }, ...store.get("ko_orders", [])].slice(0, 20));
         navTo("#/done/" + encodeURIComponent(j.order.id));
       } catch (err) {
-        btn.disabled = false; sync();
+        btn.disabled = false; sync(); fnEv("fail", err && err.message);
         toast("ما قدرنا نرسل الطلب: " + esc(err.message) + ` — <a target="_blank" href="https://wa.me/${C.whatsapp}">اطلب على واتساب</a>`);
       }
     });
@@ -5402,13 +5414,12 @@ ${trustH()}
     else if (a === "page") page(b || "");
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
-    else if (["predict", "me", "rank", "u", "exlib", "cashier"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (["predict", "me", "rank", "u", "exlib"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
     else if (a === "predict") predictPage();
-    else if (a === "cashier") cashierPage();
     else if (a === "build") buildPage();
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
@@ -5601,9 +5612,9 @@ ${trustH()}
   // ---------- #/browse: a fast, app-like page with every group and section ----------
   function browse() {
     document.title = "المتجر | " + (C.name || "");
-    const cimg = (c) => { const u = c.image || ((products.find((x) => x.inStock && inCat(x, c.name)) || products.find((x) => inCat(x, c.name)) || {}).image) || ""; return u ? imgW(u, 900, 90) : ""; };
+    const cimg = (c) => { const u = c.image || ((products.find((x) => x.inStock && inCat(x, c.name)) || products.find((x) => inCat(x, c.name)) || {}).image) || ""; return u; };
     const seen = new Set();
-    const card = (c, k) => { seen.add(c.name); const u = cimg(c); return `<a class="br-card" href="${cHref(c.name)}" style="--i:${k}">${u ? `<img loading="lazy" decoding="async" src="${esc(u)}" alt="">` : ""}<span class="br-n"><b>${esc(catLabel(c.name))}</b></span></a>`; };
+    const card = (c, k) => { seen.add(c.name); const u = cimg(c); return `<a class="br-card" href="${cHref(c.name)}" style="--i:${k}">${u ? `<img loading="lazy" decoding="async" src="${esc(imgW(u, 360))}"${imgSet(u, CARD_W, TILE_SIZES)} alt="">` : ""}<span class="br-n"><b>${esc(catLabel(c.name))}</b></span></a>`; };
     const groups = C.groups.map((g, i) => {
       const cs = g.cats.map((n) => cats.find((x) => x.name === n)).filter(Boolean); if (!cs.length) return "";
       return `<section class="br-grp" id="brg-${i}"><div class="br-gh"><span class="br-ic">${esc(gIcon(g, i))}</span><h2>${esc(g.name)}</h2><a href="#/g/${encodeURIComponent(g.name)}">الكل ←</a></div><div class="br-grid">${cs.map(card).join("")}</div></section>`;
@@ -6045,6 +6056,7 @@ ${trustH()}
     setTimeout(res, 5000);
   });
   const fresh = fetchFresh(); fresh.catch(() => {}); // the data keeps loading meanwhile
+  fnEv("v", "", 1);
   // (1/12/2026 v492) رابط رد البوت بعد «أكّد حسابي بالواتساب»: /?w=<الرمز> ← بيفوّت على الحساب (مرة وحدة) وبيفتح «حسابي»
   (() => {
     let t = ""; try { t = new URLSearchParams(location.search).get("w") || ""; } catch {}

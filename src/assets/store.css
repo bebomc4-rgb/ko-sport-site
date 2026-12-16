@@ -2759,7 +2759,6 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 .cart-wrap.co3 [data-carriers] .co-car .co-car-ic,.cart-wrap.co3 [data-carriers] .co-car small{display:none}
 .cart-wrap.co3 [data-carriers] .co-car small.co-car-eta{display:block;margin:0;color:var(--muted);font-size:13px;line-height:1.45;white-space:normal}
 /* (14/12/2026) شركة مختارة وما وصلت حد المشتريات (مسارات/العودة 25$): السبب بالأحمر تحت اسمها (نفس لون أغلاط الفورم) */
-.co-car-min,.cart-wrap.co3 [data-carriers] .co-car small.co-car-min{display:block;margin:2px 0 0;color:#e02424;font-size:13px;line-height:1.45;font-weight:700;white-space:normal}
 .cart-wrap.co3 [data-carriers] .pay-opt.co-car b{display:block;font-size:15px;line-height:1.4;font-weight:700;color:var(--c-card-fg,var(--ink))}
 .cart-wrap.co3 [data-carriers] .pay-opt.co-car b::before{content:none!important}
 .cart-wrap.co3 [data-carriers] .pay-opt.co-car:has(input:checked){border-color:var(--c-card-fg,var(--ink));box-shadow:inset 0 0 0 1px var(--c-card-fg,var(--ink));background:color-mix(in srgb,var(--c-card-fg,var(--ink)) 4%,var(--c-card-bg,var(--card)))}
