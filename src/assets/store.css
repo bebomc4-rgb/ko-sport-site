@@ -3222,3 +3222,51 @@ html[data-theme=dark] .wsx-nudge{background:#2e2414;color:#fbbf6a}html[data-them
 .wsx-mixn{display:flex;align-items:center;gap:7px;margin:-4px 0 12px;padding:8px 12px;border-radius:12px;background:#f6f1e4;color:#5b4512;font-size:12.5px;font-weight:700;line-height:1.5}
 .wsx-mixn .wsi{width:17px;height:17px;flex:none;color:#b08a2e}
 html[data-theme=dark] .wsx-mixn{background:#26231c;color:#f1e3b8}html[data-theme=dark] .wsx-mixn .wsi{color:#ecc867}
+/* (18/12/2026) تجربة هوية الجملة لصاحب المتجر بس (html[data-wsth]) — 3 نماذج من ورقة الهوية: أسود/ذهبي، فاتح، أيقونة ذهبية */
+.wsx-dr,.wsx-dr-ic,.wsx-brand{display:none}
+.acc-wsth small{display:block;color:var(--muted);font-size:13px;margin:-4px 0 10px}
+.wsth-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wsth-btns button{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;font-size:14px;padding:8px}
+.wsth-btns button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
+html[data-wsth] .wsx-brand{display:block;margin:10px 0 2px;text-align:right;font-family:var(--head);font-style:italic;line-height:1}
+html[data-wsth] .wsx-brand b{display:block;font-size:clamp(34px,9vw,52px);font-weight:900;letter-spacing:.5px}
+html[data-wsth] .wsx-brand i{font-style:italic;color:#F5BA13}
+html[data-wsth] .wsx-brand small{display:block;margin-top:6px;font-size:12px;font-weight:800;letter-spacing:2.5px;opacity:.75}
+html[data-wsth] .wsx-hero .page-title{font-size:15px;font-weight:800;margin:8px 0 6px;color:#F5BA13}
+html[data-wsth] .wsx-hero::before{display:none}
+html[data-wsth] .wsx-kick{background:#F5BA13;border-color:#F5BA13;color:#111}
+html[data-wsth] .wsx-card .wsx-mdb,html[data-wsth] .wsx-mdb{background:#F5BA13;color:#111}
+html[data-wsth] .wsx-hero .wsx-search svg{color:#F5BA13}
+/* 1 · أسود وذهبي */
+html[data-wsth=dark] body{--paper:#0b0b0c;background:#0b0b0c}
+html[data-wsth=dark] .wsx{--ink:#fff;--card:#141416;--line:#2a2a2d;--muted:#a9a9ae;color:#fff}
+html[data-wsth=dark] .wsx-hero{background:#141416;border:1px solid #2a2a2d;color:#fff}
+html[data-wsth=dark] .wsx-dr-w{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.13;pointer-events:none}
+html[data-wsth=dark] .wsx-card .price{color:#F5BA13}
+html[data-wsth=dark] .wsx-kpi b{color:#F5BA13}
+/* 2 · فاتح */
+html[data-wsth=light] body{--paper:#f2f3f6;background:#f2f3f6}
+html[data-wsth=light] .wsx{--ink:#111;--card:#fff;--line:#c9cbd6;--muted:#55585f;color:#111}
+html[data-wsth=light] .wsx-hero{background:#fff;border:1.5px solid #c9cbd6;color:#111}
+html[data-wsth=light] .wsx-hero .wsx-sub{color:#33363B}
+html[data-wsth=light] .wsx-hero .page-title{color:#8a6500}
+html[data-wsth=light] .wsx-brand i{color:#B8860B}
+html[data-wsth=light] .wsx-dr-b{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.09;pointer-events:none}
+html[data-wsth=light] .wsx-hero .wsx-search{background:#f2f3f6;border:1.5px solid #c9cbd6;box-shadow:none}
+html[data-wsth=light] .wsx-hero .wsx-search svg{color:#111}
+html[data-wsth=light] .wsx-perks span,html[data-wsth=light] .wsx-stats{color:#33363B}
+html[data-wsth=light] .wsx-card .price{color:#111;border-bottom:3px solid #F5BA13}
+/* 3 · أيقونة ذهبية */
+html[data-wsth=gold] body{--paper:#111;background:#111}
+html[data-wsth=gold] .wsx{--ink:#fff;--card:#1a1a1c;--line:#3a3d43;--muted:#b4b6bc;color:#fff}
+html[data-wsth=gold] .wsx-hero{background:#33363B;text-align:center;color:#fff}
+html[data-wsth=gold] .wsx-dr-ic{display:block;width:108px;height:108px;margin:4px auto 6px;border-radius:26px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+html[data-wsth=gold] .wsx-kick{display:none}
+html[data-wsth=gold] .wsx-brand{text-align:center}
+html[data-wsth=gold] .wsx-hero .wsx-sub{margin-inline:auto;color:#e2e2e6}
+html[data-wsth=gold] .wsx-hero .wsx-search{background:#111;border:2px solid #F5BA13;box-shadow:none}
+html[data-wsth=gold] .wsx-hero .wsx-search input{color:#fff}
+html[data-wsth=gold] .wsx-perks{justify-content:center}
+html[data-wsth=gold] .wsx-kpi{border-color:#F5BA13}
+html[data-wsth=gold] .wsx-kpi b,html[data-wsth=gold] .wsx-card .price{color:#F5BA13}
+html[data-wsth=light] .wsx-stats b{color:#111}html[data-wsth=light] .wsx-stats .wsi{color:#8a6500}

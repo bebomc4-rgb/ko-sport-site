@@ -2584,6 +2584,11 @@
     if (await ownSetStock(p, want)) { const c = t.closest(".card"); if (c) c.outerHTML = card(p); } else t.disabled = false;
   }, true);
   setInterval(ownFab, 1500); setTimeout(ownFab, 300);
+  // (18/12/2026) صاحب المتجر: «حط كل نموذج (هوية الجملة) بزر بقسم حسابي لاتصفح وشوف أيا الأحسن». تجربة لحسابو بس:
+  // ko_wsth = dark | light | gold، وبتنطبق على صفحات الجملة بس (html[data-wsth])، والزباين ما بيشوفو شي
+  const WSTH = { dark: "1 · أسود وذهبي", light: "2 · فاتح متل ورقة الهوية", gold: "3 · أيقونة التنين الذهبية" };
+  function wsThGet() { try { const t = localStorage.getItem("ko_wsth") || ""; return WSTH[t] ? t : ""; } catch { return ""; } }
+  function wsThApply(on) { const t = on && koOwnRaw() ? wsThGet() : "", h = document.documentElement; if (t) h.dataset.wsth = t; else delete h.dataset.wsth; }
   function koOwnRaw() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
   // (14/12/2026) صاحب المتجر: «التعديلات بس على 0938986875، وإذا تمام بقلّك ارفعها للزباين»، و«زر شوف كيف الزبون شايف الموقع»، و«زر شوف متل آيفون».
   // nui() = التحسينات الجديدة (للتعميم: NUI_ALL = true، وBUNDLES_LIVE = true بـ _worker.js). «👁 متل الزبون» (ko_ascust): بيخفي أدوات صاحب المتجر والتحسينات يلي لسا ما انرفعت.
@@ -3863,7 +3868,7 @@
     const kpiX = (k, t, h) => `<a class="wsx-kpi ${k}" href="#/wholesale/~${k}"><i>${wsIc(WS_VIEW_IC[k])}</i><span><b class="t">${t}</b><small>${h}</small></span></a>`;
     const head = view
       ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : "منتجات الجملة بهالقسم، المسعّرة بس") : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
-      : `<header class="wsx-hero"><span class="wsx-kick">${wsIc("pkg")}KO SPORT · قسم الجملة</span><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">${WS_OFF.tier.pct > 0 ? "كل ما زدت الكمية بينزل سعر القطعة، و" : ""}بكل منتج بتشوف قديش رح تربح قبل ما تطلب. الأسعار بالدولار، وكل موديل بألوانو وقياساتو.</p>${srchBox}<div class="wsx-stats" data-wsx-stats></div><div class="wsx-perks">${WS_OFF.tier.pct > 0 ? `<span>${wsIc("np")}خصم ${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} قطعة</span>` : ""}${WS_OFF.loyal.pct > 0 ? `<span>${wsIc("clock")}${WS_OFF.loyal.pct}% زيادة للتاجر الدائم</span>` : ""}<span>${wsIc("up")}احسب ربحك بكل منتج</span></div></header>`;
+      : `<header class="wsx-hero"><img class="wsx-dr wsx-dr-w" src="/assets/brand/ws-dragon-w.webp" alt="" loading="lazy" decoding="async"><img class="wsx-dr wsx-dr-b" src="/assets/brand/ws-dragon.webp" alt="" loading="lazy" decoding="async"><img class="wsx-dr-ic" src="/assets/brand/ws-icon.webp" alt="" loading="lazy" decoding="async"><span class="wsx-kick">${wsIc("pkg")}KO SPORT · قسم الجملة</span><div class="wsx-brand" dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></div><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">${WS_OFF.tier.pct > 0 ? "كل ما زدت الكمية بينزل سعر القطعة، و" : ""}بكل منتج بتشوف قديش رح تربح قبل ما تطلب. الأسعار بالدولار، وكل موديل بألوانو وقياساتو.</p>${srchBox}<div class="wsx-stats" data-wsx-stats></div><div class="wsx-perks">${WS_OFF.tier.pct > 0 ? `<span>${wsIc("np")}خصم ${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} قطعة</span>` : ""}${WS_OFF.loyal.pct > 0 ? `<span>${wsIc("clock")}${WS_OFF.loyal.pct}% زيادة للتاجر الدائم</span>` : ""}<span>${wsIc("up")}احسب ربحك بكل منتج</span></div></header>`;
     const panel = view ? "" : koOwn()
       ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis">${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} · ${WS_OFF.loyal.pct}% للدائم</small></span></button></div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
@@ -4292,11 +4297,13 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwnRaw() ? `<section class="acc-card acc-wsth"><h2>🎨 شكل قسم الجملة (تجربة)</h2><small>بيتغيّر عندك بس، الزباين ما بيشوفو شي. اكبس على نموذج وبيفتحلك الجملة فيه.</small><div class="wsth-btns">${[["", "الشكل الحالي"], ...Object.entries(WSTH)].map(([k, n]) => `<button type="button" data-wsth-set="${k}" class="${wsThGet() === k ? "on" : ""}">${esc(n)}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
+      const th = e.target.closest("[data-wsth-set]"); if (th) { try { if (th.dataset.wsthSet) localStorage.setItem("ko_wsth", th.dataset.wsthSet); else localStorage.removeItem("ko_wsth"); } catch {} navTo("#/wholesale"); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); account(); } }); return; }
     };
     app.onchange = null;
@@ -5435,6 +5442,7 @@ ${trustH()}
     document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
+    wsThApply(a === "wholesale");
     const navKey = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
     document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === navKey));
     $(".top").classList.remove("so");
