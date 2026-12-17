@@ -3257,9 +3257,7 @@ html[data-kth=studio] .search{background:#F3F4F7!important;border:1.5px solid #C
 html[data-kth=studio] .card{border-width:1.5px;border-color:#C9CBD6}
 html[data-kth=studio] .pz .new-price{border-bottom:3px solid #F5BA13;line-height:1.25}
 html[data-kth=studio] .card .add{background:#111!important;color:#fff!important;border-color:#111!important}
-html[data-kth=studio] #app{counter-reset:ksec}
-html[data-kth=studio] .sec-head{counter-increment:ksec}
-html[data-kth=studio] .sec-head h2::before{content:counter(ksec,decimal-leading-zero);font:italic 900 .62em 'Exo 2',var(--head);color:#8A6500;margin-inline-end:8px;vertical-align:.15em}
+html[data-kth=studio] .sec-head h2::before{content:"";display:inline-block;width:.42em;height:.42em;background:#F5BA13;margin-inline-end:10px;vertical-align:.12em}
 html[data-kth=studio] .bnav{background:#fff!important;border-top:1.5px solid #C9CBD6}
 /* 3 · بطل (أسود وذهبي، أشكال مايلة) */
 html[data-kth=champion]{--line:#E2E2DE;--muted:#5E6168;--bn-ac:#F5BA13!important;--pz-nc:#F5BA13!important;--pz-ob:#F5BA13!important;--pz-of:#111!important}
