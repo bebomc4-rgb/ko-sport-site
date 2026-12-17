@@ -2541,23 +2541,47 @@
     let b = document.querySelector(".own-fab");
     if (!koOwn()) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "own-fab"; document.body.appendChild(b);
-      b.onclick = () => { try { localStorage.setItem("ko_ownedit", ownEdit() ? "0" : "1"); } catch {} ownFab(); document.querySelectorAll(".card[data-pid]").forEach((c) => { const p = products.find((x) => x.id === c.dataset.pid); if (p) c.outerHTML = card(p); }); toast(ownEdit() ? "✏️ وضع التعديل شغّال: اكبس موجود/خالص عأي منتج" : "انسكّر وضع التعديل"); }; }
-    b.classList.toggle("on", ownEdit()); b.textContent = ownEdit() ? "✏️ إنهاء التعديل" : "✏️ تعديل";
+      b.onclick = () => { if (ownPid()) { ownStSheet(ownPid()); return; } try { localStorage.setItem("ko_ownedit", ownEdit() ? "0" : "1"); } catch {} ownFab(); document.querySelectorAll(".card[data-pid]").forEach((c) => { const p = products.find((x) => x.id === c.dataset.pid); if (p) c.outerHTML = card(p); }); toast(ownEdit() ? "✏️ وضع التعديل شغّال: اكبس موجود/خالص عأي منتج" : "انسكّر وضع التعديل"); }; }
+    // (17/12/2026) صاحب المتجر: «بدي زر التعديل حتى لما فوت عالمنتج… يطلعلي موجود أو خالص»: بصفحة المنتج الزر بيفتح الخيارين لهالمنتج
+    const pid = ownPid();
+    b.classList.toggle("on", !pid && ownEdit()); b.textContent = pid ? "✏️ تعديل المنتج" : ownEdit() ? "✏️ إنهاء التعديل" : "✏️ تعديل";
     // (14/12/2026) صاحب المتجر: «زر التعديل خليه فوق» — تحت الهيدر على اليسار
     { const h = document.querySelector(".hdr, header"); b.style.top = Math.max(56, (h ? h.offsetHeight : 56) + 8) + "px"; }
+  }
+  function ownPid() { const m = /^\/p\/([^?#]+)/.exec(curRoute()); return m && byId.has(m[1]) ? m[1] : null; }
+  // ورقة صغيرة: «✅ موجود» / «⛔ خالص» للمنتج المفتوح، والحالية معلّمة
+  function ownStSheet(id) {
+    const p = byId.get(id); if (!p) return;
+    document.querySelector(".own-sheet")?.remove();
+    const d = document.createElement("div"); d.className = "own-sheet";
+    d.innerHTML = `<div class="own-sh-box"><b>${esc(p.name)}</b><small>هلق: ${p.inStock ? "✅ موجود" : "⛔ خالص"}</small>
+      <div class="own-sh-btns"><button type="button" class="in${p.inStock ? " cur" : ""}" data-set="1">✅ موجود</button><button type="button" class="out${p.inStock ? "" : " cur"}" data-set="0">⛔ خالص</button></div>
+      <button type="button" class="own-sh-x" data-x>إلغاء</button></div>`;
+    d.onclick = async (e) => {
+      if (e.target === d || e.target.closest("[data-x]")) { d.remove(); return; }
+      const b = e.target.closest("[data-set]"); if (!b) return;
+      const want = b.dataset.set === "1";
+      if (want === !!p.inStock) { d.remove(); toast(want ? "هو أصلاً موجود" : "هو أصلاً خالص"); return; }
+      d.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      if (await ownSetStock(p, want)) { d.remove(); if (ownPid() === id) { const y = window.scrollY; route(null, true); window.scrollTo(0, y); } }
+      else d.querySelectorAll("button").forEach((x) => (x.disabled = false));
+    };
+    document.body.appendChild(d);
+  }
+  async function ownSetStock(p, want) {
+    try {
+      const r = await fetch("/api/acct/stock", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ id: p.id, inStock: want }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || "ما انحفظ");
+      p.inStock = want; toast(want ? "✅ صار موجود" : "⛔ صار خالص"); return true;
+    } catch (err) { toast("ما انحفظ: " + esc(err.message)); return false; }
   }
   document.addEventListener("click", async (e) => {
     const t = e.target.closest("[data-ownst]"); if (!t) return;
     e.preventDefault(); e.stopPropagation();
     const p = products.find((x) => x.id === t.dataset.ownst); if (!p || t.disabled) return;
     t.disabled = true; const want = !p.inStock;
-    try {
-      const r = await fetch("/api/acct/stock", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ id: p.id, inStock: want }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) throw new Error(j.error || "ما انحفظ");
-      p.inStock = want; const c = t.closest(".card"); if (c) c.outerHTML = card(p);
-      toast(want ? "✅ صار موجود" : "⛔ صار خالص");
-    } catch (err) { t.disabled = false; toast("ما انحفظ: " + esc(err.message)); }
+    if (await ownSetStock(p, want)) { const c = t.closest(".card"); if (c) c.outerHTML = card(p); } else t.disabled = false;
   }, true);
   setInterval(ownFab, 1500); setTimeout(ownFab, 300);
   function koOwnRaw() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }

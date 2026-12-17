@@ -2606,6 +2606,12 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 .own-fab.on{background:#e11d48}
 .card{position:relative}
 .own-st{position:absolute;top:8px;right:8px;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:700 13px inherit;font-family:inherit;color:#fff;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.own-sheet{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.own-sh-box{background:#fff;color:#111;width:100%;max-width:460px;border-radius:18px 18px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;text-align:center}
+.own-sh-box small{color:#666}.own-sh-btns{display:flex;gap:10px;margin-top:6px}
+.own-sh-btns button{flex:1;border:2px solid transparent;border-radius:14px;padding:14px;font:700 16px inherit;font-family:inherit;color:#fff;cursor:pointer}
+.own-sh-btns .in{background:#16a34a}.own-sh-btns .out{background:#dc2626}.own-sh-btns .cur{border-color:#111;box-shadow:0 0 0 2px #fff inset}
+.own-sh-box button:disabled{opacity:.6}.own-sh-x{border:0;background:none;color:#666;font:600 14px inherit;font-family:inherit;padding:8px;cursor:pointer}
 .own-st.in{background:#16a34a}.own-st.out{background:#dc2626}.own-st:disabled{opacity:.6}
 
 /* v517 بحث الجملة */
