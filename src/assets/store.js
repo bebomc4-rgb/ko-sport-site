@@ -3928,11 +3928,39 @@
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
     const srch = view ? cur() : allItems.filter((x) => !x.inbox), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
+    let wsLast = null;
     q.oninput = () => {
       const w = nz(q.value).split(/\s+/).filter(Boolean);
       const list = w.length ? srch.filter((x) => w.every((t) => hay.get(x).includes(t))) : cur();
+      wsLast = w.length ? wsSortL(list) : null;
       wsFill(g, wsSortL(list), `<div class="empty"><b>ما لقينا «${esc(q.value)}»</b>جرّب كلمة تانية أو رقم الموديل.</div>`); setCnt(list.length);
     };
+    // (18/12/2026) صاحب المتجر: «زر البحث بقسم الجملة مو شغال، عم اكتب وما عم يصير شي، اعملو متل المفرق».
+    // البحث كان عم يفلتر الشبكة، بس الشبكة تحت بعيد (حوالي 1200 بكسل) فما كان يبيّن شي. هلق متل المفرق: شباك تحت المربع فيه المنتجات يلي طلعت،
+    // و«شوف كل النتائج» (أو Enter) بينزّلك عالشبكة المفلترة
+    {
+      const wrap = q.closest(".wsx-search"), box = document.createElement("div"); box.className = "sx wsx-sx"; box.hidden = true; box.setAttribute("role", "listbox");
+      wrap.style.position = "relative"; wrap.appendChild(box);
+      const hero = () => wrap.closest(".wsx-hero"); // الهيدر فيه overflow:hidden فكان رح يقصّ الشباك
+      const close = () => { box.hidden = true; wrap.classList.remove("sx-on"); hero()?.classList.remove("sx-open"); };
+      const toGrid = () => { close(); q.blur(); const y = g.getBoundingClientRect().top + window.scrollY - 140; window.scrollTo({ top: Math.max(0, y), behavior: "smooth" }); };
+      const draw = () => {
+        const t = q.value.trim(); if (!t || !wsLast) { close(); return; }
+        const L = wsLast;
+        box.innerHTML = L.length ? `<div class="sx-row">${L.slice(0, 14).map((x) => { const mp = wsMinPrice(x), cov = (wsPics(x).find((k) => k.u) || {}).u || x.img;
+            return `<a class="sx-p" href="${wsHref(x)}"><span class="sx-img"><img src="${esc(imgW(cov, 240))}" width="128" height="128" alt="" loading="lazy" decoding="async"></span><b dir="auto">${esc(x.name || "")}${x.model ? ` <small dir="ltr">#${esc(x.model)}</small>` : ""}</b><span class="sx-pr">${mp != null ? `${wsFrom(x) ? "من " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "السعر بيتأكّد"}</span></a>`; }).join("")}</div>
+            <button type="button" class="sx-all" data-wsx-all>شوف كل النتائج (${L.length}) ←</button>`
+          : `<p class="sx-none">ما لقينا «${esc(t)}». جرّب كلمة تانية أو رقم الموديل.</p>`;
+        box.hidden = false; wrap.classList.add("sx-on"); hero()?.classList.add("sx-open");
+      };
+      let tm = 0;
+      q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(draw, 120); });
+      q.addEventListener("focus", () => { if (q.value.trim()) draw(); });
+      q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); toGrid(); } else if (e.key === "Escape") { close(); q.blur(); } });
+      box.addEventListener("click", (e) => { if (e.target.closest("[data-wsx-all]")) { toGrid(); return; } if (e.target.closest("a")) close(); });
+      const outside = (e) => { if (!wrap.isConnected) { document.removeEventListener("click", outside); return; } if (!wrap.contains(e.target)) close(); };
+      document.addEventListener("click", outside);
+    }
     const so = app.querySelector("[data-wsx-sort]");
     if (so) so.onchange = () => { WS_SORT = so.value; try { localStorage.setItem("ko_wssort", WS_SORT); } catch {} q.oninput(); };
     if (q.value) q.oninput();

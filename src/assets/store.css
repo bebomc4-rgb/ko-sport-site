@@ -2616,6 +2616,7 @@ html[data-theme=dark] .wsx-box::before{background:rgba(255,255,255,.25)}
 
 /* v517 بحث الجملة */
 .wsx-search{display:flex;align-items:center;gap:8px;margin:0 0 14px;padding:0 14px;border:1.5px solid var(--line,#ddd);border-radius:999px;background:var(--card,#fff)}
+.wsx-search.sx-on{overflow:visible;z-index:60}.wsx-hero.sx-open{overflow:visible;z-index:60}.wsx-sx{color:var(--ink,#121212)}.wsx-sx .sx-p b small{font-weight:500;color:var(--muted,#777)}button.sx-all{width:100%;border:0;font:inherit;font-weight:700;cursor:pointer}
 .wsx-search input{flex:1;border:0;background:transparent;padding:12px 0;font:inherit;font-size:15px;color:inherit;outline:0;min-width:0}
 
 .wsx-dupbtn{display:block;margin:-4px 0 14px;border:0;border-radius:999px;padding:10px 16px;font:700 14px inherit;font-family:inherit;background:#111;color:#fff;cursor:pointer}
