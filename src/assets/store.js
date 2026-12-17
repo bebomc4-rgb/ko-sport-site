@@ -247,6 +247,7 @@
   function useSettings(settings) {
     RAW = settings;
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
+    { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement; if (t) { settings = { ...settings, design: kthDesign(settings.design, t) }; h.dataset.kth = t; kthFonts(); } else delete h.dataset.kth; }
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
     if (!PV && !PREVIEW && window.KOPromo) { try { KOPromo.init(S.promos); } catch {} }
@@ -482,8 +483,8 @@
   });
   window.KOApplyDesign = () => { if (S) applyDesign(); };
   function applyDesign() {
-    const d = S.design, root = document.documentElement.style;
-    const dk = !!(window.KOFx && KOFx.isDark(d)); let dkBg = d.background;
+    const d = S.design, root = document.documentElement.style, kt = KTH[document.documentElement.dataset.kth || ""];
+    const dk = kt ? !!kt.dark : !!(window.KOFx && KOFx.isDark(d)); let dkBg = d.background;
     const ff = (f) => (f && f !== "system" ? `"${f}",` : "");
     root.setProperty("--red", d.primary); root.setProperty("--red-dark", shade(d.primary, -0.2));
     { // a very dark main colour (black) would vanish in dark mode: mark it so those blocks turn white there
@@ -541,7 +542,7 @@
     document.documentElement.setAttribute("data-skin", /^[a-z]{3,12}$/.test(d.skin || "") ? d.skin : "none");
     renderTimer(d);
     document.querySelector('meta[name="description"]').content = C.seoDescription || "";
-    const logo = d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
+    const logo = kt ? kt.logo : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
     const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
@@ -2094,7 +2095,7 @@
     else if (!ckGet()) ckSet(a);
     return a && a.token && a.account ? a : null;
   };
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); };
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2119,7 +2120,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
   addEventListener("pageshow", () => setTimeout(waResume, 600));
   setTimeout(waResume, 1500);
-  const acctOut = () => { try { localStorage.removeItem(ACK); } catch {} ckSet(null); fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
+  const acctOut = () => { try { localStorage.removeItem(ACK); } catch {} ckSet(null); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
   const acctRestore = async () => {
@@ -2584,11 +2585,36 @@
     if (await ownSetStock(p, want)) { const c = t.closest(".card"); if (c) c.outerHTML = card(p); } else t.disabled = false;
   }, true);
   setInterval(ownFab, 1500); setTimeout(ownFab, 300);
-  // (18/12/2026) صاحب المتجر: «حط كل نموذج (هوية الجملة) بزر بقسم حسابي لاتصفح وشوف أيا الأحسن». تجربة لحسابو بس:
-  // ko_wsth = dark | light | gold، وبتنطبق على صفحات الجملة بس (html[data-wsth])، والزباين ما بيشوفو شي
-  const WSTH = { dark: "1 · أسود وذهبي", light: "2 · فاتح متل ورقة الهوية", gold: "3 · أيقونة التنين الذهبية" };
-  function wsThGet() { try { const t = localStorage.getItem("ko_wsth") || ""; return WSTH[t] ? t : ""; } catch { return ""; } }
-  function wsThApply(on) { const t = on && koOwnRaw() ? wsThGet() : "", h = document.documentElement; if (t) h.dataset.wsth = t; else delete h.dataset.wsth; }
+  // (18/12/2026) صاحب المتجر: «رفاع الكل لحتى اختار بيناتون». الاتجاهات التلاتة من canvas «KO SPORT — هوية الموقع الكاملة»
+  // (كاربون، ستوديو، بطل) كمعاينة لحسابو بس (ko_kth): بتركب فوق تصميم لوحة التحكم (ألوان، خطوط، أشكال، لوغو) بلا ما تنحفظ بالسيرفر،
+  // وبتنطبق عالموقع كلو (المفرق والجملة). الزباين ووضع «👁 متل الزبون» ما بيتغيّر عندهن شي. (بدل تجربة v658: ko_wsth، الجملة بس)
+  const KTH = {
+    carbon: { name: "1 · كاربون", dark: true,
+      d: { primary: "#F5BA13", dark: "#111111", background: "#1B1E22", radius: 18, cardStyle: "flat", btnShape: "rounded",
+        colors: { hdrBg: "#111111", pageBg: "#1B1E22", cardBg: "#24282B", btnBg: "#F5BA13", btn2Bg: "#F5BA13", heroBg: "#1B1E22", ftrBg: "#111111", annBg: "#F5BA13" },
+        darkPal: { bg: "#1B1E22", card: "#24282B", hdr: "#111111", ftr: "#111111" } },
+      logo: '<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>' },
+    studio: { name: "2 · ستوديو", dark: false,
+      d: { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
+        colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } },
+      logo: '<img class="kl-dr" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><span class="kl-w"><b>KO</b> SPORT</span>' },
+    champion: { name: "3 · بطل", dark: false,
+      d: { primary: "#111111", dark: "#111111", background: "#F4F4F2", radius: 6, cardStyle: "shadow", btnShape: "square",
+        colors: { hdrBg: "#111111", pageBg: "#F4F4F2", cardBg: "#FFFFFF", btnBg: "#F5BA13", btn2Bg: "#111111", heroBg: "#111111", ftrBg: "#111111", annBg: "#F5BA13" } },
+      logo: '<img class="kl-ic" src="/assets/brand/ws-icon.webp" alt="" width="34" height="34"><img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="56" height="24"><span class="kl-w">SPORT</span>' },
+  };
+  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; return KTH[t] && koOwnRaw() && !asCust() ? t : ""; } catch { return ""; } }
+  function kthDesign(d, t) {
+    const k = KTH[t];
+    return { ...d, ...k.d, colors: { ...k.d.colors, hdrFg: "", annFg: "", pageFg: "", cardFg: "", price: "", btnFg: "", btn2Fg: "", heroFg: "", ftrFg: "" },
+      headingFont: "Cairo", bodyFont: "Cairo", headingWeight: 800, bodyWeight: 500, logoImage: "", logoRound: false,
+      darkBtn: false, darkDefault: k.dark ? "dark" : "light", bnav: { ...(d.bnav || {}), darkBtn: false },
+      // الحقول القديمة (لون واحد) بتغلب على الألوان ببعض الأماكن: منفضّيها لحتى تبيّن ألوان الاتجاه
+      headerBg: "", headerText: "", textColor: "", footerBg: "", footerText: "", heroBg: "", homeText: "", productText: "", priceColor: "" };
+  }
+  function kthFonts() { if (document.querySelector("link[data-kth-font]")) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.kthFont = ""; l.href = "https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&display=swap"; document.head.appendChild(l); }
+  // تسجيل دخول/خروج أو «👁 متل الزبون»: بالتنقّل الجاي المعاينة بتنطبق أو بتنشال
+  function kthSync() { if (RAW && kthId() !== (document.documentElement.dataset.kth || "")) { useSettings(RAW); applyDesign(); chrome(); } }
   function koOwnRaw() { const a = acct(); const p = String((a && a.account && a.account.phone) || "").replace(/\D/g, ""); return p.slice(-9) === "938986875"; }
   // (14/12/2026) صاحب المتجر: «التعديلات بس على 0938986875، وإذا تمام بقلّك ارفعها للزباين»، و«زر شوف كيف الزبون شايف الموقع»، و«زر شوف متل آيفون».
   // nui() = التحسينات الجديدة (للتعميم: NUI_ALL = true، وBUNDLES_LIVE = true بـ _worker.js). «👁 متل الزبون» (ko_ascust): بيخفي أدوات صاحب المتجر والتحسينات يلي لسا ما انرفعت.
@@ -4297,13 +4323,13 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
-${koOwnRaw() ? `<section class="acc-card acc-wsth"><h2>🎨 شكل قسم الجملة (تجربة)</h2><small>بيتغيّر عندك بس، الزباين ما بيشوفو شي. اكبس على نموذج وبيفتحلك الجملة فيه.</small><div class="wsth-btns">${[["", "الشكل الحالي"], ...Object.entries(WSTH)].map(([k, n]) => `<button type="button" data-wsth-set="${k}" class="${wsThGet() === k ? "on" : ""}">${esc(n)}</button>`).join("")}</div></section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 شكل الموقع (تجربة)</h2><small>3 اتجاهات للهوية الجديدة. بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس على واحد وتصفّح الموقع كلو فيه.</small><div class="kth-btns">${[["", "الشكل الحالي"], ...Object.entries(KTH).map(([k, v]) => [k, v.name])].map(([k, n]) => `<button type="button" data-kth-set="${k}" class="${kthId() === k ? "on" : ""}">${esc(n)}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
-      const th = e.target.closest("[data-wsth-set]"); if (th) { try { if (th.dataset.wsthSet) localStorage.setItem("ko_wsth", th.dataset.wsthSet); else localStorage.removeItem("ko_wsth"); } catch {} navTo("#/wholesale"); return; }
+      const th = e.target.closest("[data-kth-set]"); if (th) { try { if (th.dataset.kthSet) localStorage.setItem("ko_kth", th.dataset.kthSet); else localStorage.removeItem("ko_kth"); localStorage.removeItem("ko_wsth"); } catch {} if (RAW) { useSettings(RAW); applyDesign(); chrome(); } navTo("#/"); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); account(); } }); return; }
     };
     app.onchange = null;
@@ -5442,7 +5468,7 @@ ${trustH()}
     document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
-    wsThApply(a === "wholesale");
+    kthSync();
     const navKey = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
     document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === navKey));
     $(".top").classList.remove("so");

@@ -3222,51 +3222,84 @@ html[data-theme=dark] .wsx-nudge{background:#2e2414;color:#fbbf6a}html[data-them
 .wsx-mixn{display:flex;align-items:center;gap:7px;margin:-4px 0 12px;padding:8px 12px;border-radius:12px;background:#f6f1e4;color:#5b4512;font-size:12.5px;font-weight:700;line-height:1.5}
 .wsx-mixn .wsi{width:17px;height:17px;flex:none;color:#b08a2e}
 html[data-theme=dark] .wsx-mixn{background:#26231c;color:#f1e3b8}html[data-theme=dark] .wsx-mixn .wsi{color:#ecc867}
-/* (18/12/2026) تجربة هوية الجملة لصاحب المتجر بس (html[data-wsth]) — 3 نماذج من ورقة الهوية: أسود/ذهبي، فاتح، أيقونة ذهبية */
+/* (18/12/2026) معاينة الهوية الكاملة لصاحب المتجر بس (html[data-kth]): كاربون، ستوديو، بطل — من canvas «KO SPORT — هوية الموقع الكاملة».
+   الألوان والخطوط والأشكال بتجي من kthDesign (فوق تصميم اللوحة)، وهون بس اللمسات يلي ما بتعملها اللوحة: اللوغو، الأسعار، الإطارات، الجملة */
 .wsx-dr,.wsx-dr-ic,.wsx-brand{display:none}
-.acc-wsth small{display:block;color:var(--muted);font-size:13px;margin:-4px 0 10px}
-.wsth-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.wsth-btns button{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;font-size:14px;padding:8px}
-.wsth-btns button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
-html[data-wsth] .wsx-brand{display:block;margin:10px 0 2px;text-align:right;font-family:var(--head);font-style:italic;line-height:1}
-html[data-wsth] .wsx-brand b{display:block;font-size:clamp(34px,9vw,52px);font-weight:900;letter-spacing:.5px}
-html[data-wsth] .wsx-brand i{font-style:italic;color:#F5BA13}
-html[data-wsth] .wsx-brand small{display:block;margin-top:6px;font-size:12px;font-weight:800;letter-spacing:2.5px;opacity:.75}
-html[data-wsth] .wsx-hero .page-title{font-size:15px;font-weight:800;margin:8px 0 6px;color:#F5BA13}
-html[data-wsth] .wsx-hero::before{display:none}
-html[data-wsth] .wsx-kick{background:#F5BA13;border-color:#F5BA13;color:#111}
-html[data-wsth] .wsx-card .wsx-mdb,html[data-wsth] .wsx-mdb{background:#F5BA13;color:#111}
-html[data-wsth] .wsx-hero .wsx-search svg{color:#F5BA13}
-/* 1 · أسود وذهبي */
-html[data-wsth=dark] body{--paper:#0b0b0c;background:#0b0b0c}
-html[data-wsth=dark] .wsx{--ink:#fff;--card:#141416;--line:#2a2a2d;--muted:#a9a9ae;color:#fff}
-html[data-wsth=dark] .wsx-hero{background:#141416;border:1px solid #2a2a2d;color:#fff}
-html[data-wsth=dark] .wsx-dr-w{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.13;pointer-events:none}
-html[data-wsth=dark] .wsx-card .price{color:#F5BA13}
-html[data-wsth=dark] .wsx-kpi b{color:#F5BA13}
-/* 2 · فاتح */
-html[data-wsth=light] body{--paper:#f2f3f6;background:#f2f3f6}
-html[data-wsth=light] .wsx{--ink:#111;--card:#fff;--line:#c9cbd6;--muted:#55585f;color:#111}
-html[data-wsth=light] .wsx-hero{background:#fff;border:1.5px solid #c9cbd6;color:#111}
-html[data-wsth=light] .wsx-hero .wsx-sub{color:#33363B}
-html[data-wsth=light] .wsx-hero .page-title{color:#8a6500}
-html[data-wsth=light] .wsx-brand i{color:#B8860B}
-html[data-wsth=light] .wsx-dr-b{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.09;pointer-events:none}
-html[data-wsth=light] .wsx-hero .wsx-search{background:#f2f3f6;border:1.5px solid #c9cbd6;box-shadow:none}
-html[data-wsth=light] .wsx-hero .wsx-search svg{color:#111}
-html[data-wsth=light] .wsx-perks span,html[data-wsth=light] .wsx-stats{color:#33363B}
-html[data-wsth=light] .wsx-card .price{color:#111;border-bottom:3px solid #F5BA13}
-/* 3 · أيقونة ذهبية */
-html[data-wsth=gold] body{--paper:#111;background:#111}
-html[data-wsth=gold] .wsx{--ink:#fff;--card:#1a1a1c;--line:#3a3d43;--muted:#b4b6bc;color:#fff}
-html[data-wsth=gold] .wsx-hero{background:#33363B;text-align:center;color:#fff}
-html[data-wsth=gold] .wsx-dr-ic{display:block;width:108px;height:108px;margin:4px auto 6px;border-radius:26px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
-html[data-wsth=gold] .wsx-kick{display:none}
-html[data-wsth=gold] .wsx-brand{text-align:center}
-html[data-wsth=gold] .wsx-hero .wsx-sub{margin-inline:auto;color:#e2e2e6}
-html[data-wsth=gold] .wsx-hero .wsx-search{background:#111;border:2px solid #F5BA13;box-shadow:none}
-html[data-wsth=gold] .wsx-hero .wsx-search input{color:#fff}
-html[data-wsth=gold] .wsx-perks{justify-content:center}
-html[data-wsth=gold] .wsx-kpi{border-color:#F5BA13}
-html[data-wsth=gold] .wsx-kpi b,html[data-wsth=gold] .wsx-card .price{color:#F5BA13}
-html[data-wsth=light] .wsx-stats b{color:#111}html[data-wsth=light] .wsx-stats .wsi{color:#8a6500}
+.acc-kth small{display:block;color:var(--muted);font-size:13px;line-height:1.6;margin:-4px 0 10px}
+.kth-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kth-btns button{min-height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-weight:700;font-size:14px;padding:8px}
+.kth-btns button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
+html[data-kth] .logo{display:flex;align-items:center;gap:6px;direction:ltr;overflow:visible!important;border-radius:0!important}
+html[data-kth] .logo::after{display:none!important}
+html[data-kth] .logo img{width:auto!important;border-radius:0!important;object-fit:contain;animation:none!important}
+html[data-kth] .logo .kl-ko{height:26px!important}
+html[data-kth] .logo .kl-dr{height:36px!important}
+html[data-kth] .logo .kl-ic{height:34px!important;width:34px!important;border-radius:9px!important}
+html[data-kth] .logo .kl-w{font:italic 900 21px/1 'Exo 2',var(--head);letter-spacing:.3px;white-space:nowrap}
+html[data-kth] .dw-head .logo .kl-ko{height:32px!important}
+html[data-kth] .price,html[data-kth] .sx-pr,html[data-kth] .wsx-pr{font-family:'Exo 2',var(--head)!important;font-style:italic;font-weight:800}
+/* 1 · كاربون (غامق، KO بالواجهة) */
+html[data-kth=carbon]{--card:#24282B;--line:#3A3F45;--muted:#A7ABB2;--c-btn-bg:#F5BA13!important;--c-btn-fg:#111!important;--c-btn2-bg:#F5BA13!important;--c-btn2-fg:#111!important;--c-price-card:#F5BA13!important;--c-price-page:#F5BA13!important;--c-link:#F5BA13!important;--c-accent-card:#F5BA13!important;--bn-ac:#F5BA13!important;--pz-nc:#F5BA13!important;--pz-ob:rgba(245,186,19,.16)!important;--pz-of:#F5BA13!important}
+html[data-kth=carbon] .logo .kl-w{color:#fff}
+html[data-kth=carbon] .search{background:#24282B!important;border:1px solid #3A3F45}
+html[data-kth=carbon] .search input{color:#fff!important}
+html[data-kth=carbon] .search button{color:#F5BA13!important}
+html[data-kth=carbon] .card{border:0}
+html[data-kth=carbon] .card .pic{background:#fff;margin:8px 8px 0;border-radius:calc(var(--radius) - 5px);overflow:hidden}
+html[data-kth=carbon] .btn-black,html[data-kth=carbon] .card .add{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
+html[data-kth=carbon] .bnav{background:#111!important;border-top:1px solid #2A2E33}
+/* 2 · ستوديو (فاتح متل ورقة الهوية، التنين بالواجهة) */
+html[data-kth=studio]{--line:#C9CBD6;--muted:#55585F;--bn-ac:#111!important;--pz-nc:#111!important;--pz-ob:#F5BA13!important;--pz-of:#111!important}
+html[data-kth=studio] .top{border-bottom:1.5px solid #C9CBD6}
+html[data-kth=studio] .logo .kl-w{color:#111}
+html[data-kth=studio] .logo .kl-w b{color:#F5BA13;font-weight:900}
+html[data-kth=studio] .search{background:#F3F4F7!important;border:1.5px solid #C9CBD6}
+html[data-kth=studio] .card{border-width:1.5px;border-color:#C9CBD6}
+html[data-kth=studio] .pz .new-price{border-bottom:3px solid #F5BA13;line-height:1.25}
+html[data-kth=studio] .card .add{background:#111!important;color:#fff!important;border-color:#111!important}
+html[data-kth=studio] #app{counter-reset:ksec}
+html[data-kth=studio] .sec-head{counter-increment:ksec}
+html[data-kth=studio] .sec-head h2::before{content:counter(ksec,decimal-leading-zero);font:italic 900 .62em 'Exo 2',var(--head);color:#8A6500;margin-inline-end:8px;vertical-align:.15em}
+html[data-kth=studio] .bnav{background:#fff!important;border-top:1.5px solid #C9CBD6}
+/* 3 · بطل (أسود وذهبي، أشكال مايلة) */
+html[data-kth=champion]{--line:#E2E2DE;--muted:#5E6168;--bn-ac:#F5BA13!important;--pz-nc:#F5BA13!important;--pz-ob:#F5BA13!important;--pz-of:#111!important}
+html[data-kth=champion] .logo .kl-w{color:#fff}
+html[data-kth=champion] .search{background:#fff!important;border-radius:6px!important;overflow:hidden}
+html[data-kth=champion] .search button{background:#F5BA13!important;color:#111!important;align-self:stretch;padding:0 16px}
+html[data-kth=champion] .pz .new-price,html[data-kth=champion] .wsx-card .price{display:inline-block;background:#111;color:#F5BA13!important;padding:1px 12px;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+html[data-kth=champion] .pz-off{clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);border-radius:0!important}
+html[data-kth=champion] .card .add{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
+html[data-kth=champion] .btn-black,html[data-kth=champion] .btn-red,html[data-kth=champion] .btn-dark,html[data-kth=champion] .card .add,html[data-kth=champion] .buy-now{clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);border-radius:0!important}
+html[data-kth=champion] .sec-head h2::before{content:"/";font:italic 900 1em 'Exo 2',var(--head);color:#F5BA13;margin-inline-end:8px}
+html[data-kth=champion] .bnav{background:#111!important;color:#B4B7BD!important}
+/* الجملة */
+html[data-kth] .wsx-brand{display:block;margin:10px 0 2px;text-align:right;line-height:1}
+html[data-kth] .wsx-brand b{display:block;font:italic 900 clamp(34px,9vw,52px)/1 'Exo 2',var(--head);letter-spacing:.5px}
+html[data-kth] .wsx-brand i{font-style:italic;color:#F5BA13}
+html[data-kth] .wsx-brand small{display:block;margin-top:6px;font:italic 800 12px 'Exo 2',var(--head);letter-spacing:2.5px;opacity:.8}
+html[data-kth] .wsx-hero .page-title{font-size:15px;font-weight:800;margin:8px 0 6px;color:#F5BA13}
+html[data-kth] .wsx-hero::before{display:none}
+html[data-kth] .wsx-kick{background:#F5BA13;border-color:#F5BA13;color:#111}
+html[data-kth] .wsx-mdb{background:#F5BA13;color:#111}
+html[data-kth=carbon] .wsx-hero{background:#24282B;border:1px solid #3A3F45;color:#fff;box-shadow:none}
+html[data-kth=carbon] .wsx-dr-w{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.13;pointer-events:none}
+html[data-kth=carbon] .wsx-hero .wsx-search{background:#111;border:1.5px solid #F5BA13;box-shadow:none}
+html[data-kth=carbon] .wsx-hero .wsx-search input{color:#fff}
+html[data-kth=carbon] .wsx-hero .wsx-search svg{color:#F5BA13}
+html[data-kth=studio] .wsx-hero{background:#fff;border:1.5px solid #C9CBD6;color:#111;box-shadow:none}
+html[data-kth=studio] .wsx-hero .page-title{color:#8A6500}
+html[data-kth=studio] .wsx-dr-b{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.09;pointer-events:none}
+html[data-kth=studio] .wsx-hero .wsx-sub{color:#33363B}
+html[data-kth=studio] .wsx-hero .wsx-search{background:#F3F4F7;border:1.5px solid #C9CBD6;box-shadow:none}
+html[data-kth=studio] .wsx-hero .wsx-search svg{color:#111}
+html[data-kth=studio] .wsx-perks span,html[data-kth=studio] .wsx-stats{color:#33363B}
+html[data-kth=studio] .wsx-stats b{color:#111}
+html[data-kth=studio] .wsx-stats .wsi{color:#8A6500}
+html[data-kth=studio] .wsx-card .price{color:#111!important;border-bottom:3px solid #F5BA13}
+html[data-kth=champion] .wsx-hero{background:#111;color:#fff;border-radius:6px;box-shadow:none}
+html[data-kth=champion] .wsx-hero::before,html[data-kth=champion] .wsx-hero::after{content:"";display:block;position:absolute;z-index:-1;top:16px;height:92px;background:#F5BA13;transform:skewX(-12deg);border:0;border-radius:0}
+html[data-kth=champion] .wsx-hero::before{inset-inline-start:auto;inset-inline-end:30px;bottom:auto;width:34px}
+html[data-kth=champion] .wsx-hero::after{inset-inline-start:auto;inset-inline-end:76px;width:10px}
+html[data-kth=champion] .wsx-dr-ic{display:block;width:54px;height:54px;border-radius:14px;margin-bottom:4px}
+html[data-kth=champion] .wsx-hero .wsx-search{background:#fff;border:2px solid #F5BA13;box-shadow:none}
+html[data-kth=champion] .wsx-hero .wsx-search input{color:#111}
