@@ -3283,3 +3283,22 @@ html[data-kp~=wholesale] .wsx-hero .wsx-search svg{color:#F5BA13}
 .kpk-act button{flex:1}
 .kpk-act [data-kpk-mix]{background:#F5BA13;border-color:#F5BA13;color:#111}
 html.kpk.kpc-logo .logo,html.kpk.kpc-header .top .search,html.kpk.kpc-nav .bnav,html.kpk.kpc-cards .card,html.kpk.kpc-prices .pz .new-price,html.kpk.kpc-gold .btn-black,html.kpk.kpc-gold .card .add,html.kpk.kpc-wholesale .wsx-hero,html.kpk.kpc-font h2{outline:2px dashed #F5BA13;outline-offset:3px}
+/* (18/12/2026) «⭐ النسخة النهائية» (html[data-kth=final]): لوغو KO الأساسي ثابت بالليلي والنهاري، خط Cairo (من kthDesign)، أسعار Exo أصغر شوي
+   وحمرا إذا في خصم، بطاقات وأزرار الحالي بس الأزرار السودا بتصير ذهبية بالليلي، وزر بيبدّل البطاقات (الحالي/كاربون) */
+.kth-btns [data-kth-set=final]{grid-column:1/-1}
+.kth-cards{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700}
+.kth-cards button{flex:1;min-height:42px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-weight:700;font-size:14px}
+.kth-cards button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
+.kcards-chip{position:fixed;inset-inline-end:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:89;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid #F5BA13;background:#111;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+html[data-kp~=klogo] .logo{display:flex;align-items:center;overflow:visible!important;border-radius:0!important}
+html[data-kp~=klogo] .logo::after{display:none!important}
+html[data-kp~=klogo] .kl-badge{display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:10px;background:#24282B;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+html[data-kp~=klogo] .logo .kl-badge img{height:30px!important;width:auto!important;border-radius:0!important;object-fit:contain;animation:none!important}
+html[data-kp~=klogo] .dw-head .logo .kl-badge img{height:34px!important}
+html[data-kp~=psmall] .price,html[data-kp~=psmall] .sx-pr,html[data-kp~=psmall] .wsx-pr{font-family:'Exo 2',var(--head)!important;font-style:italic;font-weight:800;zoom:.88}
+html[data-kp~=pred]{--pz-nc:#d92d20!important}
+html[data-kp~=pred][data-theme=dark]{--pz-nc:#ff6b6b!important}
+html[data-kp~=pred] .pz .old-price{color:#d92d20;opacity:.85}
+html[data-kp~=pred][data-theme=dark] .pz .old-price{color:#ff8a8a}
+html[data-kp~=darkgold][data-theme=dark]{--c-btn-bg:#F5BA13!important;--c-btn-fg:#111!important;--c-btn2-bg:#F5BA13!important;--c-btn2-fg:#111!important}
+html[data-kp~=darkgold][data-theme=dark] .btn-black,html[data-kp~=darkgold][data-theme=dark] .card .add{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
