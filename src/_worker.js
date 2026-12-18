@@ -2336,8 +2336,8 @@ async function hitsMerge(env, add) {
   for (const [day, D] of Object.entries(add)) {
     const key = "hits:" + day;
     let cur = null; try { cur = await env.STORE.get(key, "json"); } catch {}
-    cur = cur && typeof cur === "object" ? cur : { p: {}, c: {} }; cur.p ||= {}; cur.c ||= {};
-    for (const t of ["p", "c"]) for (const [k, v] of Object.entries(D[t] || {})) cur[t][k] = (cur[t][k] || 0) + v;
+    cur = cur && typeof cur === "object" ? cur : { p: {}, c: {} }; cur.p ||= {}; cur.c ||= {}; if (D.ip && Object.keys(D.ip).length) cur.ip ||= {};
+    for (const t of ["p", "c", "ip"]) if (D[t] && cur[t]) for (const [k, v] of Object.entries(D[t] || {})) cur[t][k] = (cur[t][k] || 0) + v;
     try { await env.STORE.put(key, JSON.stringify(cur), { expirationTtl: 400 * 86400 }); } catch {}
   }
 }
@@ -2348,7 +2348,7 @@ async function hitApi(request, env, ctx) {
   const t = b && (b.t === "p" || b.t === "c") ? b.t : "", id = b ? clip(String(b.id || "").trim(), 120) : "";
   if (!t || !id) return ok();
   if (await throttle(request, "hit", 400, 3600)) return ok();
-  const day = damToday(), add = { [day]: { p: {}, c: {} } }; add[day][t][id] = 1;
+  const day = damToday(), add = { [day]: { p: {}, c: {}, ip: {} } }; add[day][t][id] = 1; if (b.i === 1 && t === "p") add[day].ip[id] = 1; // (v688) مشاهدات آيفون التطبيق
   ctx.waitUntil(hitsMerge(env, add));
   return ok();
 }
@@ -2358,9 +2358,9 @@ async function hitsApi(request, env) {
   const base = Date.now() + 3 * 3600e3, ds = [];
   for (let i = 0; i < days; i++) ds.push(new Date(base - i * 864e5).toISOString().slice(0, 10));
   const all = await Promise.all(ds.map((d) => env.STORE.get("hits:" + d, "json").catch(() => null)));
-  const sum = { p: {}, c: {} };
-  for (const D of all) if (D) for (const t of ["p", "c"]) for (const [k, v] of Object.entries(D[t] || {})) sum[t][k] = (sum[t][k] || 0) + v;
-  return json({ days, since: ds[ds.length - 1], p: sum.p, c: sum.c });
+  const sum = { p: {}, c: {}, ip: {} };
+  for (const D of all) if (D) for (const t of ["p", "c", "ip"]) for (const [k, v] of Object.entries(D[t] || {})) sum[t][k] = (sum[t][k] || 0) + v;
+  return json({ days, since: ds[ds.length - 1], p: sum.p, c: sum.c, ip: sum.ip });
 }
 async function subsApi(request, env, m) {
   if (!isAdmin(request, env, "settings")) return denied();
@@ -7661,6 +7661,7 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         return r;
       }
       if (path === "/api/accounts" && m === "GET") return accountsList(request, env);
+      if (path === "/api/bans" && (m === "GET" || m === "DELETE")) return bansApi(request, env, m); // (v688)
       if (path === "/api/accounts/idreq" && m === "PUT") return acctIdReq(request, env);
       if (path === "/api/login" && m === "POST") return env.__role && env.__role !== "wsext" ? json({ ok: true, role: env.__role, name: env.__staff }) : denied();
       if (path === "/api/products") {
@@ -7814,7 +7815,14 @@ async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone
   if (on) { const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) if (ip && w[ip] !== a.phone) { w[ip] = a.phone; ch = 1; } if (ch) await env.STORE.put("ban:who", JSON.stringify(w)).catch(() => {}); }
   if (on && request) await banAlert(env, request, `🚫 حساب محظور حاول يفوت عالموقع\n\nالرقم: ${a.phone}\nالاسم: ${a.name || "—"}\nالجهاز: ${devOf(request)}\nIP: ${ipOf(request)}\n\nانمنع وانحظر IP الجهاز.`); }
 // (v685) صاحب المتجر: «بعتلي عالواتس اذا حدا محظور فات او حاول يفوت من حساب تاني» — رسالة وحدة لكل جهاز كل 6 ساعات (لحتى ما تنعجق)
-async function banAlert(env, request, text) { const k = "ban:al:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 6 * 3600 }).catch(() => {}); await ownerNotify(env, request, text, { title: "🚫 محظور حاول يفوت", body: text.split("\n").slice(2, 4).join(" · "), url: "/admin", tag: "ban" }).catch(() => {}); }
+async function banLog(env, request, text) { const k = "ban:lg:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 600 }).catch(() => {}); const L = (await env.STORE.get("ban:log", "json").catch(() => null)) || []; L.unshift({ t: Date.now(), ip: ipOf(request), d: devOf(request), x: text.split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 200) }); await env.STORE.put("ban:log", JSON.stringify(L.slice(0, 300))).catch(() => {}); } // (v688) سجل المحاولات (وحدة لكل جهاز كل 10 دقايق)
+async function bansApi(request, env, m) { // (v688) لوحة التحكم: الأجهزة المحظورة + سجل المحاولات + فك حظر IP لحالو
+  if (!isAdmin(request, env)) return denied();
+  if (m === "DELETE") { const b = await request.json().catch(() => ({})), ip = String(b.ip || ""); if (!ip) return json({ error: "IP غلط" }, 400); await banSet(env, [ip], false); const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}; if (w[ip]) { delete w[ip]; await env.STORE.put("ban:who", JSON.stringify(w)); } return json({ ok: true }); }
+  const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}, w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}, log = (await env.STORE.get("ban:log", "json").catch(() => null)) || [];
+  return json({ ips: Object.entries(t).map(([ip, at]) => ({ ip, at, who: w[ip] || "" })).sort((a, b) => b.at - a.at), log });
+}
+async function banAlert(env, request, text) { await banLog(env, request, text).catch(() => {}); const k = "ban:al:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 6 * 3600 }).catch(() => {}); await ownerNotify(env, request, text, { title: "🚫 محظور حاول يفوت", body: text.split("\n").slice(2, 4).join(" · "), url: "/admin", tag: "ban" }).catch(() => {}); }
 const BAN_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KO SPORT</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:22px">ما فيك تفوت على الموقع</h1><p>هالجهاز موقوف من KO SPORT.</p></div></body></html>`;
 async function banGate(request, env, path, ctx) {
   const ip = ipOf(request); if (!ip) return null;

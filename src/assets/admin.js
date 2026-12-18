@@ -484,14 +484,46 @@
   // (v686) صاحب المتجر: «كل عميل ايمت فتح آخر مرة، التاريخ والوقت» — بتوقيت دمشق
   const seenTxt = (s) => { const t = Date.parse(s); if (!t) return "—"; const m = (Date.now() - t) / 6e4, f = new Date(t).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
     return (m < 15 ? "هلق (" : m < 60 ? `قبل ${Math.round(m)} دقيقة (` : m < 1440 ? `قبل ${Math.round(m / 60)} ساعة (` : `قبل ${Math.round(m / 1440)} يوم (`) + f + ")"; };
+  const cuAgo = (c) => { const t = Date.parse((c.acct && c.acct.seen) || ""); return t ? Date.now() - t : 1e16; }; // (v688) بلا ظهور = ما بينحسب بالغايبين
+  // (v688) «📩 ذكّرهن»: رسالة واتساب جاهزة لكل غايب، بتبعتها إنت من واتسابك وحدة وحدة (مش بوت جماعي، لحتى ما ينحظر رقمك)
+  let REM = { text: "مرحبا {الاسم} 👋 اشتقنالك بـ KO SPORT! نزلت عنا منتجات جديدة، شوفها هون: https://ko-sport.online", sent: new Set() };
+  function openRemind() {
+    const L = CROWS.filter((c) => c.phone && !c.blocked).slice(0, 300);
+    openX(`📩 ذكّر الغايبين (${nf(L.length)})`, { noPublish: true, render() {
+      return `<div class="field"><label>نص الرسالة ({الاسم} بيتبدّل باسم كل زبون)</label><textarea data-rem-text rows="3" maxlength="600">${esc(REM.text)}</textarea></div>
+        <p class="hint">اكبس «ابعت» جنب كل زبون: بينفتح واتسابك والرسالة جاهزة. ما في بعت جماعي من البوت، لحتى ما ينحظر رقمك.</p>
+        <div class="rem-list">${L.map((c) => `<div class="rem-row"><span><b>${esc(c.name || "زبون")}</b> <small dir="ltr">${esc(c.phone)}</small><small> · ${esc(seenTxt(c.acct.seen))}</small></span><a class="btn ${REM.sent.has(c.key) ? "btn-ghost" : "btn-red"} sm" target="_blank" rel="noopener" data-rem-go="${esc(c.key)}" href="https://wa.me/${String(c.phone).replace(/\D/g, "").replace(/^0/, "963")}?text=${encodeURIComponent(REM.text.replace(/\{الاسم\}/g, (c.name || "").split(" ")[0] || ""))}">${REM.sent.has(c.key) ? "✓ انبعتت" : "ابعت"}</a></div>`).join("") || `<p class="hint">ما في حدا.</p>`}</div>`;
+    }, save() { return true; } });
+  }
+  document.addEventListener("input", (e) => { if (e.target.matches("[data-rem-text]")) { REM.text = e.target.value; const y = e.target.selectionStart; renderX(); const t = $("[data-rem-text]"); if (t) { t.focus(); t.setSelectionRange(y, y); } } });
+  document.addEventListener("click", (e) => { const g = e.target.closest("[data-rem-go]"); if (g) { REM.sent.add(g.dataset.remGo); setTimeout(renderX, 300); } });
+  // (v688) الأجهزة المحظورة + سجل محاولات المحظورين
+  async function openBans() {
+    let j; try { j = await api("/api/bans"); } catch (e) { toast(e.message); return; }
+    const when = (t) => new Date(t).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+    openX("🚫 الأجهزة المحظورة", { noPublish: true, render() {
+      return `<h3 class="w-h3">العناوين المحظورة (${nf(j.ips.length)})</h3><p class="hint">إذا زبون بريء انحظر لأنو نتّو مشترك مع محظور، فك عنوانو من هون.</p>
+        <div class="rem-list">${j.ips.map((x) => `<div class="rem-row"><span><b dir="ltr">${esc(x.ip)}</b><small> · ${x.who ? "الحساب: " + esc(x.who) : "—"} · ${esc(when(x.at))}</small></span><button type="button" class="btn btn-ghost sm" data-ban-un="${esc(x.ip)}">فك الحظر</button></div>`).join("") || `<p class="hint">ما في عناوين محظورة.</p>`}</div>
+        <hr class="w-hr"><h3 class="w-h3">سجل المحاولات (آخر ${nf(j.log.length)})</h3>
+        <div class="rem-list">${j.log.map((x) => `<div class="rem-row"><span><small>${esc(when(x.t))} · ${esc(x.d || "")} · <span dir="ltr">${esc(x.ip)}</span></small><br>${esc(x.x)}</span></div>`).join("") || `<p class="hint">ما في محاولات لسا.</p>`}</div>`;
+    }, save() { return true; } });
+    X.bans = j;
+  }
+  document.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-cu-remind]")) { openRemind(); return; }
+    if (e.target.closest("[data-cu-bans]")) { openBans(); return; }
+    const u = e.target.closest("[data-ban-un]"); if (u && X && X.bans) { if (!confirm("تفك الحظر عن هالعنوان؟")) return; try { await api("/api/bans", { method: "DELETE", body: JSON.stringify({ ip: u.dataset.banUn }) }); X.bans.ips = X.bans.ips.filter((x) => x.ip !== u.dataset.banUn); renderX(); toast("انفك ✓"); } catch (er) { toast(er.message); } }
+  });
   function renderCustomers() {
     const box = $("[data-cust-list]"); if (!box) return;
     const rows = custRows(), q = normA(($("[data-cust-q]") || {}).value || "");
-    const cnt = { all: rows.length, active: rows.filter((c) => !c.blocked).length, blocked: rows.filter((c) => c.blocked).length, acct: rows.filter((c) => c.acct).length };
+    const cnt = { all: rows.length, active: rows.filter((c) => !c.blocked).length, blocked: rows.filter((c) => c.blocked).length, acct: rows.filter((c) => c.acct).length, online: rows.filter((c) => cuAgo(c) < 36e5).length, away7: rows.filter((c) => cuAgo(c) >= 7 * 864e5 && cuAgo(c) < 1e15).length, away30: rows.filter((c) => cuAgo(c) >= 30 * 864e5 && cuAgo(c) < 1e15).length };
     { const sm = $("[data-acc-sum]"); if (sm) sm.innerHTML = acctSummary(); }
-    $("[data-cu-tabs]").innerHTML = [["all", "الجميع"], ["acct", "مسجّلين بالموقع"], ["active", "نشط"], ["blocked", "محظور"]].map(([k, t]) => `<button type="button" data-cu-tab="${k}" class="${custTab === k ? "on" : ""}">${t}${k === "all" || k === "acct" ? ` <b>${nf(cnt[k])}</b>` : ""}</button>`).join("")
+    $("[data-cu-tabs]").innerHTML = [["all", "الجميع"], ["acct", "مسجّلين بالموقع"], ["active", "نشط"], ["blocked", "محظور"], ["online", "🟢 فاتحين آخر ساعة"], ["away7", "😴 غايبين أسبوع"], ["away30", "💤 غايبين شهر"]].map(([k, t]) => `<button type="button" data-cu-tab="${k}" class="${custTab === k ? "on" : ""}">${t}${k !== "active" && k !== "blocked" ? ` <b>${nf(cnt[k])}</b>` : ""}</button>`).join("")
+      + (custTab === "away7" || custTab === "away30" ? `<button type="button" data-cu-remind class="on">📩 ذكّرهن</button>` : "")
+      + `<button type="button" data-cu-bans>🚫 الأجهزة المحظورة</button>`
       + `<button type="button" data-cu-sort class="${custSort ? "on" : ""}" title="ترتيب حسب آخر ظهور">🕒 ${custSort === "old" ? "آخر ظهور: الأقدم أول" : custSort === "new" ? "آخر ظهور: الأحدث أول" : "رتّب حسب الظهور"}</button>`;
-    CROWS = rows.filter((c) => (custTab === "all" || (custTab === "acct" ? c.acct : custTab === "blocked" ? c.blocked : !c.blocked)) && (!q || normA([c.name, c.phone, c.email, c.gov, (c.tags || []).join(" ")].join(" ")).includes(q)));
+    CROWS = rows.filter((c) => (custTab === "all" || (custTab === "online" ? cuAgo(c) < 36e5 : custTab === "away7" ? cuAgo(c) >= 7 * 864e5 && cuAgo(c) < 1e15 && !c.blocked : custTab === "away30" ? cuAgo(c) >= 30 * 864e5 && cuAgo(c) < 1e15 && !c.blocked : custTab === "acct" ? c.acct : custTab === "blocked" ? c.blocked : !c.blocked)) && (!q || normA([c.name, c.phone, c.email, c.gov, (c.tags || []).join(" ")].join(" ")).includes(q)));
     if (custSort) { const sv = (c) => Date.parse((c.acct && c.acct.seen) || "") || 0; // (v687) بلا ظهور بيروحو لآخر القائمة
       CROWS.sort((a, b) => { const x = sv(a), y = sv(b); if (!x || !y) return (!x) - (!y); return custSort === "old" ? x - y : y - x; }); }
     custSel = new Set([...custSel].filter((k) => CROWS.some((c) => c.key === k)));
@@ -639,7 +671,8 @@
     const P = Object.entries(j.p || {}).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id, n]) => [byId.get(id) || id, n]);
     const Cs = Object.entries(j.c || {}).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([c, n]) => [lab(c), n]);
     const note = `<p class="hint" style="margin-top:8px">منعدّ من 16 تشرين التاني 2026.</p>`;
-    box.innerHTML = `<div class="w-card"><h3>الأكثر مشاهدة</h3>${list(P, "مشاهدة")}${note}</div><div class="w-card"><h3>الأقسام الأكثر زيارة</h3>${list(Cs, "زيارة")}${note}</div>`;
+    const IP = Object.entries(j.ip || {}).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id, n]) => [byId.get(id) || id, n]); // (v688)
+    box.innerHTML = `<div class="w-card"><h3>الأكثر مشاهدة</h3>${list(P, "مشاهدة")}${note}</div><div class="w-card"><h3>الأقسام الأكثر زيارة</h3>${list(Cs, "زيارة")}${note}</div><div class="w-card"><h3>📱 الأكثر مشاهدة بتطبيق الآيفون</h3>${IP.length ? list(IP, "مشاهدة") : `<p class="hint">لسا ما في مشاهدات من التطبيق.</p>`}<p class="hint" style="margin-top:8px">منعدّ من 18 كانون الأول 2026.</p></div>`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-rr]"); if (b) { repDays = +b.dataset.rr; renderReports(); } });
   // ---------- collections: list (Wuilt-style) + full edit page ----------

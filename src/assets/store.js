@@ -5525,7 +5525,8 @@ ${trustH()}
   function koHit(t, id) {
     try {
       const k = t + ":" + id, now = Date.now(); if (now - (hitSeen.get(k) || 0) < 30e3) return; hitSeen.set(k, now);
-      const body = JSON.stringify({ t, id: String(id).slice(0, 120) });
+      const ia = /iphone|ipad|ipod/i.test(navigator.userAgent) && (navigator.standalone || matchMedia("(display-mode: standalone)").matches); // (v688) آيفون من التطبيق
+      const body = JSON.stringify({ t, id: String(id).slice(0, 120), ...(ia ? { i: 1 } : {}) });
       if (!(navigator.sendBeacon && navigator.sendBeacon("/api/hit", new Blob([body], { type: "application/json" })))) fetch("/api/hit", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
     } catch {}
   }
