@@ -3328,3 +3328,10 @@ html[data-kp] body footer.foot .logo .kl-day{display:none!important}
 html[data-kp] body footer.foot .logo .kl-night{display:block!important}
 html[data-kp] body footer.foot .logo .kl-ko{filter:none!important}
 html[data-kp] body footer.foot .logo .kl-w{color:#fff!important} /* (v674) أقوى من قواعد klogo (كانت مخبّية الـKO) */
+/* (18/12/2026) صاحب المتجر: «نسخة الكمبيوتر مو متل الهاتف: حواف بيضا يمين ويسار، و"الأكثر مبيعاً" مسطّح؛ المحتوى يعبّي الشاشة»:
+   على الكمبيوتر المحتوى بعرض الشاشة كلها (بدل 1240px بالنص)، وكروت السلايد أكبر (متل نسبة الهاتف) فالكرت يلي بالنص بيبيّن كبير والجيران مكدّسين وراه */
+@media (min-width:1024px){
+  .top-in,.groups,main,.foot-in{max-width:none}
+  main{padding-left:28px;padding-right:28px}
+  .car-cards{--cw:min(calc(var(--cs,72) * 1cqw),460px)!important}
+}
