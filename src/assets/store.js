@@ -3835,7 +3835,8 @@
     if (x.img3) L.push({ u: x.img3, k: "img3" }); // (v515) رياضي عم يستعمل المنتج
     wsCs(x).forEach((c, j) => { if (c.img) L.push({ u: c.img, ci: j }); else if (Array.isArray(c.box) && c.box.length === 4) L.push({ crop: c, ci: j }); });
     // (14/12/2026) صاحب المتجر بيرتّب الصور (ضغطة مطوّلة على صورة): x.po = ترتيب المعرّفات، وأول صورة هي صورة البطاقة
-    const R = L.filter((p) => p.u || p.crop).map((p) => ({ ...p, id: p.k || "c" + p.ci }));
+    const hid = Array.isArray(x.hid) ? x.hid : []; // (v681) صور ألوان انحذفت من المعرض (اللون نفسو بيضل)
+    const R = L.filter((p) => p.u || p.crop).map((p) => ({ ...p, id: p.k || "c" + p.ci })).filter((p) => !hid.includes(p.id));
     if (Array.isArray(x.po) && x.po.length) { const ix = (p) => { const i = x.po.indexOf(p.id); return i < 0 ? 999 : i; }; R.sort((a, b) => ix(a) - ix(b)); }
     return R;
   }
@@ -3869,7 +3870,6 @@
     if (t.closest("[data-sheet]")) closeSheet(); // كبسة من نافذة «⋯»: منسكّرها أول شي
     const act = t.dataset.wsown, id = t.dataset.id, x = (WSI || []).find((o) => o.id === id); if (!x) return;
     const body = { id, act }; if (t.dataset.k) body.k = t.dataset.k;
-    if (act === "delpic" && !confirm("تحذف هالصورة؟ (ما رح ترجع تنعمل)")) return;
     if (act === "redopic" && !confirm("رح تنمسح هالصورة والإضافة بتعمل وحدة جديدة مكانها. كمّل؟")) return;
     // (v680) صاحب المتجر: «لما اكبس حذف احذف دغري بدون تأكيد» (المحذوف بيضل بـ «🗑 المحذوف» يومين)
     if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
@@ -3881,7 +3881,7 @@
     try {
       const r = await fetch("/api/wholesale/own", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || "ما زبط");
-      toast({ delmain: "🗑 انحذفت الصورة", price: "💲 انحفظ السعر", ok: "✅ تأكّد، وانتقل لـ «تم التأكيد»", unok: "↩ انلغى التأكيد", move: x.ed ? "📦 انتقل للجملة الأساسية" : "📦 انقلب — عم يتعدّل وبيطلع للزباين بعد التعديل", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", sizes: "📏 تغيّرت النمر", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
+      toast({ delmain: "🗑 انحذفت الصورة", price: "💲 انحفظ السعر", ok: "✅ تأكّد، وانتقل لـ «تم التأكيد»", unok: "↩ انلغى التأكيد", move: x.ed ? "📦 انتقل للجملة الأساسية" : "📦 انقلب — عم يتعدّل وبيطلع للزباين بعد التعديل", delete: "🗑 انحذف", rename: "✏️ تغيّر الاسم", model: "#️⃣ تغيّر رقم الموديل", sizes: "📏 تغيّرت النمر", redesign: "🎨 عم ينعمل تصميم جديد — بيطلع هون للمقارنة", keepnew: "✅ خلّينا الجديدة", keepold: "↩ رجعت القديمة", delpic: "🗑 انحذفت الصورة", delcol: "🗑 انحذفت الصورة", redopic: "🔄 رح تنعمل صورة جديدة مكانها" }[act]);
       // (v533) «لما احذف بينزل سكرول أو بيتغيّر المكان»: كانت الصفحة كلها تنرسم من جديد. هلق منعدّل المنتج بالذاكرة ومنبدّل بطاقتو بس بمحلها،
       // والمحذوف/المنقول بيضل مكانو مربّع صغير، فولا شي بيتحرّك ولا بيصير سكرول
       if (act === "rename") x.name = body.name;
@@ -3891,6 +3891,7 @@
       else if (act === "keepnew") delete x.cmp;
       else if (act === "keepold") { if (x.cmp && x.cmp.old) { x.img = x.cmp.old; x.ed = 1; } delete x.cmp; delete x.job; delete x.jobE; }
       else if (act === "delpic" || act === "redopic") delete x[body.k];
+      else if (act === "delcol") { x.hid = [...new Set([...(x.hid || []), body.k])]; if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== body.k); }
       else if (act === "delmain") { const po = Array.isArray(x.po) ? x.po : [], cand = ["img4", "img2", "img3"].filter((k) => x[k]).sort((a, c) => ((po.indexOf(a) + 1 || 99) - (po.indexOf(c) + 1 || 99))), ci = wsCs(x).findIndex((c) => c && c.img);
         if (cand.length) { x.img = x[cand[0]]; delete x[cand[0]]; x.nox = [...new Set([...(x.nox || []), cand[0]])]; } else if (ci >= 0) x.img = wsCs(x)[ci].img;
         if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
@@ -4201,7 +4202,7 @@
           ${x.model ? `<span class="wsx-mdb" dir="ltr">#${esc(x.model)}</span>` : ""}
         </div>
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
-        <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}</button>`).join("")}</div>` : ""}
+        <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}${WS_OWN && (p.k !== "img" || pics.length > 1) ? `<span class="wst-x" role="button" aria-label="احذف هالصورة" data-wsown="${p.k === "img" ? "delmain" : p.k ? "delpic" : "delcol"}" data-id="${esc(x.id)}"${p.k === "img" ? "" : ` data-k="${esc(p.k || p.id)}"`}>×</span>` : ""}</button>`).join("")}</div>` : ""}
         ${WS_OWN ? `<div class="wsp-own"><div class="wsp-own-h">${wsIc("gear")}<b>أدوات صاحب المتجر</b></div>${wsShoe(x) && !ser ? `<small class="wso-hint wso-warn">هالحذاء ما إلو نمر كفاية، فعم ينباع بالقطعة. حط النمر من «إعدادات المنتج ← النمر / القياسات» (مثلاً 40-45) وبيصير ينباع بالسيري.</small>` : ""}${many ? `<small class="wso-hint">اضغط مطوّل على صورة صغيرة واسحبها قبل أو بعد لتغيّر الترتيب</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>إعدادات المنتج</summary>${wsOwnBar(x, true)}</details></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
@@ -4213,7 +4214,7 @@
       const B = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}"${p.k && p.k !== "img" ? ` data-k="${p.k}"` : ""}>${wsIc(/del/.test(act) ? "trash" : "wand")}<span>${t}</span></button>`;
       // (14/12/2026) «بدي احذف الصورة يلي كابس عليها بس، مو المنتج كلو»: حذف المنتج صار بـ «⚙️ إعدادات المنتج» بس
       curBox.innerHTML = `<b>${nm}:</b> ` + (p.k === "img" ? (x.ed && !x.job ? B("redesign", "أعد تصميمها") : "<small>عم تتعدّل…</small>") + (pics.length > 1 ? B("delmain", "احذفها", "del") : "")
-        : p.k ? B("redopic", "أعد تصميمها") + B("delpic", "احذفها", "del") : "<small>صور الألوان بتتغيّر مع «أعد تصميم» الأساسية</small>"); };
+        : p.k ? B("redopic", "أعد تصميمها") + B("delpic", "احذفها", "del") : p.id ? `<button type="button" class="wsx-ob del" data-wsown="delcol" data-id="${esc(x.id)}" data-k="${esc(p.id)}">${wsIc("trash")}<span>احذفها</span></button>` : ""); };
     curPic(0);
     // (14/12/2026) صاحب المتجر: «اكبس على الصورة المصغّرة بس، مطوّل، واسحبها قبل أو بعد، بلا تعقيدات» — بينحفظ الترتيب فوراً
     if (WS_OWN && many) {

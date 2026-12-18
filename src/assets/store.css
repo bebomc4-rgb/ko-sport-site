@@ -3341,3 +3341,7 @@ html[data-kp] body footer.foot .logo .kl-w{color:#fff!important} /* (v674) أق�
 .wsx-hero .page-title,.wsx-hero .wsx-sub{position:relative;z-index:2;width:fit-content;max-width:min(600px,100%);background:rgba(14,15,17,.55);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);border:1px solid rgba(255,255,255,.08);border-radius:14px}
 .wsx-hero .page-title{padding:6px 14px}
 .wsx-hero .wsx-sub{padding:10px 14px;color:#fff!important}
+
+/* (v681) × حذف على كل صورة مصغّرة بالجملة (لصاحب المتجر) */
+.wsp-thumbs button{position:relative}
+.wsp-thumbs .wst-x{position:absolute;top:2px;inset-inline-end:2px;width:22px;height:22px;border-radius:50%;background:#dc2626;color:#fff;font:700 16px/22px system-ui;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:3;cursor:pointer}

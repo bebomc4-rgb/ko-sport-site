@@ -3449,6 +3449,7 @@ async function wholesaleApi(request, env, path, m) {
         else if (ci >= 0) x.img = x.colors[ci].img;
         else return json({ error: "هي الصورة الوحيدة — إذا بدك احذف المنتج كلو من «⚙️ إعدادات المنتج»" }, 400);
         if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
+      else if (act === "delcol") { const k = String(b.k || ""); if (!/^c\d{1,2}$/.test(k)) return json({ error: "صورة غلط" }, 400); x.hid = [...new Set([...(Array.isArray(x.hid) ? x.hid : []), k])]; if (Array.isArray(x.po)) x.po = x.po.filter((o) => o !== k); } // (v681) صورة لون من المعرض
       else if (act === "model") { x.model = String(b.model || "").trim().slice(0, 40); } // (v546) صاحب المتجر بيغيّر رقم الموديل
       else if (act === "sizes") { x.sizes = [...new Set(String(b.sizes == null ? "" : b.sizes).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).split(/[,،\n]+/).map((z) => z.trim().slice(0, 20)).filter(Boolean))].slice(0, 30); } // (15/12/2026) النمر (للسيري)
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
