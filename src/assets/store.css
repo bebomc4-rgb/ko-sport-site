@@ -3406,11 +3406,11 @@ html[data-kp~=kpsh-slant] header .logo .kl-cap{border-radius:6px!important;trans
 html[data-kp~=kpsh-cut] header .logo .kl-cap{border-radius:0!important;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
 html[data-kp~=kpsh-leaf] header .logo .kl-cap{border-radius:22px 4px!important}
 /* لون اللوغو كلّو لون واحد */
-html[data-kp~=kpc-gold] header .logo .kl-ko{filter:brightness(0) saturate(100%) invert(77%) sepia(74%) saturate(1200%) hue-rotate(359deg) brightness(101%)!important}html[data-kp~=kpc-gold] header .logo .kl-w{color:#F5BA13!important}
-html[data-kp~=kpc-white] header .logo .kl-ko{filter:brightness(0) invert(1)!important}html[data-kp~=kpc-white] header .logo .kl-w{color:#fff!important}
-html[data-kp~=kpc-black] header .logo .kl-ko{filter:brightness(0)!important}html[data-kp~=kpc-black] header .logo .kl-w{color:#111!important}
-html[data-kp~=kpc-silver] header .logo .kl-ko{filter:brightness(0) invert(82%)!important}html[data-kp~=kpc-silver] header .logo .kl-w{color:#cfd2d6!important}
-html[data-kp~=kpc-duo] header .logo .kl-ko{filter:brightness(0) saturate(100%) invert(77%) sepia(74%) saturate(1200%) hue-rotate(359deg) brightness(101%)!important}html[data-kp~=kpc-duo] header .logo .kl-w{color:#fff!important}
+html[data-kp~=kpc-gold] header .logo .kl-ko{filter:brightness(0) saturate(100%) invert(77%) sepia(74%) saturate(1200%) hue-rotate(359deg) brightness(101%) var(--kos,)!important}html[data-kp~=kpc-gold] header .logo .kl-w{color:#F5BA13!important}
+html[data-kp~=kpc-white] header .logo .kl-ko{filter:brightness(0) invert(1) var(--kos,)!important}html[data-kp~=kpc-white] header .logo .kl-w{color:#fff!important}
+html[data-kp~=kpc-black] header .logo .kl-ko{filter:brightness(0) var(--kos,)!important}html[data-kp~=kpc-black] header .logo .kl-w{color:#111!important}
+html[data-kp~=kpc-silver] header .logo .kl-ko{filter:brightness(0) invert(82%) var(--kos,)!important}html[data-kp~=kpc-silver] header .logo .kl-w{color:#cfd2d6!important}
+html[data-kp~=kpc-duo] header .logo .kl-ko{filter:brightness(0) saturate(100%) invert(77%) sepia(74%) saturate(1200%) hue-rotate(359deg) brightness(101%) var(--kos,)!important}html[data-kp~=kpc-duo] header .logo .kl-w{color:#fff!important}
 /* التنين (v699): بلا إطار، لون للنهاري ولون للّيلي، وKO SPORT دايماً بالنص (التنين جنبها بيطلع برّا الحساب) */
 header .logo .kl-drag{display:none}
 html[data-kp*=kpd-] header .logo .kl-drag{display:block;flex:0 0 auto;line-height:0}
@@ -3431,7 +3431,7 @@ html:not([data-kp*=kpd-]) .logo .kl-drag,footer .logo .kl-drag{display:none!impo
 html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo,html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;clip-path:none!important;transform:none!important;animation:none!important;border-radius:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap::after{display:none!important}
 html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap>*{transform:none!important}
-html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-ko{filter:none!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-ko{filter:var(--kos,none)!important}
 html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-w{color:#fff!important}
 html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap{gap:6px}
 html[data-kp~=klogo] footer.foot{background:#111!important}
@@ -3453,3 +3453,10 @@ header .logo .kl-3d.f5::before{top:0;left:0;border-right:0;border-bottom:0}heade
 header .logo .kl-3d.f6{padding:5px 8px;border-top:2px solid #F5BA13;border-bottom:2px solid #F5BA13}
 html[data-kp*=k3d-] header .logo,html[data-kp*=k3d-] header .logo .kl-cap{background:transparent!important;box-shadow:none!important;border:0!important}
 footer .logo .kl-3d{border:0!important;outline:0!important;padding:0!important}footer .logo .kl-3d::before,footer .logo .kl-3d::after{display:none!important}
+
+/* (v701) صاحب المتجر: «شايف الـKO الصفرا فوق؟ حطّلا إطار خفيف للـKO بس» — خط رفيع حوالين حروف الـKO (بيمشي مع لون اللوغو المختار، بالنهاري والليلي) */
+html[data-kp~=kko-dark]{--kos:drop-shadow(1px 0 0 #1a1a1a) drop-shadow(-1px 0 0 #1a1a1a) drop-shadow(0 1px 0 #1a1a1a) drop-shadow(0 -1px 0 #1a1a1a)}
+html[data-kp~=kko-gold]{--kos:drop-shadow(1px 0 0 #8a5d00) drop-shadow(-1px 0 0 #8a5d00) drop-shadow(0 1px 0 #8a5d00) drop-shadow(0 -1px 0 #8a5d00)}
+html[data-kp~=kko-white]{--kos:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+html[data-kp~=kko-soft]{--kos:drop-shadow(0 0 .6px #111) drop-shadow(0 0 .6px #111) drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+html[data-kp*=kko-]:not([data-kp*=kpc-]) header .logo .kl-ko{filter:var(--kos)!important}
