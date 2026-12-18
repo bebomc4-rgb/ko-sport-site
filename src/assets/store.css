@@ -3323,3 +3323,8 @@ html[data-kp~=klogo] .logo .kl-night{display:none!important}
 html[data-kp~=klogo][data-theme=dark] .logo .kl-day{display:none!important}
 html[data-kp~=klogo][data-theme=dark] .logo .kl-night{display:block!important}
 html[data-kp~=ksport]:not([data-theme=dark]) .logo .kl-w{color:#F5BA13!important}
+/* (18/12/2026) صاحب المتجر: «أسفل الموقع عند تقييم غوغل ليش عم يتغيّر اللوغو؟ خلّيه أبيض دايماً حتى يكون واضح»: لوغو الفوتر دايماً الـKO الأصلي (الأبيض) وSPORT أبيض، بالنهاري والليلي */
+footer .logo .kl-day{display:none!important}
+footer .logo .kl-night{display:block!important}
+footer .logo .kl-ko{filter:none!important}
+footer .logo .kl-w{color:#fff!important}
