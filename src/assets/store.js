@@ -3871,7 +3871,7 @@
     const body = { id, act }; if (t.dataset.k) body.k = t.dataset.k;
     if (act === "delpic" && !confirm("تحذف هالصورة؟ (ما رح ترجع تنعمل)")) return;
     if (act === "redopic" && !confirm("رح تنمسح هالصورة والإضافة بتعمل وحدة جديدة مكانها. كمّل؟")) return;
-    if (act === "delete" && !confirm(`تحذف «${x.name || "هالمنتج"}» من الجملة؟ (بيضل بـ «🗑 المحذوف» يومين إذا غلطت)`)) return;
+    // (v680) صاحب المتجر: «لما اكبس حذف احذف دغري بدون تأكيد» (المحذوف بيضل بـ «🗑 المحذوف» يومين)
     if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
     if (act === "model") { const md = prompt("رقم الموديل الجديد:", x.model || ""); if (md == null) return; body.model = md.trim(); }
     if (act === "sizes") { const sz = prompt("النمر أو القياسات، افصل بيناتهن بفاصلة (مثلاً: 40-45 أو 40, 41, 42):", (x.sizes || []).join(", ")); if (sz == null) return; body.sizes = sz.trim(); }
