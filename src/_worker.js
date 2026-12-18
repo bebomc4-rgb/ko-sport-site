@@ -7431,7 +7431,7 @@ const koMain = {
       }
     }
     if (env.STORE) env.STORE = wsTombStore(env.STORE); // (v679) المنتجات المحذوفة من الجملة ما بترجع
-    if (env.STORE) { const bg = await banGate(request, env, new URL(request.url).pathname).catch(() => null); if (bg) return bg; } // (v683)
+    if (env.STORE) { const bg = await banGate(request, env, new URL(request.url).pathname, ctx).catch(() => null); if (bg) return bg; } // (v683)
     const url = new URL(request.url);
     const path = url.pathname;
     const m = request.method;
@@ -7810,15 +7810,24 @@ const BAN_OWN = ["0938986875"]; let BAN_C = null, BAN_T = 0;
 const ipOf = (request) => request.headers.get("cf-connecting-ip") || "";
 async function banIps(env) { if (BAN_C && Date.now() - BAN_T < 30e3) return BAN_C; BAN_C = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; BAN_T = Date.now(); return BAN_C; }
 async function banSet(env, ips, on) { ips = (ips || []).filter((x) => x && x.length < 60); if (!ips.length) return; const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) { if (on && !t[ip]) { t[ip] = Date.now(); ch = 1; } else if (!on && t[ip]) { delete t[ip]; ch = 1; } } if (ch) { await env.STORE.put("ban:ips", JSON.stringify(t)); BAN_C = t; BAN_T = Date.now(); } }
-async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone)) return; await banSet(env, [...(Array.isArray(a.ips) ? a.ips : []), ...(on && request ? [ipOf(request)] : [])], on); }
+async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone)) return; const ips = [...(Array.isArray(a.ips) ? a.ips : []), ...(on && request ? [ipOf(request)] : [])]; await banSet(env, ips, on);
+  if (on) { const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) if (ip && w[ip] !== a.phone) { w[ip] = a.phone; ch = 1; } if (ch) await env.STORE.put("ban:who", JSON.stringify(w)).catch(() => {}); }
+  if (on && request) await banAlert(env, request, `🚫 حساب محظور حاول يفوت عالموقع\n\nالرقم: ${a.phone}\nالاسم: ${a.name || "—"}\nالجهاز: ${devOf(request)}\nIP: ${ipOf(request)}\n\nانمنع وانحظر IP الجهاز.`); }
+// (v685) صاحب المتجر: «بعتلي عالواتس اذا حدا محظور فات او حاول يفوت من حساب تاني» — رسالة وحدة لكل جهاز كل 6 ساعات (لحتى ما تنعجق)
+async function banAlert(env, request, text) { const k = "ban:al:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 6 * 3600 }).catch(() => {}); await ownerNotify(env, request, text, { title: "🚫 محظور حاول يفوت", body: text.split("\n").slice(2, 4).join(" · "), url: "/admin", tag: "ban" }).catch(() => {}); }
 const BAN_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KO SPORT</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:22px">ما فيك تفوت على الموقع</h1><p>هالجهاز موقوف من KO SPORT.</p></div></body></html>`;
-async function banGate(request, env, path) {
+async function banGate(request, env, path, ctx) {
   const ip = ipOf(request); if (!ip) return null;
   if (path.startsWith("/admin") || path.startsWith("/assets/admin") || path === "/favicon.svg") return null; // لوحة التحكم دايماً بتفتح (لتفك الحظر)
   const bt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (bt && !/^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt)) return null; // طلبات الأدمن والبوت
   if (new URL(request.url).searchParams.has("sig")) return null;
   const t = await banIps(env); if (!t[ip]) return null;
+  if (ctx && ctx.waitUntil && !/\.(js|css|png|jpe?g|webp|svg|ico|json|webmanifest|woff2?)$/i.test(path) && !path.startsWith("/img/") && !path.startsWith("/media/")) ctx.waitUntil((async () => {
+    const who = ((await env.STORE.get("ban:who", "json").catch(() => null)) || {})[ip] || "", other = /^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt) ? bt.split(".")[0] : "";
+    const what = path.startsWith("/api/acct") ? (/login|link|code|verify/.test(path) ? "حاول يسجّل دخول أو يعمل حساب جديد" : "حاول يستعمل حساب") : "حاول يفتح الموقع";
+    await banAlert(env, request, `🚫 جهاز محظور ${what}\n\n${who ? "الحساب المحظور: " + who + "\n" : ""}${other && other !== who ? "عم يجرّب بحساب تاني: " + other + "\n" : ""}الجهاز: ${devOf(request)}\nIP: ${ip}\n\nانمنع، ما فات.`);
+  })().catch(() => {}));
   if (path.startsWith("/api/")) return new Response(JSON.stringify({ error: "الجهاز موقوف", banned: true }), { status: 403, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   return new Response(BAN_PAGE, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
