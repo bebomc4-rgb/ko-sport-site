@@ -2659,6 +2659,7 @@
     if (has("cards")) { o.radius = 18; if (has("dark")) o.cardStyle = "flat"; }
     if (has("font")) Object.assign(o, { headingFont: "Cairo", bodyFont: "Cairo", headingWeight: 800, bodyWeight: 500 });
     if (has("logo") || has("klogo")) Object.assign(o, { logoImage: "", logoRound: false });
+    if (has("klogo")) { c.ftrBg = "#111111"; c.ftrFg = ""; o.footerBg = ""; o.footerText = ""; if (o.darkPal || d.darkPal) o.darkPal = { ...(d.darkPal || {}), ...(o.darkPal || {}), ftr: "#111111" }; } // (v698) «أسفل الصفحة دايماً الخلفية سودا»
     return { ...d, ...o, colors: c };
   }
   function kthFonts() { if (document.querySelector("link[data-kth-font]")) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.kthFont = ""; l.href = "https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&display=swap"; document.head.appendChild(l); }

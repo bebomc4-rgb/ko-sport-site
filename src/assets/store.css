@@ -3415,6 +3415,17 @@ html[data-kp~=kpc-duo] header .logo .kl-ko{filter:brightness(0) saturate(100%) i
 header .logo .kl-drag{display:none}
 html[data-kp*=kpd-] header .logo .kl-drag{display:block;width:38px;height:38px;object-fit:contain;flex:0 0 auto;border-radius:0!important;background:none!important;padding:0!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 html[data-kp~=kpd-in] header .logo .kl-drag,html[data-kp~=kpd-inend] header .logo .kl-drag{width:28px;height:28px}
-html[data-kp~=kpd-big] header .logo .kl-drag{width:54px!important;height:54px!important;max-height:none!important}
+html[data-kp~=kpd-big] header .logo .kl-drag{width:48px!important;height:48px!important;max-height:none!important}
 html[data-kp~=kpd-top] header .logo:has(.kl-cap){position:relative;overflow:visible!important}html[data-kp~=kpd-top] header .logo .kl-drag{position:absolute;top:-12px;inset-inline-start:-10px;width:30px!important;height:30px!important;z-index:3}
 html:not([data-kp*=kpd-]) .logo .kl-drag,footer .logo .kl-drag{display:none!important}
+
+/* (v698) صاحب المتجر: «بالليلي تنشال الكبسولة، بس حط اللوغو الأبيض مع الدراغون إذا كان مختار. وأسفل الصفحة دايماً الخلفية سودا والـKO SPORT الأبيض والأصفر بدون كبسولة» */
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo,html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;clip-path:none!important;transform:none!important;animation:none!important;border-radius:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap::after{display:none!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap>*{transform:none!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-ko{filter:none!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-w{color:#fff!important}
+html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .logo .kl-cap{gap:6px}
+html[data-kp~=klogo] footer.foot{background:#111!important}
+html[data-kp~=klogo] footer.foot .logo,html[data-kp~=klogo] footer.foot .logo .kl-cap{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
+html[data-kp~=klogo] footer.foot .logo .kl-ko{filter:none!important}
