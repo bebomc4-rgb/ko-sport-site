@@ -3371,3 +3371,21 @@ html[data-kp~=kblack]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp
 html[data-kp~=kgray]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#717374!important}
 html[data-kp~=ksteel]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#c5c8cc!important}
 html[data-kp~=knew]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#000!important}
+
+/* (v695) 7 أشكال للكبسولة ورا لوغو KO (معاينة لصاحب المتجر): kpv-glass/shine/carbon/metal/gold/line/glow — بالنهاري والليلي */
+html[data-kp~=kpill][data-kp*=kpv-] header .logo{padding:6px 14px 6px 12px!important;border-radius:999px!important;position:relative;overflow:hidden;isolation:isolate}
+html[data-kp~=kpill][data-kp*=kpv-] header .logo .kl-w{color:#fff!important}
+html[data-kp~=kpv-glass] header .logo{background:rgba(18,18,20,.55)!important;-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);border:1px solid rgba(245,186,19,.55);box-shadow:0 6px 18px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.14)!important}
+html[data-kp~=kpv-shine] header .logo{border:1.5px solid transparent;background:linear-gradient(#0d0d0f,#0d0d0f) padding-box,linear-gradient(135deg,#fff3b0,#f5ba13 35%,#8a6500 70%,#f5ba13) border-box!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important}
+html[data-kp~=kpv-shine] header .logo::after{content:"";position:absolute;inset:-2px auto -2px -60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,236,170,.35),transparent);transform:skewX(-20deg);animation:kpvShine 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes kpvShine{0%,60%{left:-60%}85%,100%{left:130%}}
+html[data-kp~=kpv-carbon] header .logo{background-color:#16181b!important;background-image:linear-gradient(27deg,#141414 5px,transparent 5px),linear-gradient(207deg,#141414 5px,transparent 5px),linear-gradient(27deg,#232323 5px,transparent 5px),linear-gradient(207deg,#232323 5px,transparent 5px),linear-gradient(90deg,#1b1b1b 10px,transparent 10px),linear-gradient(#1d1d1d 25%,#1a1a1a 25%,#1a1a1a 50%,transparent 50%,transparent 75%,#262626 75%,#262626)!important;background-size:20px 20px!important;background-position:0 5px,10px 0,0 10px,10px 5px,0 0,0 0!important;border:1px solid rgba(245,186,19,.7);box-shadow:0 4px 12px rgba(0,0,0,.3)!important}
+html[data-kp~=kpv-metal] header .logo{background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px),linear-gradient(180deg,#55595f,#2b2d31 55%,#3c3f44)!important;border:1px solid #17181a;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 5px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.3)!important}
+html[data-kp~=kpv-gold] header .logo{background:linear-gradient(135deg,#fff1a8,#f5ba13 40%,#c98f00 75%,#f7d24a)!important;box-shadow:0 4px 14px rgba(201,143,0,.35),inset 0 1px 0 rgba(255,255,255,.5)!important}
+html[data-kp~=kpv-gold] header .logo .kl-ko{filter:brightness(0)}
+html[data-kp~=kpill][data-kp~=kpv-gold] header .logo .kl-w{color:#111!important}
+html[data-kp~=kpv-line] header .logo{background:transparent!important;border:1.5px solid #f5ba13;box-shadow:none!important}
+html[data-kp~=kpill][data-kp~=kpv-line]:not([data-theme=dark]) header .logo .kl-w{color:#111!important}
+html[data-kp~=kpv-glow] header .logo{background:#0b0b0c!important;box-shadow:0 0 0 1px rgba(245,186,19,.6),0 0 14px rgba(245,186,19,.5),0 0 28px rgba(245,186,19,.22)!important;animation:kpvGlow 3s ease-in-out infinite}
+@keyframes kpvGlow{50%{box-shadow:0 0 0 1px rgba(245,186,19,.8),0 0 20px rgba(245,186,19,.65),0 0 40px rgba(245,186,19,.3)}}
+@media (prefers-reduced-motion:reduce){html[data-kp~=kpv-shine] header .logo::after,html[data-kp~=kpv-glow] header .logo{animation:none}}
