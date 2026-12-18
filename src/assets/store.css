@@ -3284,12 +3284,12 @@ html[data-kp~=wholesale] .wsx-hero .wsx-search svg{color:#F5BA13}
 .kpk-act [data-kpk-mix]{background:#F5BA13;border-color:#F5BA13;color:#111}
 html.kpk.kpc-logo .logo,html.kpk.kpc-header .top .search,html.kpk.kpc-nav .bnav,html.kpk.kpc-cards .card,html.kpk.kpc-prices .pz .new-price,html.kpk.kpc-gold .btn-black,html.kpk.kpc-gold .card .add,html.kpk.kpc-wholesale .wsx-hero,html.kpk.kpc-font h2{outline:2px dashed #F5BA13;outline-offset:3px}
 /* (18/12/2026) «⭐ النسخة النهائية» (html[data-kth=final]): لوغو KO الأساسي ثابت بالليلي والنهاري، خط Cairo (من kthDesign)، أسعار Exo أصغر شوي
-   وحمرا إذا في خصم، بطاقات وأزرار الحالي بس الأزرار السودا بتصير ذهبية بالليلي، وزر بيبدّل البطاقات (الحالي/كاربون) */
+   وحمرا إذا في خصم، بطاقات وأزرار الحالي بس الأزرار السودا بتصير ذهبية بالليلي، وزر بيبدّل البطاقات (الحالي/كاربون) تحت زر «✏️ تعديل» فوق، لأن تحت بيغطي شريط تطبيق الأندرويد والإشعارات */
 .kth-btns [data-kth-set=final]{grid-column:1/-1}
 .kth-cards{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:700}
 .kth-cards button{flex:1;min-height:42px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-weight:700;font-size:14px}
 .kth-cards button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
-.kcards-chip{position:fixed;inset-inline-end:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:89;min-height:42px;padding:0 14px;border-radius:999px;border:1px solid #F5BA13;background:#111;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.kcards-chip{position:fixed;left:14px;top:126px;bottom:auto;z-index:90;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #F5BA13;background:#111;color:#fff;font-weight:700;font-size:13px;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 html[data-kp~=klogo] .logo{display:flex;align-items:center;overflow:visible!important;border-radius:0!important}
 html[data-kp~=klogo] .logo::after{display:none!important}
 html[data-kp~=klogo] .kl-badge{display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:10px;background:#24282B;box-shadow:0 2px 8px rgba(0,0,0,.18)}
