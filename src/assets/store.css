@@ -3365,3 +3365,9 @@ html[data-kp] body footer.foot .logo .kl-w{color:#fff!important} /* (v674) أق�
 
 /* (v693) اللوغو بشاشة «حسابك موقوف» */
 .blk-logo{display:flex;justify-content:center;margin:0 0 14px}.blk-logo img{height:92px;width:auto;max-width:220px;border-radius:50%}.blk-logo .logo-ko,.blk-logo .logo-sport{font-size:30px}
+/* (v694) صاحب المتجر: «الـSPORT حطّا نفس لون اللوغو بقسم اللوغو بالنهاري»: SPORT بياخد لون وجه الـKO المختار (من الصورة نفسها) */
+html[data-kp~=klogo]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#111}
+html[data-kp~=kblack]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#494b4d!important}
+html[data-kp~=kgray]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#717374!important}
+html[data-kp~=ksteel]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#c5c8cc!important}
+html[data-kp~=knew]:not([data-theme=dark]):not([data-kp~=header]):not([data-kp~=kpill]):not([data-kp~=ksport]) header .logo .kl-w{color:#000!important}
