@@ -4699,7 +4699,8 @@ async function pushApi(request, env, m, sub) {
   if (!isAdmin(request, env)) return denied();
   if (sub === "stats" && m === "GET") {
     const l = await pushSubs(env), log = (await env.STORE.get("push:log", "json")) || [];
-    return json({ total: l.length, admins: l.filter((s) => s.adm).length, android: l.filter((s) => s.d === "android").length, ios: l.filter((s) => s.d === "ios").length, pc: l.filter((s) => s.d === "pc").length, cfg: await pushCfg(env), log });
+    const ia = (await env.STORE.get("ios:apps", "json").catch(() => null)) || {}, iaN = Object.keys(ia).length, ia30 = Object.values(ia).filter((t) => t > Date.now() - 30 * 864e5).length; // (v684)
+    return json({ iosApp: iaN, iosApp30: ia30, total: l.length, admins: l.filter((s) => s.adm).length, android: l.filter((s) => s.d === "android").length, ios: l.filter((s) => s.d === "ios").length, pc: l.filter((s) => s.d === "pc").length, cfg: await pushCfg(env), log });
   }
   if (sub === "config" && m === "PUT") {
     let b; try { b = await request.json(); } catch { return json({ error: "بيانات غلط" }, 400); }
@@ -7711,6 +7712,11 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         return couponCheck(request, env);
       } else if (path === "/api/discounts/used" && m === "GET") {
         return discountsUsed(request, env);
+      } else if (path === "/api/iosapp" && m === "POST") { // (v684) صاحب المتجر: «بدي اعرف الايفون مين محمل التطبيق كم واحد»: كل آيفون بيفتح الموقع من التطبيق المضاف للشاشة بيتسجّل مرة باليوم
+        const ua = request.headers.get("user-agent") || ""; if (!/iphone|ipad|ipod/i.test(ua)) return new Response(null, { status: 204 });
+        const b = await request.json().catch(() => ({})), id = String(b.id || ""); if (!/^[a-z0-9]{8,24}$/.test(id) || (await throttle(request, "iosapp", 20, 3600))) return new Response(null, { status: 204 });
+        const t = (await env.STORE.get("ios:apps", "json").catch(() => null)) || {}; if (!t[id] && Object.keys(t).length > 50000) return new Response(null, { status: 204 }); t[id] = Date.now(); await env.STORE.put("ios:apps", JSON.stringify(t));
+        return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
       } else if (path === "/api/hit" && m === "POST") {
         return hitApi(request, env, ctx);
       } else if (path === "/api/fn" && m === "POST") {

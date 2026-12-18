@@ -76,6 +76,9 @@
   if (/\/admin/.test(location.pathname) || /[?&]preview/.test(location.search)) return;
   var standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  // (v684) منعدّ الآيفونات يلي ضافت التطبيق للشاشة الرئيسية: مرة باليوم لكل جهاز
+  if (ios && standalone) try { var iid = get("ko_iosid"); if (!iid) { iid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); set("ko_iosid", iid); }
+    var dd = new Date().toISOString().slice(0, 10); if (get("ko_iosday") !== dd) { set("ko_iosday", dd); fetch("/api/iosapp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: iid }), keepalive: true }).catch(function () {}); } } catch (e) {}
   // إعلان تحميل التطبيق (صاحب المتجر، 6 تشرين التاني 2026: متل رسائل الواتس): أندرويد ← Google Play، آيفون ← ko-sport.online/iphone
   var inApp = /; wv\)|appcreator/i.test(navigator.userAgent), android = /android/i.test(navigator.userAgent) && !inApp;
   var PLAY = "https://play.google.com/store/apps/details?id=com.kosport.app", IPH = "https://ko-sport.online/iphone";

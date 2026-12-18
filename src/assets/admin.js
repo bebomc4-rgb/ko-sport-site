@@ -1574,7 +1574,7 @@
   }
   function puRender() {
     if (!PU) return;
-    $("[data-pu-stats]").innerHTML = [["المشتركين", PU.total], ["أندرويد", PU.android], ["آيفون", PU.ios], ["كمبيوتر", PU.pc], ["أجهزة التنبيه بالطلبات", PU.admins]]
+    $("[data-pu-stats]").innerHTML = [["المشتركين", PU.total], ["أندرويد", PU.android], ["آيفون (إشعارات)", PU.ios], ["كمبيوتر", PU.pc], ["آيفون محمّل التطبيق", PU.iosApp], ["منهن فتحو آخر 30 يوم", PU.iosApp30], ["أجهزة التنبيه بالطلبات", PU.admins]]
       .map(([l, n]) => `<div class="pu-st"><b>${(+n || 0).toLocaleString("ar-SY")}</b><span>${l}</span></div>`).join("");
     puBind();
     $("[data-pu-send]").textContent = PU.total ? `إرسال لـ ${PU.total.toLocaleString("ar-SY")} مشترك` : "إرسال للجميع";
