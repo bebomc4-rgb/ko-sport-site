@@ -2459,7 +2459,7 @@ async function acctOrders(request, env) {
 }
 // جهاز الزبون (للوحة التحكم): آيفون / أندرويد / تطبيق الأندرويد / كمبيوتر
 const devOf = (request) => { const ua = request.headers.get("user-agent") || ""; return /; wv\)|appcreator/i.test(ua) ? "app" : /iphone|ipad|ipod/i.test(ua) ? "ios" : /android/i.test(ua) ? "android" : /macintosh/i.test(ua) && /mobile/i.test(ua) ? "ios" : "pc"; };
-async function acctTouch(env, request, a) { const d = devOf(request), ip = ipOf(request), ips = Array.isArray(a.ips) ? a.ips : []; if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 864e5 && (!ip || ips.includes(ip))) return; if (ip && !ips.includes(ip)) a.ips = [...ips, ip].slice(-15); a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
+async function acctTouch(env, request, a) { const d = devOf(request), ip = ipOf(request), ips = Array.isArray(a.ips) ? a.ips : []; if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 6e5 && (!ip || ips.includes(ip))) return; if (ip && !ips.includes(ip)) a.ips = [...ips, ip].slice(-15); a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
 // صفحة صاحب المتجر لتأكيد اسم زبون (الرابط بيوصلو عالواتس). الصورة ما بتنبعت بالصفحة نفسها: بتنجاب بعدين بطلب POST (لحتى ما تبيّن لأي حدا بيفتح الرابط بلا جافاسكربت)
 function idReviewPage() {
   const html = `<!doctype html>

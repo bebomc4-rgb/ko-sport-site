@@ -481,6 +481,9 @@
   const ordTxt = (n) => (!n ? "لا طلبات" : n === 1 ? "طلب واحد" : n === 2 ? "طلبين" : n <= 10 ? `${nf(n)} طلبات` : `${nf(n)} طلب`);
   const initials = (n) => String(n || "؟").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   let CROWS = [];
+  // (v686) صاحب المتجر: «كل عميل ايمت فتح آخر مرة، التاريخ والوقت» — بتوقيت دمشق
+  const seenTxt = (s) => { const t = Date.parse(s); if (!t) return "—"; const m = (Date.now() - t) / 6e4, f = new Date(t).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return (m < 15 ? "هلق (" : m < 60 ? `قبل ${Math.round(m)} دقيقة (` : m < 1440 ? `قبل ${Math.round(m / 60)} ساعة (` : `قبل ${Math.round(m / 1440)} يوم (`) + f + ")"; };
   function renderCustomers() {
     const box = $("[data-cust-list]"); if (!box) return;
     const rows = custRows(), q = normA(($("[data-cust-q]") || {}).value || "");
@@ -491,7 +494,7 @@
     custSel = new Set([...custSel].filter((k) => CROWS.some((c) => c.key === k)));
     box.innerHTML = `<div class="w-table cu-table"><div class="w-tr w-th"><span><input type="checkbox" data-cu-all ${CROWS.length && custSel.size === CROWS.length ? "checked" : ""}></span><span>بيانات العميل</span><span>المكان</span><span>حالة الحساب</span><span>تصنيفاتي</span><span>الطلبات</span><span>النفقات</span><span></span></div>` +
       CROWS.slice(0, 500).map((c) => `<div class="w-tr cu-row" data-cu="${esc(c.key)}"><span><input type="checkbox" data-cu-chk="${esc(c.key)}" ${custSel.has(c.key) ? "checked" : ""}></span>
-        <span class="cu-id"><i class="cu-av">${esc(initials(c.name))}</i><span><b>${esc(c.name || "بدون اسم")}</b><small dir="ltr">${esc(c.email || c.phone || "")}</small>${c.acct ? devChip(c.acct.dev) : ""}${c.acct && c.acct.id ? `<em class="cu-tag">${c.acct.id === 2 ? "🪪 ناطر تأكيد الهوية" : "🪪 مطلوب اسمو الحقيقي"}</em>` : ""}</span></span>
+        <span class="cu-id"><i class="cu-av">${esc(initials(c.name))}</i><span><b>${esc(c.name || "بدون اسم")}</b><small dir="ltr">${esc(c.email || c.phone || "")}</small>${c.acct ? `<small class="cu-seen">🕒 آخر ظهور: ${c.acct.seen ? esc(seenTxt(c.acct.seen)) : "—"}</small>` : ""}${c.acct ? devChip(c.acct.dev) : ""}${c.acct && c.acct.id ? `<em class="cu-tag">${c.acct.id === 2 ? "🪪 ناطر تأكيد الهوية" : "🪪 مطلوب اسمو الحقيقي"}</em>` : ""}</span></span>
         <span>${c.gov ? `Syria, ${esc(c.gov)}` : '<small class="hint">لا يوجد عنوان</small>'}</span>
         <span><em class="cu-st ${c.blocked ? "bl" : ""}">● ${c.blocked ? "محظور" : "نشط"}</em></span>
         <span>${(c.tags || []).map((t) => `<em class="cu-tag">${esc(t)}</em>`).join("") || "-"}</span>
