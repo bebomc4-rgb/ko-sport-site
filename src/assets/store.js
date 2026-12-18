@@ -2601,8 +2601,12 @@
   // ونفس بطاقات الحالي والأزرار، بس لما ينقلب ليلي اقلب الزر الأسود لأصفر متل كاربون، وحط الكتابة حلوة، والأسعار كبيرة صغّرها شوي،
   // والسعر إذا عليه خصم أحمر وسعر الخصم كمان أحمر، وزر بيبدّل البطاقات بين الحالي والكاربون» (ko_kcards = carbon)
   function kthCards() { try { return localStorage.getItem("ko_kcards") === "carbon"; } catch { return false; } }
+  // (18/12/2026) شكل لوغو KO بالنهاري بالنسخة النهائية (ko_klogo): «حطلي زر ل 1 وزر ل 4 وزر ل 5 وانا بشوف عالموقع كيف الأحلى»
+  // 1 = ظل ناعم تحت الـKO، 4 = الهيدر أسود دايماً متل كاربون، 5 = كبسولة غامقة ورا اللوغو. الليلي ما بيتغيّر (إلا 4: الهيدر أسود)
+  const KLOGO = { shadow: ["kshadow", "1 · ظل ناعم"], hdr: ["header", "4 · هيدر أسود"], pill: ["kpill", "5 · كبسولة"] };
+  function kthLogo() { try { const v = localStorage.getItem("ko_klogo") || ""; return KLOGO[v] ? v : ""; } catch { return ""; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  function kthParts(t) { return t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : [])] : []; }
+  function kthParts(t) { return t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : [])] : []; }
   function kthDesign(d, parts) {
     const has = (k) => parts.includes(k), c = { ...(d.colors || {}) }, o = {};
     if (has("header")) { c.hdrBg = "#111111"; c.hdrFg = ""; o.headerBg = ""; o.headerText = ""; }
@@ -2632,6 +2636,10 @@
   function kthCardsSet(c) {
     try { if (c) localStorage.setItem("ko_kcards", "carbon"); else localStorage.removeItem("ko_kcards"); } catch {}
     if (RAW) { useSettings(RAW); applyDesign(); chrome(); } kpkBar(); toast(`🃏 البطاقات: ${c ? "كاربون" : "الحالي"}`);
+  }
+  function kthLogoSet(v) {
+    try { if (KLOGO[v]) localStorage.setItem("ko_klogo", v); else localStorage.removeItem("ko_klogo"); } catch {}
+    if (RAW) { useSettings(RAW); applyDesign(); chrome(); } kpkBar(); toast(`🅺 اللوغو: ${KLOGO[v] ? KLOGO[v][1] : "متل هلق"}`);
   }
   function kpkBar() {
     let chip = document.querySelector("[data-kcards]"); // زر صغير بالنسخة النهائية بيبدّل البطاقات (الحالي/كاربون) بكبسة
@@ -4387,7 +4395,7 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
-${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 الهوية الجديدة (كاربون)</h2><small>بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس «👆 اختار بإيدك» وفوت عالموقع واكبس على كل شي بيعجبك، وبعدين اكبس «الدمج»: الموقع الحالي ومعو بس يلي اخترتو.</small><div class="kth-btns">${[["final", "⭐ النسخة النهائية"], ["", "الشكل الحالي"], ["carbon", "كاربون كامل"], ["pick", "👆 اختار بإيدك"], ["mix", `الدمج (${kpPicked().length})`]].map(([k, n]) => `<button type="button" data-kth-set="${k}" class="${(k === "pick" ? kpkOn() : !kpkOn() && kthId() === k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div>${kthId() === "final" ? `<div class="kth-cards"><span>شكل البطاقات:</span>${[["", "الحالي"], ["carbon", "كاربون"]].map(([k, n]) => `<button type="button" data-kcards-set="${k}" class="${(kthCards() ? "carbon" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}${kpPicked().length ? `<p class="kth-picked">يلي اخترتو: ${kpPicked().map((k) => esc(KP[k])).join("، ")}</p>` : ""}</section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 الهوية الجديدة (كاربون)</h2><small>بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس «👆 اختار بإيدك» وفوت عالموقع واكبس على كل شي بيعجبك، وبعدين اكبس «الدمج»: الموقع الحالي ومعو بس يلي اخترتو.</small><div class="kth-btns">${[["final", "⭐ النسخة النهائية"], ["", "الشكل الحالي"], ["carbon", "كاربون كامل"], ["pick", "👆 اختار بإيدك"], ["mix", `الدمج (${kpPicked().length})`]].map(([k, n]) => `<button type="button" data-kth-set="${k}" class="${(k === "pick" ? kpkOn() : !kpkOn() && kthId() === k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div>${kthId() === "final" ? `<div class="kth-cards"><span>شكل البطاقات:</span>${[["", "الحالي"], ["carbon", "كاربون"]].map(([k, n]) => `<button type="button" data-kcards-set="${k}" class="${(kthCards() ? "carbon" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards kth-logo"><span>اللوغو بالنهاري:</span>${[["", "متل هلق"], ...Object.entries(KLOGO).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button type="button" data-klogo-set="${k}" class="${kthLogo() === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}${kpPicked().length ? `<p class="kth-picked">يلي اخترتو: ${kpPicked().map((k) => esc(KP[k])).join("، ")}</p>` : ""}</section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
@@ -4395,6 +4403,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
       const th = e.target.closest("[data-kth-set]"); if (th) { kthMode(th.dataset.kthSet); return; }
       const kc = e.target.closest("[data-kcards-set]"); if (kc) { kthCardsSet(!!kc.dataset.kcardsSet); account(); return; }
+      const kl = e.target.closest("[data-klogo-set]"); if (kl) { kthLogoSet(kl.dataset.klogoSet); account(); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); account(); } }); return; }
     };
     app.onchange = null;
