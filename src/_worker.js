@@ -3424,6 +3424,7 @@ async function wholesaleApi(request, env, path, m) {
     // (14/12/2026) صاحب المتجر حذف منتجات بالغلط: الحذف بيروح لـ «🗑 المحذوف» يومين (wholesale:trash)، ومنو بيرجع بكبسة
     if (act === "restore") {
       const tr = await wsTrashGet(env), k = tr.findIndex((o) => o.x && o.x.id === id); if (k < 0) return json({ error: "مو موجود بالمحذوف" }, 404);
+      await wsTombSet(env, id, false); // (v679)
       for (let t = 0; t < 4; t++) {
         const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
         if (!all.some((o) => o.id === id)) { all.unshift({ ...tr[k].x, edAt: Date.now() }); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
@@ -3432,6 +3433,8 @@ async function wholesaleApi(request, env, path, m) {
       }
       return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
     }
+    let tombX = null; // (v679) الحذف: منسجّل المنتج بالمحذوفات أول شي، فما عاد شي يرجّعو
+    if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
@@ -7422,6 +7425,7 @@ const koMain = {
         if (k !== "ASSETS" && v && typeof v.get === "function" && typeof v.put === "function" && typeof v.list === "function") { env.STORE = v; break; }
       }
     }
+    if (env.STORE) env.STORE = wsTombStore(env.STORE); // (v679) المنتجات المحذوفة من الجملة ما بترجع
     const url = new URL(request.url);
     const path = url.pathname;
     const m = request.method;
@@ -7770,6 +7774,27 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
 // وصفحات الموقع ما بتقبل إضافات Flash/object ولا تغيير عنوان الأساس ولا تنحط جوّا موقع غريب.
 // ما منقيّد السكربتات والصور والفيديوهات منشان ما يخرب شي (فيديوهات يوتيوب، التتبع، كود الهيد من لوحة التحكم).
 const KO_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+
+// (v679) صاحب المتجر 18/12: «الحذف بالجملة للمنتجات ما بيحذف». السبب: KV بيرجّع نسخة قديمة من wholesale:items لدقيقة، وكتير طرق
+// (طابور /work كل 20 ثانية، تعديل الصور، الإضافة…) بتقرا القائمة وبتكتبها كاملة، فكانت ترجّع المنتج المحذوف.
+// هلق كل منتج بينحذف بينكتب بـ wholesale:tomb (7 أيام)، وأي قراءة أو كتابة لـ wholesale:items بتشيلو، مهما كانت النسخة قديمة.
+const WS_TOMB_MS = 7 * 864e5;
+function wsTombStore(S) {
+  if (S.__tomb) return S;
+  const get = S.get.bind(S), put = S.put.bind(S); let tb = null;
+  const tomb = async () => { if (!tb) { tb = (await get("wholesale:tomb", "json").catch(() => null)) || {}; const now = Date.now(); for (const k of Object.keys(tb)) if (!(tb[k] > now - WS_TOMB_MS)) delete tb[k]; } return tb; };
+  const keep = (t) => (x) => !(x && t[x.id]);
+  return new Proxy(S, { get(t, p) {
+    if (p === "__tomb") return true;
+    if (p === "get") return async (k, o) => { const v = await get(k, o); if (k === "wholesale:items" && Array.isArray(v)) { const t2 = await tomb(); return Object.keys(t2).length ? v.filter(keep(t2)) : v; } return v; };
+    if (p === "put") return async (k, val, o) => {
+      if (k === "wholesale:tomb") tb = null;
+      if (k === "wholesale:items" && typeof val === "string") { const t2 = await tomb(); if (Object.keys(t2).length) { try { const a = JSON.parse(val); if (Array.isArray(a)) val = JSON.stringify(a.filter(keep(t2))); } catch {} } }
+      return put(k, val, o); };
+    const v = t[p]; return typeof v === "function" ? v.bind(t) : v; } });
+}
+async function wsTombSet(env, id, on) { const t = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}; if (on) t[id] = Date.now(); else delete t[id]; await env.STORE.put("wholesale:tomb", JSON.stringify(t)); }
+
 export default {
   async fetch(request, rawEnv, ctx) {
     try { globalThis.__koCtx = ctx; globalThis.__koOrigin = new URL(request.url).origin; } catch {}
