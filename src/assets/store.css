@@ -3314,7 +3314,12 @@ html[data-kth=final][data-kp~=cards] .card .add,html[data-kth=final][data-kp~=ca
 html[data-kth=final][data-kp~=cards] .card .add svg{color:#111!important;stroke:currentColor}
 /* (18/12/2026) أزرار لوغو KO بالنهاري بالنسخة النهائية: 1 ظل ناعم (kshadow)، 4 هيدر أسود دايماً (header من كاربون)، 5 كبسولة غامقة (kpill) */
 .kth-logo{flex-wrap:wrap}.kth-logo span{flex-basis:100%}
-.kth-logo button{flex:1 1 calc(50% - 8px)}
-html[data-kp~=kshadow]:not([data-theme=dark]) .logo .kl-ko{filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.42)) drop-shadow(0 3px 5px rgba(0,0,0,.22))}
+.kth-logo button{flex:1 1 calc(50% - 8px)}.kth-logo button[data-klogo-set=""]{flex-basis:100%}
+html[data-kp~=kshadow]:not([data-theme=dark]) .logo .kl-ko{filter:drop-shadow(0 1px 1px rgba(0,0,0,.7)) drop-shadow(0 2px 4px rgba(0,0,0,.5)) drop-shadow(0 4px 9px rgba(0,0,0,.28))}
 html[data-kp~=kpill]:not([data-theme=dark]) .logo{background:#1B1E22;padding:6px 14px 6px 12px;border-radius:999px!important;box-shadow:0 3px 10px rgba(0,0,0,.18)}
 html[data-kp~=kpill]:not([data-theme=dark]) .logo .kl-w,html[data-kp~=klogo][data-kp~=header] header .logo .kl-w{color:#fff}
+/* (18/12/2026) درجات الأبيض بالـKO بالنهاري (kblack/kgray/ksteel): صورة للنهار وصورة الأصل لليل، وكلمة SPORT صفرا بالنهاري (ksport) */
+html[data-kp~=klogo] .logo .kl-night{display:none!important}
+html[data-kp~=klogo][data-theme=dark] .logo .kl-day{display:none!important}
+html[data-kp~=klogo][data-theme=dark] .logo .kl-night{display:block!important}
+html[data-kp~=ksport]:not([data-theme=dark]) .logo .kl-w{color:#F5BA13!important}
