@@ -663,10 +663,13 @@ async function ordersPost(request, env, ctx) {
   }
   const WOFF = WSI ? await wsOffers(env) : null, wsLast = WSI ? await wsLastOrder(env, acct.phone) : 0;
   const wsLoyal = !!(WOFF && wsLast && Date.now() - wsLast <= WOFF.loyal.days * 864e5 && WOFF.loyal.pct > 0);
+  const wsVip = !!(WOFF && WOFF.vip.pct > 0 && WOFF.vip.phones.includes(ordPhone(acct.phone))); // (v689)
+  const wsBun = WSI ? wsBundleHits(await wsBundles(env), body.items) : new Map(); // (v689) الباقات: id ← نسبة
   for (const it of body.items) {
     if (isWs(it.id)) {
       const x = WSI.get(String(it.id).slice(3));
       if (!x) return json({ error: "في منتج جملة بالسلة ما عاد موجود، شيله من السلة" }, 409);
+      if (x.oos) return json({ error: `«${x.name || "منتج"}» خلص هلق، شيلو من السلة (فيك تكبس «خبّرني لما يرجع» بصفحتو)` }, 409); // (v689)
       const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
       const col = clip(it.c, 30), size = clip(it.s, 20);
       const cs = (x.colors || []).filter((c) => c && c.name), sz = x.sizes || [];
@@ -677,7 +680,7 @@ async function ordersPost(request, env, ctx) {
       if (ser) { // حذاء كرة قدم: السطر = كم سيري، وسعرو سعر السيري كلو (قطعة من كل نمرة)
         if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
         if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
-        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), d1 = wsDiscW(WOFF, wsLoyal, ser.price, sq * ser.n);
+        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), d1 = wsDiscW(WOFF, wsLoyal, ser.price, sq * ser.n, wsVip, wsBun.get(String(it.id).slice(3)));
         items.push({ id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: [colN || (c1 ? c1.name : ""), `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`, d1.txt].filter(Boolean).join(" · "), qty: sq, price: d1.price, image: (c1 && c1.img) || x.img, ws: 1, ...(d1.pct ? { base: ser.price, off: d1.pct } : {}) });
         continue;
       }
@@ -687,7 +690,7 @@ async function ordersPost(request, env, ctx) {
       if (price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
       const c0 = cs.find((c) => same(c.name, col));
       const md = (v && v.model) || x.model || "";
-      const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), d0 = wsDiscW(WOFF, wsLoyal, price, wq);
+      const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), d0 = wsDiscW(WOFF, wsLoyal, price, wq, wsVip, wsBun.get(String(it.id).slice(3)));
       items.push({ id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: [colN || (c0 ? c0.name : ""), size, d0.txt].filter(Boolean).join(" · "), qty: wq, price: d0.price, image: (c0 && c0.img) || x.img, ws: 1, ...(d0.pct ? { base: price, off: d0.pct } : {}) });
       continue;
     }
@@ -701,6 +704,7 @@ async function ordersPost(request, env, ctx) {
   }
   const round = (n) => Math.round(n * 100) / 100;
   const subtotal = round(items.reduce((s, i) => s + i.price * i.qty, 0));
+  if (WOFF && WOFF.min > 0) { const wsT = round(items.filter((i) => i.ws).reduce((s, i) => s + i.price * i.qty, 0)); if (wsT > 0 && wsT < WOFF.min) return json({ error: `الحد الأدنى لطلب الجملة ${WOFF.min}$، ضايلك ${round(WOFF.min - wsT)}$` }, 400); } // (v689)
   const custs = (await env.STORE.get("customers", "json").catch(() => null)) || {};
   const ck = custKey(customer.phone, customer.email);
   if (ck && custs[ck] && custs[ck].blocked) return json({ error: "ما فينا نستقبل طلبات من هالحساب حالياً، تواصل معنا على واتساب" }, 403);
@@ -3189,10 +3193,13 @@ function wsSerieW(x) {
 // العروض (هو اختارها): خصم 2% على سعر القطعة إذا أخد 24 قطعة أو أكتر من نفس المنتج، و2% زيادة للتاجر يلي طلب جملة خلال آخر 30 يوم.
 // ما في خصم على مجموع الطلب. بيتعدّلو من «عروض الجملة» بصفحة الجملة (wholesale:offers). نفس الحساب بـ store.js (wsDiscOf)
 const WS_OFF0 = { tier: { min: 24, pct: 2 }, loyal: { days: 30, pct: 2 } };
+// (v689) صاحب المتجر «ساوي الكل» لاقتراحات الجملة: حد أدنى للطلب (دولار، 0 = بلا)، والتاجر المميّز (أرقام + نسبة زيادة)
 async function wsOffers(env) {
   const o = await env.STORE.get("wholesale:offers", "json").catch(() => null), t = (o && o.tier) || {}, l = (o && o.loyal) || {};
   const num = (v, d, a, b) => { const n = +v; return v !== "" && v != null && isFinite(n) && n >= a && n <= b ? n : d; };
-  return { tier: { min: Math.round(num(t.min, WS_OFF0.tier.min, 1, 100000)), pct: num(t.pct, WS_OFF0.tier.pct, 0, 30) }, loyal: { days: Math.round(num(l.days, WS_OFF0.loyal.days, 1, 365)), pct: num(l.pct, WS_OFF0.loyal.pct, 0, 30) } };
+  const vp = (o && o.vip) || {};
+  return { tier: { min: Math.round(num(t.min, WS_OFF0.tier.min, 1, 100000)), pct: num(t.pct, WS_OFF0.tier.pct, 0, 30) }, loyal: { days: Math.round(num(l.days, WS_OFF0.loyal.days, 1, 365)), pct: num(l.pct, WS_OFF0.loyal.pct, 0, 30) },
+    min: num(o && o.min, 0, 0, 1e6), vip: { pct: num(vp.pct, 0, 0, 30), phones: (Array.isArray(vp.phones) ? vp.phones : []).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } };
 }
 // آخر طلب جملة (مو ملغى) لهالرقم: wsl:<رقم> = {ts, key}. إذا ما في، منفتّش آخر 30 طلب للحساب مرة وحدة (وإذا ما لقينا، منحفظ «ما في» 6 ساعات)
 async function wsLastOrder(env, phone) {
@@ -3209,11 +3216,15 @@ async function wsLastOrder(env, phone) {
   return 0;
 }
 // خصم سطر جملة: الكمية (عدد القطع من نفس المنتج) + التاجر الدائم. السعر بعد الخصم = round(السعر × (100 − النسبة)) / 100 (نفس المتصفح)
-function wsDiscW(OFF, loyalOn, base, pieces) {
-  const tp = OFF && OFF.tier.pct > 0 && pieces >= OFF.tier.min ? OFF.tier.pct : 0, lp = OFF && loyalOn ? OFF.loyal.pct : 0, pct = tp + lp, parts = [];
-  if (tp) parts.push(`كمية ${tp}%`); if (lp) parts.push(`تاجر دائم ${lp}%`);
+function wsDiscW(OFF, loyalOn, base, pieces, vipOn, bpct) {
+  const tp = OFF && OFF.tier.pct > 0 && pieces >= OFF.tier.min ? OFF.tier.pct : 0, lp = OFF && loyalOn ? OFF.loyal.pct : 0, vq = OFF && vipOn ? OFF.vip.pct : 0, bq = +bpct || 0, pct = tp + lp + vq + bq, parts = [];
+  if (tp) parts.push(`كمية ${tp}%`); if (lp) parts.push(`تاجر دائم ${lp}%`); if (vq) parts.push(`تاجر مميّز ${vq}%`); if (bq) parts.push(`باقة ${bq}%`);
   return { price: pct ? Math.round(base * (100 - pct)) / 100 : base, pct, txt: parts.length ? "خصم " + parts.join(" + ") : "" };
 }
+// (v689) الباقات: wholesale:bundles = [{id, name, pct, items:[{id, q}]}]. إذا كل منتجات الباقة بالسلة وبالكمية المطلوبة ← خصم الباقة عليهن
+async function wsBundles(env) { const L = await env.STORE.get("wholesale:bundles", "json").catch(() => null); return Array.isArray(L) ? L.filter((b) => b && b.id && Array.isArray(b.items) && b.items.length >= 2 && b.pct > 0) : []; }
+function wsBundleHits(B, lines) { const have = new Map(); for (const it of lines || []) { const id = String((it && it.id) || ""); if (!/^ws:/.test(id)) continue; const k = id.slice(3); have.set(k, (have.get(k) || 0) + Math.max(0, parseInt(it.qty) || 0)); }
+  const out = new Map(); for (const b of B) if (b.items.every((i) => (have.get(i.id) || 0) >= Math.max(1, +i.q || 1))) for (const i of b.items) out.set(i.id, Math.max(out.get(i.id) || 0, Math.min(30, +b.pct))); return out; }
 const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
@@ -3285,7 +3296,9 @@ async function wholesaleApi(request, env, path, m) {
     const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
     const soldAll = (await env.STORE.get("wholesale:sold", "json").catch(() => null)) || {}, scut = Date.now() - 60 * 864e5, sold = {};
     for (const [k, L] of Object.entries(soldAll)) { const n = (Array.isArray(L) ? L : []).filter((t) => t > scut).length; if (n) sold[k] = n; }
-    return json({ items, own, offers, loyal: { last }, sold, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+    const vipMe = !!(me && me.phone && offers.vip.pct > 0 && offers.vip.phones.includes(ordPhone(me.phone))); // (v689)
+    const offersOut = own || staff ? offers : { ...offers, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env);
+    return json({ items, own, offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
@@ -3409,6 +3422,13 @@ async function wholesaleApi(request, env, path, m) {
     const extDiag = { logN: XL.length, last: XL.slice(0, 12).map((e) => ({ at: e.at, step: e.step, id: e.id, err: String(e.err || e.m || "").slice(0, 70), v: e.v })), top: Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 10) };
     return json({ extDiag, dupDiag: { phItems: phs.length, phPairs, waPhPairs, sharedUrls: Object.values(urls).filter((n) => n > 1).length, sameInside, modelDup: all.filter((x) => x.dup).length }, mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
+  if (path === "/api/wholesale/wait" && m === "POST") { // (v689) التاجر: «خبّرني لما يرجع» لمنتج جملة خالص
+    const a = await acctFromReq(request, env).catch(() => null); if (!a) return json({ error: "سجّل دخول" }, 401);
+    if (!(await wsPhones(env)).includes(a.phone)) return json({ error: "مو مسموح" }, 403);
+    const b = await request.json().catch(() => ({})), id = String(b.id || "").slice(0, 60); if (!id) return json({ error: "منتج غلط" }, 400);
+    const W = (await env.STORE.get("wholesale:wait", "json").catch(() => null)) || {}; W[id] = [...new Set([...(W[id] || []), a.phone])].slice(-200); await env.STORE.put("wholesale:wait", JSON.stringify(W));
+    return json({ ok: true });
+  }
   if (path === "/api/wholesale/trash" && m === "GET") {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
@@ -3419,9 +3439,39 @@ async function wholesaleApi(request, env, path, m) {
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
     const b = await request.json().catch(() => ({})), id = String(b.id || ""), act = String(b.act || "");
     if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والكمية والأيام
-      const t = b.tier || {}, l = b.loyal || {}, v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct } };
-      if (![v.tier.min, v.tier.pct, v.loyal.days, v.loyal.pct].every((n) => isFinite(n) && n >= 0)) return json({ error: "أرقام غلط" }, 400);
+      const t = b.tier || {}, l = b.loyal || {}, o0 = (await env.STORE.get("wholesale:offers", "json").catch(() => null)) || {}, vp = b.vip || o0.vip || {};
+      const v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct }, min: b.min != null ? +b.min : +o0.min || 0, vip: { pct: +vp.pct || 0, phones: (Array.isArray(vp.phones) ? vp.phones : String(vp.phones || "").split(/[\s,،]+/)).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } }; // (v689) + الحد الأدنى والتاجر المميّز
+      if (![v.tier.min, v.tier.pct, v.loyal.days, v.loyal.pct, v.min, v.vip.pct].every((n) => isFinite(n) && n >= 0)) return json({ error: "أرقام غلط" }, 400);
       await env.STORE.put("wholesale:offers", JSON.stringify(v)); return json({ ok: true, offers: await wsOffers(env) });
+    }
+    if (act === "bundles") { // (v689) حفظ الباقات
+      const all = new Set(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).map((o) => o.id));
+      const L = (Array.isArray(b.bundles) ? b.bundles : []).slice(0, 30).map((x, i) => ({ id: clip(String(x.id || "b" + Date.now().toString(36) + i), 30), name: clip(String(x.name || "باقة"), 60), pct: Math.max(0, Math.min(30, +x.pct || 0)), items: (Array.isArray(x.items) ? x.items : []).filter((q) => q && all.has(String(q.id))).slice(0, 20).map((q) => ({ id: String(q.id), q: Math.max(1, Math.min(10000, parseInt(q.q) || 1)) })) })).filter((x) => x.items.length >= 2 && x.pct > 0);
+      await env.STORE.put("wholesale:bundles", JSON.stringify(L)); return json({ ok: true, bundles: L });
+    }
+    if (act === "report") { // (v689) تقرير الجملة: كل تاجر وآخر طلب إلو
+      const phones = await wsPhones(env), out = [];
+      for (const ph of phones.slice(0, 300)) { const a = await env.STORE.get("acct:" + ph, "json").catch(() => null), last = await wsLastOrder(env, ph).catch(() => 0); out.push({ phone: ph, name: (a && a.name) || "", last, seen: (a && a.seen) || "" }); }
+      return json({ ok: true, traders: out.sort((x, y) => (x.last || 0) - (y.last || 0)) });
+    }
+    if (act === "news") { // (v689) «وصل جديد»: صاحب المتجر بيكبس ← رسالة واتساب لكل تاجر فيها كم منتج جديد بآخر 7 أيام
+      const all = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false && !x.inbox && x.price != null);
+      const cut = Date.now() - 7 * 864e5, nw = all.filter((x) => (+x.at || +x.edAt || 0) > cut);
+      if (!nw.length) return json({ error: "ما في منتجات جملة جديدة بآخر 7 أيام" }, 400);
+      const names = nw.slice(0, 5).map((x) => "• " + (x.name || "منتج") + (x.model ? " #" + x.model : "")).join("\n");
+      if (b.dry) return json({ ok: true, n: nw.length, to: (await wsPhones(env)).length, text: names });
+      const phones = (await wsPhones(env)).slice(0, 100); let sent = 0;
+      for (const ph of phones) { const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.blocked) continue; const first = String((a && a.name) || "").split(" ")[0];
+        const ok = await botSign(env, "notify", "963" + ph.replace(/^0/, ""), `${first ? "أهلاً " + first + " 👋" : "أهلاً 👋"}\n📦 وصل ${nw.length} منتج جديد لقسم الجملة بـ KO SPORT هالأسبوع:\n${names}${nw.length > 5 ? "\n…وغيرهن" : ""}\n\nشوفهن واطلب من هون:\nhttps://ko-sport.online/#/wholesale`).catch(() => false); if (ok !== false) sent++; await new Promise((r) => setTimeout(r, 1500)); }
+      await env.STORE.put("wholesale:newsAt", String(Date.now())); return json({ ok: true, sent, n: nw.length });
+    }
+    if (act === "oos") { // (v689) «خلص / رجع»: لما يرجع بتوصل رسالة لكل تاجر طلب «خبّرني لما يرجع»
+      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], x = all.find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+      const on = !!b.on; if (on) x.oos = 1; else delete x.oos; await env.STORE.put("wholesale:items", JSON.stringify(all));
+      if (!on) { const W = (await env.STORE.get("wholesale:wait", "json").catch(() => null)) || {}, L = W[id] || []; delete W[id]; await env.STORE.put("wholesale:wait", JSON.stringify(W));
+        for (const ph of L.slice(0, 100)) { await botSign(env, "notify", "963" + ph.replace(/^0/, ""), `أهلاً 👋\n🔔 رجع توفّر بالجملة: ${x.name || "منتج"}${x.model ? " #" + x.model : ""}\nاطلبو من هون:\nhttps://ko-sport.online/#/wholesale/${x.id}`).catch(() => false); await new Promise((r) => setTimeout(r, 1200)); }
+        return json({ ok: true, x, told: L.length }); }
+      return json({ ok: true, x });
     }
     // (14/12/2026) صاحب المتجر حذف منتجات بالغلط: الحذف بيروح لـ «🗑 المحذوف» يومين (wholesale:trash)، ومنو بيرجع بكبسة
     if (act === "restore") {
