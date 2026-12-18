@@ -5841,7 +5841,7 @@ ${trustH()}
           <label class="idc-up"><input id="idc-file" type="file" accept="image/*" data-idc-file><span class="idc-up-t" data-idc-pv>${UP}</span></label>
           <div class="msg"></div></div>
         <p class="idc-note">✏️ فيك تخبّي اسم الأم بالصورة، بس لازم يبيّن <b>الاسم الثلاثي</b> و<b>الرقم الوطني</b> واضحين.</p>
-        <p class="idc-note">🔒 الصورة ما بيشوفها غير صاحب المتجر، وبتنحذف نهائياً أول ما يتأكّد منها (أو بعد 7 أيام بالأكتر).</p>
+        <p class="idc-note">🔒 الصورة ما بيشوفها غير صاحب المتجر، وبتنحذف نهائياً أول ما يتأكّد منها.</p>
         <p class="idc-warn" style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#fdecec;color:#8a1c1c;font-size:13px;font-weight:700;line-height:1.6">⚠️ تنبيه: إذا رفعت اسم أو صورة هوية غلط أو مو إلك، رح ينحظر حسابك.</p>
         <button class="btn btn-red idc-send" type="submit">إرسال</button>
         <button class="idc-out" type="button" data-idc-out>مو حسابي؟ اطلع منو</button>
