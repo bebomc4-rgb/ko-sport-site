@@ -5781,11 +5781,11 @@ ${trustH()}
     w.style.cssText = "background:var(--paper,#f5f3ef);backdrop-filter:none;-webkit-backdrop-filter:none;z-index:2147483000"; // ما بيبيّن شي من الموقع ورا
     w.innerHTML = `<div class="idc">
       ${preview ? `<div class="idc-pv">معاينة: هيك بتطلع للزبون المحظور</div>` : ""}
-      <div class="idc-ic" aria-hidden="true">⛔</div>
-      <h2>حسابك موقوف</h2>
+      <div class="blk-logo"><img src="/brand/logo.webp?v=5" alt="KO SPORT" width="92" height="92"></div>
+      <h2>⛔ حسابك موقوف</h2>
       <p class="idc-txt">تم إيقاف حسابك بمتجر <bdi dir="ltr">KO&nbsp;SPORT</bdi>، وما فيك تستعمل الموقع حالياً.</p>
       <p class="idc-txt">إذا بتعتقد إنو في غلط، تواصل معنا على واتساب.</p>
-      ${C.whatsapp ? `<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}">💬 تواصل معنا</a>` : ""}
+      <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${String(C.whatsapp || "963998676991").replace(/\D/g, "")}">💬 تواصل معنا على واتساب</a>
       ${preview ? `<button class="idc-out" type="button" data-blk-x>سكّر المعاينة</button>` : ""}
     </div>`;
     document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");

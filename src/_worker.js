@@ -7905,10 +7905,11 @@ async function bansApi(request, env, m) { // (v688) لوحة التحكم: ال�
   return json({ ips: Object.entries(t).map(([ip, at]) => ({ ip, at, who: w[ip] || "" })).sort((a, b) => b.at - a.at), log });
 }
 async function banAlert(env, request, text) { await banLog(env, request, text).catch(() => {}); const k = "ban:al:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 6 * 3600 }).catch(() => {}); await ownerNotify(env, request, text, { title: "🚫 محظور حاول يفوت", body: text.split("\n").slice(2, 4).join(" · "), url: "/admin", tag: "ban" }).catch(() => {}); }
-const BAN_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KO SPORT</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:22px">ما فيك تفوت على الموقع</h1><p>هالجهاز موقوف من KO SPORT.</p></div></body></html>`;
+// (v693) صاحب المتجر: «حط اللوغو الأساسي، واكتب: تم حظر عنوان الـ IP تبعك من قبل إدارة KO SPORT، وإذا بتعتقد في غلط تواصل واتساب»
+const banPage = (wa, logo) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KO SPORT</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui,Tahoma,sans-serif;text-align:center;padding:24px;box-sizing:border-box"><div style="max-width:340px"><img src="${logo}" alt="KO SPORT" width="110" height="110" style="width:110px;height:110px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 22px"><h1 style="font-size:21px;line-height:1.6;margin:0 0 10px">⛔ تم حظر عنوان الـ IP تبعك من قبل إدارة <bdi dir="ltr">KO&nbsp;SPORT</bdi></h1><p style="opacity:.75;line-height:1.7;margin:0 0 22px">إذا بتعتقد إنو في غلط، تواصل معنا على واتساب.</p>${wa ? `<a href="https://wa.me/${wa}" style="display:inline-block;background:#22c55e;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:12px">💬 تواصل معنا على واتساب</a>` : ""}</div></body></html>`;
 async function banGate(request, env, path, ctx) {
   const ip = ipOf(request); if (!ip) return null;
-  if (path.startsWith("/admin") || path.startsWith("/assets/admin") || path === "/favicon.svg") return null; // لوحة التحكم دايماً بتفتح (لتفك الحظر)
+  if (path.startsWith("/admin") || path.startsWith("/assets/admin") || path.startsWith("/brand/") || path === "/favicon.svg") return null; // (v693) اللوغو لصفحة الحظر // لوحة التحكم دايماً بتفتح (لتفك الحظر)
   const bt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (bt && !/^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt)) return null; // طلبات الأدمن والبوت
   if (new URL(request.url).searchParams.has("sig")) return null;
@@ -7919,7 +7920,9 @@ async function banGate(request, env, path, ctx) {
     await banAlert(env, request, `🚫 جهاز محظور ${what}\n\n${who ? "الحساب المحظور: " + who + "\n" : ""}${other && other !== who ? "عم يجرّب بحساب تاني: " + other + "\n" : ""}الجهاز: ${devOf(request)}\nIP: ${ip}\n\nانمنع، ما فات.`);
   })().catch(() => {}));
   if (path.startsWith("/api/")) return new Response(JSON.stringify({ error: "الجهاز موقوف", banned: true }), { status: 403, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-  return new Response(BAN_PAGE, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  const st = (await env.STORE.get("settings", "json").catch(() => null)) || {}, wa = String((st.store && st.store.whatsapp) || "963998676991").replace(/\D/g, ""), lg = String((st.design && st.design.logoImage) || "");
+  const logo = /^(https:\/\/|\/)[^"<>\s]+$/.test(lg) && !/^\/img\/e2d9e7cd456c4eecb50e/.test(lg) ? lg : "/brand/logo.webp?v=5";
+  return new Response(banPage(wa, logo), { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 // (v682) بصمات صور المنتجات المحذوفة (للأبد): إذا نفس الصورة رجعت وصلت من الواتساب، ما بتنرفع
 async function wsDelPhs(env) { const a = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || [], tr = await wsTrashGet(env).catch(() => []); return [...a, ...tr.map((o) => o && o.x && o.x.ph)].filter((h) => /^[0-9a-f]{16}$/.test(h || "")); }
