@@ -544,7 +544,8 @@
     renderTimer(d);
     document.querySelector('meta[name="description"]').content = C.seoDescription || "";
     const hx = String(tcs["hdr-bg"] || "").replace("#", ""), hdrDark = hx.length !== 6 || 0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16) < 140;
-    const logo = kp.includes("klogo") ? `<span class="kl-badge"><img src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="69" height="30"></span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
+    // النسخة النهائية: «KO SPORT» متل كاربون؛ الـKO (ذهبي وأبيض بحافة غامقة رفيعة لينقرا عالفاتح) ثابت بالليلي والنهاري، وSPORT أسود بالنهاري وأبيض بالليلي (CSS)
+    const logo = kp.includes("klogo") ? `<img class="kl-ko" src="/assets/brand/ko-mono-edge.webp" alt="KO SPORT" width="61" height="28"><span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });

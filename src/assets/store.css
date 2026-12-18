@@ -3290,11 +3290,12 @@ html.kpk.kpc-logo .logo,html.kpk.kpc-header .top .search,html.kpk.kpc-nav .bnav,
 .kth-cards button{flex:1;min-height:42px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-weight:700;font-size:14px}
 .kth-cards button.on{border-color:#F5BA13;background:#F5BA13;color:#111}
 .kcards-chip{position:fixed;left:14px;top:126px;bottom:auto;z-index:90;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #F5BA13;background:#111;color:#fff;font-weight:700;font-size:13px;font-family:inherit;box-shadow:0 6px 20px rgba(0,0,0,.3)}
-html[data-kp~=klogo] .logo{display:flex;align-items:center;overflow:visible!important;border-radius:0!important}
+html[data-kp~=klogo] .logo{display:flex;align-items:center;gap:6px;direction:ltr;overflow:visible!important;border-radius:0!important}
 html[data-kp~=klogo] .logo::after{display:none!important}
-html[data-kp~=klogo] .kl-badge{display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:10px;background:#24282B;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-html[data-kp~=klogo] .logo .kl-badge img{height:30px!important;width:auto!important;border-radius:0!important;object-fit:contain;animation:none!important}
-html[data-kp~=klogo] .dw-head .logo .kl-badge img{height:34px!important}
+html[data-kp~=klogo] .logo img{width:auto!important;height:28px!important;border-radius:0!important;object-fit:contain;animation:none!important}
+html[data-kp~=klogo] .logo .kl-w{font:italic 900 22px/1 'Exo 2',var(--head);letter-spacing:.3px;white-space:nowrap;color:#111}
+html[data-kp~=klogo][data-theme=dark] .logo .kl-w{color:#fff}
+html[data-kp~=klogo] .dw-head .logo img{height:32px!important}
 html[data-kp~=psmall] .price,html[data-kp~=psmall] .sx-pr,html[data-kp~=psmall] .wsx-pr{font-family:'Exo 2',var(--head)!important;font-style:italic;font-weight:800;zoom:.88}
 html[data-kp~=pred]{--pz-nc:#d92d20!important}
 html[data-kp~=pred][data-theme=dark]{--pz-nc:#ff6b6b!important}
@@ -3302,3 +3303,12 @@ html[data-kp~=pred] .pz .old-price{color:#d92d20;opacity:.85}
 html[data-kp~=pred][data-theme=dark] .pz .old-price{color:#ff8a8a}
 html[data-kp~=darkgold][data-theme=dark]{--c-btn-bg:#F5BA13!important;--c-btn-fg:#111!important;--c-btn2-bg:#F5BA13!important;--c-btn2-fg:#111!important}
 html[data-kp~=darkgold][data-theme=dark] .btn-black,html[data-kp~=darkgold][data-theme=dark] .card .add{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
+/* (18/12/2026) «🃏 البطاقات: كاربون» بالنسخة النهائية: بطاقة كاربون كاملة (فحمي #24282B، صورة على أبيض جوّا، اسم أبيض، سعر ذهبي Exo، زر ذهبي)
+   بالنهاري والليلي، لأن تكبير الزوايا لحالو ما كان بيبيّن فرق (صاحب المتجر: «زر تقليب بين كربون وحالي لا يعمل») */
+html[data-kth=final][data-kp~=cards] .card{background:#24282B!important;border-color:#24282B!important;color:#fff!important;box-shadow:0 6px 18px rgba(0,0,0,.18)!important}
+html[data-kth=final][data-kp~=cards] .card .name{color:#fff!important}
+html[data-kth=final][data-kp~=cards] .card .price{color:#F5BA13!important}
+html[data-kth=final][data-kp~=cards] .card .pz .new-price{color:#ff6b6b!important}
+html[data-kth=final][data-kp~=cards] .card .pz .old-price{color:#ff8a8a!important;opacity:.9}
+html[data-kth=final][data-kp~=cards] .card .add,html[data-kth=final][data-kp~=cards] .card .buy-now{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
+html[data-kth=final][data-kp~=cards] .card .add svg{color:#111!important;stroke:currentColor}
