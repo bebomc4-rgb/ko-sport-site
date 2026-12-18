@@ -2459,7 +2459,7 @@ async function acctOrders(request, env) {
 }
 // جهاز الزبون (للوحة التحكم): آيفون / أندرويد / تطبيق الأندرويد / كمبيوتر
 const devOf = (request) => { const ua = request.headers.get("user-agent") || ""; return /; wv\)|appcreator/i.test(ua) ? "app" : /iphone|ipad|ipod/i.test(ua) ? "ios" : /android/i.test(ua) ? "android" : /macintosh/i.test(ua) && /mobile/i.test(ua) ? "ios" : "pc"; };
-async function acctTouch(env, request, a) { const d = devOf(request); if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 864e5) return; a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
+async function acctTouch(env, request, a) { const d = devOf(request), ip = ipOf(request), ips = Array.isArray(a.ips) ? a.ips : []; if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 864e5 && (!ip || ips.includes(ip))) return; if (ip && !ips.includes(ip)) a.ips = [...ips, ip].slice(-15); a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
 // صفحة صاحب المتجر لتأكيد اسم زبون (الرابط بيوصلو عالواتس). الصورة ما بتنبعت بالصفحة نفسها: بتنجاب بعدين بطلب POST (لحتى ما تبيّن لأي حدا بيفتح الرابط بلا جافاسكربت)
 function idReviewPage() {
   const html = `<!doctype html>
@@ -2654,7 +2654,7 @@ async function waLogin(env, request, ctx, d) {
   if (d.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
   if (d.missing) return json({ error: "ما في حساب على رقمك لهلق", missing: true, verified: true, phone: d.phone }, 404);
   let a = await env.STORE.get("acct:" + d.phone, "json").catch(() => null);
-  if (a && a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+  if (a && a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
   if (a) await acctTouch(env, request, a);
   else if (d.created && d.acct) a = d.acct;
   else return json({ ok: true, waiting: true });
@@ -2665,7 +2665,7 @@ async function acctApi(request, env, path, m, ctx) {
   if (!env.STORE) return json({ error: "الحسابات مو متاحة هلق" }, 503);
   if (path === "/api/acct/orders" && m === "GET") return acctOrders(request, env);
   // الجهاز يلي انحظر حسابو: بيسأل إذا لسا محظور (لحتى إذا شلت الحظر تروح الشاشة لحالها)
-  if (path === "/api/acct/blk") { const ph = String(new URL(request.url).searchParams.get("p") || ""); if (!ACCT_PH.test(ph)) return json({ blocked: false }); const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); return json({ blocked: !!(a && a.blocked) }, 200, { "cache-control": "no-store" }); }
+  if (path === "/api/acct/blk") { const ph = String(new URL(request.url).searchParams.get("p") || ""); if (!ACCT_PH.test(ph)) return json({ blocked: false }); const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.blocked) await banAcct(env, a, true, request); return json({ blocked: !!(a && a.blocked) }, 200, { "cache-control": "no-store" }); }
   if (path === "/api/acct/me") {
     const why = {}, a = await acctFromReq(request, env, why);
     if (m === "GET") stat(env, ctx, a ? "me:ok" : "me:" + (why.reason || "x"));
@@ -2968,7 +2968,7 @@ async function acctApi(request, env, path, m, ctx) {
       if (reg) { if (await env.STORE.get("acct:" + phone)) return json({ error: "هالرقم عندو حساب، سجّل دخول", exists: true }, 409); stat(env, ctx, "link:reg"); return makeAcct(pend, true); }
       const a = await env.STORE.get("acct:" + phone, "json");
       if (!a) return json({ error: "ما في حساب على هالرقم", missing: true }, 404);
-      if (a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+      if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
       await acctTouch(env, request, a); stat(env, ctx, "link:login");
       return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
     }
@@ -3009,7 +3009,7 @@ async function acctApi(request, env, path, m, ctx) {
   if (path === "/api/acct/login-code") {
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم، سجّل حساب جديد", field: "phone", missing: true }, 404);
-    if (a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
     const ip = request.headers.get("cf-connecting-ip") || "x", hr = Math.floor(Date.now() / 3600e3);
     if (await env.STORE.get("acct:otpwait:" + phone)) return json({ error: "بعتنالك كود من شوي، استنى دقيقة وجرّب", field: "phone", wait: true }, 429);
     const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
@@ -3031,14 +3031,14 @@ async function acctApi(request, env, path, m, ctx) {
     await env.STORE.delete("acct:lpend:" + phone);
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم", missing: true }, 404);
-    if (a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
     await acctTouch(env, request, a);
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   }
   if (path === "/api/acct/login") {
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم، سجّل حساب جديد", field: "phone", missing: true }, 404);
-    if (a.blocked) return json({ error: "الحساب موقوف، تواصل معنا" }, 403);
+    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
     if ((await passHash(pw, a.salt)) !== a.hash) { await env.STORE.put(failK, String(fails + 1), { expirationTtl: 900 }); return json({ error: "كلمة السر غلط", field: "password" }, 401); }
     await acctTouch(env, request, a);
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
@@ -3076,7 +3076,7 @@ async function customersApi(request, env, m, key) {
   if (!k) return json({ error: "اكتب رقم موبايل صحيح أو إيميل" }, 400);
   if (b.oldKey && b.oldKey !== k) delete all[b.oldKey];
   // 28/11/2026: «حظر العميل» صار يوقّف حسابو بالموقع كمان (قبل كان بس يمنع الطلبات): بيطلع منو وبتطلعلو شاشة «الحساب موقوف»
-  { const d9 = String(c.phone || "").replace(/\D/g, "").slice(-9); if (d9.length === 9) for (const ph of ["0" + d9, "+963" + d9, String(c.phone || "").replace(/[^\d+]/g, "")]) { const ak = "acct:" + ph; const a = await env.STORE.get(ak, "json").catch(() => null); if (a && !!a.blocked !== c.blocked) { if (c.blocked) a.blocked = { at: new Date().toISOString() }; else delete a.blocked; await env.STORE.put(ak, JSON.stringify(a)); } } }
+  { const d9 = String(c.phone || "").replace(/\D/g, "").slice(-9); if (d9.length === 9) for (const ph of ["0" + d9, "+963" + d9, String(c.phone || "").replace(/[^\d+]/g, "")]) { const ak = "acct:" + ph; const a = await env.STORE.get(ak, "json").catch(() => null); if (a && !!a.blocked !== c.blocked) { if (c.blocked) a.blocked = { at: new Date().toISOString() }; else delete a.blocked; await env.STORE.put(ak, JSON.stringify(a)); } if (a) await banAcct(env, a, !!c.blocked); } } // (v683) والـ IPات
   all[k] = c;
   if (Object.keys(all).length > 20000) return json({ error: "العملاء كتار كتير" }, 400);
   await env.STORE.put("customers", JSON.stringify(all));
@@ -7430,6 +7430,7 @@ const koMain = {
       }
     }
     if (env.STORE) env.STORE = wsTombStore(env.STORE); // (v679) المنتجات المحذوفة من الجملة ما بترجع
+    if (env.STORE) { const bg = await banGate(request, env, new URL(request.url).pathname).catch(() => null); if (bg) return bg; } // (v683)
     const url = new URL(request.url);
     const path = url.pathname;
     const m = request.method;
@@ -7796,6 +7797,24 @@ function wsTombStore(S) {
       if (k === "wholesale:items" && typeof val === "string") { const t2 = await tomb(); if (Object.keys(t2).length) { try { const a = JSON.parse(val); if (Array.isArray(a)) val = JSON.stringify(a.filter(keep(t2))); } catch {} } }
       return put(k, val, o); };
     const v = t[p]; return typeof v === "function" ? v.bind(t) : v; } });
+}
+// (v683) صاحب المتجر: «العملاء المحظورين ما يقدرو يفوتو على الموقع نهائياً حتى لو عملو حساب جديد… حظر الـ IP بالكامل»
+// ban:ips = {ip: وقت}. كل حساب بيحفظ آخر IPs (a.ips). حظر العميل ← كل IPاتو بتنحظر؛ فك الحظر ← بتنفك. وأي جهاز محظور بيفتح الموقع بينحظر IPو كمان.
+const BAN_OWN = ["0938986875"]; let BAN_C = null, BAN_T = 0;
+const ipOf = (request) => request.headers.get("cf-connecting-ip") || "";
+async function banIps(env) { if (BAN_C && Date.now() - BAN_T < 30e3) return BAN_C; BAN_C = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; BAN_T = Date.now(); return BAN_C; }
+async function banSet(env, ips, on) { ips = (ips || []).filter((x) => x && x.length < 60); if (!ips.length) return; const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) { if (on && !t[ip]) { t[ip] = Date.now(); ch = 1; } else if (!on && t[ip]) { delete t[ip]; ch = 1; } } if (ch) { await env.STORE.put("ban:ips", JSON.stringify(t)); BAN_C = t; BAN_T = Date.now(); } }
+async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone)) return; await banSet(env, [...(Array.isArray(a.ips) ? a.ips : []), ...(on && request ? [ipOf(request)] : [])], on); }
+const BAN_PAGE = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KO SPORT</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0b;color:#eee;font:16px system-ui;text-align:center;padding:24px"><div><h1 style="font-size:22px">ما فيك تفوت على الموقع</h1><p>هالجهاز موقوف من KO SPORT.</p></div></body></html>`;
+async function banGate(request, env, path) {
+  const ip = ipOf(request); if (!ip) return null;
+  if (path.startsWith("/admin") || path.startsWith("/assets/admin") || path === "/favicon.svg") return null; // لوحة التحكم دايماً بتفتح (لتفك الحظر)
+  const bt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (bt && !/^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt)) return null; // طلبات الأدمن والبوت
+  if (new URL(request.url).searchParams.has("sig")) return null;
+  const t = await banIps(env); if (!t[ip]) return null;
+  if (path.startsWith("/api/")) return new Response(JSON.stringify({ error: "الجهاز موقوف", banned: true }), { status: 403, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(BAN_PAGE, { status: 403, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 // (v682) بصمات صور المنتجات المحذوفة (للأبد): إذا نفس الصورة رجعت وصلت من الواتساب، ما بتنرفع
 async function wsDelPhs(env) { const a = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || [], tr = await wsTrashGet(env).catch(() => []); return [...a, ...tr.map((o) => o && o.x && o.x.ph)].filter((h) => /^[0-9a-f]{16}$/.test(h || "")); }
