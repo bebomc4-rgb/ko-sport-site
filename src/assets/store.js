@@ -2607,11 +2607,11 @@
   // (18/12) «خلي الظل الناعم أقوى، وحط خيار الأبيض يصير أسود و3 خيارات لدرجات اللون، وخيار SPORT تصير أصفر بالنهاري»:
   // درجات الأبيض بالـKO (بالنهاري بس، صورة تانية بالليل): أسود (ko-mono-dark)، رمادي غامق (ko-mono-gray)، فضّي (ko-mono-steel). SPORT أصفر = ko_ksport
   const KLOGO = { shadow: ["kshadow", "1 · ظل ناعم"], hdr: ["header", "4 · هيدر أسود"], pill: ["kpill", "5 · كبسولة"],
-    black: ["kblack", "الأبيض ← أسود"], gray: ["kgray", "الأبيض ← رمادي غامق"], steel: ["ksteel", "الأبيض ← فضّي"] };
+    black: ["kblack", "الأبيض ← أسود"], gray: ["kgray", "الأبيض ← رمادي غامق"], steel: ["ksteel", "الأبيض ← فضّي"], knew: ["knew", "الـKO الجديد (أسود)"] }; // (18/12) صاحب المتجر بعت لوغو KO جديد: «ضيف خيار جديد وحط هاد اللوغو»
   // (v671) الأسود = الـKO الأصلي بنفس ترتيب الفاتح والغامق (الوجه أفتح والطيّات أغمق، متل الأصل) بس كلّو أغمق: خطّي بالـL* (الوجه L*32 فحمي، الطيّات L*2 أسود)
   // «ليش عاكس المناطق الفاتحة لغامقة؟ خلي الفاتح فاتح والغامق غامق مشان ما يتغيّر شكل اللوغو»
   // الدرجات التلاتة معمولة من الـKO الأصلي نفسو (نفس التدرّجات والإضاءة، بس الأبيض أغمق): «لما نقلب الأبيض لأسود عم تروح التدرّجات وبيبيّن غير احترافي»
-  const KSHADE = { kblack: "ko-mono-black", kgray: "ko-mono-gray", ksteel: "ko-mono-steel" };
+  const KSHADE = { kblack: "ko-mono-black", kgray: "ko-mono-gray", ksteel: "ko-mono-steel", knew: "ko-mono-new" };
   function kthLogo() { try { const v = localStorage.getItem("ko_klogo") || ""; return KLOGO[v] ? v : ""; } catch { return ""; } }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
