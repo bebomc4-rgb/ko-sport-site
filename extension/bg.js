@@ -219,9 +219,23 @@ async function fetchImg(src) {
   } catch {}
   return "";
 }
+// (2.12.9) صاحب المتجر: «كل منتج من الواتس فيو صور لغير منتجات». السبب: Gemini أحياناً بيرجّع/منسحب صورة قديمة من منتج قبلو
+// (نفس الصورة بالزبط). هلق كل صورة بتنسحب إلها بصمة (dHash 8×8)، وإذا طلعت نفس صورة منتج تاني أو نفس صورة سحبناها قبل لنفس المنتج
+// منرفضها ومنستنى صورة جديدة، وإذا ما إجت منوقف بخطأ (والمنتج بيرجع ينعاد بعدين) بدل ما تنحط صورة غلط
+const SEEN_H = []; // [{h, pid}]
+// البصمة: الصورة مصغّرة 16×16 بالألوان؛ «نفس الصورة» = الفرق المتوسط أقل من 4 من 255 (صورتين لمنتجين متشابهين بلون مختلف بيطلع فرقهن أكبر بكتير)
+async function dHash(dataUrl) {
+  try { const bm = await createImageBitmap(await (await fetch(dataUrl)).blob()); const c = new OffscreenCanvas(16, 16), x = c.getContext("2d"); x.drawImage(bm, 0, 0, 16, 16);
+    const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i], d[i + 1], d[i + 2]); return v; } catch { return null; }
+}
+const hamH = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length < 4 ? 0 : 99; };
 // ===== محادثة وحدة لكل منتج =====
 // بتفتح محادثة جديدة وبترفع الصور مرة وحدة، وبترجّع first(نص) للرسالة الأولى و edit(نص) لتعديلها
-async function openChat(tabId, u, images, beat) {
+async function openChat(tabId, u, images, beat, pid) {
+  const mine = []; // بصمات الصور يلي انسحبت لهالمنتج بهالمحادثة
+  const stale = async (d) => { const h = await dHash(d); if (!h) return false; // صورة منتج تاني، أو نفس صورة سحبناها قبل لهالمنتج = قديمة
+    if (SEEN_H.some((o) => o.pid !== pid && hamH(o.h, h) === 0) || mine.some((m) => hamH(m, h) === 0)) return true;
+    mine.push(h); SEEN_H.push({ h, pid }); if (SEEN_H.length > 300) SEEN_H.splice(0, SEEN_H.length - 300); return false; };
   const ask = (m) => chrome.tabs.sendMessage(tabId, m).catch((e) => ({ ok: false, err: e.message }));
   const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && v.editor !== undefined && fn(v)) return v; await sleep(300); } return null; };
   const paste = async () => {
@@ -262,15 +276,16 @@ async function openChat(tabId, u, images, beat) {
   const result = async (oldRid) => {
     // (2.12.4) «نفس الصورة كل مرة عم تتعمل وتاكل الرصيد»: كنا نوقف بعد 3 دقايق حتى لو Gemini لسا عم يرسم، فالصورة تنعمل وتضيع
     // (ورصيدها راح)، وبعد نص ساعة نرجع نطلب نفس الصورة. هلق منستنى لحد 8 دقايق طالما Gemini شغّال، ومنوقف بكير بس إذا ما بلّش أبداً
-    const t0 = Date.now(); let started = false;
+    const t0 = Date.now(); let started = false, staleN = 0;
     while (Date.now() - t0 < 480000) {
       await sleep(800); if (beat) beat();
       const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) { if (!started && Date.now() - t0 > 180000) break; continue; }
       started = true;
       if (v.img && !v.busy) {
         await sleep(800); const g = await ask({ t: "grab" });
-        if (g && g.ok && g.dataUrl) return g.dataUrl;
-        if (g && g.ok && g.src) { const d = await fetchImg(g.src); if (d) return d; } // (2.12) الصورة ما انرسمت: منجيبها من عنوانها
+        let d = g && g.ok && g.dataUrl ? g.dataUrl : g && g.ok && g.src ? await fetchImg(g.src) : null; // (2.12) الصورة ما انرسمت: منجيبها من عنوانها
+        if (d && (await stale(d))) { d = null; if (++staleN === 1) log("⚠️ Gemini رجّع صورة قديمة (لمنتج تاني) — عم استنى صورة جديدة"); if (staleN > 25) throw new Error("Gemini عم يرجّع صورة منتج تاني، بعيدو بعدين"); await sleep(2000); continue; }
+        if (d) return d;
       }
       if (!v.busy && !v.img && v.limit && Date.now() - t0 > 3000) throw Object.assign(new Error("الحساب وصل للحد: " + v.limit.slice(0, 120)), { limit: true, text: v.limit + " " + (v.text || "") });
       if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
@@ -396,7 +411,7 @@ async function runBatch(S, tok, beat) {
       const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, extra: true }).catch(() => ({ ok: false }));
       if (!cl.ok) { doneIds.add(x.id); return; }
       const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88);
-      const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat);
+      const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat, x.id);
       try {
         for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); }
       } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
@@ -444,7 +459,7 @@ async function runBatch(S, tok, beat) {
         const from = x.orig || x.img, cs = cols(x);
         const src = await shrink(await asDataUrl(S + from), 1536, 0.88);
         const tabId = await geminiTab(k);
-        const chat = await openChat(tabId, acct.u, logo ? [src, logo] : [src], beat);
+        const chat = await openChat(tabId, acct.u, logo ? [src, logo] : [src], beat, x.id);
         const save = (d) => upload(S, tok, d);
         // 1) الأساسية (وإذا في كذا لون: جماعية)
         const main = await save(await chat.first(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : "")));
