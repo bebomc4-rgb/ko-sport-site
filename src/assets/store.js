@@ -546,7 +546,7 @@
     const hx = String(tcs["hdr-bg"] || "").replace("#", ""), hdrDark = hx.length !== 6 || 0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16) < 140;
     // النسخة النهائية: «KO SPORT» متل كاربون؛ الـKO (ذهبي وأبيض، بلا خط حوالينو) ثابت بالليلي والنهاري، وSPORT أسود بالنهاري وأبيض بالليلي (CSS)
     const ksh = KSHADE[kp.find((x) => KSHADE[x]) || ""];
-    const logo = kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
+    const logo = kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=2" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
@@ -2608,7 +2608,8 @@
   // درجات الأبيض بالـKO (بالنهاري بس، صورة تانية بالليل): أسود (ko-mono-dark)، رمادي غامق (ko-mono-gray)، فضّي (ko-mono-steel). SPORT أصفر = ko_ksport
   const KLOGO = { shadow: ["kshadow", "1 · ظل ناعم"], hdr: ["header", "4 · هيدر أسود"], pill: ["kpill", "5 · كبسولة"],
     black: ["kblack", "الأبيض ← أسود"], gray: ["kgray", "الأبيض ← رمادي غامق"], steel: ["ksteel", "الأبيض ← فضّي"] };
-  const KSHADE = { kblack: "ko-mono-dark", kgray: "ko-mono-gray", ksteel: "ko-mono-steel" };
+  // الدرجات التلاتة معمولة من الـKO الأصلي نفسو (نفس التدرّجات والإضاءة، بس الأبيض أغمق): «لما نقلب الأبيض لأسود عم تروح التدرّجات وبيبيّن غير احترافي»
+  const KSHADE = { kblack: "ko-mono-black", kgray: "ko-mono-gray", ksteel: "ko-mono-steel" };
   function kthLogo() { try { const v = localStorage.getItem("ko_klogo") || ""; return KLOGO[v] ? v : ""; } catch { return ""; } }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
