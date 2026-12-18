@@ -388,7 +388,7 @@ async function runBatch(S, tok, beat) {
   const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !mine.has(x.id) && !doneIds.has(x.id) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
   // (2.5) بعد ما يخلصو كل المنتجات: المنتجات المعدّلة يلي ناقصها صور زيادة (واقعية / دقة عالية / رياضي)
   const { xfails = {} } = await L("xfails");
-  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE]].filter(([k]) => !x[k] && !(Array.isArray(x.nox) && x.nox.includes(k))); // (2.12.3) nox = صاحب المتجر حذف هالصورة: ما ترجع تنعمل
+  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE], ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((u, i) => ["img" + (5 + i), null, u])].filter(([k]) => !x[k] && !(Array.isArray(x.nox) && x.nox.includes(k))); // (2.12.3) nox = صاحب المتجر حذف هالصورة: ما ترجع تنعمل. (2.13.0) img5–7 = الجهة التانية من الواتساب (sides): بتتعدّل بنفس سكربت الأساسية، كل وحدة بمحادثة
   const extraOf = () => items.filter((x) => x.ed && !x.job && need(x).length && !mine.has(x.id) && !doneIds.has(x.id) && (xfails[x.id] || 0) < 2 && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || (fails[x.id] || 0) > 0;
@@ -406,18 +406,20 @@ async function runBatch(S, tok, beat) {
 
   // منتج معدّل ناقصو صور: محادثة وحدة، صورتين بس (الأصلية + الشعار)، أول صورة ناقصة برسالة والباقي بـ «تعديل»
   const doExtra = async (x, acct, who, k) => {
-    const todo = need(x), got = {};
+    const all = need(x), todo = all.filter((t) => t[1]), sides = all.filter((t) => !t[1]), got = {};
     try {
       const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, extra: true }).catch(() => ({ ok: false }));
       if (!cl.ok) { doneIds.add(x.id); return; }
-      const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88);
-      const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat, x.id);
       try {
-        for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); }
+        if (todo.length) { const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88); const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat, x.id);
+          for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); } }
+        for (const [key, , u] of sides) { // الجهة التانية: صورتها الأصلية بمحادثة جديدة، بنفس سكربت الأساسية
+          const s2 = await shrink(await asDataUrl(S + u), 1536, 0.88), c2 = await openChat(await geminiTab(k), acct.u, logo ? [s2, logo] : [s2], beat, x.id + ":" + key);
+          got[key] = await upload(S, tok, await c2.first(base + RULES + TINT + "\nThis photo shows another side/angle of the product (for example the back): keep exactly this side and angle.")); }
       } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
       await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
       doneIds.add(x.id); doneNow++; errN.delete(acct.u);
-      const nm = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية" };
+      const nm = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية", img5: "الجهة التانية", img6: "الجهة التانية", img7: "الجهة التانية" };
       await log(`➕ ${x.name || x.id}: ${Object.keys(got).map((k2) => nm[k2]).join(" و")} — ${who}`);
     } catch (e) {
       const m = String((e && e.message) || e);

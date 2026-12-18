@@ -3838,6 +3838,7 @@
     if (x.img4) L.push({ u: x.img4, k: "img4" }); // (v515) دقة عالية بزاوية تانية
     if (x.img2) L.push({ u: x.img2, k: "img2" });
     if (x.img3) L.push({ u: x.img3, k: "img3" }); // (v515) رياضي عم يستعمل المنتج
+    for (const k of ["img5", "img6", "img7"]) if (x[k]) L.push({ u: x[k], k }); // (v690) الجهة التانية (من الواتساب) بعد ما تتعدّل
     wsCs(x).forEach((c, j) => { if (c.img) L.push({ u: c.img, ci: j }); else if (Array.isArray(c.box) && c.box.length === 4) L.push({ crop: c, ci: j }); });
     // (14/12/2026) صاحب المتجر بيرتّب الصور (ضغطة مطوّلة على صورة): x.po = ترتيب المعرّفات، وأول صورة هي صورة البطاقة
     const hid = Array.isArray(x.hid) ? x.hid : []; // (v681) صور ألوان انحذفت من المعرض (اللون نفسو بيضل)
@@ -4298,13 +4299,14 @@
         ${many ? `<div class="dots" data-wsd>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>
         <div class="pdp-thumbs wsp-thumbs">${pics.map((p, i) => `<button type="button" class="${i ? "" : "on"}" data-wst="${i}" aria-label="صورة ${i + 1}">${p.u ? `<img src="${esc(imgW(p.u, 160))}" alt="" loading="lazy" decoding="async">` : `<i style="background:${esc(p.crop.hex || "#888")}"></i>`}${WS_OWN && (p.k !== "img" || pics.length > 1) ? `<span class="wst-x" role="button" aria-label="احذف هالصورة" data-wsown="${p.k === "img" ? "delmain" : p.k ? "delpic" : "delcol"}" data-id="${esc(x.id)}"${p.k === "img" ? "" : ` data-k="${esc(p.k || p.id)}"`}>×</span>` : ""}</button>`).join("")}</div>` : ""}
         ${WS_OWN ? `<div class="wsp-own"><div class="wsp-own-h">${wsIc("gear")}<b>أدوات صاحب المتجر</b></div>${wsShoe(x) && !ser ? `<small class="wso-hint wso-warn">هالحذاء ما إلو نمر كفاية، فعم ينباع بالقطعة. حط النمر من «إعدادات المنتج ← النمر / القياسات» (مثلاً 40-45) وبيصير ينباع بالسيري.</small>` : ""}${many ? `<small class="wso-hint">اضغط مطوّل على صورة صغيرة واسحبها قبل أو بعد لتغيّر الترتيب</small>` : ""}<div class="wsp-cur" data-wspcur></div><details class="wsp-more"><summary>إعدادات المنتج</summary>${wsOwnBar(x, true)}</details></div>` : ""}
+        ${WS_OWN && (x.sides || []).length ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>صور تانية لنفس المنتج (من الواتساب)</b><small>انضمّو لهالمنتج لحالهن. بيطلعو للزباين بعد ما يتعدّلو</small></div><div style="display:flex;gap:6px;flex-wrap:wrap">${x.sides.map((u, i) => `<img src="${esc(imgW(u, 240))}" alt="" loading="lazy" style="width:110px;height:110px;object-fit:contain;background:#fff;border-radius:10px">${x["img" + (5 + i)] ? "" : `<small style="align-self:center">⏳</small>`}`).join("")}</div></div>` : ""}
         ${WS_OWN && x.orig && x.orig !== x.img ? `<div class="wsp-orig"><div class="wsp-orig-h"><b>الصورة الأصلية</b><small>قبل التعديل، بتبيّن إلك بس لتقارن</small></div><button type="button" class="wsp-orig-im" data-wsorig><img src="${esc(imgW(x.orig, 720))}" alt="الصورة الأصلية قبل التعديل" loading="lazy" decoding="async"></button></div>` : ""}
         </div>
         <div class="pdp-info wsp-info" data-wsi></div>
       </div>`;
     // (v528) «بكبس على صورة من الصغار، وتحت بيطلعلي حذف / أعد التصميم لهي بس»
     const curBox = app.querySelector("[data-wspcur]");
-    const curPic = (i) => { if (!curBox) return; const p = pics[i] || {}, nm = { img: "الصورة الأساسية", img4: "دقة عالية", img2: "واقعية", img3: "رياضي" }[p.k] || "صورة لون";
+    const curPic = (i) => { if (!curBox) return; const p = pics[i] || {}, nm = { img: "الصورة الأساسية", img4: "دقة عالية", img2: "واقعية", img3: "رياضي", img5: "الجهة التانية", img6: "الجهة التانية", img7: "الجهة التانية" }[p.k] || "صورة لون";
       const B = (act, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}"${p.k && p.k !== "img" ? ` data-k="${p.k}"` : ""}>${wsIc(/del/.test(act) ? "trash" : "wand")}<span>${t}</span></button>`;
       // (14/12/2026) «بدي احذف الصورة يلي كابس عليها بس، مو المنتج كلو»: حذف المنتج صار بـ «⚙️ إعدادات المنتج» بس
       curBox.innerHTML = `<b>${nm}:</b> ` + (p.k === "img" ? (x.ed && !x.job ? B("redesign", "أعد تصميمها") : "<small>عم تتعدّل…</small>") + (pics.length > 1 ? B("delmain", "احذفها", "del") : "")

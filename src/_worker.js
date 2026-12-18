@@ -3396,8 +3396,22 @@ async function wholesaleApi(request, env, path, m) {
     if (valid && seen.some((h) => /^[0-9a-f]{16}$/.test(h) && ham(h, ph) <= 6)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
     if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen", JSON.stringify(seen.slice(-8000))); }
     const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
+    // (v690) صورة تانية لنفس المنتج (قدّام/ورا): إذا آخر صورة واتساب وصلت من أقل من 4 دقايق وGemini قال نفس المنتج ← بتنضاف لصورو بدل منتج جديد
+    const cand = all0.filter((o) => o.wa && o.waAt && Date.now() - o.waAt < 4 * 60e3 && (o.sides || []).length < 3).sort((p, q) => q.waAt - p.waAt)[0];
+    if (cand) {
+      const ck = String(cand.orig || cand.img || "").replace(/^\/img\//, ""), cb = ck ? await env.STORE.get("img:" + ck, "arrayBuffer").catch(() => null) : null;
+      if (cb && (await wsSameProduct(env, new Uint8Array(cb), buf)) === true) {
+        for (let t = 0; t < 4; t++) {
+          const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], x = all.find((o) => o.id === cand.id); if (!x) break;
+          if (!(x.sides || []).includes(`/img/${key}`)) { x.sides = [...(x.sides || []), `/img/${key}`].slice(0, 3); x.waAt = Date.now(); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+          await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
+          const v = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === cand.id);
+          if (v && (v.sides || []).includes(`/img/${key}`)) return json({ ok: true, merged: true, id: cand.id, name: (cand.name || "منتج") + " (صورة تانية لنفس المنتج)" });
+        }
+      }
+    }
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
-    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
+    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, waAt: Date.now(), ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
@@ -3508,7 +3522,7 @@ async function wholesaleApi(request, env, path, m) {
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
       else if (act === "delpic" || act === "redopic") { // (v526) صورة وحدة من صور المنتج الزيادة: احذفها (وما ترجع تنعمل)، أو أعد تصميمها (الإضافة بترجع تعملها)
-        const k = String(b.k || ""); if (!["img2", "img3", "img4"].includes(k)) return json({ error: "صورة غلط" }, 400);
+        const k = String(b.k || ""); if (!["img2", "img3", "img4", "img5", "img6", "img7"].includes(k)) return json({ error: "صورة غلط" }, 400);
         delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
         if (nx.size) x.nox = [...nx]; else delete x.nox; }
       // (14/12/2026) صاحب المتجر: تعديل السعر، زر «تمام» (مجموعة «تم التأكيد»)، وترتيب الصور
@@ -3534,7 +3548,7 @@ async function wholesaleApi(request, env, path, m) {
     if (_b0 && _b0.id) await env.STORE.put("wholesale:claim:" + String(_b0.id).slice(0, 40) + (_b0.extra ? ":x" : ""), JSON.stringify({ done: true, at: Date.now() }), { expirationTtl: 86400 }).catch(() => {});
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
-    const XK = ["img2", "img3", "img4"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
+    const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية. (v690) img5–7 = الجهة التانية (sides) معدّلة
     const id = String(b.id || ""), stamp = Date.now();
     if (!b.extra && !ok(b.img)) return json({ error: "صورة غلط" }, 400);
     const apply = (x) => {
@@ -3600,7 +3614,7 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale/set-ed" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
-    const XK = ["img2", "img3", "img4"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
+    const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
     if (b.extra) { // (v515) زيادة صور لمنتج معدّل: بيحط يلي انبعت بس، وما بيلمس الأساسية
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
@@ -6833,6 +6847,23 @@ async function studyDraw(env, prompt, cost, dl) {
 // "ok" = ما فيها امرأة/بنت/ولد/عُري، "bad" = فيها، "na" = الفحص ما اشتغل
 const b64Of = (u) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 // "ok" = ما فيها امرأة/بنت/ولد/عُري، "bad" = فيها، "na" = الفحص ما اشتغل. cost.n = neuron انصرفت من Cloudflare
+// (v690) صاحب المتجر: «أحياناً بينبعت تيشرت صورة من قدّام وصورة من ورا، كل جهة بصورة. اعرف إنو التنين منتج واحد وضيفهن سوا».
+// منسأل Gemini (نفس الموديلات الرخيصة) إذا الصورتين لنفس القطعة. true / false / null (ما قدر يجاوب ← منعتبرهن منتجين متل قبل)
+async function wsSameProduct(env, A, B) {
+  const keys = gemKeys(env); if (!keys.length) return null;
+  const q = 'You get two product photos from a wholesale sports shop WhatsApp group. Are they photos of the SAME single product model (for example the front and the back of the same t-shirt, or the same item from another angle or a close-up of it)? Different products, different models or different designs = false. The same design in a different colour = false. Answer ONLY JSON: {"same":true|false}';
+  for (const model of ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]) for (let ki = 0; ki < keys.length; ki++) {
+    const tag = model + "|" + ki; if ((GEM_OUT.get(tag) || 0) > Date.now()) continue;
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { signal: AbortSignal.timeout(12000), method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": keys[ki] }, body: JSON.stringify({ contents: [{ parts: [{ text: q }, { inline_data: { mime_type: imgType(A), data: b64Of(A) } }, { inline_data: { mime_type: imgType(B), data: b64Of(B) } }] }], generationConfig: { temperature: 0, maxOutputTokens: 40 } }) });
+      const t = await r.text();
+      if (!r.ok) { if (r.status === 429 || r.status === 401 || r.status === 403) { GEM_OUT.set(tag, Date.now() + (/PerDay|per day/i.test(t) ? 3600e3 : 60e3)); continue; } break; }
+      const j = JSON.parse(t), txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || "").join(""), o = exlAiMap(txt);
+      if (o && typeof o.same === "boolean") return o.same;
+    } catch { break; }
+  }
+  return null;
+}
 let GEM_IMG_OUT = 0; // آخر مرة Gemini رجّع 429 بفحص الصور
 async function studyImgCheck(env, bytes, cost, dl, noPaid, subject, noGem) {
   dl = dl || Date.now() + 30000;
