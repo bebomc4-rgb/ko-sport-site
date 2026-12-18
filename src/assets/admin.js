@@ -195,7 +195,7 @@
   const MI = { edit: "✎", eye: "👁", del: "🗑", wa: "💬", block: "⛔", ok: "✓", list: "☰", id: "🪪" };
 
   // ---------- customers (orders + saved info: tags, notes, blocking, manual adds, imports) ----------
-  let CUST = {}, custTab = "all", custSel = new Set(), allLoaded = false, ACCTS = null;
+  let CUST = {}, custTab = "all", custSort = "", custSel = new Set(), allLoaded = false, ACCTS = null;
   // حسابات الموقع (يلي سجّلو) وجهاز كل واحد
   const DEV_N = { ios: "آيفون", android: "أندرويد", app: "أندرويد (التطبيق)", pc: "كمبيوتر" };
   const devChip = (d) => d ? `<em class="dv-chip dv-${esc(d)}">${d === "ios" ? "📱" : d === "pc" ? "💻" : "🤖"} ${DEV_N[d] || d}</em>` : `<em class="dv-chip dv-x">جهاز غير معروف</em>`;
@@ -489,8 +489,11 @@
     const rows = custRows(), q = normA(($("[data-cust-q]") || {}).value || "");
     const cnt = { all: rows.length, active: rows.filter((c) => !c.blocked).length, blocked: rows.filter((c) => c.blocked).length, acct: rows.filter((c) => c.acct).length };
     { const sm = $("[data-acc-sum]"); if (sm) sm.innerHTML = acctSummary(); }
-    $("[data-cu-tabs]").innerHTML = [["all", "الجميع"], ["acct", "مسجّلين بالموقع"], ["active", "نشط"], ["blocked", "محظور"]].map(([k, t]) => `<button type="button" data-cu-tab="${k}" class="${custTab === k ? "on" : ""}">${t}${k === "all" || k === "acct" ? ` <b>${nf(cnt[k])}</b>` : ""}</button>`).join("");
+    $("[data-cu-tabs]").innerHTML = [["all", "الجميع"], ["acct", "مسجّلين بالموقع"], ["active", "نشط"], ["blocked", "محظور"]].map(([k, t]) => `<button type="button" data-cu-tab="${k}" class="${custTab === k ? "on" : ""}">${t}${k === "all" || k === "acct" ? ` <b>${nf(cnt[k])}</b>` : ""}</button>`).join("")
+      + `<button type="button" data-cu-sort class="${custSort ? "on" : ""}" title="ترتيب حسب آخر ظهور">🕒 ${custSort === "old" ? "آخر ظهور: الأقدم أول" : custSort === "new" ? "آخر ظهور: الأحدث أول" : "رتّب حسب الظهور"}</button>`;
     CROWS = rows.filter((c) => (custTab === "all" || (custTab === "acct" ? c.acct : custTab === "blocked" ? c.blocked : !c.blocked)) && (!q || normA([c.name, c.phone, c.email, c.gov, (c.tags || []).join(" ")].join(" ")).includes(q)));
+    if (custSort) { const sv = (c) => Date.parse((c.acct && c.acct.seen) || "") || 0; // (v687) بلا ظهور بيروحو لآخر القائمة
+      CROWS.sort((a, b) => { const x = sv(a), y = sv(b); if (!x || !y) return (!x) - (!y); return custSort === "old" ? x - y : y - x; }); }
     custSel = new Set([...custSel].filter((k) => CROWS.some((c) => c.key === k)));
     box.innerHTML = `<div class="w-table cu-table"><div class="w-tr w-th"><span><input type="checkbox" data-cu-all ${CROWS.length && custSel.size === CROWS.length ? "checked" : ""}></span><span>بيانات العميل</span><span>المكان</span><span>حالة الحساب</span><span>تصنيفاتي</span><span>الطلبات</span><span>النفقات</span><span></span></div>` +
       CROWS.slice(0, 500).map((c) => `<div class="w-tr cu-row" data-cu="${esc(c.key)}"><span><input type="checkbox" data-cu-chk="${esc(c.key)}" ${custSel.has(c.key) ? "checked" : ""}></span>
@@ -531,6 +534,7 @@
     });
   }
   document.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-cu-sort]")) { custSort = custSort === "" ? "old" : custSort === "old" ? "new" : ""; renderCustomers(); return; } // (v687) كبسة: الأقدم أول ← الأحدث أول ← الترتيب العادي
     const t = e.target.closest("[data-cu-tab]"); if (t) { custTab = t.dataset.cuTab; custSel.clear(); renderCustomers(); return; }
     if (e.target.closest("[data-cust-add]")) { if (!ST) await openSettings("customers"); custEditor(null); return; }
     const dm = e.target.closest("[data-cu-menu]");
