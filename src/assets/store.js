@@ -5826,20 +5826,22 @@ ${trustH()}
     idClose();
     const w = document.createElement("div");
     w.className = "idc-wrap"; w.setAttribute("data-idc", ""); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "idc-t");
-    const UP = "📷 صوّر الهوية أو اختار صورة";
+    const UP = "📷 صوّر الوثيقة أو اختار صورة";
     w.innerHTML = `<div class="idc">
       ${preview ? `<div class="idc-pv">معاينة: هيك بتطلع للزبون</div>` : ""}
       <div class="idc-ic" aria-hidden="true">🪪</div>
       <h2 id="idc-t">تأكيد الاسم</h2>
       <p class="idc-lead">ما منقبل أسماء وهمية بحسابات <bdi dir="ltr">KO&nbsp;SPORT</bdi>.</p>
-      <p class="idc-txt">اسمك عنا هلق: «<b>${esc(ac.name || "")}</b>». اكتب اسمك الحقيقي متل ما هو بالهوية، وارفع صورة الهوية لنتأكّد.</p>
+      <p class="idc-txt">اسمك عنا هلق: «<b>${esc(ac.name || "")}</b>». اكتب اسمك الحقيقي متل ما هو بالهوية، وارفع صورة الهوية أو جواز السفر أو رخصة السواقة لنتأكّد.</p>
       ${ac.idRej ? `<p class="idc-err">الاسم يلي بعتّو ما طابق الهوية، جرّب مرة تانية.</p>` : ""}
       <form class="idc-form" data-idc-form novalidate>
         <div class="field"><label for="idc-name">اسمك الثلاثي (متل الهوية)</label><input id="idc-name" name="name" autocomplete="name" maxlength="80" placeholder="الاسم، اسم الأب، الكنية"><div class="msg"></div></div>
-        <div class="field"><label for="idc-file">صورة الهوية</label>
+        <div class="field"><label>شو رح ترفع؟</label><div class="idc-docs" role="radiogroup">${[["id", "🪪 الهوية"], ["pass", "🛂 جواز السفر"], ["drv", "🚗 رخصة السواقة"]].map(([k, t], i) => `<label class="idc-doc"><input type="radio" name="doc" value="${k}"${i ? "" : " checked"}><span>${t}</span></label>`).join("")}</div></div>
+        <div class="field"><label for="idc-file">صورة الوثيقة</label>
           <label class="idc-up"><input id="idc-file" type="file" accept="image/*" data-idc-file><span class="idc-up-t" data-idc-pv>${UP}</span></label>
           <div class="msg"></div></div>
-        <p class="idc-note">🔒 صورة الهوية ما بيشوفها غير صاحب المتجر، وبتنحذف لحالها بعد التأكيد.</p>
+        <p class="idc-note">✏️ فيك تخبّي اسم الأم بالصورة، بس لازم يبيّن <b>الاسم الثلاثي</b> و<b>الرقم الوطني</b> واضحين.</p>
+        <p class="idc-note">🔒 الصورة ما بيشوفها غير صاحب المتجر، وبتنحذف نهائياً أول ما يتأكّد منها (أو بعد 7 أيام بالأكتر).</p>
         <p class="idc-warn" style="margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#fdecec;color:#8a1c1c;font-size:13px;font-weight:700;line-height:1.6">⚠️ تنبيه: إذا رفعت اسم أو صورة هوية غلط أو مو إلك، رح ينحظر حسابك.</p>
         <button class="btn btn-red idc-send" type="submit">إرسال</button>
         <button class="idc-out" type="button" data-idc-out>مو حسابي؟ اطلع منو</button>
@@ -5866,12 +5868,12 @@ ${trustH()}
       if (nm.split(" ").filter((x) => x.length > 1).length < 3 || /[0-9٠-٩]/.test(nm)) { setErr(nameEl, "اكتب اسمك الثلاثي متل الهوية"); bad = true; }
       else if (!/^[\u0600-\u06FF\s]+$/.test(nm)) { setErr(nameEl, "اكتب اسمك بالعربي متل الهوية"); bad = true; }
       else setErr(nameEl, "");
-      if (!img) { setErr(fileEl, "ارفع صورة الهوية"); bad = true; }
+      if (!img) { setErr(fileEl, "ارفع صورة الهوية أو الجواز أو الرخصة"); bad = true; }
       if (bad) return;
       if (preview) { toast("هي معاينة بس، ما انبعت شي"); return; }
       const btn = f.querySelector(".idc-send"); btn.disabled = true; btn.textContent = "عم نبعت…";
       try {
-        const A = acct(), r = await fetch("/api/acct/id", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", authorization: "Bearer " + (A ? A.token : "") }, body: JSON.stringify({ name: nm, img }) });
+        const A = acct(), r = await fetch("/api/acct/id", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", authorization: "Bearer " + (A ? A.token : "") }, body: JSON.stringify({ name: nm, img, doc: (f.querySelector('input[name="doc"]:checked') || {}).value || "id" }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) {
           btn.disabled = false; btn.textContent = "إرسال";

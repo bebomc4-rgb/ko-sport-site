@@ -2509,7 +2509,7 @@ button:disabled{opacity:.6}
   function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function call(body){ body.tok = tok; return fetch("/api/acct/idrev", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || "صار خطأ، جرّب كمان مرة"); return j; }); }); }
   call({ view: 1 }).then(function(j){
-    box.innerHTML = '<dl><dt>الرقم</dt><dd dir="ltr">' + esc(j.phone) + '</dd><dt>كان كاتب</dt><dd>«' + esc(j.old) + '»</dd><dt>كتب هلق</dt><dd class="new">«' + esc(j.name) + '»</dd>' + (j.gov ? '<dt>المحافظة</dt><dd>' + esc(j.gov) + '</dd>' : '') + '</dl>'
+    box.innerHTML = '<dl><dt>الرقم</dt><dd dir="ltr">' + esc(j.phone) + '</dd><dt>كان كاتب</dt><dd>«' + esc(j.old) + '»</dd><dt>كتب هلق</dt><dd class="new">«' + esc(j.name) + '»</dd>' + (j.gov ? '<dt>المحافظة</dt><dd>' + esc(j.gov) + '</dd>' : '') + '<dt>الوثيقة</dt><dd>' + esc(j.doc || 'هوية') + '</dd></dl><p style="font-size:13px;opacity:.8">تأكّد إنو الاسم الثلاثي والرقم الوطني باينين. الصورة بتنحذف نهائياً أول ما تأكّد أو ترفض.</p>'
       + '<img class="id" src="' + j.img + '" alt="صورة الهوية">'
       + '<p class="mut">قارن الاسم مع الهوية. أول ما تأكّد أو ترفض، صورة الهوية بتنحذف لحالها.</p>'
       + '<div class="btns"><button class="ok" data-ok="1">✅ الاسم صح، أكّد</button><button class="no" data-ok="0">❌ ما طابق الهوية، ارفض</button></div>';
@@ -2520,7 +2520,7 @@ button:disabled{opacity:.6}
     if (!ok && !confirm("أكيد بدك ترفض؟ الزبون رح يطلعلو طلب الاسم والهوية من جديد.")) return;
     box.querySelectorAll("button").forEach(function(x){ x.disabled = true; });
     call({ ok: ok }).then(function(j){
-      box.innerHTML = ok ? '<p class="done">✅ تمام. صار اسمو «' + esc(j.name) + '» بالموقع، وانبعت لجهات الاتصال. وصورة الهوية انحذفت.</p>'
+      box.innerHTML = ok ? '<p class="done">✅ تمام. صار اسمو «' + esc(j.name) + '» بالموقع، وانبعت لجهات الاتصال. والصورة انحذفت نهائياً.</p>'
         : '<p class="done">تمام، انرفض. صورة الهوية انحذفت، والزبون رح يطلعلو طلب الاسم والهوية من جديد.</p>';
     }).catch(function(err){ box.querySelectorAll("button").forEach(function(x){ x.disabled = false; }); alert(err.message); });
   });
@@ -2722,13 +2722,14 @@ async function acctApi(request, env, path, m, ctx) {
     if (n >= 6) return json({ error: "جرّبت كتير اليوم، جرّب بكرا" }, 429);
     await env.STORE.put(dk, String(n + 1), { expirationTtl: 2 * 86400 });
     const tok = b64u(crypto.getRandomValues(new Uint8Array(18))), now = new Date().toISOString();
-    await env.STORE.put("acctid:" + tok, JSON.stringify({ phone: a.phone, old: a.name, name, gov: a.governorate || "", type: mm[1], img: mm[2], at: now }), { expirationTtl: 7 * 86400 });
+    const doc = { pass: "جواز سفر", drv: "رخصة سواقة" }[String(b.doc || "")] || "هوية"; // (v691) الهوية أو الجواز أو الرخصة
+    await env.STORE.put("acctid:" + tok, JSON.stringify({ phone: a.phone, old: a.name, name, gov: a.governorate || "", doc, type: mm[1], img: mm[2], at: now }), { expirationTtl: 7 * 86400 });
     if (a.idSub && a.idSub.tok) await env.STORE.delete("acctid:" + a.idSub.tok).catch(() => {}); // الصورة القديمة (إذا بعت قبل) بتنحذف
     if (!a.idReq) a.idReq = { at: now, why: "auto" };
     a.idSub = { at: now, name, tok }; delete a.idRej;
     await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
     const link = SITE + "/id/" + tok;
-    later(ctx, ownerNotify(env, request, `🪪 الزبون كتب اسمو الحقيقي ورفع الهوية\n\nالرقم: ${a.phone}\nكان كاتب: «${a.old || a.name}»\nكتب هلق: «${name}»${a.governorate ? "\nالمحافظة: " + a.governorate : ""}\n\nشوف صورة الهوية وأكّد أو ارفض من هون (الصورة بتنحذف لحالها أول ما تأكّد):\n${link}`,
+    later(ctx, ownerNotify(env, request, `🪪 الزبون كتب اسمو الحقيقي ورفع ${doc}\n\nالرقم: ${a.phone}\nكان كاتب: «${a.old || a.name}»\nكتب هلق: «${name}»${a.governorate ? "\nالمحافظة: " + a.governorate : ""}\n\nشوف صورة الهوية وأكّد أو ارفض من هون (الصورة بتنحذف لحالها أول ما تأكّد):\n${link}`,
       { title: "🪪 زبون رفع الهوية", body: `${name} — ${a.phone}`, url: "/id/" + tok, tag: "id-" + a.phone }));
     return json({ ok: true, account: acctOut(a) });
   }
@@ -2751,7 +2752,7 @@ async function acctApi(request, env, path, m, ctx) {
     if (!/^[A-Za-z0-9_-]{20,40}$/.test(tok)) return json({ error: "الرابط مو صحيح" }, 400);
     const r = await env.STORE.get("acctid:" + tok, "json");
     if (!r) return json({ error: "الرابط انتهى أو انستعمل قبل، وصورة الهوية انحذفت" }, 404);
-    if (b.view) return json({ ok: true, phone: r.phone, old: r.old, name: r.name, gov: r.gov || "", at: r.at, img: `data:image/${r.type};base64,${r.img}` });
+    if (b.view) return json({ ok: true, phone: r.phone, old: r.old, name: r.name, gov: r.gov || "", doc: r.doc || "هوية", at: r.at, img: `data:image/${r.type};base64,${r.img}` });
     const a = await env.STORE.get("acct:" + r.phone, "json");
     if (!a || !a.idSub || a.idSub.tok !== tok) { await env.STORE.delete("acctid:" + tok); return json({ error: "هالطلب قديم (الزبون بعت طلب أحدث أو الحساب انحذف). انحذفت صورة الهوية" }, 409); }
     const now = new Date().toISOString(), ok = !!b.ok;

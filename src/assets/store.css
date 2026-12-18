@@ -3359,3 +3359,6 @@ html[data-kp] body footer.foot .logo .kl-w{color:#fff!important} /* (v674) أق�
 .wsr{margin:0 0 12px;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px;font-size:13px}.wsr li{display:flex;justify-content:space-between;gap:8px}.wsr li.late b{color:#dc2626}.wsr-h{font-size:15px;margin:10px 0 6px}.wsn-pre{white-space:pre-wrap;background:rgba(127,127,127,.1);padding:10px;border-radius:10px;font:inherit;font-size:13px}
 .wsx-oosb{position:absolute;top:8px;inset-inline-start:8px;background:#dc2626;color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;z-index:2}.wsx-wait{background:#374151!important}
 .wsx-of textarea{width:100%;padding:8px;border-radius:9px;border:1px solid rgba(127,127,127,.35);font:inherit}
+
+/* (v691) نوع الوثيقة بتأكيد الهوية */
+.idc-docs{display:flex;gap:6px;flex-wrap:wrap}.idc-doc{flex:1;min-width:92px}.idc-doc input{position:absolute;opacity:0}.idc-doc span{display:block;text-align:center;padding:9px 6px;border:1.5px solid rgba(127,127,127,.35);border-radius:10px;font-size:13px;cursor:pointer}.idc-doc input:checked+span{border-color:var(--red,#dc2626);background:rgba(220,38,38,.08);font-weight:700}
