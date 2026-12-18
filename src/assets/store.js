@@ -2596,7 +2596,9 @@
   const KP = { logo: "لوغو KO", header: "الهيدر الأسود", dark: "الخلفية الغامقة", gold: "الأزرار الذهبية", prices: "الأسعار",
     cards: "البطاقات", font: "خط Cairo", nav: "الشريط تحت", wholesale: "واجهة الجملة" };
   const KGOLD = "#F5BA13";
-  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; return ["carbon", "mix", "final"].includes(t) && koOwnRaw() && !asCust() ? t : ""; } catch { return ""; } }
+  // (v678) صاحب المتجر 18/12: «حط تصميم الكاربون بالجملة فقط»: صفحات الجملة (/wholesale) بتاخد تصميم الكاربون كامل لكل حدا بيفوتها؛ باقي الموقع متل ما هو
+  const kthWs = () => { try { return /^\/wholesale/.test(curRoute()); } catch { return false; } };
+  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; if (["carbon", "mix", "final"].includes(t) && koOwnRaw() && !asCust()) return t; return kthWs() ? "carbon" : ""; } catch { return ""; } }
   // (18/12/2026) «⭐ النسخة النهائية» (ko_kth = final): صاحب المتجر: «اللوغو خليه الKO الأساسي، لما نقلب ليلي أو نهاري ما يتغيّر لونو،
   // ونفس بطاقات الحالي والأزرار، بس لما ينقلب ليلي اقلب الزر الأسود لأصفر متل كاربون، وحط الكتابة حلوة، والأسعار كبيرة صغّرها شوي،
   // والسعر إذا عليه خصم أحمر وسعر الخصم كمان أحمر، وزر بيبدّل البطاقات بين الحالي والكاربون» (ko_kcards = carbon)
@@ -5534,6 +5536,7 @@ ${trustH()}
     return out;
   }
   function route(e, keepScroll) {
+    try { if (RAW) kthSync(); } catch {} // (v678) كاربون الجملة بينطبق/بينشال لما تفوت/تطلع من الجملة
     // تحديث خلفي (أسعار/بيانات) وقت ما الزبون عم يكتب بأي مربع بحث: ما منعيد رسم الصفحة (كان يمسح المربع ويسكّر الكيبورد)
     if (keepScroll === true && route.n) { const ae = document.activeElement; if (ae && ae.tagName === "INPUT" && ae.type === "search" && app.contains(ae)) return; }
     if (!keepScroll) scrollRestore(0); // صفحة جديدة: وقّف أي استرجاع سكرول قديم
