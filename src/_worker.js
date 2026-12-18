@@ -3376,6 +3376,8 @@ async function wholesaleApi(request, env, path, m) {
     const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const hit = valid && all0.find((x) => /^[0-9a-f]{16}$/.test(x.ph || "") && ham(x.ph, ph) <= 6);
     if (hit) return json({ ok: true, dup: true, id: hit.id, name: (hit.name || "منتج") + (hit.model ? " #" + hit.model : "") });
+    // (v682) صاحب المتجر: «المنتجات يلي حذفتها اذا رجعت وصلت لا ترفعها، اكتب تم حذفها سابقاً» — بصمات المحذوف محفوظة للأبد (wholesale:delph) + يلي بالمحذوف هلق
+    if (valid && (await wsDelPhs(env)).some((h) => ham(h, ph) <= 6)) return json({ ok: true, dup: true, deleted: true, name: "تم حذفها سابقاً" });
     // (v542) صورة واتساب انسحبت قبل (حتى لو انحذفت بعدين لأنو موديلها موجود، أو صاحب المتجر حذفها): ما ترجع تنسحب مع سحب الرسائل القديمة
     const seen = (await env.STORE.get("wholesale:waseen", "json").catch(() => null)) || [];
     if (valid && seen.some((h) => /^[0-9a-f]{16}$/.test(h) && ham(h, ph) <= 6)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
@@ -3425,6 +3427,7 @@ async function wholesaleApi(request, env, path, m) {
     if (act === "restore") {
       const tr = await wsTrashGet(env), k = tr.findIndex((o) => o.x && o.x.id === id); if (k < 0) return json({ error: "مو موجود بالمحذوف" }, 404);
       await wsTombSet(env, id, false); // (v679)
+      await wsDelPhMark(env, tr[k].x.ph, false); // (v682) رجّعتو: ما عاد «محذوف سابقاً»
       for (let t = 0; t < 4; t++) {
         const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
         if (!all.some((o) => o.id === id)) { all.unshift({ ...tr[k].x, edAt: Date.now() }); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
@@ -3434,7 +3437,7 @@ async function wholesaleApi(request, env, path, m) {
       return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
     }
     let tombX = null; // (v679) الحذف: منسجّل المنتج بالمحذوفات أول شي، فما عاد شي يرجّعو
-    if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
+    if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); await wsDelPhMark(env, tombX.ph, true); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
@@ -7794,6 +7797,9 @@ function wsTombStore(S) {
       return put(k, val, o); };
     const v = t[p]; return typeof v === "function" ? v.bind(t) : v; } });
 }
+// (v682) بصمات صور المنتجات المحذوفة (للأبد): إذا نفس الصورة رجعت وصلت من الواتساب، ما بتنرفع
+async function wsDelPhs(env) { const a = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || [], tr = await wsTrashGet(env).catch(() => []); return [...a, ...tr.map((o) => o && o.x && o.x.ph)].filter((h) => /^[0-9a-f]{16}$/.test(h || "")); }
+async function wsDelPhMark(env, ph, on) { if (!/^[0-9a-f]{16}$/.test(ph || "")) return; let a = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []; a = a.filter((h) => h !== ph); if (on) a.push(ph); await env.STORE.put("wholesale:delph", JSON.stringify(a.slice(-20000))); }
 async function wsTombSet(env, id, on) { const t = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}; if (on) t[id] = Date.now(); else delete t[id]; await env.STORE.put("wholesale:tomb", JSON.stringify(t)); }
 
 export default {
