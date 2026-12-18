@@ -551,9 +551,12 @@
     const hx = String(tcs["hdr-bg"] || "").replace("#", ""), hdrDark = hx.length !== 6 || 0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16) < 140;
     // النسخة النهائية: «KO SPORT» متل كاربون؛ الـKO (ذهبي وأبيض، بلا خط حوالينو) ثابت بالليلي والنهاري، وSPORT أسود بالنهاري وأبيض بالليلي (CSS)
     const ksh = KSHADE[kp.find((x) => KSHADE[x]) || ""];
-    const logo = kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
+    const kpd = (kp.find((x) => /^kpd-/.test(x)) || "").slice(4), kwrap = kp.includes("klogo") && kp.some((x) => /^(kpv|kps|kpsh|kpd)-/.test(x)); // (v696) الكبسولة صارت حوالين الـKO وSPORT بس، والتنين جنبها أو فوقها أو جوّاها
+    const kdrag = kpd ? `<img class="kl-drag" src="/brand/logo.webp?v=5" alt="" width="40" height="40">` : "";
+    const logo0 = kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
+    const logo = kwrap ? (kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
     const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
     let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
@@ -2621,6 +2624,18 @@
   function kthLogo() { try { const v = localStorage.getItem("ko_klogo") || ""; return KLOGO[v] ? v : ""; } catch { return ""; } }
   // (v695) صاحب المتجر: «الكبسولة في عندك تصاميم عصرية وفخمة إلها؟» ← «ضيف الكل لجرّب»: 7 أشكال (ko_kpillv)، بتنضاف فوق أي لون للـKO
   const KPV = { glass: "1 · زجاج غامق", shine: "2 · أسود بحافة ذهبية", carbon: "3 · كاربون فايبر", metal: "4 · معدن مصقول", gold: "5 · ذهبي كامل", line: "6 · حدود بس", glow: "7 · توهّج ذهبي" };
+  // (v696) «غيّر شكل الكبسولة، كبّرها صغّرها وسّعها… وخيار إنو اللوغو لون واحد… وحط التنين جنب الكبسولة أو فوقها لحتى ينعرف إنو إلنا»
+  const KOPT = {
+    size: { k: "ko_kps", pre: "kps-", t: "حجم الكبسولة", o: { sm: "صغيرة", lg: "كبيرة", xl: "كبيرة كتير", wide: "عريضة", slim: "رفيعة" } },
+    shape: { k: "ko_kpsh", pre: "kpsh-", t: "شكل الكبسولة", o: { round: "زوايا مدوّرة", sharp: "زوايا حادّة", slant: "مايلة", cut: "زوايا مقصوصة", leaf: "ورقة" } },
+    color: { k: "ko_kpc", pre: "kpc-", t: "لون اللوغو", o: { gold: "كلّو ذهبي", white: "كلّو أبيض", black: "كلّو أسود", silver: "كلّو فضّي", duo: "KO ذهبي وSPORT أبيض" } },
+    drag: { k: "ko_kdrag", pre: "kpd-", t: "التنين", o: { side: "جنب الكبسولة", in: "جوّا الكبسولة", top: "شارة فوق الكبسولة", big: "تنين كبير جنبها" } },
+  };
+  const kOpt = (g) => { try { const v = localStorage.getItem(KOPT[g].k) || ""; return KOPT[g].o[v] ? v : ""; } catch { return ""; } };
+  function kOptSet(g, v) {
+    try { if (KOPT[g].o[v]) localStorage.setItem(KOPT[g].k, v); else localStorage.removeItem(KOPT[g].k); } catch {}
+    if (RAW) { useSettings(RAW); applyDesign(); chrome(); } kpkBar(); toast(`${KOPT[g].t}: ${KOPT[g].o[v] || "متل هلق"}`);
+  }
   function kthPillV() { try { const v = localStorage.getItem("ko_kpillv") || ""; return KPV[v] ? v : ""; } catch { return ""; } }
   function kthPillVSet(v) {
     try { if (KPV[v]) localStorage.setItem("ko_kpillv", v); else localStorage.removeItem("ko_kpillv"); } catch {}
@@ -2628,7 +2643,7 @@
   }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  function kthParts(t) { return t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : [])] : []; }
+  function kthParts(t) { return t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
   function kthDesign(d, parts) {
     const has = (k) => parts.includes(k), c = { ...(d.colors || {}) }, o = {};
     if (has("header")) { c.hdrBg = "#111111"; c.hdrFg = ""; o.headerBg = ""; o.headerText = ""; }
@@ -4513,7 +4528,7 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
-${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 الهوية الجديدة (كاربون)</h2><small>بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس «👆 اختار بإيدك» وفوت عالموقع واكبس على كل شي بيعجبك، وبعدين اكبس «الدمج»: الموقع الحالي ومعو بس يلي اخترتو.</small><div class="kth-btns">${[["final", "⭐ النسخة النهائية"], ["", "الشكل الحالي"], ["carbon", "كاربون كامل"], ["pick", "👆 اختار بإيدك"], ["mix", `الدمج (${kpPicked().length})`]].map(([k, n]) => `<button type="button" data-kth-set="${k}" class="${(k === "pick" ? kpkOn() : !kpkOn() && kthId() === k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div>${kthId() === "final" ? `<div class="kth-cards"><span>شكل البطاقات:</span>${[["", "الحالي"], ["carbon", "كاربون"]].map(([k, n]) => `<button type="button" data-kcards-set="${k}" class="${(kthCards() ? "carbon" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards kth-logo"><span>اللوغو بالنهاري:</span>${[["", "متل هلق"], ...Object.entries(KLOGO).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button type="button" data-klogo-set="${k}" class="${kthLogo() === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards kth-logo"><span>شكل الكبسولة:</span>${[["", "بلا"], ...Object.entries(KPV)].map(([k, n]) => `<button type="button" data-kpillv-set="${k}" class="${kthPillV() === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards"><span>كلمة SPORT بالنهاري:</span>${[["", "عادي"], ["gold", "أصفر"]].map(([k, n]) => `<button type="button" data-ksport-set="${k}" class="${(kthSport() ? "gold" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}${kpPicked().length ? `<p class="kth-picked">يلي اخترتو: ${kpPicked().map((k) => esc(KP[k])).join("، ")}</p>` : ""}</section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 الهوية الجديدة (كاربون)</h2><small>بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس «👆 اختار بإيدك» وفوت عالموقع واكبس على كل شي بيعجبك، وبعدين اكبس «الدمج»: الموقع الحالي ومعو بس يلي اخترتو.</small><div class="kth-btns">${[["final", "⭐ النسخة النهائية"], ["", "الشكل الحالي"], ["carbon", "كاربون كامل"], ["pick", "👆 اختار بإيدك"], ["mix", `الدمج (${kpPicked().length})`]].map(([k, n]) => `<button type="button" data-kth-set="${k}" class="${(k === "pick" ? kpkOn() : !kpkOn() && kthId() === k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div>${kthId() === "final" ? `<div class="kth-cards"><span>شكل البطاقات:</span>${[["", "الحالي"], ["carbon", "كاربون"]].map(([k, n]) => `<button type="button" data-kcards-set="${k}" class="${(kthCards() ? "carbon" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards kth-logo"><span>اللوغو بالنهاري:</span>${[["", "متل هلق"], ...Object.entries(KLOGO).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button type="button" data-klogo-set="${k}" class="${kthLogo() === k ? "on" : ""}">${n}</button>`).join("")}</div>${Object.entries(KOPT).map(([g, G]) => `<div class="kth-cards kth-logo"><span>${G.t}:</span>${[["", "متل هلق"], ...Object.entries(G.o)].map(([k, n]) => `<button type="button" data-kopt="${g}" data-v="${k}" class="${kOpt(g) === k ? "on" : ""}">${n}</button>`).join("")}</div>`).join("")}<div class="kth-cards kth-logo"><span>موديل الكبسولة:</span>${[["", "بلا"], ...Object.entries(KPV)].map(([k, n]) => `<button type="button" data-kpillv-set="${k}" class="${kthPillV() === k ? "on" : ""}">${n}</button>`).join("")}</div><div class="kth-cards"><span>كلمة SPORT بالنهاري:</span>${[["", "عادي"], ["gold", "أصفر"]].map(([k, n]) => `<button type="button" data-ksport-set="${k}" class="${(kthSport() ? "gold" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}${kpPicked().length ? `<p class="kth-picked">يلي اخترتو: ${kpPicked().map((k) => esc(KP[k])).join("، ")}</p>` : ""}</section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
@@ -4524,6 +4539,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       const kl = e.target.closest("[data-klogo-set]"); if (kl) { kthLogoSet(kl.dataset.klogoSet); account(); return; }
       const ks = e.target.closest("[data-ksport-set]"); if (ks) { kthSportSet(!!ks.dataset.ksportSet); account(); return; }
       const kv = e.target.closest("[data-kpillv-set]"); if (kv) { kthPillVSet(kv.dataset.kpillvSet); account(); return; }
+      const ko = e.target.closest("[data-kopt]"); if (ko) { kOptSet(ko.dataset.kopt, ko.dataset.v); account(); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); account(); } }); return; }
     };
     app.onchange = null;
