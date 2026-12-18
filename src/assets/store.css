@@ -3411,12 +3411,20 @@ html[data-kp~=kpc-white] header .logo .kl-ko{filter:brightness(0) invert(1)!impo
 html[data-kp~=kpc-black] header .logo .kl-ko{filter:brightness(0)!important}html[data-kp~=kpc-black] header .logo .kl-w{color:#111!important}
 html[data-kp~=kpc-silver] header .logo .kl-ko{filter:brightness(0) invert(82%)!important}html[data-kp~=kpc-silver] header .logo .kl-w{color:#cfd2d6!important}
 html[data-kp~=kpc-duo] header .logo .kl-ko{filter:brightness(0) saturate(100%) invert(77%) sepia(74%) saturate(1200%) hue-rotate(359deg) brightness(101%)!important}html[data-kp~=kpc-duo] header .logo .kl-w{color:#fff!important}
-/* التنين (v697: بلا إطار، ذهبي/أبيض/أسود) */
+/* التنين (v699): بلا إطار، لون للنهاري ولون للّيلي، وKO SPORT دايماً بالنص (التنين جنبها بيطلع برّا الحساب) */
 header .logo .kl-drag{display:none}
-html[data-kp*=kpd-] header .logo .kl-drag{display:block;width:38px;height:38px;object-fit:contain;flex:0 0 auto;border-radius:0!important;background:none!important;padding:0!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
-html[data-kp~=kpd-in] header .logo .kl-drag,html[data-kp~=kpd-inend] header .logo .kl-drag{width:28px;height:28px}
-html[data-kp~=kpd-big] header .logo .kl-drag{width:48px!important;height:48px!important;max-height:none!important}
-html[data-kp~=kpd-top] header .logo:has(.kl-cap){position:relative;overflow:visible!important}html[data-kp~=kpd-top] header .logo .kl-drag{position:absolute;top:-12px;inset-inline-start:-10px;width:30px!important;height:30px!important;z-index:3}
+html[data-kp*=kpd-] header .logo .kl-drag{display:block;flex:0 0 auto;line-height:0}
+html[data-kp*=kpd-] header .logo .kl-drag img{width:38px;height:38px;max-width:none!important;max-height:none!important;object-fit:contain;border-radius:0!important;background:none!important;padding:0!important;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+header .logo .kl-drag .kl-dn{display:none}html[data-theme=dark] header .logo .kl-drag .kl-dn{display:block}html[data-theme=dark] header .logo .kl-drag .kl-dd{display:none}
+html[data-kp*=kpd-] header .logo:has(.kl-cap){position:relative;overflow:visible!important}
+html[data-kp~=kpd-side] header .logo .kl-drag,html[data-kp~=kpd-big] header .logo .kl-drag{position:absolute;top:50%;inset-inline-end:calc(100% + 6px);transform:translateY(-50%)}
+html[data-kp~=kpd-end] header .logo .kl-drag{position:absolute;top:50%;inset-inline-start:calc(100% + 6px);transform:translateY(-50%)}
+html[data-kp~=kpd-in] header .logo .kl-drag img,html[data-kp~=kpd-inend] header .logo .kl-drag img{width:28px;height:28px}
+html[data-kp~=kpd-big] header .logo .kl-drag img{width:48px!important;height:48px!important}
+html[data-kp~=kpd-top] header .logo .kl-drag{position:absolute;top:-12px;inset-inline-start:-10px;z-index:3}html[data-kp~=kpd-top] header .logo .kl-drag img{width:30px;height:30px}
+html[data-kp~=kpd-above] header .logo:has(.kl-cap),html[data-kp~=kpd-below] header .logo:has(.kl-cap){flex-direction:column;gap:1px!important;align-items:center}
+html[data-kp~=kpd-above] header .logo .kl-drag img,html[data-kp~=kpd-below] header .logo .kl-drag img{width:26px;height:26px}
+html[data-kp~=kpd-above] header,html[data-kp~=kpd-below] header{min-height:0}
 html:not([data-kp*=kpd-]) .logo .kl-drag,footer .logo .kl-drag{display:none!important}
 
 /* (v698) صاحب المتجر: «بالليلي تنشال الكبسولة، بس حط اللوغو الأبيض مع الدراغون إذا كان مختار. وأسفل الصفحة دايماً الخلفية سودا والـKO SPORT الأبيض والأصفر بدون كبسولة» */
