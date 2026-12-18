@@ -552,11 +552,11 @@
     // النسخة النهائية: «KO SPORT» متل كاربون؛ الـKO (ذهبي وأبيض، بلا خط حوالينو) ثابت بالليلي والنهاري، وSPORT أسود بالنهاري وأبيض بالليلي (CSS)
     const ksh = KSHADE[kp.find((x) => KSHADE[x]) || ""];
     const kpd = (kp.find((x) => /^kpd-/.test(x)) || "").slice(4), kwrap = kp.includes("klogo") && kp.some((x) => /^(kpv|kps|kpsh|kpd)-/.test(x)); // (v696) الكبسولة صارت حوالين الـKO وSPORT بس، والتنين جنبها أو فوقها أو جوّاها
-    const kdrag = kpd ? `<img class="kl-drag" src="/brand/logo.webp?v=5" alt="" width="40" height="40">` : "";
+    const kdc = (kp.find((x) => /^kdc-/.test(x)) || "kdc-gold").slice(4), kdrag = kpd ? `<img class="kl-drag" src="/assets/brand/${{ white: "ws-dragon-w", black: "ws-dragon" }[kdc] || "ws-dragon-g"}.webp?v=1" alt="" width="40" height="40">` : ""; // التنين بلا إطار
     const logo0 = kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
-    const logo = kwrap ? (kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
+    const logo = kwrap ? (kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : kpd === "inend" ? `<span class="kl-cap">${logo0}${kdrag}</span>` : kpd === "end" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
     const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
     let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
@@ -2629,7 +2629,8 @@
     size: { k: "ko_kps", pre: "kps-", t: "حجم الكبسولة", o: { sm: "صغيرة", lg: "كبيرة", xl: "كبيرة كتير", wide: "عريضة", slim: "رفيعة" } },
     shape: { k: "ko_kpsh", pre: "kpsh-", t: "شكل الكبسولة", o: { round: "زوايا مدوّرة", sharp: "زوايا حادّة", slant: "مايلة", cut: "زوايا مقصوصة", leaf: "ورقة" } },
     color: { k: "ko_kpc", pre: "kpc-", t: "لون اللوغو", o: { gold: "كلّو ذهبي", white: "كلّو أبيض", black: "كلّو أسود", silver: "كلّو فضّي", duo: "KO ذهبي وSPORT أبيض" } },
-    drag: { k: "ko_kdrag", pre: "kpd-", t: "التنين", o: { side: "جنب الكبسولة", in: "جوّا الكبسولة", top: "شارة فوق الكبسولة", big: "تنين كبير جنبها" } },
+    drag: { k: "ko_kdrag", pre: "kpd-", t: "مكان التنين", o: { side: "قبل الكبسولة", end: "بعد الكبسولة", in: "جوّا (أول)", inend: "جوّا (آخر)", top: "فوق الزاوية", big: "كبير قبلها" } },
+    dcol: { k: "ko_kdcol", pre: "kdc-", t: "لون التنين", o: { gold: "ذهبي", white: "أبيض", black: "أسود" } }, // (v697) «حط الدراغون بدون إطار، وخليني اختار لونو أبيض أو ذهبي أو أسود ومكانو»
   };
   const kOpt = (g) => { try { const v = localStorage.getItem(KOPT[g].k) || ""; return KOPT[g].o[v] ? v : ""; } catch { return ""; } };
   function kOptSet(g, v) {
