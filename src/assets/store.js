@@ -1152,8 +1152,7 @@
     });
   }
   function startRows() {
-    rowTimers.forEach((f) => f()); rowTimers = [];
-    if (document.documentElement.classList.contains("reduce")) return;
+    rowTimers.forEach((f) => f()); rowTimers = []; // (v677) بلا شرط «تخفيف الحركة»
     app.querySelectorAll(".row[data-auto]").forEach((row) => {
       // بمؤقّت (مو حلقة شغّالة بكل فريم): الصف الواقف ما بيكلّف المتصفح شي
       let seen = !("IntersectionObserver" in window), touching = false, dead = false, rTimer = 0;
@@ -1384,7 +1383,7 @@
   // (--d) is computed from the same number in the same frame, so the picture can never shake or lag behind the finger.
   function startCars() {
     carStops.forEach((f) => f()); carStops = [];
-    const reduce = document.documentElement.classList.contains("reduce");
+    const reduce = false; // (v677) السلايدات بتتحرّك بسلاسة حتى لو الجهاز طالب «تخفيف الحركة»
     app.querySelectorAll(".car").forEach((car) => {
       const tr = car.querySelector(".car-track"), rail = car.querySelector(".car-rail"); if (!tr || !rail) return;
       car.querySelectorAll(".car-dim").forEach((x) => x.remove());
@@ -1468,7 +1467,7 @@
         fa.currentTime = performance.now() - (due - autoMs); // سالب = لسّا ما بلّش (بعد لمسة بيستنى شوي)
         if (frozen) fa.pause();
       };
-      const auto = () => autoMs && !reduce && n > 1;
+      const auto = () => autoMs && n > 1; // (v677) التحرّك التلقائي حتى مع «تخفيف الحركة» بالجهاز (صاحب المتجر: «والتحرك التلقائي؟» على الكمبيوتر)
       const arm = () => { clearTimeout(timer); timer = 0; if (dead || !auto() || frozen || drag) return; timer = setTimeout(fire, Math.max(16, due - performance.now())); };
       const fire = () => {
         timer = 0; if (dead || frozen || drag) return;
