@@ -981,7 +981,8 @@ body.has-sticky .wa-float{display:none}
 .car-hero .car-track{padding-block:6px 14px}
 .car.car-hero .car-i>.slide{border-radius:20px;overflow:hidden;background:var(--c-hero-bg,#111);opacity:1;visibility:visible}
 @media (min-width:641px){.car-hero .slide{aspect-ratio:16/6}}
-.reduce .car .car-i>*{transform:none!important}
+/* (v676) كان transform:none هون: على كمبيوتر صاحب المتجر (ويندوز «إظهار الرسوم المتحركة» مطفي = prefers-reduced-motion) السلايد كان يطلع مسطّح. شكل التكديس ثابت مو حركة، فبيضل؛ بس بلا انتقالات */
+.reduce .car .car-i>*{transition:none!important}
 
 /* ---------- main slider: more effects ---------- */
 /* zoom: the new picture settles from close up */
