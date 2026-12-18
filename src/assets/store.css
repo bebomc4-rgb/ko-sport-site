@@ -3437,3 +3437,19 @@ html[data-kp~=klogo][data-theme=dark][data-theme=dark][data-theme=dark] header .
 html[data-kp~=klogo] footer.foot{background:#111!important}
 html[data-kp~=klogo] footer.foot .logo,html[data-kp~=klogo] footer.foot .logo .kl-cap{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
 html[data-kp~=klogo] footer.foot .logo .kl-ko{filter:none!important}
+
+/* (v700) اللوغو الذهبي 3D: KO ذهبي كامل (ko-gold.webp) + SPORT بنفس الذهب والعمق + 6 إطارات. بالنهاري والليلي متل بعض */
+.logo .kl-3d{display:inline-flex;align-items:center;gap:7px;position:relative;line-height:1}
+.logo .kl-3d .kl-ko3{height:32px;width:auto;max-width:none!important;filter:drop-shadow(0 1px 0 #8a5d00) drop-shadow(0 2px 0 #6e4a00) drop-shadow(0 3px 3px rgba(0,0,0,.4))!important}
+.logo .kl-3d .kl-w3{font:italic 900 27px/1 'Exo 2',var(--head);letter-spacing:.5px;white-space:nowrap;background:linear-gradient(180deg,#fff0aa 0%,#ffd65a 30%,#f5ba13 55%,#c98f00 80%,#8a5d00 100%);-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 #8a5d00) drop-shadow(0 2px 0 #6e4a00) drop-shadow(0 3px 3px rgba(0,0,0,.4));padding:2px 2px 3px}
+.logo .kl-3d .kl-w3.sil{background:linear-gradient(180deg,#fff 0%,#e9ecef 35%,#b9bec4 60%,#8d9399 85%,#5f656b 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 #555) drop-shadow(0 2px 0 #3a3a3a) drop-shadow(0 3px 3px rgba(0,0,0,.4))}
+header .logo .kl-3d.f2,header .logo .kl-3d.f7{padding:6px 13px;border:2px solid #F5BA13;border-radius:14px;box-shadow:inset 0 0 12px rgba(245,186,19,.15)}
+header .logo .kl-3d.f3{padding:6px 13px;border:2px solid #F5BA13;border-radius:12px;outline:1px solid #F5BA13;outline-offset:3px}
+header .logo .kl-3d.f4{padding:6px 14px}
+header .logo .kl-3d.f4::before{content:"";position:absolute;inset:0;padding:2px;background:linear-gradient(135deg,#fff0aa,#F5BA13 40%,#a87400);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+header .logo .kl-3d.f5{padding:6px 12px}
+header .logo .kl-3d.f5::before,header .logo .kl-3d.f5::after{content:"";position:absolute;width:14px;height:14px;border:2.5px solid #F5BA13;pointer-events:none}
+header .logo .kl-3d.f5::before{top:0;left:0;border-right:0;border-bottom:0}header .logo .kl-3d.f5::after{bottom:0;right:0;border-left:0;border-top:0}
+header .logo .kl-3d.f6{padding:5px 8px;border-top:2px solid #F5BA13;border-bottom:2px solid #F5BA13}
+html[data-kp*=k3d-] header .logo,html[data-kp*=k3d-] header .logo .kl-cap{background:transparent!important;box-shadow:none!important;border:0!important}
+footer .logo .kl-3d{border:0!important;outline:0!important;padding:0!important}footer .logo .kl-3d::before,footer .logo .kl-3d::after{display:none!important}
