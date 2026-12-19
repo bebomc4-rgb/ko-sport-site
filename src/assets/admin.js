@@ -3041,10 +3041,10 @@
     const el = $("[data-fx-status]"); if (!el || !ST) return;
     try { fxInfo = force ? await api("/api/rate", { method: "POST" }) : fxInfo || (await (await fetch("/api/rate")).json()); } catch (e) { el.innerHTML = `<b style="color:#b42318">تعذّر جلب السعر: ${esc(e.message || "")}</b>`; return; }
     const f = ST.fx || {}, margin = f.margin === "" || f.margin == null ? 2 : +f.margin, manual = +f.manual > 0 ? +f.manual : 0;
-    const rate = manual || (fxInfo.sell > 0 ? fxInfo.sell + margin : 0);
+    const FL = +fxInfo.floor || 155, rate = manual || (fxInfo.sell > FL ? fxInfo.sell + margin : FL); // (v702) 155 ثابت، إلا إذا المبيع طلع أكبر منها
     const when = fxInfo.at ? new Date(fxInfo.at).toLocaleString("ar-SY", { dateStyle: "medium", timeStyle: "short" }) : "—";
     el.innerHTML = `<div class="fx-row"><span>سعر المبيع (sp-today.com)</span><b dir="ltr">${fxInfo.sell ? fxInfo.sell.toFixed(2) : "—"}</b></div>
-      <div class="fx-row"><span>${manual ? "السعر اليدوي" : "+ الزيادة"}</span><b dir="ltr">${manual ? manual : (margin >= 0 ? "+" : "") + margin}</b></div>
+      <div class="fx-row"><span>${manual ? "السعر اليدوي" : fxInfo.sell > FL ? "+ الزيادة (المبيع فوق " + FL + ")" : "ثابت على " + FL + " (المبيع مو أكبر منها)"}</span><b dir="ltr">${manual ? manual : fxInfo.sell > FL ? (margin >= 0 ? "+" : "") + margin : FL}</b></div>
       <div class="fx-row big"><span>السعر المستعمل</span><b dir="ltr">${rate ? rate.toFixed(2) : "—"} ل.س</b></div>
       ${rate ? `<div class="fx-row"><span>مثال: منتج بـ $10</span><b>${Math.round(10 * rate).toLocaleString("en-US")} ل.س جديدة</b></div>` : ""}
       <small class="hint">آخر تحديث: ${esc(when)}${fxInfo.err ? ` · <span style="color:#b42318">آخر محاولة فشلت: ${esc(fxInfo.err)}</span>` : ""}</small>`;

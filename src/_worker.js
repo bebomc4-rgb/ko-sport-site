@@ -4819,6 +4819,10 @@ async function staticAsset(request, env) {
 
 // ---------- dollar → Syrian pound (new) rate, read from sp-today.com and kept in KV ----------
 const FX_URL = "https://sp-today.com/currency/us-dollar";
+// (v702) صاحب المتجر: «السعر بالليرة خليه 155 ل.س جديدة، وإذا طلع فوق هالرقم من موقع الليرة اليوم ساعتها ارجع للقاعدة القديمة»
+// يعني: سعر المبيع ≤ 155 (أو ما قدرنا نقراه) ← 155 ثابت. أكبر من 155 ← القاعدة القديمة (المبيع + الهامش). السعر اليدوي من الإعدادات بيضل أقوى من الكل.
+const FX_FLOOR = 155;
+const fxFinal = (sell, margin, manual) => (manual > 0 ? manual : sell > FX_FLOOR ? Math.round((sell + margin) * 100) / 100 : FX_FLOOR);
 const AR_DIG = (t) => String(t).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(/[,٬]/g, "");
 function fxParse(html) {
   const text = String(html).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ");
@@ -4858,8 +4862,8 @@ async function fxApi(request, env, ctx) {
   const margin = f.margin === "" || f.margin == null || isNaN(+f.margin) ? 2 : +f.margin;
   const c = (await fxGet(env, ctx, force)) || {};
   const manual = +f.manual > 0 ? +f.manual : 0;
-  const rate = manual || (c.sell > 0 ? Math.round((c.sell + margin) * 100) / 100 : 0);
-  const out = { rate, sell: c.sell || 0, margin, manual, at: c.at || 0, src: c.src || "sp-today.com", err: c.err && (c.errAt || 0) >= (c.at || 0) ? c.err : "" };
+  const rate = fxFinal(c.sell || 0, margin, manual);
+  const out = { rate, sell: c.sell || 0, margin, manual, floor: FX_FLOOR, rule: manual ? "manual" : (c.sell || 0) > FX_FLOOR ? "live" : "floor", at: c.at || 0, src: c.src || "sp-today.com", err: c.err && (c.errAt || 0) >= (c.at || 0) ? c.err : "" };
   return new Response(JSON.stringify(out), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": force ? "no-store" : "public, max-age=300" } });
 }
 
@@ -5104,7 +5108,7 @@ async function fxRate(env, ctx, settings) {
   const f = settings.fx || {}, margin = f.margin === "" || f.margin == null || isNaN(+f.margin) ? 2 : +f.margin;
   if (+f.manual > 0) return +f.manual;
   const c = (await fxGet(env, ctx, false)) || {};
-  return c.sell > 0 ? Math.round((c.sell + margin) * 100) / 100 : 0;
+  return fxFinal(c.sell || 0, margin, 0);
 }
 // public, no personal data: what was ordered (for the link in the message and the customer's thank-you page)
 async function orderItemsGet(request, env) {
