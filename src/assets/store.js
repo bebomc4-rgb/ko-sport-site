@@ -1125,10 +1125,16 @@
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
     const lab = (t, href, link) => `<div class="st-lab"><h2><span dir="ltr">${String(++n).padStart(2, "0")}</span>${esc(t)}</h2>${href ? `<a href="${href}">${esc(link)}</a>` : ""}</div>`;
     const order = C.groups.flatMap((g) => g.cats);
-    // (v713) «الأقسام خليها متل النهائي ونفس الحجم، بس متل الموقع الأساسي خليهن يتحرّكو متل سلايد»
-    const tileList = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999))
-      .map((c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="240" height="240" src="${esc(imgW(c.image, 240))}" alt=""></span>${esc(catLabel(c.name))}</a>`);
-    const catSec = tileList.length ? `<section class="st-sec">${lab("الأقسام", "#/all", "كل الأقسام")}${tileList.length > 3 ? carousel({ cSize: 40, cGap: 10, cFx: "flat", auto: "on", speed: 3, cLoop: true, cDots: false, noBg: true }, tileList, "car-cats st-cats") : `<div class="st-tiles">${tileList.join("")}</div>`}</section>` : ""; // قبل الشبكات لحتى يطلع رقمو 02
+    // (v714) «الأقسام خلّيها مجزّأة متل الأساسي (منوّع، فنون قتالية…) سلايدات فوق بعض، وبتأثير الأساسي (3D)»: كل قسم أقسام باللوحة = سلايد لحالو بإعداداتو (cover…)
+    const tileOf = (c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span>${esc(catLabel(c.name))}</a>`;
+    const catSecs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && x.type === "categories");
+    const catSec = (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
+      let list = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999));
+      if ((sec.cats && sec.cats.length) || sec.pick) list = (sec.cats || []).map((nm) => cats.find((c) => c.name === nm)).filter((c) => c && c.image);
+      if (!list.length) return "";
+      const look = sec.layout === "car" ? sec : { ...sec, cFx: "cover", cSize: 70, auto: "on", speed: 4 };
+      return `<section class="st-sec st-catsec">${lab(sec.title || "الأقسام", "#/all", "كل الأقسام")}${list.length > 1 ? carousel(look, list.map(tileOf), "car-cats st-catcar") : `<div class="st-tiles">${list.map(tileOf).join("")}</div>`}</section>`;
+    }).join(""); // قبل الشبكات لحتى يطلع رقمو 02
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
     const listFor = (sec) => {
       if (sec.type === "best") { let it = products.filter((p) => p.inStock && p.sold).sort((a, b) => b.sold - a.sold); if (it.length < 6) it = it.concat(products.filter((p) => p.inStock && !p.sold)); return it; }
