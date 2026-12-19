@@ -1247,7 +1247,7 @@
       ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
-      <section class="st-brand"><span dir="ltr"><span class="kl-wg" role="img" aria-label="KO SPORT"><i class="kl-g kl-g1 kl-ko"></i><i class="kl-g kl-g2 kl-ko"></i><i class="kl-g kl-g3"></i><i class="kl-g kl-g4"></i><i class="kl-g kl-g5"></i><i class="kl-g kl-g6"></i><i class="kl-g kl-g7"></i></span><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ko-dragon-w.webp" alt="" width="65" height="64" loading="lazy"></section>
+      <section class="st-brand"><span dir="ltr"><span class="logo st-brand-lg">${STUDIO_LOGO.split('<span class="st-lg-ws">')[0]}</span><small>PREMIUM SPORTS GEAR</small></span></section>
     </div>`;
   }
   addEventListener("message", (e) => {

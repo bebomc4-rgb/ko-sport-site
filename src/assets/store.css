@@ -3977,3 +3977,17 @@ html[data-kp~=st-logo] footer .logo .st-lg-main .kl-wg{--wm-sp:#fff}
 html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-g{background:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%) calc(var(--stx,-400px) - var(--o,0px)) 0/70px 100% no-repeat,var(--wm-sp,#111)}
 html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-g.kl-ko{background:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%) calc(var(--stx,-400px) - var(--o,0px)) 0/70px 100% no-repeat,#F5BA13}
 html[data-kp~=st-home] .st-brand .kl-wg{--wf:24px;--wm-sp:#fff;margin:0 0 6px}
+/* (v744) «البطاقة السفلية ما بتتغيّر، خلّيها نفس التصميم»: البطاقة السودا صار فيها نفس لوغو الهيدر (التنين + العامود + KO SPORT)، فبيمشي معها حجم التنين وارتفاعو والمسافات من حسابي.
+   التنين الأبيض دايماً (البطاقة سودا)، وSPORT أبيض، وتحتو PREMIUM SPORTS GEAR */
+html[data-kp~=st-home] .st-brand{justify-content:center}
+html[data-kp~=st-home] .st-brand>span{align-items:center}
+html[data-kp~=st-home] .st-brand .st-brand-lg{display:flex;justify-content:center;margin:6px 0 10px}
+html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main{--stF:calc(24px * var(--stlg,1.2))}
+html[data-kp~=st-home] .st-brand .st-brand-lg .kl-wg{--wm-sp:#fff;margin:calc(var(--wf) * -.014) calc(var(--wf) * -.046) calc(var(--wf) * -.014) 0}
+html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drd{display:none!important}
+html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drw{display:block!important;filter:none!important}
+html[data-kp~=st-home] .st-brand .st-brand-lg .kl-sep{background:rgba(255,255,255,.42)!important}
+/* (v744) قاعدة البطاقة القديمة .st-brand span{flex-direction:column} كانت تحط الحروف تحت بعض */
+html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main,html[data-kp~=st-home] .st-brand .st-brand-lg .kl-wg{display:flex!important;flex-direction:row!important;color:inherit}
+html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main{align-items:flex-start!important}
+html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drs{display:block!important}
