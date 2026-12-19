@@ -118,7 +118,25 @@ def gap_main(extra=196):
     open('ko-sport-wm.svg','w').write(svg); open('uri.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
     split=(k1+start+s0)/2
     print(json.dumps({'w':round(w/1000,4),'split%':round((split-x0)/w*100,2),'ml':round(x0/1000,4),'mr':round((sum(advs)+extra-x1)/1000,4)}))
-if __name__=='__main__' and 'gap' in sys.argv[2:]:
+def glyphs_main(extra=196):
+    # (v743) كل حرف رسمة لحالو لحتى صاحب المتجر يتحكّم بالمسافات من حسابو (بين كل الحروف، وبين KO و SPORT)
+    rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
+    names,advs=shape('KO SPORT'); x=0; out=[]
+    for i,(n,adv) in enumerate(zip(names,advs)):
+        if n!='space':
+            pen=SVGPathPen(gs); bp=BoundsPen(gs); cs=contours(n)
+            draw(TransformPen(pen,(1,0,0,-1,0,0)),cs); draw(bp,cs)
+            gx0,gx1=bp.bounds[0],bp.bounds[2]
+            svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{gx0:g} -704 {gx1-gx0:g} 718'><path d='{rnd(pen.getCommands())}'/></svg>"
+            out.append({'g':n,'x0':x+gx0,'x1':x+gx1,'w':gx1-gx0,'uri':"data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E')})
+        x+=adv+(extra if n=='space' else 0)
+    for i in range(1,len(out)): out[i]['m']=out[i]['x0']-out[i-1]['x1']
+    out[0]['m']=out[0]['x0']; end=x-out[-1]['x1']
+    json.dump({'g':out,'end':end},open('glyphs.json','w'))
+    print([(o['g'],round(o['w']),round(o['m'])) for o in out],'end',round(end))
+if __name__=='__main__' and 'glyphs' in sys.argv[2:]:
+    glyphs_main()
+elif __name__=='__main__' and 'gap' in sys.argv[2:]:
     gap_main()
 elif __name__=='__main__' and 'parts' in sys.argv[2:]:
     parts_main()
