@@ -3833,3 +3833,10 @@ html[data-kp~=st-cards] .card:not(.wsx-card) .add{margin-top:auto!important}
 html[data-kp~=st-logo] .logo .kl-sep{display:block;flex:none;width:2px;height:28px;margin:0 3px;border-radius:2px;background:#111;opacity:.85}
 html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{background:#fff;opacity:.75}
 html[data-kp~=st-logo] .drawer .logo .kl-sep{height:30px}
+/* (v731) اقتراحات اللوغو (صاحب المتجر: «اعمل كلشي بدك»): عامود أرفع ورمادي، تنين أكبر شوي، مسافات متساوية حوالين العامود، ولمعة أول ما ينفتح الموقع وبعدها كل 8 ثواني */
+html[data-kp~=st-logo] .logo .st-lg{gap:0!important}
+html[data-kp~=st-logo] .logo .kl-sep{width:1.5px!important;height:24px!important;margin:0 9px!important;background:#8A8D93!important;opacity:1!important}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{background:rgba(255,255,255,.45)!important}
+html[data-kp~=st-logo] header .logo .kl-dr{height:40px!important}
+html[data-kp~=st-logo] header.top .logo .st-lg-main{animation:stSweepX 8s linear .4s infinite!important}
+@keyframes stSweepX{0%{--stx:-100px}29%,100%{--stx:calc(var(--lw,160px) + 40px)}}
