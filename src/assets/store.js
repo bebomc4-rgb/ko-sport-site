@@ -1123,6 +1123,17 @@
   // المنتجات والأقسام حقيقية (نفس أقسام الرئيسية يلي باللوحة)
   // (v722) «لمعة اللوغو ما فيها سلاسة وتغيّرت السرعة؛ من عند التنين لنهاية الكلمة سرعة وحدة»: شريط لمعة واحد بيمشي بسرعة ثابتة
   // (--stx على اللوغو كلّو)، وكل جزء (التنين، KO، SPORT) بيرسم نفس الشريط بمكانو حسب بُعدو عن أول اللوغو (--o)
+  // (v733) «الحجم العام للوغو صغير، كبّرو أو حطلي خيار بحسابي»: حجم لوغو ستوديو كلّو (التنين والعامود والكلمة سوا بنفس النسب) = --stlg، محفوظ بـ ko_stlg
+  function stlgVal() { try { const v = parseFloat(localStorage.getItem("ko_stlg")); return v >= 0.8 && v <= 1.8 ? v : 1.2; } catch { return 1.2; } }
+  function stlgApply(v) { document.documentElement.style.setProperty("--stlg", String(v)); }
+  try { stlgApply(stlgVal()); } catch {}
+  document.addEventListener("input", (e) => {
+    const r = e.target.closest && e.target.closest("[data-stlg]"); if (!r) return;
+    const v = Math.min(1.8, Math.max(0.8, parseFloat(r.value) || 1.2));
+    stlgApply(v); try { localStorage.setItem("ko_stlg", String(v)); } catch {}
+    const lb = document.querySelector("[data-stlg-v]"); if (lb) lb.textContent = Math.round(v * 100) + "%";
+    try { stLogoOffsets(); } catch {}
+  });
   function stLogoOffsets() {
     document.querySelectorAll("header .logo .st-lg-main").forEach((m) => {
       const r = m.getBoundingClientRect(); if (!r.width) return;
@@ -4649,6 +4660,7 @@
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 هوية الموقع (ستوديو)</h2><small>الاتجاه 2 (ستوديو) كامل. بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس الزر مرة تانية تطفيه.</small><div class="kth-btns"><button type="button" data-st-set="studio" class="${kthId() === "studio" ? "on" : ""}">🎛 حط التصميم كامل</button></div><div class="kth-cards kth-logo"><span>انقل للنهائي:</span>${Object.entries(STP).map(([k, n]) => `<button type="button" data-stpk-t="${k}" class="${stPicked().includes(k) ? "on" : ""}">${stPicked().includes(k) ? "✓ " : "+ "}${esc(n)}</button>`).join("")}</div></section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>📏 حجم اللوغو</h2><small>لوغو التنين + KO SPORT (بستوديو، وبالنهائي إذا نقلتو). حرّك وشوف اللوغو فوق بيتغيّر مباشرة، كلّو بنفس النسب.</small><div class="stlg-row"><span>أصغر</span><input type="range" min="0.9" max="1.6" step="0.05" value="${stlgVal()}" data-stlg aria-label="حجم اللوغو"><span>أكبر</span><b data-stlg-v>${Math.round(stlgVal() * 100)}%</b></div></section>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>

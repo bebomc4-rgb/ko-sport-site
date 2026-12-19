@@ -3849,3 +3849,13 @@ html[data-kp~=st-logo] .logo .kl-sep{width:1px!important;height:22px!important;m
 html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{background:rgba(255,255,255,.42)!important}
 html[data-kp~=st-logo] .drawer .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{height:20px!important;margin:0 7px!important}
 html[data-kp~=st-logo] header .logo .kl-w{position:relative;top:-1px}
+/* (v733) حجم لوغو ستوديو من حسابي (--stlg، أصلاً 1.2): كل القياسات بتتضرب بنفس الرقم فبتضل النسب صح */
+html[data-kp~=st-logo] header .logo .kl-w{font-size:calc(21px * var(--stlg,1.2))!important;top:calc(-1px * var(--stlg,1.2))}
+html[data-kp~=st-logo] header .logo .kl-dr{height:calc(32px * var(--stlg,1.2))!important}
+html[data-kp~=st-logo] header .logo .kl-sep{height:calc(22px * var(--stlg,1.2))!important;margin:0 calc(8px * var(--stlg,1.2))!important}
+.acc-kth .stlg-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.acc-kth .stlg-row input[type=range]{flex:1;accent-color:#F5BA13;height:28px}
+.acc-kth .stlg-row span{font-size:12px;opacity:.7}
+.acc-kth .stlg-row b{min-width:44px;text-align:center;font-weight:800}
+/* (v733) «بس كون عم عدّل بحسابي، الشريط العلوي خلّيه نازل لشوف التعديل مباشرة»: بصفحة حسابي (لصاحب المتجر) الهيدر ما بيختفي مع السكرول */
+html.ko-own body[data-page=account] .top.fx-hid{transform:none!important}
