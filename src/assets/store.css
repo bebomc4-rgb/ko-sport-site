@@ -3806,3 +3806,7 @@ html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:
 .bnav .bn-duo>button span{font-size:10px!important;white-space:nowrap}
 .bnav .bn-duo .bn-cur-ic{min-width:22px!important;height:22px!important}
 .bnav .bn-duo>button svg{width:22px!important;height:22px!important}
+/* (v725) «اللمعة باللوغو الرئيسي مو زابطة بالليلي»: بالليلي التنين أبيض فاللمعة البيضا ما كانت تبيّن عليه: صارت ذهبية عالتنين، بيضا على KO الذهبي، وذهبية على SPORT */
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-drs::after{background-image:linear-gradient(115deg,transparent 0,rgba(245,186,19,.55) 30%,rgba(255,214,90,1) 50%,rgba(245,186,19,.55) 70%,transparent 100%)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w b{background-image:linear-gradient(115deg,transparent 0,#fff 50%,transparent 100%),linear-gradient(#F5BA13,#F5BA13)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,transparent 0,#FFC42E 50%,transparent 100%),linear-gradient(currentColor,currentColor)!important}
