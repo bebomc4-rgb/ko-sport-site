@@ -3859,3 +3859,12 @@ html[data-kp~=st-logo] header .logo .kl-sep{height:calc(22px * var(--stlg,1.2))!
 .acc-kth .stlg-row b{min-width:44px;text-align:center;font-weight:800}
 /* (v733) «بس كون عم عدّل بحسابي، الشريط العلوي خلّيه نازل لشوف التعديل مباشرة»: بصفحة حسابي (لصاحب المتجر) الهيدر ما بيختفي مع السكرول */
 html.ko-own body[data-page=account] .top.fx-hid{transform:none!important}
+/* (v734) «بالوضع الليلي اللمعة بيضا مو سودا»: (1) كل ألوان اللمعة صارت تتلاشى لنفس لونها الشفاف بدل transparent (بعض موبايلات أندرويد كانت ترسم حواف سودا لما يتلاشى اللون لـ transparent).
+   (2) بالليلي اللمعة بيضا عالكل، والتنين وكلمة SPORT أبيض أهدى شوي لحتى تبيّن اللمعة البيضا فوقهن */
+html[data-kp~=st-logo] header.top .logo .kl-drs::after{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,rgba(255,255,255,.95) 50%,rgba(255,255,255,0) 100%)!important}
+html[data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%),linear-gradient(currentColor,currentColor)!important}
+html[data-kp~=st-logo] header.top .logo .kl-w b{background-image:linear-gradient(115deg,rgba(255,246,214,0) 0,#FFF6D6 50%,rgba(255,246,214,0) 100%),linear-gradient(#F5BA13,#F5BA13)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-drs::after{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,rgba(255,255,255,1) 50%,rgba(255,255,255,0) 100%)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-drw{filter:brightness(.84)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%),linear-gradient(#DCDCDC,#DCDCDC)!important}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w b{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%),linear-gradient(#F5BA13,#F5BA13)!important}
