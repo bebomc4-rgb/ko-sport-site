@@ -3868,3 +3868,17 @@ html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-drs::after{backgrou
 html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-drw{filter:brightness(.84)!important}
 html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%),linear-gradient(#DCDCDC,#DCDCDC)!important}
 html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w b{background-image:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%),linear-gradient(#F5BA13,#F5BA13)!important}
+/* (v735) «شعار فينوم: راس الحية على مستوى كلمة فينوم، ليش مو هيك باللوغو تبعي؟»: قسنا لوغو فينوم بالبكسل:
+   أعلى الحية = أعلى الحروف بالضبط، وطول الحية = 1.32 × طول الحروف (الأنياب نازلة تحت خط الحروف متل شوكة حرف N).
+   طبّقنا نفس الأرقام عالتنين: أعلى التنين = أعلى حروف KO SPORT، وطولو = 1.32 × طول الحروف، والعامود بطول الحروف بالضبط.
+   المحاذاة على خط الكتابة الحقيقي (align-items:baseline) مش أرقام ثابتة، لأن المتصفح بيدوّر خط الكتابة لأقرب بكسل حسب الحجم:
+   التنين والعامود أسفلهن على خط الكتابة، والتنين منزّل 0.32 من طول الحروف (position) فأعلاه = أعلى الحروف بالضبط بأي حجم.
+   طول حروف Exo 2 الكبيرة (K P R T) = 0.7031 من حجم الخط (مقاس بالمتصفح على حجم 1000px).
+   --stF = حجم كلمة KO SPORT (بالهيدر 24px × حجم اللوغو من حسابي، أصلاً 1.2)، وكلشي محسوب منو فالنسب بتضل نفسها بأي حجم.
+   التنين ما بيزيد ارتفاع السطر (margin-top سالب بقدّ النزلة)، فالكلمة بتضل بنص الهيدر على مستوى الأزرار */
+html[data-kp~=st-logo] .logo .st-lg-main{--stF:22px;--stCap:calc(var(--stF) * .7031);align-items:baseline!important}
+html[data-kp~=st-logo] header .logo .st-lg-main{--stF:calc(24px * var(--stlg,1.2))}
+html[data-kp~=st-logo] .logo .st-lg-main .kl-w{font-size:var(--stF)!important;line-height:1!important;top:0!important;align-self:baseline}
+html[data-kp~=st-logo] .logo .st-lg-main .kl-drs{align-self:baseline;margin:calc(var(--stCap) * -.321) 0 0!important;top:calc(var(--stCap) * .321)!important}
+html[data-kp~=st-logo] .logo .st-lg-main .kl-dr{height:calc(var(--stCap) * 1.321)!important;width:auto!important;margin:0!important}
+html[data-kp~=st-logo] .logo .st-lg-main .kl-sep{align-self:baseline;height:var(--stCap)!important;margin:0 calc(var(--stF) * .2857)!important}
