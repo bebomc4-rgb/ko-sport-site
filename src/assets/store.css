@@ -3820,3 +3820,6 @@ html[data-kp~=st-cards] .card:not(.wsx-card) .add>.t1{display:inline!important;f
 html[data-kp~=st-cards] .card:not(.wsx-card) .add::before{display:none!important;content:none!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{animation-name:fxShine!important}
 html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .add{color:#111!important}
+/* (v728) «ليش تغيّر حجم الكتابة لما حطيت السلة»: كتابة زر «+ للسلة» صارت بنفس حجم ووزن الموقع الحالي (13px، 600، طول 39px) */
+html[data-kp~=st-cards] .card:not(.wsx-card) .add{height:39px!important;min-height:39px!important;font-size:13px!important;font-weight:600!important}
+html[data-kp~=st-cards] .card:not(.wsx-card) .add>.t1{font-size:13px!important;font-weight:600!important}
