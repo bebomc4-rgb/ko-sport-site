@@ -3666,3 +3666,67 @@ html[data-kp~=st-bg]:not([data-theme=dark]) body,html[data-kp~=st-bg]:not([data-
 .kfin-fab.on{background:#F5BA13;color:#111;border-color:#111}
 .kfin-fab:active{transform:scale(.96)}
 @media (min-width:901px){.kfin-fab{bottom:90px;right:24px}}
+/* (v710) ستوديو: السعر أحمر إذا عليه خصم (متل النهائي) */
+html[data-kp~=st-cards] .pz .new-price,html[data-kp~=st-product] .pz .new-price{color:#d92d20!important}
+html[data-kp~=st-cards] .pz .old-price,html[data-kp~=st-product] .pz .old-price{color:#d92d20!important;opacity:.85!important}
+/* (v710) ستوديو بالليلي: نفس الترتيب بألوان غامقة (لحتى زر الليلي/النهاري يعطي شكل مرتّب) */
+html[data-theme=dark][data-kp~=st-bg] body,html[data-theme=dark][data-kp~=st-bg] main{background:#15171A!important}
+html[data-theme=dark][data-kp~=st-header] header.top{background:#111!important;color:#fff!important;border-bottom-color:#2A2E33!important}
+html[data-theme=dark][data-kp~=st-header] header.top .icon-btn{color:#fff!important}
+html[data-theme=dark][data-kp~=st-header] .top .search{background:#1E2125!important;border-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-header] .top .search input{color:#fff!important}
+html[data-theme=dark][data-kp~=st-header] .top .search>button{color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-w{color:#fff!important}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-drd{display:none!important}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-drw{display:block!important}
+html[data-theme=dark][data-kp~=st-logo] header .logo .st-lg-ws img{content:url(/assets/brand/ko-mono.webp)}
+html[data-theme=dark][data-kp~=st-logo] header .logo .st-lg-ws i{color:#fff!important;border-color:#fff!important}
+html[data-theme=dark][data-kp~=st-home] .st-home{color:#fff}
+html[data-theme=dark][data-kp~=st-home] .st-hero,html[data-theme=dark][data-kp~=st-home] .st-tile,html[data-theme=dark][data-kp~=st-home] .st-ws{background:#1E2125!important;border-color:#33363B!important;color:#fff!important}
+html[data-theme=dark][data-kp~=st-home] .st-hero-dr{content:url(/assets/brand/ws-dragon-w.webp)}
+html[data-theme=dark][data-kp~=st-home] .st-hero h1,html[data-theme=dark][data-kp~=st-home] .st-lab h2,html[data-theme=dark][data-kp~=st-home] .st-lab a,html[data-theme=dark][data-kp~=st-home] .st-ws b{color:#fff!important}
+html[data-theme=dark][data-kp~=st-home] .st-sub,html[data-theme=dark][data-kp~=st-home] .st-ws small{color:#A7ABB2!important}
+html[data-theme=dark][data-kp~=st-home] .st-kick,html[data-theme=dark][data-kp~=st-home] .st-lab h2 span{color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-home] .st-btn{background:#F5BA13!important;color:#111!important}
+html[data-theme=dark][data-kp~=st-home] .st-btn svg{color:#111!important}
+html[data-theme=dark][data-kp~=st-home] .st-ws img{content:url(/assets/brand/ko-mono.webp)}
+html[data-theme=dark][data-kp~=st-home] .st-brand{background:#000!important;border:1.5px solid #33363B}
+html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card){background:#1E2125!important;border-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .pic{border-bottom-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .name,html[data-theme=dark][data-kp~=st-cards] .sec-head h2,html[data-theme=dark][data-kp~=st-cards] .sec-head a{color:#fff!important}
+html[data-theme=dark][data-kp~=st-cards] .pz .new-price,html[data-theme=dark][data-kp~=st-cards] .price>.mn,html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .price>span:not(.pz),html[data-theme=dark][data-kp~=st-product] .pz .new-price,html[data-theme=dark][data-kp~=st-product] .price>.mn{color:#fff!important}
+html[data-theme=dark][data-kp~=st-cards] .pz .new-price,html[data-theme=dark][data-kp~=st-product] .pz .new-price{color:#ff6b6b!important}
+html[data-theme=dark][data-kp~=st-cards] .pz .old-price,html[data-theme=dark][data-kp~=st-product] .pz .old-price{color:#ff8a8a!important}
+html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .add{background:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .add::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5v14M5 12h14' stroke='%23111' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")!important}
+html[data-theme=dark][data-kp~=st-product] .pdp .gal-wrap{border-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-product] .pdp-thumbs button{border-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-product] .pdp-thumbs button.on{border-color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-product] .pdp-info,html[data-theme=dark][data-kp~=st-product] .ptabs,html[data-theme=dark][data-kp~=st-product] .ptab-heads,html[data-theme=dark][data-kp~=st-product] .reviews{background:#1E2125!important;border-color:#33363B!important;color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .pdp-info h1{color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .pprice{border-bottom-color:#33363B}
+html[data-theme=dark][data-kp~=st-product] .ptab-heads>*{color:#A7ABB2!important}
+html[data-theme=dark][data-kp~=st-product] .ptab-heads>.on{color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .buy-line .qty{background:#1E2125!important;border-color:#33363B!important;color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .buy-line .btn-black,html[data-theme=dark][data-kp~=st-product] .pdp .btn-black{background:#F5BA13!important;color:#111!important}
+html[data-theme=dark][data-kp~=st-product] .buy-line .btn-black svg{color:#111!important}
+html[data-theme=dark][data-kp~=st-product] .pdp .buy-now,html[data-theme=dark][data-kp~=st-product] .pdp .btn-ghost{background:transparent!important;color:#fff!important;border-color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .pdp .wa-link{color:#4ade80!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero,html[data-theme=dark][data-kp~=st-ws] .wsx-card{background:#1E2125!important;border-color:#33363B!important;color:#fff!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero::after{background-image:url(/assets/brand/ko-mono.webp)!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .page-title,html[data-theme=dark][data-kp~=st-ws] .wsx-card .name,html[data-theme=dark][data-kp~=st-ws] .wsx-card .price bdi,html[data-theme=dark][data-kp~=st-ws] .wsx-card .price{color:#fff!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .wsx-sub{color:#A7ABB2!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .wsx-kick{color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .wsx-search{background:#15171A!important;border-color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .wsx-search input{color:#fff!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-hero .wsx-search svg{color:#F5BA13!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-perks span{background:#15171A!important;border-color:#33363B!important;color:#fff!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-card .pic{border-bottom-color:#33363B!important}
+html[data-theme=dark][data-kp~=st-ws] .wsx-card .add{background:transparent!important;color:#fff!important;border-color:#fff!important}
+@media (max-width:900px){
+  html[data-theme=dark][data-kp~=st-bnav] .bnav[data-bnav]{background:#111!important;border-top-color:#2A2E33!important}
+  html[data-theme=dark][data-kp~=st-bnav] .bnav a,html[data-theme=dark][data-kp~=st-bnav] .bnav button,html[data-theme=dark][data-kp~=st-bnav] .bnav a svg,html[data-theme=dark][data-kp~=st-bnav] .bnav button svg{color:#A7ABB2!important}
+  html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href] svg,html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href] span{color:#A7ABB2!important}
+  html[data-theme=dark][data-kp~=st-bnav] .bnav a.on,html[data-theme=dark][data-kp~=st-bnav] .bnav a.on svg,html[data-theme=dark][data-kp~=st-bnav] .bnav a.on span:not(.cart-count),html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href].on svg,html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href].on span{color:#fff!important}
+  html[data-theme=dark][data-kp~=st-bnav] .bnav .bn-cur-ic{border-color:#A7ABB2!important}
+}
