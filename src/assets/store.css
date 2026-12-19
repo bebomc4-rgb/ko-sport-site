@@ -3737,5 +3737,8 @@ html[data-kp~=st-home] .st-prods .car{margin:0 -16px}
 @media (min-width:900px){html[data-kp~=st-home] .car.st-cats{--cs:15.5!important}}
 /* (v714) ستوديو: كل قسم أقسام سلايد لحالو بتأثير الأساسي */
 html[data-kp~=st-home] .car.st-catcar{margin:0 -16px}
-html[data-kp~=st-home] .car.st-catcar .st-tile{height:100%;box-sizing:border-box;font-size:15px;padding:8px 8px 10px;gap:8px}
+html[data-kp~=st-home] .car.st-catcar .st-tile{height:100%;box-sizing:border-box}
 html[data-kp~=st-home] .st-catsec+.st-catsec{padding-top:18px}
+/* (v715) «خلّيهن صغار متل قبل (3 بالشاشة)، بس السلايد 3D ومقسّم حسب المجموعات» */
+html[data-kp~=st-home] .car.st-catcar{--cs:31.5!important;--cg:10px!important}
+@media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}
