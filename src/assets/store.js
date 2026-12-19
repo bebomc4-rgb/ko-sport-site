@@ -253,7 +253,7 @@
     RAW = settings;
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
     { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement, parts = kthParts(t);
-      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
+      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else if (parts.length) { delete h.dataset.kth; h.dataset.kp = parts.join(" "); } else { delete h.dataset.kth; delete h.dataset.kp; } }
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
     if (!PV && !PREVIEW && window.KOPromo) { try { KOPromo.init(S.promos); } catch {} }
@@ -2800,7 +2800,10 @@
   }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  function kthParts(t) { return t === "final" ? kthParts0(t).concat(stPicked().map((k) => "st-" + k)) : kthParts0(t); }
+  // (v747) صاحب المتجر: «لسا نفس النسخة القديمة!!» — لوغو التنين + KO SPORT بحروف البوستر كان بيطلع بس عالجهاز يلي مختار عليه «النهائي» و«انقل للنهائي» (ko_kth، ko_kfst محفوظين بالجهاز).
+  // هلق بيطلع لحسابو هو على أي جهاز وأي معاينة، والزباين و«👁 متل الزبون» وصفحات معاينة اللوحة متل ما هنّي
+  function kthOwnLogo() { try { return !PV && !PREVIEW && koOwnRaw() && !asCust(); } catch { return false; } }
+  function kthParts(t) { const p = t === "final" ? kthParts0(t).concat(stPicked().map((k) => "st-" + k)) : kthParts0(t); return kthOwnLogo() && !p.includes("st-logo") ? p.concat("st-logo") : p; }
   // (v711) صاحب المتجر: «اللوغو دايماً بالنص ونفس شكل الصفحة الرئيسية»: كاربون الجملة (يلي بينطبق لحالو عالجملة) بلا جزء اللوغو، فبيضل لوغو الموقع نفسو
   function kthWsAuto() { try { return localStorage.getItem("ko_kth") !== "carbon" || !koOwnRaw() || asCust(); } catch { return true; } }
   function kthParts0(t) { return t === "studio" ? ["sfull", ...Object.keys(STP).map((k) => "st-" + k)] : t === "carbon" ? Object.keys(KP).filter((k) => k !== "logo" || !kthWsAuto()) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
