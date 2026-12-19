@@ -2585,10 +2585,12 @@
   // صاحب المتجر (17/11/2026): التوقعات والبروفايل والتصنيف بس لحسابو (0938986875)، مخفية عن كل الزباين.
   // (20/11/2026) انحذفت برامج التدريب والتمرين التفاعلي ومكتبة التمارين بطلبو.
   // (v481) صاحب المتجر: زر عائم لحسابو بس، بيشغّل «وضع التعديل» وبيطلع عكل منتج زر موجود/خالص (بينحفظ فوراً)
-  function ownEdit() { try { return koOwn() && localStorage.getItem("ko_ownedit") === "1"; } catch { return false; } }
+  // (19/12/2026، v709) صاحب المتجر: «زر التعديل حط زر إخفاء أو إظهار بقسم حسابي، بس هلق خفيه»: الزر مخفي إلا إذا ko_ownfab = 1
+  function ownFabOn() { try { return localStorage.getItem("ko_ownfab") === "1"; } catch { return false; } }
+  function ownEdit() { try { return koOwn() && ownFabOn() && localStorage.getItem("ko_ownedit") === "1"; } catch { return false; } }
   function ownFab() {
     let b = document.querySelector(".own-fab");
-    if (!koOwn()) { if (b) b.remove(); return; }
+    if (!koOwn() || !ownFabOn()) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "own-fab"; document.body.appendChild(b);
       b.onclick = () => { if (ownPid()) { ownStSheet(ownPid()); return; } try { localStorage.setItem("ko_ownedit", ownEdit() ? "0" : "1"); } catch {} ownFab(); document.querySelectorAll(".card[data-pid]").forEach((c) => { const p = products.find((x) => x.id === c.dataset.pid); if (p) c.outerHTML = card(p); }); toast(ownEdit() ? "✏️ وضع التعديل شغّال: اكبس موجود/خالص عأي منتج" : "انسكّر وضع التعديل"); }; }
     // (17/12/2026) صاحب المتجر: «بدي زر التعديل حتى لما فوت عالمنتج… يطلعلي موجود أو خالص»: بصفحة المنتج الزر بيفتح الخيارين لهالمنتج
@@ -2775,8 +2777,8 @@
   }
   function kpkBar() {
     try { stpkUi(); kfinUi(); } catch {}
-    let chip = document.querySelector("[data-kcards]"); // زر صغير بالنسخة النهائية بيبدّل البطاقات (الحالي/كاربون) بكبسة
-    if (kthId() === "final") {
+    let chip = document.querySelector("[data-kcards]"); // (v709) صاحب المتجر: «زر البطاقات شيلو» — ما عاد يطلع
+    if (false) {
       if (!chip) { chip = document.createElement("button"); chip.type = "button"; chip.className = "kcards-chip"; chip.dataset.kcards = ""; chip.addEventListener("click", () => kthCardsSet(!kthCards())); document.body.appendChild(chip); }
       chip.textContent = `🃏 البطاقات: ${kthCards() ? "كاربون" : "الحالي"} ⇄`;
     } else if (chip) chip.remove();
@@ -4622,11 +4624,13 @@
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 هوية الموقع (ستوديو)</h2><small>الاتجاه 2 (ستوديو) كامل. بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس الزر مرة تانية تطفيه.</small><div class="kth-btns"><button type="button" data-st-set="studio" class="${kthId() === "studio" ? "on" : ""}">🎛 حط التصميم كامل</button></div><div class="kth-cards kth-logo"><span>انقل للنهائي:</span>${Object.entries(STP).map(([k, n]) => `<button type="button" data-stpk-t="${k}" class="${stPicked().includes(k) ? "on" : ""}">${stPicked().includes(k) ? "✓ " : "+ "}${esc(n)}</button>`).join("")}</div></section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
+      const of = e.target.closest("[data-ownfab-set]"); if (of) { try { if (of.dataset.ownfabSet) localStorage.setItem("ko_ownfab", "1"); else { localStorage.removeItem("ko_ownfab"); localStorage.setItem("ko_ownedit", "0"); } } catch {} ownFab(); account(); toast(of.dataset.ownfabSet ? "✏️ زر التعديل ظاهر" : "✏️ زر التعديل مخفي"); return; }
       const st = e.target.closest("[data-st-set]"); if (st) { const k = st.dataset.stSet; kthMode(kthId() === k ? "" : k); return; }
       const th = e.target.closest("[data-kth-set]"); if (th) { const k = th.dataset.kthSet; kthMode(k === "final" && kthId() === "final" ? "" : k); return; }
       const kc = e.target.closest("[data-kcards-set]"); if (kc) { kthCardsSet(!!kc.dataset.kcardsSet); account(); return; }
