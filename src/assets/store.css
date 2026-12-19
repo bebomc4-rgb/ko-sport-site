@@ -3569,7 +3569,6 @@ html[data-kp~=st-cards] .pz .mn-u,html[data-kp~=st-product] .pz .mn-u,html[data-
 html[data-kp~=st-cards] .pz .old-price,html[data-kp~=st-product] .pz .old-price{font:500 12px/1.2 Cairo,var(--head)!important;color:#55585F!important;opacity:1!important;text-decoration:line-through!important;border:0!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add{flex:none!important;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;padding:0!important;margin:0!important;border:0!important;border-radius:8px!important;background:#111!important;color:#fff!important;font-size:0!important;display:grid!important;place-items:center!important;box-shadow:none!important;overflow:hidden}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add>*{display:none!important}
-html[data-kp~=st-cards] .card:not(.wsx-card) .add::after{display:none!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add::before{content:""!important;display:block!important;position:static!important;width:18px!important;height:18px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 5v14M5 12h14' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat!important;animation:none!important;transform:none!important;opacity:1!important;inset:auto!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .buy-now{display:none!important}
 html[data-kp~=st-cards] .grid{gap:12px!important}
@@ -3751,3 +3750,13 @@ html[data-kp~=st-home] .st-slide .sl-dots span.on{background:#F5BA13!important;w
 html[data-kp~=st-home] .st-slide .sl-nav{background:#111!important;color:#F5BA13!important;border:0!important}
 html[data-kp~=st-home] .car.st-catcar{--side:1!important;--cs:31!important;--cg:8px!important}
 @media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}
+/* (v719) «خلّي اللوغو يلمع متل اللوغو الحالي، وزر الزائد يلمع، والسعر بنص البطاقة» */
+html[data-kp~=st-logo] header.top .logo{position:relative;overflow:hidden;padding:2px 6px!important}
+html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo::after{content:""!important;display:block!important;position:absolute;inset:-25%;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.35) 44%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.35) 56%,transparent 68%);transform:translateX(-130%);animation:koShine 4.8s ease-in-out infinite;pointer-events:none;z-index:2}
+html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo .st-lg-main{animation:koGlow 4.8s ease-in-out infinite}
+html[data-kp~=st-cards] .card:not(.wsx-card){container-type:inline-size}
+html[data-kp~=st-cards] .card:not(.wsx-card) .foot-row{justify-content:center!important}
+html[data-kp~=st-cards] .card:not(.wsx-card) .price-box{flex:1 1 auto;display:flex!important;justify-content:center;text-align:center}
+html[data-kp~=st-cards] .card:not(.wsx-card) .pz .pz-row{justify-content:center!important}
+html[data-kp~=st-cards] .card:not(.wsx-card) .add{position:absolute!important;left:10px!important;right:auto!important;top:calc(100cqw - 46px)!important;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.28)!important}
+html[data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{content:""!important;display:block!important;position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-130%);animation:fxShine 3.4s 1s infinite;pointer-events:none}
