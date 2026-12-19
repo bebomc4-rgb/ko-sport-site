@@ -3,6 +3,8 @@
 #   خط Exo 2 Black (عادي مش مايل) + قصّات شفرة: أسفل سيقان K وP وR مقصوص لجوّا، رجل K وR كمان، سن T رأس مثلث، أطراف خط T مايلة، ورؤوس K مدبّبة لفوق،
 #   وحرف O تبع SPORT تحتو نابين معقوفين لجوّا (متل أنياب الحية بفينوم) لحد أسفل التنين بالضبط (-221.5 بوحدات الخط = 0.321 × طول الحروف 690).
 # (v736 كان: Exo 2 Black Italic وحرف R فيه نابين، انشال بطلب صاحب المتجر «تعديل R مو حلو».)
+# (v740) شكل «البادج» متل بوستر صاحب المتجر: KO و SPORT كل وحدة برسمة لحالها (بمربّعين مايلين أصفر ورمادي بالـ CSS):
+#   python3 tools/ko-wordmark.py <exo-2-latin-900-italic.woff2> parts  > بيكتب ko.svg و sport.svg و uri-ko.txt و uri-sport.txt وبيطبع العرض
 # (v739) صاحب المتجر: «لا، رجّع KO SPORT متل ما كانت»: FINAL صار الحروف الأصلية بلا أي تعديل من Exo 2 Black Italic (متل النص قبل v736 بالضبط)،
 #   ونمط فينوم ضل هون كـ VENUM إذا رجع طلبو: python3 tools/ko-wordmark.py <exo-2-latin-900-normal.woff2> venum
 # التشغيل: pip install fonttools brotli uharfbuzz ، والخط: npm pack @fontsource/exo-2 (files/exo-2-latin-900-normal.woff2)
@@ -89,7 +91,26 @@ def build(opt):
     return {'ko':ko.getCommands(),'sp':sp.getCommands(),'fangs':fsvg,'fang_on':opt['fangs'],'adv':x,'xmin':xmin,'xmax':xmax,'ymin':ymin,'ymax':ymax,'split':split,'D':D}
 VENUM={'cuts':True,'hb':95,'ht':70,'tc':80,'fangs':'sport','spread':0.27,'base':175,'lean':0.36}   # v738 (Exo 2 Black عادي)
 FINAL={'cuts':False,'fangs':'none'}                                                                 # v739: الحروف الأصلية (Exo 2 Black Italic)
-if __name__=='__main__':
+def build_text(text):
+    names,advs=shape(text); x=0; pen=SVGPathPen(gs); xmin=1e9; xmax=-1e9
+    for n,adv in zip(names,advs):
+        if n!='space':
+            tp=TransformPen(pen,(1,0,0,-1,x,0)); bp=BoundsPen(gs); tb=TransformPen(bp,(1,0,0,1,x,0))
+            cs=contours(n); draw(tp,cs); draw(tb,cs); xmin=min(xmin,bp.bounds[0]); xmax=max(xmax,bp.bounds[2])
+        x+=adv
+    return pen.getCommands(),xmin,xmax,x
+def parts_main():
+    rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
+    out={}
+    for name,text in (('ko','KO'),('sport','SPORT')):
+        d,x0,x1,adv=build_text(text); w=x1-x0
+        svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0:g} -704 {w:g} 718'><path d='{rnd(d)}'/></svg>"
+        open(f'{name}.svg','w').write(svg); open(f'uri-{name}.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
+        out[name]={'xmin':x0,'xmax':x1,'adv':adv,'w_em':round(w/1000,4),'bytes':len(svg)}
+    print(json.dumps(out))
+if __name__=='__main__' and 'parts' in sys.argv[2:]:
+    parts_main()
+elif __name__=='__main__':
     v=build(VENUM if 'venum' in sys.argv[2:] else FINAL)
     rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
     top=v['ymax']; bot=v['ymin']; w=v['xmax']-v['xmin']; h=top-bot
