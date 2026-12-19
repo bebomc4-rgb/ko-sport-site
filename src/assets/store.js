@@ -2698,7 +2698,9 @@
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
   function kthParts(t) { return t === "final" ? kthParts0(t).concat(stPicked().map((k) => "st-" + k)) : kthParts0(t); }
-  function kthParts0(t) { return t === "studio" ? ["sfull", ...Object.keys(STP).map((k) => "st-" + k)] : t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
+  // (v711) صاحب المتجر: «اللوغو دايماً بالنص ونفس شكل الصفحة الرئيسية»: كاربون الجملة (يلي بينطبق لحالو عالجملة) بلا جزء اللوغو، فبيضل لوغو الموقع نفسو
+  function kthWsAuto() { try { return localStorage.getItem("ko_kth") !== "carbon" || !koOwnRaw() || asCust(); } catch { return true; } }
+  function kthParts0(t) { return t === "studio" ? ["sfull", ...Object.keys(STP).map((k) => "st-" + k)] : t === "carbon" ? Object.keys(KP).filter((k) => k !== "logo" || !kthWsAuto()) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
   function kthDesign(d, parts) {
     const has = (k) => parts.includes(k), c = { ...(d.colors || {}) }, o = {};
     if (has("header")) { c.hdrBg = "#111111"; c.hdrFg = ""; o.headerBg = ""; o.headerText = ""; }

@@ -3500,8 +3500,6 @@ html[data-kp~=st-logo] footer .logo .kl-drw{display:block!important;height:40px!
 html[data-kp~=st-logo] footer .logo .kl-w{font:italic 900 20px/1 'Exo 2',var(--head)!important}
 html[data-kp~=st-logo] header .logo .st-lg-ws img{height:30px!important;width:auto!important;max-height:none!important;border-radius:0!important;background:none!important}
 html[data-kp~=st-logo] header .logo .st-lg-ws i{font:800 12px/1.5 Cairo,var(--head);font-style:normal;color:#111;border:1.5px solid #111;border-radius:4px;padding:0 7px}
-html[data-kp~=st-logo] body[data-page=wholesale] header .logo .st-lg-main{display:none}
-html[data-kp~=st-logo] body[data-page=wholesale] header .logo .st-lg-ws{display:flex!important;align-items:center;gap:6px;direction:rtl}
 html[data-kp~=st-header] .top .cart-count{background:#F5BA13!important;color:#111!important;font-weight:800}
 @media (max-width:900px){
   html[data-kp~=st-header] .top-in{display:grid!important;grid-template-columns:44px 1fr 44px!important;grid-template-areas:"menu logo cart" "search search search"!important;gap:8px 0!important;padding:8px 14px 12px!important;min-height:0!important}
