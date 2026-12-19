@@ -1093,7 +1093,7 @@
   }
   function home() {
     // (v706) «حط التصميم كامل» (ستوديو، لصاحب المتجر بس): الرئيسية متل الكانفس 2. إذا صار أي غلط بترجع الرئيسية العادية
-    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startSlider(); startRows(); startCars(); if (window.KOMedia) KOMedia.scan(app); return; } }
+    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startSlider(); startRows(); startCars(); startStRows(); if (window.KOMedia) KOMedia.scan(app); return; } }
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
     const html = secs.map((sec) => {
       try {
@@ -1142,20 +1142,68 @@
     });
   }
   addEventListener("resize", () => { try { stLogoOffsets(); } catch {} });
+  // (v737) أقسام سلايد «أقسام» من الرئيسية (اللوحة ← الرئيسية): نفس اللائحة بالسلايد وبصفحة المجموعة
+  function stSecCats(sec) {
+    const order = C.groups.flatMap((g) => g.cats);
+    if (sec && ((sec.cats && sec.cats.length) || sec.pick)) return (sec.cats || []).map((nm) => cats.find((c) => c.name === nm)).filter((c) => c && c.image);
+    return [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999));
+  }
+  const stTile = (c, i) => `<a class="st-tile" href="${cHref(c.name)}" style="--i:${i || 0}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span>${esc(catLabel(c.name))}</a>`;
+  const grpHref = (t) => "#/grp/" + encodeURIComponent(t);
+  // (v737) سلايد أقسام ستوديو: سحب عادي (scroll-snap) بلا حسابات بكل فريم، ونقاط تحت: نقطة لكل «شاشة» أقسام، والمضوّية هي يلي إنت فيها.
+  // النقاط بتنكبس (بتنقلك لهديك الشاشة). مكانها محجوز بالـ CSS (ارتفاع ثابت) فما بتحرّك الصفحة لما تنرسم (CLS = 0).
+  // اللمعة الذهبية على البطاقات (CSS) بتشتغل بس والسلايد ظاهر عالشاشة (.on)، لحتى ما تتقّل الصفحة
+  function startStRows() {
+    app.querySelectorAll("[data-st-crow]").forEach((row) => {
+      const dots = row.nextElementSibling; if (!dots || !dots.hasAttribute("data-st-dots")) return;
+      const mark = () => {
+        const max = row.scrollWidth - row.clientWidth; if (!row._pg || max <= 0) return;
+        const k = Math.round(Math.min(1, Math.abs(row.scrollLeft) / max) * (row._pg - 1));
+        if (row._on === k) return; row._on = k;
+        dots.querySelectorAll("[data-st-dot]").forEach((b, i) => b.classList.toggle("on", i === k));
+      };
+      const build = () => {
+        const max = row.scrollWidth - row.clientWidth, pages = max > 4 ? Math.ceil(max / row.clientWidth - 0.02) + 1 : 1;
+        if (pages < 2) { row._pg = 0; dots.innerHTML = ""; return; }
+        if (row._pg !== pages) { row._pg = pages; row._on = -1; dots.innerHTML = Array.from({ length: pages }, (_, i) => `<button type="button" data-st-dot="${i}" aria-label="${i + 1}"><i></i></button>`).join(""); }
+        mark();
+      };
+      let raf = 0;
+      row.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive: true });
+      dots.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-st-dot]"); if (!b || !row._pg) return;
+        const max = row.scrollWidth - row.clientWidth, x = (max * +b.dataset.stDot) / (row._pg - 1);
+        row.scrollTo({ left: getComputedStyle(row).direction === "rtl" ? -x : x, behavior: "smooth" });
+      });
+      row._stBuild = build; build();
+      if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => row.classList.toggle("on", en.isIntersecting)), { rootMargin: "40px" }).observe(row);
+      else row.classList.add("on");
+    });
+  }
+  addEventListener("resize", () => { try { app.querySelectorAll("[data-st-crow]").forEach((r) => r._stBuild && r._stBuild()); } catch {} });
+  // (v737) صفحة مجموعة أقسام (صاحب المتجر 20/12/2026: «قسم كل الأقسام خلّيه يفوت على صفحة فيها أقسام هي المجموعة ببطاقات، وتحتها كل المنتجات تبع كل أقسام هي المجموعة»).
+  // المجموعة = قسم «أقسام» بالرئيسية بنفس العنوان (نفس البطاقات يلي بالسلايد)، وإذا ما في، مجموعة أقسام من التصميم بنفس الاسم
+  function grpPage(name) {
+    const sec = ((S.home && S.home.sections) || []).find((x) => x.type === "categories" && (x.title || "الأقسام") === name);
+    const g = !sec && C.groups.find((x) => x.name === name);
+    const list = sec ? stSecCats(sec) : g ? g.cats.map((nm) => cats.find((c) => c.name === nm)).filter(Boolean) : [];
+    const names = list.map((c) => c.name);
+    const items = orderBy(products.filter((p) => names.some((c) => inCat(p, c))), names);
+    const head = list.length ? `<div class="grp-cats">${list.map(stTile).join("")}</div><h2 class="grp-h">كل منتجات ${esc(name)}</h2>` : "";
+    listing({ title: name, crumbs: `<a href="#/">الرئيسية</a>`, items, key: "grp:" + name, head, seoTitle: name + " | " + (C.name || "KO SPORT") });
+  }
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
     const lab = (t, href, link) => `<div class="st-lab"><h2><span dir="ltr">${String(++n).padStart(2, "0")}</span>${esc(t)}</h2>${href ? `<a href="${href}">${esc(link)}</a>` : ""}</div>`;
-    const order = C.groups.flatMap((g) => g.cats);
-    // (v714) «الأقسام خلّيها مجزّأة متل الأساسي (منوّع، فنون قتالية…) سلايدات فوق بعض، وبتأثير الأساسي (3D)»: كل قسم أقسام باللوحة = سلايد لحالو بإعداداتو (cover…)
-    const tileOf = (c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span>${esc(catLabel(c.name))}</a>`;
+    // (v714) «الأقسام خلّيها مجزّأة متل الأساسي (منوّع، فنون قتالية…)»: كل قسم «أقسام» باللوحة = سلايد لحالو بعنوانو
+    // (v737، صاحب المتجر 20/12/2026) «سلايد الأقسام خلّيه سادة، الكل جنب بعض، شيل الثري دي وحط تأثير فخم، وتحت كل سلايد نقاط لحتى يعرف الزبون إنو في أقسام كمان،
+    // و«كل الأقسام» بيفوت على صفحة فيها أقسام هي المجموعة ببطاقات وتحتها كل منتجاتها»: سحب عادي بمغناطيس (st-crow)، النقاط من startStRows، والرابط لصفحة grpPage
     const catSecs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && x.type === "categories");
     const catSecF = () => (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
-      let list = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999));
-      if ((sec.cats && sec.cats.length) || sec.pick) list = (sec.cats || []).map((nm) => cats.find((c) => c.name === nm)).filter((c) => c && c.image);
-      if (!list.length) return "";
-      const look = sec.layout === "car" ? sec : { ...sec, cFx: "cover", cSize: 70, auto: "on", speed: 4 };
-      return `<section class="st-sec st-catsec">${lab(sec.title || "الأقسام", "#/all", "كل الأقسام")}${list.length > 1 ? carousel(look, list.map(tileOf), "car-cats st-catcar") : `<div class="st-tiles">${list.map(tileOf).join("")}</div>`}</section>`;
+      const list = stSecCats(sec); if (!list.length) return "";
+      const t = sec.title || "الأقسام";
+      return `<section class="st-sec st-catsec">${lab(t, grpHref(t), "كل الأقسام")}<div class="st-crow" data-st-crow><div class="st-ctrack">${list.map(stTile).join("")}</div></div><div class="st-dots" data-st-dots></div></section>`;
     }).join(""); // قبل الشبكات لحتى يطلع رقمو 02
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
     const listFor = (sec) => {
@@ -1741,7 +1789,7 @@
   const sizeRank = (v) => { const oz = /^(\d+)oz$/.exec(v); if (oz) return 100 + +oz[1]; const L = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"].indexOf(v); return L >= 0 ? 200 + L : 300 + (+v || 0); };
   const PRICE_BANDS = [[0, 10, "أقل من $10"], [10, 25, "$10 - $25"], [25, 50, "$25 - $50"], [50, "", "أكتر من $50"]];
 
-  function listing({ title, crumbs, items, key, desc, seoTitle, seoDesc }) {
+  function listing({ title, crumbs, items, key, desc, seoTitle, seoDesc, head }) {
     if (seoTitle) document.title = seoTitle;
     const md = document.querySelector('meta[name="description"]'); if (md) md.content = seoDesc || desc || C.seoDescription || "";
     const st = listing.state[key] || (listing.state[key] = { sort: "default", hideOut: false, shown: PAGE, sub: "", min: "", max: "", brands: [], sizes: [], colors: [] });
@@ -1772,10 +1820,10 @@
       const topCats = key === "all" ? `<div class="all-cats">${cats.filter((c) => c.count).map((c) => `<a class="ac" href="${cHref(c.name)}"><span class="ac-img">${c.image ? `<img src="${esc(img(c.image))}" alt="" loading="lazy">` : ""}</span><b>${esc(catLabel(c.name))}</b></a>`).join("")}</div>` : "";
       if (nui()) setTimeout(lhCheck, 0); // (14/12/2026، معاينة) الفقرة سطرين و«اقرا أكتر»
       if (LAY.list === "store") app.innerHTML = `<div class="list-hero"><h1>${esc(nui() ? fixAr(title) : title)}</h1>${desc ? (nui() ? `<p class="lh-clamp" data-lh>${esc(desc)}</p><button type="button" class="lh-more" data-lh-more hidden>اقرا أكتر</button>` : `<p>${esc(desc)}</p>`) : ""}</div>${topCats}
-        <div class="list-bar"><button type="button" data-open-filter>${ICON.filter}<span>تصفية${nf ? ` (${nf})` : ""}</span></button><i></i><button type="button" data-open-sort>${ICON.sort}<span>ترتيب</span></button></div>${activeH}
+        ${head || ""}<div class="list-bar"><button type="button" data-open-filter>${ICON.filter}<span>تصفية${nf ? ` (${nf})` : ""}</span></button><i></i><button type="button" data-open-sort>${ICON.sort}<span>ترتيب</span></button></div>${activeH}
         ${list.length ? `<div class="grid">${list.slice(0, st.shown).map(card).join("")}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب تغيّر التصفية أو ابحث باسم المنتج.</div>`}
         ${list.length > st.shown ? `<button class="more" data-more>عرض المزيد</button>` : ""}`;
-      else app.innerHTML = `<div class="crumbs">${crumbs}</div><h1 class="page-title">${esc(title)}</h1>${desc ? `<p class="list-desc" data-desc title="اكبس لتقرا الكل">${esc(desc)}</p>` : ""}${topCats}
+      else app.innerHTML = `<div class="crumbs">${crumbs}</div><h1 class="page-title">${esc(title)}</h1>${desc ? `<p class="list-desc" data-desc title="اكبس لتقرا الكل">${esc(desc)}</p>` : ""}${topCats}${head || ""}
         ${subs ? `<div class="chips" style="margin-bottom:10px"><button class="chip${st.sub ? "" : " on"}" data-sub="">الكل</button>${subs.map((c) => `<button class="chip${st.sub === c ? " on" : ""}" data-sub="${esc(c)}">${esc(catLabel(c))}</button>`).join("")}</div>` : ""}
         <div class="toolbar">
           <button type="button" class="f-btn" data-open-filter>${ICON.filter}<span>تصفية${nf ? ` (${nf})` : ""}</span></button>
@@ -5831,7 +5879,7 @@ ${trustH()}
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
     document.body.dataset.page = a || "home";
     kthSync();
-    const navKey = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
+    const navKey = !a ? "home" : ["all", "c", "g", "grp", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
     document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === navKey));
     $(".top").classList.remove("so");
     document.title = C.seoTitle || C.name;
@@ -5853,6 +5901,7 @@ ${trustH()}
       if (ord.length) { const ix = new Map(ord.map((id, i) => [id, i])); items = items.slice().sort((x, y) => (ix.has(x.id) ? ix.get(x.id) : 1e6) - (ix.has(y.id) ? ix.get(y.id) : 1e6)); }
       listing({ title: catLabel(b), desc: mt.desc || "", seoTitle: mt.seoTitle, seoDesc: mt.seoDesc, items, key: "c:" + b, crumbs: `<a href="#/">الرئيسية</a>${g ? ` / <a href="#/g/${encodeURIComponent(g.name)}">${esc(g.name)}</a>` : ""}` }); }
     else if (a === "g") { const g = C.groups.find((x) => x.name === b); listing({ title: b, crumbs: `<a href="#/">الرئيسية</a>`, items: orderBy(products.filter((p) => g && g.cats.some((c) => inCat(p, c))), g && g.cats), key: "g:" + b }); }
+    else if (a === "grp") grpPage(b);
     else if (a === "p") product(b);
     else if (a === "cart") cartView();
     else if (a === "checkout") checkout();
@@ -6367,7 +6416,7 @@ ${trustH()}
   // ورسم الصفحة الجديدة بيصير بعدها بلحظة بدل ما يصير جوّا الكبسة نفسها. الشاشة المخفية (ما في رسم) بتكمّل بعد 120ms.
   let navRun = null;
   window.addEventListener("hashchange", (e) => {
-    try { const [, a] = curRoute().split("/"); const nk = !a ? "home" : ["all", "c", "g", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : ""; document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === nk)); } catch {}
+    try { const [, a] = curRoute().split("/"); const nk = !a ? "home" : ["all", "c", "g", "grp", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : ""; document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === nk)); } catch {}
     if (navRun) navRun.done = true;
     const job = { done: false }; navRun = job;
     const go = () => { if (job.done) return; job.done = true; if (navRun === job) navRun = null; route(e); };
