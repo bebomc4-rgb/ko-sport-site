@@ -1184,12 +1184,13 @@
   // (v737) صفحة مجموعة أقسام (صاحب المتجر 20/12/2026: «قسم كل الأقسام خلّيه يفوت على صفحة فيها أقسام هي المجموعة ببطاقات، وتحتها كل المنتجات تبع كل أقسام هي المجموعة»).
   // المجموعة = قسم «أقسام» بالرئيسية بنفس العنوان (نفس البطاقات يلي بالسلايد)، وإذا ما في، مجموعة أقسام من التصميم بنفس الاسم
   function grpPage(name) {
-    const sec = ((S.home && S.home.sections) || []).find((x) => x.type === "categories" && (x.title || "الأقسام") === name);
+    name = String(name || "").trim();
+    const sec = ((S.home && S.home.sections) || []).find((x) => x.type === "categories" && (x.title || "الأقسام").trim() === name);
     const g = !sec && C.groups.find((x) => x.name === name);
     const list = sec ? stSecCats(sec) : g ? g.cats.map((nm) => cats.find((c) => c.name === nm)).filter(Boolean) : [];
     const names = list.map((c) => c.name);
     const items = orderBy(products.filter((p) => names.some((c) => inCat(p, c))), names);
-    const head = list.length ? `<div class="grp-cats">${list.map(stTile).join("")}</div><h2 class="grp-h">كل منتجات ${esc(name)}</h2>` : "";
+    const head = list.length ? `<div class="grp-cats">${list.map(stTile).join("")}</div><h2 class="grp-h">كل منتجات ${esc(nui() ? fixAr(name) : name)}</h2>` : "";
     listing({ title: name, crumbs: `<a href="#/">الرئيسية</a>`, items, key: "grp:" + name, head, seoTitle: name + " | " + (C.name || "KO SPORT") });
   }
   function studioHome() {
@@ -1202,8 +1203,8 @@
     const catSecs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && x.type === "categories");
     const catSecF = () => (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
       const list = stSecCats(sec); if (!list.length) return "";
-      const t = sec.title || "الأقسام";
-      return `<section class="st-sec st-catsec">${lab(t, grpHref(t), "كل الأقسام")}<div class="st-crow" data-st-crow><div class="st-ctrack">${list.map(stTile).join("")}</div></div><div class="st-dots" data-st-dots></div></section>`;
+      const t = (sec.title || "الأقسام").trim(); // (v738) العنوان باللوحة ممكن ينتهي بفراغ: الرابط والمقارنة بلاه، والعرض بتصحيح الإملاء متل عنوان الصفحة
+      return `<section class="st-sec st-catsec">${lab(nui() ? fixAr(t) : t, grpHref(t), "كل الأقسام")}<div class="st-crow" data-st-crow><div class="st-ctrack">${list.map(stTile).join("")}</div></div><div class="st-dots" data-st-dots></div></section>`;
     }).join(""); // قبل الشبكات لحتى يطلع رقمو 02
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
     const listFor = (sec) => {
@@ -1223,11 +1224,11 @@
     // (v716) «رجّع السلايد الرئيسي تبع الموقع، بس حسّنو وضيف عليه الهوية الجديدة»: صور السلايدر تبع اللوحة جوّا إطار ستوديو
     let slid = ""; try { const sl = ((S.home && S.home.sections) || []).find((x) => x.on !== false && x.type === "slider"); if (sl && (S.design.slides || []).some((x) => x.img || x.title)) slid = SECTIONS.slider(sl); } catch { slid = ""; }
     return `<div class="st-home">
-      ${slid ? `<div class="st-slide">${slid}</div>` : `<section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ws-dragon.webp" alt="" width="317" height="320" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>`}
+      ${slid ? `<div class="st-slide">${slid}</div>` : `<section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ko-dragon.webp" alt="" width="367" height="360" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>`}
       ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
-      <section class="st-brand"><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></section>
+      <section class="st-brand"><span dir="ltr"><b class="st-brand-wm" role="img" aria-label="KO SPORT"></b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ko-dragon-w.webp" alt="" width="65" height="64" loading="lazy"></section>
     </div>`;
   }
   addEventListener("message", (e) => {
@@ -2730,7 +2731,7 @@
   // نفس تصميم v660 بالضبط (ألوان، خطوط Cairo، أشكال، لوغو التنين + KO SPORT).
   const KST_D = { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
     colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } };
-  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ws-dragon-w.webp" alt="" width="36" height="36"></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-wm" role="img" aria-label="KO SPORT"></span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
+  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ko-dragon.webp" alt="" width="37" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ko-dragon-w.webp" alt="" width="37" height="36"></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-wm" role="img" aria-label="KO SPORT"></span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
   // (19/12/2026، v707) صاحب المتجر: «حطلي أزرار لأكبس على يلي بدّي انقلو للنهائي»: الستوديو مقسوم لأجزاء (st-…)، ويلي بيختارو (ko_kfst) بينضاف للنسخة النهائية
   const STP = { header: "الهيدر ومربع البحث", logo: "لوغو التنين + KO SPORT", home: "الرئيسية (عدّة الأبطال والأقسام)", cards: "البطاقات", product: "صفحة المنتج", ws: "صفحة الجملة", bnav: "الشريط تحت", bg: "الخلفية الرمادية الفاتحة" };
   function stPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kfst") || "[]"); return Array.isArray(a) ? a.filter((k) => STP[k]) : []; } catch { return []; } }

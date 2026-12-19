@@ -1,58 +1,53 @@
 #!/usr/bin/env python3
-# (v736) مولّد كلمة KO SPORT تبع لوغو ستوديو (رسمة SVG بدل نص، وحرف R فيه نابين متل N تبع فينوم).
-# التشغيل: pip install fonttools brotli uharfbuzz ، وخط Exo 2 من npm: npm pack @fontsource/exo-2 (files/exo-2-latin-900-italic.woff2)
-#   python3 tools/ko-wordmark.py /path/to/exo-2-latin-900-italic.woff2  > بيطبع الأرقام وبيكتب ko-sport-wm.svg و uri.txt بنفس المجلد
-# بعدين انسخ uri.txt مكان --kwm بـ src/assets/store.css (قاعدة v736)، وإذا تغيّرت الأرقام صحّح width/height/margin هناك.
-import json, re
-# Builds the KO SPORT wordmark as SVG path data from Exo 2 Black Italic, with optional fangs (Venum-N style)
-import sys, json, io
+# (v738) مولّد كلمة KO SPORT تبع لوغو ستوديو، بنمط فينوم (صاحب المتجر 20/12/2026: «خلّيه متل نمط خط كلمة VENUM، بدل حرف R خلّي O، وعدّل كل الحروف لتتناسب حتى KO»):
+#   خط Exo 2 Black (عادي مش مايل) + قصّات شفرة: أسفل سيقان K وP وR مقصوص لجوّا، رجل K وR كمان، سن T رأس مثلث، أطراف خط T مايلة، ورؤوس K مدبّبة لفوق،
+#   وحرف O تبع SPORT تحتو نابين معقوفين لجوّا (متل أنياب الحية بفينوم) لحد أسفل التنين بالضبط (-221.5 بوحدات الخط = 0.321 × طول الحروف 690).
+# (v736 كان: Exo 2 Black Italic وحرف R فيه نابين، انشال بطلب صاحب المتجر «تعديل R مو حلو».)
+# التشغيل: pip install fonttools brotli uharfbuzz ، والخط: npm pack @fontsource/exo-2 (files/exo-2-latin-900-normal.woff2)
+#   python3 tools/ko-wordmark.py /path/to/exo-2-latin-900-normal.woff2  > بيكتب ko-sport-wm.svg و uri.txt بالمجلد الحالي وبيطبع الأرقام
+# بعدين حط uri.txt مكان --kwm بـ src/assets/store.css (قاعدة v738)، وصحّح width/margin/النسبة (split%) إذا تغيّرو.
+import io, json, re, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
-from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.boundsPen import BoundsPen
 import uharfbuzz as hb
-SRC=sys.argv[1] if len(sys.argv)>1 else '/tmp/fnt/package/files/exo-2-latin-900-italic.woff2'
+SRC=sys.argv[1] if len(sys.argv)>1 and sys.argv[1].endswith('.woff2') else '/tmp/fnt/package/files/exo-2-latin-900-normal.woff2'
 ft=TTFont(SRC); ft.flavor=None; buf=io.BytesIO(); ft.save(buf); data=buf.getvalue()
 ft=TTFont(io.BytesIO(data)); glyf=ft['glyf']; gs=ft.getGlyphSet()
 face=hb.Face(data); font=hb.Font(face)
-CAP=690; D=round(0.321*CAP,1)   # fang depth = dragon bottom below baseline
+CAP=690; D=round(0.321*CAP,1)
 def shape(text):
-    b=hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(font,b,{"kern":True,"liga":True})
-    names=[ft.getGlyphName(i.codepoint) for i in b.glyph_infos]; pos=[(p.x_advance,p.x_offset) for p in b.glyph_positions]
-    return names,pos
+    b=hb.Buffer(); b.add_str(text); b.guess_segment_properties(); hb.shape(font,b,{"kern":True})
+    return [ft.getGlyphName(i.codepoint) for i in b.glyph_infos],[p.x_advance for p in b.glyph_positions]
 def contours(name):
     g=glyf[name]; c,ends,flags=g.getCoordinates(glyf); out=[];s=0
     for e in ends: out.append([[list(c[i]),bool(flags[i]&1)] for i in range(s,e+1)]); s=e+1
     return out
-def lerp_edge(p_top,p_bot,depth):  # extend line p_top->p_bot below baseline to y=-depth
-    (x1,y1),(x2,y2)=p_top,p_bot; t=(x2-x1)/(y2-y1); return [x2+t*(-depth-y2), -depth]
-def fang(cs,ci,i_corner_inner,i_corner_outer,i_edge_top,depth):
-    """insert a tip between the two bottom corners; the tip continues the inner edge down to -depth"""
-    pts=cs[ci]; inner=pts[i_corner_inner][0]; top=pts[i_edge_top][0]
-    tip=lerp_edge(top,inner,depth)
-    a,b=i_corner_inner,i_corner_outer
-    ins=max(a,b) if abs(a-b)==1 else 0
-    pts.insert(ins,[tip,True]); return tip
-def mods(variant):
-    m={}
-    if 'R' in variant:   # R: stem (contour1: 41..44 -> local 0..3) and leg (contour0 local 14,15,16)
-        cs=contours('R')
-        # leg first (contour 0): bottom edge 14(616,0 outer) -> 15(392,0 inner); inner edge top = 16(374,209)
-        fang(cs,0,15,14,16,D*variant['R'][1])
-        # stem (contour 1 local idx): 0:(320,690) 1:(223,0 inner) 2:(11,0 outer) 3:(108,690)
-        fang(cs,1,1,2,0,D*variant['R'][0])
-        m['R']=cs
-    if 'P' in variant:
-        cs=contours('P'); fang(cs,1,1,2,0,D*variant['P']); m['P']=cs   # P stem contour1: 0:(324,690) 1:(227,0) 2:(11,0) 3:(108,690)
-    if 'T' in variant:   # T stem contour0: 0:(473,690) 1:(376,0) 2:(159,0) 3:(256,690) -> symmetric dagger tip
-        cs=contours('T'); pts=cs[0]; mid=[(376+159)/2-0.1406*D*variant['T'], -D*variant['T']]; pts.insert(2,[mid,True]); m['T']=cs
-    return m
-def draw_contours(pen,cs):
+def setp(cs,ci,li,x=None,y=None):
+    p=cs[ci][li][0]
+    if x is not None: p[0]=x
+    if y is not None: p[1]=y
+def cuts(name,hb_,ht,tc):
+    cs=contours(name)
+    if name=='K':
+        setp(cs,1,22-13,y=hb_)          # stem bottom-left raised  (inward blade)
+        setp(cs,1,13-13,y=690-ht)       # stem top-right lowered   (spike at top-left)
+        setp(cs,0,9,y=hb_)              # leg bottom-right raised  (inward blade)
+        setp(cs,0,12,y=690-ht)          # arm top-left lowered     (spike at top-right)
+    if name=='P':
+        setp(cs,1,35-33,y=hb_)          # stem bottom-left raised
+    if name=='R':
+        setp(cs,1,43-41,y=hb_)          # stem bottom-left raised
+        setp(cs,0,14,y=hb_)             # leg bottom-right raised
+    if name=='T':
+        st=cs[0]; st[1][0][1]=hb_; st[2][0][1]=hb_; st.insert(2,[[ (203+420)/2, 0],True])   # V point under the stem
+        bar=cs[1]; bar[1][0][0]=613-tc; bar[2][0][0]=10+tc                                   # blade ends on the bar
+    return cs
+def draw(pen,cs):
     for pts in cs:
-        # TrueType: rotate so we start on an on-curve point
         k=next(i for i,(p,on) in enumerate(pts) if on); pts=pts[k:]+pts[:k]
-        pen.moveTo(tuple(pts[0][0])); i=1; n=len(pts)
-        seg=[]
+        pen.moveTo(tuple(pts[0][0])); seg=[]
         for p,on in pts[1:]+[pts[0]]:
             if on:
                 if seg: pen.qCurveTo(*[tuple(q) for q in seg],tuple(p)); seg=[]
@@ -60,34 +55,42 @@ def draw_contours(pen,cs):
             else: seg.append(p)
         if seg: pen.qCurveTo(*[tuple(q) for q in seg],tuple(pts[0][0]))
         pen.closePath()
-def build(variant, text='KO SPORT'):
-    names,pos=shape(text); m=mods(variant); x=0; parts={'ko':SVGPathPen(gs),'sp':SVGPathPen(gs)}; split=None; xmin=1e9; xmax=-1e9
-    from fontTools.pens.boundsPen import BoundsPen
-    for idx,(n,(adv,off)) in enumerate(zip(names,pos)):
-        which='ko' if idx<2 else 'sp'
-        if n=='space': split=x+adv/2
-        tp=TransformPen(parts[which],(1,0,0,-1,x+off,0))   # flip y: svg y = -font y
-        bp=BoundsPen(gs); tb=TransformPen(bp,(1,0,0,1,x+off,0))
-        if n in m: draw_contours(tp,m[n]); draw_contours(tb,m[n])
-        elif n!='space': gs[n].draw(tp); gs[n].draw(tb)
-        if bp.bounds: xmin=min(xmin,bp.bounds[0]); xmax=max(xmax,bp.bounds[2])
+def fangs(ox, spread=0.29, base=150, depth=D, lean=0.30, top=60):
+    # two curved fangs under an O whose pen x is ox (O ink 32..675, centre 353.5); written straight in SVG coords (y down)
+    c=353.5; out=[]
+    for s in (-1,1):
+        bx=c+s*spread*643
+        x_out=bx+s*base/2; x_in=bx-s*base/2
+        tip=bx-s*base*lean            # tip leans inward
+        out.append(f"M{ox+x_out:.1f} {-top:.1f}C{ox+x_out:.1f} {depth*0.30:.1f} {ox+tip+s*base*0.16:.1f} {depth*0.80:.1f} {ox+tip:.1f} {depth:.1f}"
+                   f"C{ox+tip-s*base*0.02:.1f} {depth*0.62:.1f} {ox+x_in:.1f} {depth*0.30:.1f} {ox+x_in:.1f} {-top:.1f}Z")
+    return ''.join(out)
+def build(opt):
+    names,advs=shape('KO SPORT'); x=0; ko=SVGPathPen(gs); sp=SVGPathPen(gs); fpath=''; xmin=1e9; xmax=-1e9; split=None; o_count=0
+    for idx,(n,adv) in enumerate(zip(names,advs)):
+        pen=ko if idx<2 else sp
+        if n=='space': split=x+adv/2; x+=adv; continue
+        tp=TransformPen(pen,(1,0,0,-1,x,0)); bp=BoundsPen(gs); tb=TransformPen(bp,(1,0,0,1,x,0))
+        cs=cuts(n,opt['hb'],opt['ht'],opt['tc']) if opt.get('cuts') else contours(n)
+        draw(tp,cs); draw(tb,cs)
+        xmin=min(xmin,bp.bounds[0]); xmax=max(xmax,bp.bounds[2])
+        if n=='O':
+            o_count+=1
+            if (o_count==2 and opt['fangs']=='sport') or (o_count==1 and opt['fangs']=='ko'):
+                fp=fangs(x,spread=opt.get('spread',0.29),base=opt.get('base',150),lean=opt.get('lean',0.30))
+                fpath+=fp
+                if o_count==1: ko_f=True
         x+=adv
-    return {'ko':parts['ko'].getCommands(),'sp':parts['sp'].getCommands(),'adv':x,'xmin':xmin,'xmax':xmax,'split':split,'D':D,'top':704,'cap':CAP}
-if __name__=='__variants__':
-    V={'none':{}, 'A':{'R':(1,1)}, 'B':{'P':0.55,'R':(1,1)}, 'C':{'T':1}, 'D':{'R':(0,1)}}
-    out={k:build(v) for k,v in V.items()}
-    json.dump(out,open('/tmp/wm/variants.json','w'))
-    for k,v in out.items(): print(k,'adv',v['adv'],'ink',round(v['xmin'],1),round(v['xmax'],1),'split',v['split'],'len',len(v['ko'])+len(v['sp']))
-
-# ---- final (variant A: R stem + leg fangs) ----
-v=build({'R':(1,1)})
-rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
-d=rnd(v['ko']+v['sp'])
-w=v['xmax']-v['xmin']; h=704+v['D']
-svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{v['xmin']:g} -704 {w:g} {h:g}'><path d='{d}'/></svg>"
-open('ko-sport-wm.svg','w').write(svg)
-uri="data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E')
-open('uri.txt','w').write(uri)
-split=(v['split']-v['xmin'])/w*100
-print(json.dumps({'xmin':v['xmin'],'xmax':v['xmax'],'adv':v['adv'],'w':w,'h':h,'D':v['D'],'split%':round(split,2),'svgBytes':len(svg),'uriBytes':len(uri),
- 'css':{'width':round(w/1000,4),'height':round(h/1000,4),'mt':round(-(704-690)/1000,4),'mr':round(-(v['xmax']-v['adv'])/1000,4),'ml':round(v['xmin']/1000,4),'mb':round(0.69-(-(704-690)/1000+h/1000),4),'dragon':round(1.321*0.69,4),'dragon_mb':round(0.69-1.321*0.69,4)}}))
+    # fang path is in font coords (y up) -> flip for svg
+    fsvg=fpath
+    return {'ko':ko.getCommands(),'sp':sp.getCommands(),'fangs':fsvg,'fang_on':opt['fangs'],'adv':x,'xmin':xmin,'xmax':xmax,'split':split,'D':D}
+FINAL={'cuts':True,'hb':95,'ht':70,'tc':80,'fangs':'sport','spread':0.27,'base':175,'lean':0.36}
+if __name__=='__main__':
+    v=build(FINAL)
+    rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
+    w=v['xmax']-v['xmin']; h=704+v['D']
+    svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{v['xmin']:g} -704 {w:g} {h:g}'><path d='{rnd(v['ko']+v['sp'])}'/><path d='{v['fangs']}'/></svg>"
+    open('ko-sport-wm.svg','w').write(svg)
+    open('uri.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
+    print(json.dumps({'xmin':v['xmin'],'xmax':v['xmax'],'adv':v['adv'],'w':w,'h':h,'split%':round((v['split']-v['xmin'])/w*100,2),
+      'css':{'width':round(w/1000,4),'height':round(h/1000,4),'mt':-0.014,'ml':round(v['xmin']/1000,4),'mr':round(-(v['xmax']-v['adv'])/1000,4),'mb':round(0.69-(-0.014+h/1000),4)},'svgBytes':len(svg)}))
