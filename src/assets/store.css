@@ -3800,3 +3800,9 @@ html[data-kp~=st-logo] header.top .logo .kl-drs::after{animation:none!important;
 html[data-kp~=st-logo] header.top .logo .kl-w{animation:none!important;background-image:linear-gradient(115deg,transparent 0,#fff 50%,transparent 100%),linear-gradient(currentColor,currentColor)!important;background-size:70px 100%,100% 100%!important;background-position:calc(var(--stx) - var(--o,0px)) 0,0 0!important}
 html[data-kp~=st-logo] header.top .logo .kl-w b{animation:none!important;background-image:linear-gradient(115deg,transparent 0,#FFF6D6 50%,transparent 100%),linear-gradient(#F5BA13,#F5BA13)!important;background-size:70px 100%,100% 100%!important;background-position:calc(var(--stx) - var(--o,0px)) 0,0 0!important}
 html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,transparent 0,#F5BA13 50%,transparent 100%),linear-gradient(currentColor,currentColor)!important}
+/* (v724) العملة والليلي بخانة وحدة جنب بعض بالمعاينات، لحتى يضل «متجر» بالنص */
+.bnav .bn-duo{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;height:100%}
+.bnav .bn-duo>button{flex:1 1 0;min-width:0;padding:4px 0!important}
+.bnav .bn-duo>button span{font-size:10px!important;white-space:nowrap}
+.bnav .bn-duo .bn-cur-ic{min-width:22px!important;height:22px!important}
+.bnav .bn-duo>button svg{width:22px!important;height:22px!important}

@@ -6091,6 +6091,8 @@ ${trustH()}
   }, { passive: true });
   // (14/12/2026) صاحب المتجر: «حط زر 3 نقاط، ولما يكبس يطلعو زر العملة والليلي، لأنو كانو كتير صغار»: خانة «المزيد» بتفتح نافذة صغيرة فيها الزرين بحجم كبير
   const bnStack = (a, b) => (a && b ? `<div class="bn-more"><button type="button" class="bn-more-btn" data-action="more" aria-label="المزيد" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg><span>المزيد</span></button><div class="bn-more-pop" data-bn-pop hidden>${a}${b}</div></div>` : a + b);
+  // (v724) صاحب المتجر: «تحت بدّي زر المتجر يكون بالنص، بس زر العملة والليلي بدّي ياهن ظاهرين»: بالمعاينات العملة والليلي بخانة وحدة جنب بعض (ظاهرين، مش بـ «المزيد»)، فبيضلّو 5 خانات والمتجر بالنص
+  const bnDuo = (a, z) => (a && z ? `<div class="bn-duo">${a}${z}</div>` : a + z);
   let bnPopY = null;
   const bnPop = (open) => { const p = document.querySelector(".bnav [data-bn-pop]"), b = document.querySelector(".bnav .bn-more-btn"); if (!p) return; p.hidden = !open; if (open) bnPopY = scrollY; if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); b.classList.toggle("on", open); } };
   // النافذة بتضل مفتوحة بعد تبديل العملة أو الليلي؛ بتتسكّر بس بكبسة برّاها أو إذا راح لصفحة تانية
@@ -6129,7 +6131,7 @@ ${trustH()}
     de.setAttribute("data-bn-cur", curIn ? "on" : "off"); de.setAttribute("data-bn-dark", darkIn ? "on" : "off");
     de.setAttribute("data-hdr-start", (d.hdrStart || "cart") === "cart" && LAY.nav !== "off" ? "cart" : "menu"); // without the bottom bar the menu button has to stay
     // (14/12/2026) صاحب المتجر: «حط زر العملة والليلي فوق بعض لحتى يضل المتجر بالنص»: التنين بخانة وحدة (bn-stack)
-    { const tot = items.length + (darkIn && curIn && !kPrev ? 1 : (darkIn ? 1 : 0) + (curIn ? 1 : 0)); set("--bn-n", tot); de.setAttribute("data-bn-many", tot > 5 ? "on" : "off"); }
+    { const tot = items.length + (darkIn && curIn ? 1 : (darkIn ? 1 : 0) + (curIn ? 1 : 0)); set("--bn-n", tot); de.setAttribute("data-bn-many", tot > 5 ? "on" : "off"); }
     const key = JSON.stringify(["m1", items, C.whatsapp, gamesOn(), fx, fxOn, darkIn, toBrowse, curIn, dkm, kPrev]); if (nav.dataset.key === key) { renderBnCur(); return; } nav.dataset.key = key;
     let mainI = items.findIndex((it) => it.link === "menu" || it.link === "explore"); if (mainI < 0) mainI = items.findIndex((it) => it.link === "#/all"); if (mainI < 0) mainI = Math.floor(items.length / 2);
     const fxIdx = (i, it) => fx !== "none" && (fxOn === "all" || (fxOn === "cart" ? it.link === "#/cart" : i === mainI));
@@ -6144,7 +6146,7 @@ ${trustH()}
       const href = link === "wa" ? (C.whatsapp ? "https://wa.me/" + C.whatsapp : "#/") : link === "games" ? "#/games" : link || "#/";
       const ext = /^https?:/.test(href) || /^tel:/.test(href);
       return `<a${fc} href="${esc(href)}" data-nav="${BN_NAV[href] || (href === "#/browse" ? "all" : "")}"${ext ? ' target="_blank" rel="noopener"' : ""} aria-label="${label}">${inner}</a>`;
-    }).join("") + (kPrev ? (a, z) => a + z : bnStack)((curIn ? `<button type="button" class="bn-cur" data-action="cur" aria-label="تبديل العملة"><i class="bn-cur-ic"><b>$</b></i>${b.showLabels === false ? "" : "<span>العملة</span>"}</button>` : ""), (darkIn ? `<button type="button" class="bn-dark" data-action="dark" aria-label="الوضع الداكن"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>${b.showLabels === false ? "" : `<span class="lb-night">ليلي</span><span class="lb-day">نهاري</span>`}</button>` : ""));
+    }).join("") + (kPrev ? bnDuo : bnStack)((curIn ? `<button type="button" class="bn-cur" data-action="cur" aria-label="تبديل العملة"><i class="bn-cur-ic"><b>$</b></i>${b.showLabels === false ? "" : "<span>العملة</span>"}</button>` : ""), (darkIn ? `<button type="button" class="bn-dark" data-action="dark" aria-label="الوضع الداكن"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>${b.showLabels === false ? "" : `<span class="lb-night">ليلي</span><span class="lb-day">نهاري</span>`}</button>` : ""));
     renderCount(); renderBnCur();
     const cur = document.body.dataset.page, nk = !cur || cur === "home" ? "home" : BN_NAV["#/" + cur] || ""; nav.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === nk && !!nk));
     saveBnSnap(nav);
