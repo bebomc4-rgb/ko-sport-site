@@ -3751,8 +3751,8 @@ html[data-kp~=st-home] .st-slide .sl-nav{background:#111!important;color:#F5BA13
 html[data-kp~=st-home] .car.st-catcar{--side:1!important;--cs:31!important;--cg:8px!important}
 @media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}
 /* (v719) «خلّي اللوغو يلمع متل اللوغو الحالي، وزر الزائد يلمع، والسعر بنص البطاقة» */
-html[data-kp~=st-logo] header.top .logo{position:relative;overflow:hidden;padding:2px 6px!important}
-html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo::after{content:""!important;display:block!important;position:absolute;top:-25%;bottom:-25%;width:78px;left:-100px;right:auto;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.35) 44%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.35) 56%,transparent 68%);transform:none;animation:stLogoShine 4.8s ease-in-out infinite;pointer-events:none;z-index:2}
+html[data-kp~=st-logo] header.top .logo{position:relative}
+html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo::after{content:none!important;display:none!important;animation:none!important}
 html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo .st-lg-main{animation:none!important;filter:none!important}
 html[data-kp~=st-cards] .card:not(.wsx-card){container-type:inline-size}
 html[data-kp~=st-cards] .card:not(.wsx-card) .foot-row{justify-content:center!important}
@@ -3782,3 +3782,13 @@ html[data-kp~=st-home] .st-brand>img{animation:stDragon 5s ease-in-out infinite}
 @keyframes stGoldText{to{background-position:-220% 0}}
 @keyframes stBrandSub{0%,100%{opacity:.8}50%{opacity:1}}
 @keyframes stDragon{0%,100%{transform:translateY(0) rotate(0);filter:drop-shadow(0 0 0 rgba(245,186,19,0))}50%{transform:translateY(-3px) rotate(-2deg);filter:drop-shadow(0 4px 10px rgba(245,186,19,.45))}}
+/* (v721) «في خط بضل ثابت وواقف… اللمعة بس عالتنين وأحرف اللوغو، ما بدّي شي بمحيطو»: اللمعة صارت جوّا شكل التنين (mask بصورتو) وجوّا الأحرف (background-clip:text)، بنفس سرعة اللمعة القديمة */
+html[data-kp~=st-logo] .logo .kl-drs{position:relative;display:inline-block;line-height:0;flex:none}
+html[data-kp~=st-logo] header.top .logo .kl-drs::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.95) 50%,transparent 62%) 100% 0/300% 100% no-repeat;-webkit-mask:url(/assets/brand/ws-dragon-w.webp) center/contain no-repeat;mask:url(/assets/brand/ws-dragon-w.webp) center/contain no-repeat;animation:stDrSweep 4.8s ease-in-out infinite}
+html[data-kp~=st-logo] header.top .logo .kl-w,html[data-kp~=st-logo] header.top .logo .kl-w b{-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text;background-repeat:no-repeat;background-size:300% 100%;background-position:100% 0}
+html[data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,currentColor 0 42%,#fff 50%,currentColor 58% 100%);animation:stTxtSweepB 4.8s ease-in-out infinite}
+html[data-kp~=st-logo] header.top .logo .kl-w b{background-image:linear-gradient(115deg,#F5BA13 0 42%,#FFF6D6 50%,#F5BA13 58% 100%);animation:stTxtSweepA 4.8s ease-in-out infinite}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:linear-gradient(115deg,currentColor 0 42%,#F5BA13 50%,currentColor 58% 100%)}
+@keyframes stDrSweep{0%,60%{background-position:100% 0}72%,100%{background-position:0% 0}}
+@keyframes stTxtSweepA{0%,68%{background-position:100% 0}78%,100%{background-position:0% 0}}
+@keyframes stTxtSweepB{0%,70%{background-position:100% 0}95%,100%{background-position:0% 0}}
