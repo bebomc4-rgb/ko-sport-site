@@ -3794,8 +3794,8 @@ html[data-theme=dark][data-kp~=st-logo] header.top .logo .kl-w{background-image:
 @keyframes stTxtSweepB{0%,70%{background-position:100% 0}95%,100%{background-position:0% 0}}
 /* (v722) لمعة اللوغو: شريط واحد، سرعة ثابتة (linear) من أول التنين لآخر SPORT، وما بيطلع برّا التنين والأحرف */
 @property --stx{syntax:'<length>';inherits:true;initial-value:-100px}
-html[data-kp~=st-logo] header.top .logo .st-lg-main{animation:stSweepX 4.8s linear infinite!important}
-@keyframes stSweepX{0%,52%{--stx:-100px}100%{--stx:calc(var(--lw,160px) + 40px)}}
+html[data-kp~=st-logo] header.top .logo .st-lg-main{animation:stSweepX 4.8s linear .4s infinite!important}
+@keyframes stSweepX{0%{--stx:-100px}48%,100%{--stx:calc(var(--lw,160px) + 40px)}} /* (v723) «أول ما بفتح الموقع يلمع»: اللمعة أول شي، وبعدين الاستراحة */
 html[data-kp~=st-logo] header.top .logo .kl-drs::after{animation:none!important;background:linear-gradient(115deg,transparent 0,rgba(255,255,255,.95) 50%,transparent 100%) no-repeat!important;background-size:70px 100%!important;background-position:calc(var(--stx) - var(--o,0px)) 0!important}
 html[data-kp~=st-logo] header.top .logo .kl-w{animation:none!important;background-image:linear-gradient(115deg,transparent 0,#fff 50%,transparent 100%),linear-gradient(currentColor,currentColor)!important;background-size:70px 100%,100% 100%!important;background-position:calc(var(--stx) - var(--o,0px)) 0,0 0!important}
 html[data-kp~=st-logo] header.top .logo .kl-w b{animation:none!important;background-image:linear-gradient(115deg,transparent 0,#FFF6D6 50%,transparent 100%),linear-gradient(#F5BA13,#F5BA13)!important;background-size:70px 100%,100% 100%!important;background-position:calc(var(--stx) - var(--o,0px)) 0,0 0!important}
