@@ -1138,7 +1138,7 @@
     document.querySelectorAll("header .logo .st-lg-main").forEach((m) => {
       const r = m.getBoundingClientRect(); if (!r.width) return;
       m.style.setProperty("--lw", Math.round(r.width) + "px");
-      m.querySelectorAll(".kl-drs, .kl-w, .kl-w b").forEach((el) => el.style.setProperty("--o", Math.round(el.getBoundingClientRect().left - r.left) + "px"));
+      m.querySelectorAll(".kl-drs, .kl-w, .kl-w b, .kl-wm").forEach((el) => el.style.setProperty("--o", Math.round(el.getBoundingClientRect().left - r.left) + "px"));
     });
   }
   addEventListener("resize", () => { try { stLogoOffsets(); } catch {} });
@@ -2682,7 +2682,7 @@
   // نفس تصميم v660 بالضبط (ألوان، خطوط Cairo، أشكال، لوغو التنين + KO SPORT).
   const KST_D = { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
     colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } };
-  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ws-dragon-w.webp" alt="" width="36" height="36"></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-w"><b>KO</b> SPORT</span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
+  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ws-dragon-w.webp" alt="" width="36" height="36"></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-wm" role="img" aria-label="KO SPORT"></span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
   // (19/12/2026، v707) صاحب المتجر: «حطلي أزرار لأكبس على يلي بدّي انقلو للنهائي»: الستوديو مقسوم لأجزاء (st-…)، ويلي بيختارو (ko_kfst) بينضاف للنسخة النهائية
   const STP = { header: "الهيدر ومربع البحث", logo: "لوغو التنين + KO SPORT", home: "الرئيسية (عدّة الأبطال والأقسام)", cards: "البطاقات", product: "صفحة المنتج", ws: "صفحة الجملة", bnav: "الشريط تحت", bg: "الخلفية الرمادية الفاتحة" };
   function stPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kfst") || "[]"); return Array.isArray(a) ? a.filter((k) => STP[k]) : []; } catch { return []; } }
