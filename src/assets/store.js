@@ -1125,7 +1125,7 @@
   // (--stx على اللوغو كلّو)، وكل جزء (التنين، KO، SPORT) بيرسم نفس الشريط بمكانو حسب بُعدو عن أول اللوغو (--o)
   // (v733) «الحجم العام للوغو صغير، كبّرو أو حطلي خيار بحسابي»: حجم لوغو ستوديو كلّو (التنين والعامود والكلمة سوا بنفس النسب) = --stlg، محفوظ بـ ko_stlg
   // (v739) صاحب المتجر: «خلّيني أنا اتحكّم بحجم الدراغون وارتفاعو وانخفاضو»: سلايدرين بحسابي، بينحفظو بالجهاز وبيتطبّقو عاللوغو فوق وتحت فوراً
-  const STDR = { s: ["ko_stdrs", 0.7, 1.8, 1], y: ["ko_stdry", -0.3, 0.3, 0] }; // (v741) 1 = 1.321 × طول حروف KO SPORT (انشال البادج)
+  const STDR = { s: ["ko_stdrs", 0.7, 1.8, 1], y: ["ko_stdry", -0.3, 0.3, 0] };
   function stdrVal(k) { const [key, lo, hi, d] = STDR[k]; try { const v = parseFloat(localStorage.getItem(key)); return v >= lo && v <= hi ? v : d; } catch { return d; } }
   function stdrApply() { const h = document.documentElement.style; h.setProperty("--stDrS", String(stdrVal("s"))); h.setProperty("--stDrY", String(stdrVal("y"))); }
   const stdrLabel = (k, v) => (k === "s" ? Math.round(v * 100) + "%" : Math.abs(v) < 0.005 ? "0" : (v < 0 ? "▲ " : "▼ ") + Math.round(Math.abs(v) * 100));
@@ -1143,12 +1143,12 @@
     for (const k of Object.keys(STDR)) { try { localStorage.removeItem(STDR[k][0]); } catch {} const r = document.querySelector(`[data-stdr="${k}"]`); if (r) r.value = String(STDR[k][3]); const lb = document.querySelector(`[data-stdr-v="${k}"]`); if (lb) lb.textContent = stdrLabel(k, STDR[k][3]); }
     stdrApply(); try { stLogoOffsets(); } catch {}
   });
-  function stlgVal() { try { const v = parseFloat(localStorage.getItem("ko_stlg")); return v >= 0.8 && v <= 1.8 ? Math.min(1.35, v) : 1.2; } catch { return 1.2; } } // (v740) البادج أعرض: فوق 135% بيلحق أزرار الهيدر
+  function stlgVal() { try { const v = parseFloat(localStorage.getItem("ko_stlg")); return v >= 0.8 && v <= 1.8 ? v : 1.2; } catch { return 1.2; } }
   function stlgApply(v) { document.documentElement.style.setProperty("--stlg", String(v)); }
   try { stlgApply(stlgVal()); } catch {}
   document.addEventListener("input", (e) => {
     const r = e.target.closest && e.target.closest("[data-stlg]"); if (!r) return;
-    const v = Math.min(1.35, Math.max(0.8, parseFloat(r.value) || 1.2));
+    const v = Math.min(1.8, Math.max(0.8, parseFloat(r.value) || 1.2));
     stlgApply(v); try { localStorage.setItem("ko_stlg", String(v)); } catch {}
     const lb = document.querySelector("[data-stlg-v]"); if (lb) lb.textContent = Math.round(v * 100) + "%";
     try { stLogoOffsets(); } catch {}
@@ -1157,7 +1157,7 @@
     document.querySelectorAll("header .logo .st-lg-main").forEach((m) => {
       const r = m.getBoundingClientRect(); if (!r.width) return;
       m.style.setProperty("--lw", Math.round(r.width) + "px");
-      m.querySelectorAll(".kl-drs, .kl-w, .kl-w b, .kl-wm, .kl-bx").forEach((el) => el.style.setProperty("--o", Math.round(el.getBoundingClientRect().left - r.left) + "px"));
+      m.querySelectorAll(".kl-drs, .kl-w, .kl-w b, .kl-wm").forEach((el) => el.style.setProperty("--o", Math.round(el.getBoundingClientRect().left - r.left) + "px"));
     });
   }
   addEventListener("resize", () => { try { stLogoOffsets(); } catch {} });
@@ -4728,7 +4728,7 @@
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 هوية الموقع (ستوديو)</h2><small>الاتجاه 2 (ستوديو) كامل. بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس الزر مرة تانية تطفيه.</small><div class="kth-btns"><button type="button" data-st-set="studio" class="${kthId() === "studio" ? "on" : ""}">🎛 حط التصميم كامل</button></div><div class="kth-cards kth-logo"><span>انقل للنهائي:</span>${Object.entries(STP).map(([k, n]) => `<button type="button" data-stpk-t="${k}" class="${stPicked().includes(k) ? "on" : ""}">${stPicked().includes(k) ? "✓ " : "+ "}${esc(n)}</button>`).join("")}</div></section>` : ""}
-${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>📏 حجم اللوغو والتنين</h2><small>لوغو التنين + KO SPORT (بستوديو، وبالنهائي إذا نقلتو). حرّك وشوف اللوغو فوق بيتغيّر مباشرة.</small><div class="stlg-l">حجم اللوغو كلّو</div><div class="stlg-row"><span>أصغر</span><input type="range" min="0.9" max="1.35" step="0.05" value="${stlgVal()}" data-stlg aria-label="حجم اللوغو"><span>أكبر</span><b data-stlg-v>${Math.round(stlgVal() * 100)}%</b></div><div class="stlg-l">حجم التنين</div><div class="stlg-row"><span>أصغر</span><input type="range" min="0.7" max="1.8" step="0.05" value="${stdrVal("s")}" data-stdr="s" aria-label="حجم التنين"><span>أكبر</span><b data-stdr-v="s">${stdrLabel("s", stdrVal("s"))}</b></div><div class="stlg-l">ارتفاع التنين</div><div class="stlg-row"><span>لفوق</span><input type="range" min="-0.3" max="0.3" step="0.01" value="${stdrVal("y")}" data-stdr="y" aria-label="ارتفاع التنين"><span>لتحت</span><b data-stdr-v="y">${stdrLabel("y", stdrVal("y"))}</b></div><button type="button" class="btn btn-ghost stdr-reset" data-stdr-reset>↺ رجّع التنين متل ما كان</button></section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>📏 حجم اللوغو والتنين</h2><small>لوغو التنين + KO SPORT (بستوديو، وبالنهائي إذا نقلتو). حرّك وشوف اللوغو فوق بيتغيّر مباشرة.</small><div class="stlg-l">حجم اللوغو كلّو</div><div class="stlg-row"><span>أصغر</span><input type="range" min="0.9" max="1.6" step="0.05" value="${stlgVal()}" data-stlg aria-label="حجم اللوغو"><span>أكبر</span><b data-stlg-v>${Math.round(stlgVal() * 100)}%</b></div><div class="stlg-l">حجم التنين</div><div class="stlg-row"><span>أصغر</span><input type="range" min="0.7" max="1.8" step="0.05" value="${stdrVal("s")}" data-stdr="s" aria-label="حجم التنين"><span>أكبر</span><b data-stdr-v="s">${stdrLabel("s", stdrVal("s"))}</b></div><div class="stlg-l">ارتفاع التنين</div><div class="stlg-row"><span>لفوق</span><input type="range" min="-0.3" max="0.3" step="0.01" value="${stdrVal("y")}" data-stdr="y" aria-label="ارتفاع التنين"><span>لتحت</span><b data-stdr-v="y">${stdrLabel("y", stdrVal("y"))}</b></div><button type="button" class="btn btn-ghost stdr-reset" data-stdr-reset>↺ رجّع التنين متل ما كان</button></section>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
