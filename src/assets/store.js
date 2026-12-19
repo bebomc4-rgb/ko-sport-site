@@ -562,6 +562,7 @@
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     const logo = kwrap ? (kpd === "above" ? `${kdrag}<span class="kl-cap">${logo0}</span>` : kpd === "below" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : kpd === "inend" ? `<span class="kl-cap">${logo0}${kdrag}</span>` : kpd === "end" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
+    try { stLogoOffsets(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(stLogoOffsets); } catch {}
     const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
     let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
     const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
@@ -1120,6 +1121,16 @@
   }
   // (19/12/2026، v706) الرئيسية بالاتجاه 2 «ستوديو» متل الكانفس: كرت «عدّة الأبطال»، مربعات الأقسام، كرت الجملة، شبكة منتجات، وشريط KO SPORT أسود.
   // المنتجات والأقسام حقيقية (نفس أقسام الرئيسية يلي باللوحة)
+  // (v722) «لمعة اللوغو ما فيها سلاسة وتغيّرت السرعة؛ من عند التنين لنهاية الكلمة سرعة وحدة»: شريط لمعة واحد بيمشي بسرعة ثابتة
+  // (--stx على اللوغو كلّو)، وكل جزء (التنين، KO، SPORT) بيرسم نفس الشريط بمكانو حسب بُعدو عن أول اللوغو (--o)
+  function stLogoOffsets() {
+    document.querySelectorAll("header .logo .st-lg-main").forEach((m) => {
+      const r = m.getBoundingClientRect(); if (!r.width) return;
+      m.style.setProperty("--lw", Math.round(r.width) + "px");
+      m.querySelectorAll(".kl-drs, .kl-w, .kl-w b").forEach((el) => el.style.setProperty("--o", Math.round(el.getBoundingClientRect().left - r.left) + "px"));
+    });
+  }
+  addEventListener("resize", () => { try { stLogoOffsets(); } catch {} });
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
