@@ -3,6 +3,8 @@
 #   خط Exo 2 Black (عادي مش مايل) + قصّات شفرة: أسفل سيقان K وP وR مقصوص لجوّا، رجل K وR كمان، سن T رأس مثلث، أطراف خط T مايلة، ورؤوس K مدبّبة لفوق،
 #   وحرف O تبع SPORT تحتو نابين معقوفين لجوّا (متل أنياب الحية بفينوم) لحد أسفل التنين بالضبط (-221.5 بوحدات الخط = 0.321 × طول الحروف 690).
 # (v736 كان: Exo 2 Black Italic وحرف R فيه نابين، انشال بطلب صاحب المتجر «تعديل R مو حلو».)
+# (v739) صاحب المتجر: «لا، رجّع KO SPORT متل ما كانت»: FINAL صار الحروف الأصلية بلا أي تعديل من Exo 2 Black Italic (متل النص قبل v736 بالضبط)،
+#   ونمط فينوم ضل هون كـ VENUM إذا رجع طلبو: python3 tools/ko-wordmark.py <exo-2-latin-900-normal.woff2> venum
 # التشغيل: pip install fonttools brotli uharfbuzz ، والخط: npm pack @fontsource/exo-2 (files/exo-2-latin-900-normal.woff2)
 #   python3 tools/ko-wordmark.py /path/to/exo-2-latin-900-normal.woff2  > بيكتب ko-sport-wm.svg و uri.txt بالمجلد الحالي وبيطبع الأرقام
 # بعدين حط uri.txt مكان --kwm بـ src/assets/store.css (قاعدة v738)، وصحّح width/margin/النسبة (split%) إذا تغيّرو.
@@ -12,7 +14,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 import uharfbuzz as hb
-SRC=sys.argv[1] if len(sys.argv)>1 and sys.argv[1].endswith('.woff2') else '/tmp/fnt/package/files/exo-2-latin-900-normal.woff2'
+SRC=sys.argv[1] if len(sys.argv)>1 and sys.argv[1].endswith('.woff2') else '/tmp/fnt/package/files/exo-2-latin-900-italic.woff2'
 ft=TTFont(SRC); ft.flavor=None; buf=io.BytesIO(); ft.save(buf); data=buf.getvalue()
 ft=TTFont(io.BytesIO(data)); glyf=ft['glyf']; gs=ft.getGlyphSet()
 face=hb.Face(data); font=hb.Font(face)
@@ -66,14 +68,14 @@ def fangs(ox, spread=0.29, base=150, depth=D, lean=0.30, top=60):
                    f"C{ox+tip-s*base*0.02:.1f} {depth*0.62:.1f} {ox+x_in:.1f} {depth*0.30:.1f} {ox+x_in:.1f} {-top:.1f}Z")
     return ''.join(out)
 def build(opt):
-    names,advs=shape('KO SPORT'); x=0; ko=SVGPathPen(gs); sp=SVGPathPen(gs); fpath=''; xmin=1e9; xmax=-1e9; split=None; o_count=0
+    names,advs=shape('KO SPORT'); x=0; ko=SVGPathPen(gs); sp=SVGPathPen(gs); fpath=''; xmin=1e9; xmax=-1e9; ymin=1e9; ymax=-1e9; split=None; o_count=0
     for idx,(n,adv) in enumerate(zip(names,advs)):
         pen=ko if idx<2 else sp
         if n=='space': split=x+adv/2; x+=adv; continue
         tp=TransformPen(pen,(1,0,0,-1,x,0)); bp=BoundsPen(gs); tb=TransformPen(bp,(1,0,0,1,x,0))
         cs=cuts(n,opt['hb'],opt['ht'],opt['tc']) if opt.get('cuts') else contours(n)
         draw(tp,cs); draw(tb,cs)
-        xmin=min(xmin,bp.bounds[0]); xmax=max(xmax,bp.bounds[2])
+        xmin=min(xmin,bp.bounds[0]); xmax=max(xmax,bp.bounds[2]); ymin=min(ymin,bp.bounds[1]); ymax=max(ymax,bp.bounds[3])
         if n=='O':
             o_count+=1
             if (o_count==2 and opt['fangs']=='sport') or (o_count==1 and opt['fangs']=='ko'):
@@ -83,14 +85,18 @@ def build(opt):
         x+=adv
     # fang path is in font coords (y up) -> flip for svg
     fsvg=fpath
-    return {'ko':ko.getCommands(),'sp':sp.getCommands(),'fangs':fsvg,'fang_on':opt['fangs'],'adv':x,'xmin':xmin,'xmax':xmax,'split':split,'D':D}
-FINAL={'cuts':True,'hb':95,'ht':70,'tc':80,'fangs':'sport','spread':0.27,'base':175,'lean':0.36}
+    if fsvg: ymin=min(ymin,-D)
+    return {'ko':ko.getCommands(),'sp':sp.getCommands(),'fangs':fsvg,'fang_on':opt['fangs'],'adv':x,'xmin':xmin,'xmax':xmax,'ymin':ymin,'ymax':ymax,'split':split,'D':D}
+VENUM={'cuts':True,'hb':95,'ht':70,'tc':80,'fangs':'sport','spread':0.27,'base':175,'lean':0.36}   # v738 (Exo 2 Black عادي)
+FINAL={'cuts':False,'fangs':'none'}                                                                 # v739: الحروف الأصلية (Exo 2 Black Italic)
 if __name__=='__main__':
-    v=build(FINAL)
+    v=build(VENUM if 'venum' in sys.argv[2:] else FINAL)
     rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
-    w=v['xmax']-v['xmin']; h=704+v['D']
-    svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{v['xmin']:g} -704 {w:g} {h:g}'><path d='{rnd(v['ko']+v['sp'])}'/><path d='{v['fangs']}'/></svg>"
+    top=v['ymax']; bot=v['ymin']; w=v['xmax']-v['xmin']; h=top-bot
+    paths=f"<path d='{rnd(v['ko']+v['sp'])}'/>"+(f"<path d='{v['fangs']}'/>" if v['fangs'] else '')
+    svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{v['xmin']:g} {-top:g} {w:g} {h:g}'>{paths}</svg>"
     open('ko-sport-wm.svg','w').write(svg)
     open('uri.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
-    print(json.dumps({'xmin':v['xmin'],'xmax':v['xmax'],'adv':v['adv'],'w':w,'h':h,'split%':round((v['split']-v['xmin'])/w*100,2),
-      'css':{'width':round(w/1000,4),'height':round(h/1000,4),'mt':-0.014,'ml':round(v['xmin']/1000,4),'mr':round(-(v['xmax']-v['adv'])/1000,4),'mb':round(0.69-(-0.014+h/1000),4)},'svgBytes':len(svg)}))
+    mt=-(top-CAP)/1000
+    print(json.dumps({'xmin':v['xmin'],'xmax':v['xmax'],'adv':v['adv'],'top':top,'bottom':bot,'w':w,'h':h,'split%':round((v['split']-v['xmin'])/w*100,2),
+      'css':{'width':round(w/1000,4),'height':round(h/1000,4),'mt':round(mt,4),'ml':round(v['xmin']/1000,4),'mr':round(-(v['xmax']-v['adv'])/1000,4),'mb':round(CAP/1000-(mt+h/1000),4)},'svgBytes':len(svg)}))
