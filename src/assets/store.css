@@ -3504,7 +3504,7 @@ html[data-kp~=st-header] .top .cart-count{background:#F5BA13!important;color:#11
 @media (max-width:900px){
   html[data-kp~=st-header] .top-in{display:grid!important;grid-template-columns:44px 1fr 44px!important;grid-template-areas:"menu logo cart" "search search search"!important;gap:8px 0!important;padding:8px 14px 12px!important;min-height:0!important}
   html[data-kp~=st-header] .top .menu-btn{display:grid!important;grid-area:menu!important;justify-self:start!important;order:0!important;margin:0!important}
-  html[data-kp~=st-logo] .top .logo{grid-area:logo!important;justify-self:center!important;margin:0!important}
+  html[data-kp~=st-header] .top .logo{grid-area:logo!important;justify-self:center!important;margin:0!important}
   html[data-kp~=st-header] .top .cart-btn{display:grid!important;grid-area:cart!important;justify-self:end!important;order:0!important;margin:0!important}
   html[data-kp~=st-header] .top .search-btn,html[data-kp~=st-header] .top .acct-btn,html[data-kp~=st-header] .top .hdr-tools{display:none!important}
   html[data-kp~=st-header] .top .search{display:flex!important;grid-area:search!important;align-items:center;gap:10px;width:100%!important;max-width:none!important;height:46px;margin:0!important;padding:0 14px!important;border-radius:8px!important;background:#F3F4F7!important;border:1.5px solid #C9CBD6!important;box-shadow:none!important}
