@@ -3840,3 +3840,12 @@ html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] foo
 html[data-kp~=st-logo] header .logo .kl-dr{height:40px!important}
 html[data-kp~=st-logo] header.top .logo .st-lg-main{animation:stSweepX 8s linear .4s infinite!important}
 @keyframes stSweepX{0%{--stx:-100px}29%,100%{--stx:calc(var(--lw,160px) + 40px)}}
+/* (v732) «لما كبّرت التنين صار شاذ التصميم، امشي حسب معايير التصميم العالمية»: نسب اللوغو مبنية على ارتفاع حروف الكلمة (cap height = 15px بـ Exo 2 بحجم 21):
+   الرمز (التنين) = 2.1 × ارتفاع الحروف ≈ 32px، العامود = 1px وطولو 1.45 × ارتفاع الحروف ≈ 22px وشفاف،
+   المسافة الفاضية حوالين العامود = نص ارتفاع الحروف ≈ 8px من كل جهة، ونص الحروف بنفس خط نص الرمز (رفعنا الكلمة 1px) */
+html[data-kp~=st-logo] header .logo .kl-dr{height:32px!important}
+html[data-kp~=st-logo] .drawer .logo .kl-dr,html[data-kp~=st-logo] footer .logo .kl-drw{height:30px!important}
+html[data-kp~=st-logo] .logo .kl-sep{width:1px!important;height:22px!important;margin:0 8px!important;background:rgba(17,17,17,.38)!important;border-radius:0!important}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{background:rgba(255,255,255,.42)!important}
+html[data-kp~=st-logo] .drawer .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{height:20px!important;margin:0 7px!important}
+html[data-kp~=st-logo] header .logo .kl-w{position:relative;top:-1px}
