@@ -3829,3 +3829,7 @@ html[data-kp~=st-cards] .card:not(.wsx-card) .name{height:auto!important;min-hei
 html[data-kp~=st-cards] .card:not(.wsx-card) .foot-row{flex:1 1 auto!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .price-box{flex:none!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add{margin-top:auto!important}
+/* (v730) «حط عامود باللوغو الرئيسي بين التنين و KO SPORT»: خط عمودي رفيع متل يلي بصور المنتجات */
+html[data-kp~=st-logo] .logo .kl-sep{display:block;flex:none;width:2px;height:28px;margin:0 3px;border-radius:2px;background:#111;opacity:.85}
+html[data-theme=dark][data-kp~=st-logo] .logo .kl-sep,html[data-kp~=st-logo] footer .logo .kl-sep{background:#fff;opacity:.75}
+html[data-kp~=st-logo] .drawer .logo .kl-sep{height:30px}
