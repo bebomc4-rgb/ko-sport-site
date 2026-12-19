@@ -253,7 +253,7 @@
     RAW = settings;
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
     { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement, parts = kthParts(t);
-      if (t) { settings = { ...settings, design: kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
+      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
     if (!PV && !PREVIEW && window.KOPromo) { try { KOPromo.init(S.promos); } catch {} }
@@ -557,7 +557,7 @@
     const kdrag = kpd ? `<span class="kl-drag"><img class="kl-dd" src="${dsrc(kdc)}" alt="" width="40" height="40"><img class="kl-dn" src="${dsrc(kdn)}" alt="" width="40" height="40"></span>` : ""; // التنين بلا إطار، صورة للنهاري وصورة للّيلي
     const k3d = (kp.find((x) => /^k3d-/.test(x)) || "").slice(4); // (v700) KO ذهبي كامل 3D + SPORT 3D + إطار
     const logo3d = k3d ? `<span class="kl-3d f${k3d}"><img class="kl-ko3" src="/assets/brand/ko-gold.webp?v=1" alt="KO SPORT" width="78" height="34"><span class="kl-w3${k3d === "7" ? " sil" : ""}">SPORT</span></span>` : "";
-    const logo0 = logo3d && kp.includes("klogo") ? logo3d : kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
+    const logo0 = kp.includes("slogo") || kp.includes("sfull") ? STUDIO_LOGO : logo3d && kp.includes("klogo") ? logo3d : kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     const logo = kwrap ? (kpd === "above" ? `${kdrag}<span class="kl-cap">${logo0}</span>` : kpd === "below" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : kpd === "inend" ? `<span class="kl-cap">${logo0}${kdrag}</span>` : kpd === "end" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
@@ -2610,7 +2610,15 @@
   const KGOLD = "#F5BA13";
   // (v678) صاحب المتجر 18/12: «حط تصميم الكاربون بالجملة فقط»: صفحات الجملة (/wholesale) بتاخد تصميم الكاربون كامل لكل حدا بيفوتها؛ باقي الموقع متل ما هو
   const kthWs = () => { try { return /^\/wholesale/.test(curRoute()); } catch { return false; } };
-  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; if (["carbon", "mix", "final"].includes(t) && koOwnRaw() && !asCust()) return t; return kthWs() ? "carbon" : ""; } catch { return ""; } }
+  // (19/12/2026) الاتجاه 2 «ستوديو» رجع كخيارين لصاحب المتجر بس: «جرّب اللوغو تبعو» (studiologo) أو «حط التصميم كامل» (studio).
+  // نفس تصميم v660 بالضبط (ألوان، خطوط Cairo، أشكال، لوغو التنين + KO SPORT).
+  const KST_D = { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
+    colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } };
+  const STUDIO_LOGO = '<img class="kl-dr" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><span class="kl-w"><b>KO</b> SPORT</span>';
+  function kthStudio(d) { return { ...d, ...KST_D, colors: { ...KST_D.colors, hdrFg: "", annFg: "", pageFg: "", cardFg: "", price: "", btnFg: "", btn2Fg: "", heroFg: "", ftrFg: "" },
+    headingFont: "Cairo", bodyFont: "Cairo", headingWeight: 800, bodyWeight: 500, logoImage: "", logoRound: false, darkBtn: false, darkDefault: "light",
+    bnav: { ...(d.bnav || {}), darkBtn: false }, headerBg: "", headerText: "", textColor: "", footerBg: "", footerText: "", heroBg: "", homeText: "", productText: "", priceColor: "" }; }
+  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; if (["carbon", "mix", "final", "studio", "studiologo"].includes(t) && koOwnRaw() && !asCust()) return t; return kthWs() ? "carbon" : ""; } catch { return ""; } }
   // (18/12/2026) «⭐ النسخة النهائية» (ko_kth = final): صاحب المتجر: «اللوغو خليه الKO الأساسي، لما نقلب ليلي أو نهاري ما يتغيّر لونو،
   // ونفس بطاقات الحالي والأزرار، بس لما ينقلب ليلي اقلب الزر الأسود لأصفر متل كاربون، وحط الكتابة حلوة، والأسعار كبيرة صغّرها شوي،
   // والسعر إذا عليه خصم أحمر وسعر الخصم كمان أحمر، وزر بيبدّل البطاقات بين الحالي والكاربون» (ko_kcards = carbon)
@@ -2651,7 +2659,7 @@
   }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  function kthParts(t) { return t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
+  function kthParts(t) { return t === "studio" ? ["sfull"] : t === "studiologo" ? ["slogo"] : t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
   function kthDesign(d, parts) {
     const has = (k) => parts.includes(k), c = { ...(d.colors || {}) }, o = {};
     if (has("header")) { c.hdrBg = "#111111"; c.hdrFg = ""; o.headerBg = ""; o.headerText = ""; }
@@ -4538,11 +4546,13 @@
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div></section>` : ""}
+${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>🎨 هوية الموقع (ستوديو)</h2><small>الاتجاه 2. اختار: جرّب اللوغو تبعو بس فوق الموقع الحالي، أو حط التصميم كامل. بتتغيّر عندك بس، والزباين ما بيشوفو شي. اكبس الزر مرة تانية تطفيه.</small><div class="kth-btns"><button type="button" data-st-set="studiologo" class="${kthId() === "studiologo" ? "on" : ""}">🧩 جرّب اللوغو تبعو</button><button type="button" data-st-set="studio" class="${kthId() === "studio" ? "on" : ""}">🎛 حط التصميم كامل</button></div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
       <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
+      const st = e.target.closest("[data-st-set]"); if (st) { const k = st.dataset.stSet; kthMode(kthId() === k ? "" : k); return; }
       const th = e.target.closest("[data-kth-set]"); if (th) { const k = th.dataset.kthSet; kthMode(k === "final" && kthId() === "final" ? "" : k); return; }
       const kc = e.target.closest("[data-kcards-set]"); if (kc) { kthCardsSet(!!kc.dataset.kcardsSet); account(); return; }
       const kl = e.target.closest("[data-klogo-set]"); if (kl) { kthLogoSet(kl.dataset.klogoSet); account(); return; }

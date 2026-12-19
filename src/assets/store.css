@@ -3460,3 +3460,28 @@ html[data-kp~=kko-gold]{--kos:drop-shadow(1px 0 0 #8a5d00) drop-shadow(-1px 0 0 
 html[data-kp~=kko-white]{--kos:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 html[data-kp~=kko-soft]{--kos:drop-shadow(0 0 .6px #111) drop-shadow(0 0 .6px #111) drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 html[data-kp*=kko-]:not([data-kp*=kpc-]) header .logo .kl-ko{filter:var(--kos)!important}
+/* (19/12/2026) الاتجاه 2 ستوديو — نفس قواعد v660 */
+html[data-kth=studio]{--line:#C9CBD6;--muted:#55585F;--bn-ac:#111!important;--pz-nc:#111!important;--pz-ob:#F5BA13!important;--pz-of:#111!important}
+html[data-kth=studio] .top{border-bottom:1.5px solid #C9CBD6}
+html[data-kth=studio] .logo .kl-w{color:#111}
+html[data-kth=studio] .logo .kl-w b{color:#F5BA13;font-weight:900}
+html[data-kth=studio] .search{background:#F3F4F7!important;border:1.5px solid #C9CBD6}
+html[data-kth=studio] .card{border-width:1.5px;border-color:#C9CBD6}
+html[data-kth=studio] .pz .new-price{border-bottom:3px solid #F5BA13;line-height:1.25}
+html[data-kth=studio] .card .add{background:#111!important;color:#fff!important;border-color:#111!important}
+html[data-kth=studio] .sec-head h2::before{content:"";display:inline-block;width:.42em;height:.42em;background:#F5BA13;margin-inline-end:10px;vertical-align:.12em}
+html[data-kth=studio] .bnav{background:#fff!important;border-top:1.5px solid #C9CBD6}
+html[data-kth=studio] .wsx-hero{background:#fff;border:1.5px solid #C9CBD6;color:#111;box-shadow:none}
+html[data-kth=studio] .wsx-hero .page-title{color:#8A6500}
+html[data-kth=studio] .wsx-dr-b{display:block;position:absolute;z-index:-1;inset-inline-end:-50px;top:6px;width:240px;opacity:.09;pointer-events:none}
+html[data-kth=studio] .wsx-hero .wsx-sub{color:#33363B}
+html[data-kth=studio] .wsx-hero .wsx-search{background:#F3F4F7;border:1.5px solid #C9CBD6;box-shadow:none}
+html[data-kth=studio] .wsx-hero .wsx-search svg{color:#111}
+html[data-kth=studio] .wsx-perks span,html[data-kth=studio] .wsx-stats{color:#33363B}
+html[data-kth=studio] .wsx-stats b{color:#111}
+html[data-kth=studio] .wsx-stats .wsi{color:#8A6500}
+html[data-kth=studio] .wsx-card .price{color:#111!important;border-bottom:3px solid #F5BA13}
+html[data-kp~=slogo] .logo{background:#fff;border-radius:12px;padding:5px 12px}
+html[data-kp~=slogo] .logo .kl-w{color:#111}
+html[data-kp~=slogo] .logo .kl-w b{color:#F5BA13;font-weight:900}
+html[data-kp~=slogo] .logo .kl-dr{width:34px;height:34px}
