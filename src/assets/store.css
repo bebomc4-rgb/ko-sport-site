@@ -3742,3 +3742,14 @@ html[data-kp~=st-home] .st-catsec+.st-catsec{padding-top:18px}
 /* (v715) «خلّيهن صغار متل قبل (3 بالشاشة)، بس السلايد 3D ومقسّم حسب المجموعات» */
 html[data-kp~=st-home] .car.st-catcar{--cs:31.5!important;--cg:10px!important}
 @media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}
+/* (v716) ستوديو: السلايدر الرئيسي (صور اللوحة) جوّا إطار الهوية الجديدة، و3 بطاقات أقسام كاملين جنب بعض */
+html[data-kp~=st-home] .st-slide{position:relative;margin:16px;border:1.5px solid #C9CBD6;border-radius:10px;overflow:hidden;background:#fff;container-type:inline-size;box-shadow:0 10px 24px -16px rgba(17,17,17,.35)}
+html[data-kp~=st-home] .st-slide::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#111 0 30%,#F5BA13 30% 100%);z-index:3;pointer-events:none}
+html[data-kp~=st-home] .st-slide .slider,html[data-kp~=st-home] .st-slide .car-hero{margin:0!important;border-radius:0!important;max-width:none!important}
+html[data-kp~=st-home] .st-slide .sl-dots{bottom:12px!important;background:rgba(255,255,255,.92)!important}
+html[data-kp~=st-home] .st-slide .sl-dots span{background:#C9CBD6!important}
+html[data-kp~=st-home] .st-slide .sl-dots span.on{background:#F5BA13!important;width:20px!important}
+html[data-kp~=st-home] .st-slide .sl-nav{background:#111!important;color:#F5BA13!important;border:0!important}
+html[data-theme=dark][data-kp~=st-home] .st-slide{border-color:#33363B;background:#1E2125}
+html[data-kp~=st-home] .car.st-catcar{--side:1!important;--cs:31!important;--cg:8px!important}
+@media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}

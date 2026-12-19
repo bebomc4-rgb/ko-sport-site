@@ -1092,7 +1092,7 @@
   }
   function home() {
     // (v706) «حط التصميم كامل» (ستوديو، لصاحب المتجر بس): الرئيسية متل الكانفس 2. إذا صار أي غلط بترجع الرئيسية العادية
-    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startRows(); startCars(); if (window.KOMedia) KOMedia.scan(app); return; } }
+    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startSlider(); startRows(); startCars(); if (window.KOMedia) KOMedia.scan(app); return; } }
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
     const html = secs.map((sec) => {
       try {
@@ -1128,7 +1128,7 @@
     // (v714) «الأقسام خلّيها مجزّأة متل الأساسي (منوّع، فنون قتالية…) سلايدات فوق بعض، وبتأثير الأساسي (3D)»: كل قسم أقسام باللوحة = سلايد لحالو بإعداداتو (cover…)
     const tileOf = (c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span>${esc(catLabel(c.name))}</a>`;
     const catSecs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && x.type === "categories");
-    const catSec = (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
+    const catSecF = () => (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
       let list = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999));
       if ((sec.cats && sec.cats.length) || sec.pick) list = (sec.cats || []).map((nm) => cats.find((c) => c.name === nm)).filter((c) => c && c.image);
       if (!list.length) return "";
@@ -1149,11 +1149,14 @@
       const look = sec.layout === "car" || sec.layout === "spot" ? sec : { ...sec, layout: "car", cFx: "stack", cSize: 70, cSide: 76, auto: "on", speed: 3 };
       return `<section class="st-sec st-prods">${lab(sec.title || "الأكثر طلباً", href, "شوف الكل")}${listOf(items, look)}</section>`;
     }).join("");
+    const catSec = catSecF(); // (v716) «حط قسم الأكثر مبيعاً فوق»: الأقسام بعد المنتجات
+    // (v716) «رجّع السلايد الرئيسي تبع الموقع، بس حسّنو وضيف عليه الهوية الجديدة»: صور السلايدر تبع اللوحة جوّا إطار ستوديو
+    let slid = ""; try { const sl = ((S.home && S.home.sections) || []).find((x) => x.on !== false && x.type === "slider"); if (sl && (S.design.slides || []).some((x) => x.img || x.title)) slid = SECTIONS.slider(sl); } catch { slid = ""; }
     return `<div class="st-home">
-      <section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ws-dragon.webp" alt="" width="317" height="320" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>
+      ${slid ? `<div class="st-slide">${slid}</div>` : `<section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ws-dragon.webp" alt="" width="317" height="320" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>`}
+      ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
-      ${grids}
       <section class="st-brand"><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></section>
     </div>`;
   }
