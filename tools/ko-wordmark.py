@@ -108,7 +108,19 @@ def parts_main():
         open(f'{name}.svg','w').write(svg); open(f'uri-{name}.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
         out[name]={'xmin':x0,'xmax':x1,'adv':adv,'w_em':round(w/1000,4),'bytes':len(svg)}
     print(json.dumps(out))
-if __name__=='__main__' and 'parts' in sys.argv[2:]:
+def gap_main(extra=196):
+    # (v742) الحروف الأصلية بس المسافة بين KO و SPORT متل نسخة البوستر (0.62 من طول الحروف بدل 0.34): SPORT منزاح +extra
+    rnd=lambda s: re.sub(r'-?\d+\.\d+', lambda m: ('%.1f'%float(m.group())).rstrip('0').rstrip('.'), s)
+    dk,k0,k1,kadv=build_text('KO'); ds,s0,s1,sadv=build_text('SPORT')
+    names,advs=shape('KO SPORT'); start=sum(advs[:3])+extra
+    x0=k0; x1=start+s1; w=x1-x0
+    svg=f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0:g} -704 {w:g} 718'><path d='{rnd(dk)}'/><path transform='translate({start:g} 0)' d='{rnd(ds)}'/></svg>"
+    open('ko-sport-wm.svg','w').write(svg); open('uri.txt','w').write("data:image/svg+xml,"+svg.replace('<','%3C').replace('>','%3E'))
+    split=(k1+start+s0)/2
+    print(json.dumps({'w':round(w/1000,4),'split%':round((split-x0)/w*100,2),'ml':round(x0/1000,4),'mr':round((sum(advs)+extra-x1)/1000,4)}))
+if __name__=='__main__' and 'gap' in sys.argv[2:]:
+    gap_main()
+elif __name__=='__main__' and 'parts' in sys.argv[2:]:
     parts_main()
 elif __name__=='__main__':
     v=build(VENUM if 'venum' in sys.argv[2:] else FINAL)
