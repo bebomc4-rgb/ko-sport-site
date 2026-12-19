@@ -3661,3 +3661,8 @@ html[data-kp~=st-bg]:not([data-theme=dark]) body,html[data-kp~=st-bg]:not([data-
 .stpk-act button{flex:1;height:48px;border-radius:10px;border:0;font:800 14px/1 Cairo,var(--head);cursor:pointer}
 .stpk-act button[data-stpk-go]{background:#F5BA13;color:#111}
 .stpk-act button[data-stpk-x]{background:#F3F4F7;color:#111}
+/* (v708) زر «الحالي ⇄ النهائي» تحت يمين، لصاحب المتجر بس: فوق زر الطلوع لفوق وشريط التطبيق */
+.kfin-fab{position:fixed;right:14px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:95;height:44px;padding:0 16px;border-radius:999px;border:2px solid #F5BA13;background:#111;color:#fff;font:800 14px/1 Cairo,var(--head);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;white-space:nowrap}
+.kfin-fab.on{background:#F5BA13;color:#111;border-color:#111}
+.kfin-fab:active{transform:scale(.96)}
+@media (min-width:901px){.kfin-fab{bottom:90px;right:24px}}

@@ -2757,8 +2757,24 @@
     if (e.target.closest("[data-stpk-x]")) { const sh = document.querySelector(".stpk-sheet"); if (sh) sh.remove(); return; }
     if (e.target.closest("[data-stpk-go]")) { const sh = document.querySelector(".stpk-sheet"); if (sh) sh.remove(); kthMode("final"); }
   });
+  // (19/12/2026، v708) صاحب المتجر: «حط زر أسفل يمين الشاشة لأقلب بين الحالي والنهائي فوراً من أي صفحة» — بنفس الصفحة، بلا ما يرجع عالرئيسية
+  function kfinUi() {
+    let b = document.querySelector("[data-kfin]");
+    if (!(koOwnRaw() && !asCust() && !ipv())) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "kfin-fab"; b.dataset.kfin = ""; document.body.appendChild(b); b.addEventListener("click", kfinToggle); }
+    const fin = kthId() === "final";
+    b.classList.toggle("on", fin); b.textContent = fin ? "⭐ النهائي ⇄" : "الحالي ⇄";
+    b.setAttribute("aria-label", fin ? "إنت عالنسخة النهائية، اكبس لترجع عالحالي" : "إنت عالشكل الحالي، اكبس لتشوف النهائي");
+  }
+  function kfinToggle() {
+    const to = kthId() === "final" ? "" : "final";
+    try { if (to) localStorage.setItem("ko_kth", to); else localStorage.removeItem("ko_kth"); localStorage.removeItem("ko_kpk"); } catch {}
+    kpkPause = false;
+    try { route(null, true); } catch { if (RAW) { useSettings(RAW); applyDesign(); chrome(); } }
+    kpkBar(); toast(to ? "⭐ النسخة النهائية" : "الشكل الحالي");
+  }
   function kpkBar() {
-    try { stpkUi(); } catch {}
+    try { stpkUi(); kfinUi(); } catch {}
     let chip = document.querySelector("[data-kcards]"); // زر صغير بالنسخة النهائية بيبدّل البطاقات (الحالي/كاربون) بكبسة
     if (kthId() === "final") {
       if (!chip) { chip = document.createElement("button"); chip.type = "button"; chip.className = "kcards-chip"; chip.dataset.kcards = ""; chip.addEventListener("click", () => kthCardsSet(!kthCards())); document.body.appendChild(chip); }
