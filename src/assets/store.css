@@ -3728,3 +3728,10 @@ html[data-theme=dark][data-kp~=st-ws] .wsx-card .add{background:transparent!impo
   html[data-theme=dark][data-kp~=st-bnav] .bnav a.on,html[data-theme=dark][data-kp~=st-bnav] .bnav a.on svg,html[data-theme=dark][data-kp~=st-bnav] .bnav a.on span:not(.cart-count),html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href].on svg,html[data-theme=dark][data-kp~=st-bnav] body .bnav[data-bnav] a.bn-fx[data-bi][href].on span{color:#fff!important}
   html[data-theme=dark][data-kp~=st-bnav] .bnav .bn-cur-ic{border-color:#A7ABB2!important}
 }
+/* (v713) ستوديو: الأقسام سلايد بنفس حجم المربعات (3 بالشاشة)، والمنتجات بسلايد الموقع الأساسي */
+html[data-kp~=st-home] .car.st-cats{--cs:31.5!important;--cg:10px!important;margin:0 -16px;padding:0 16px}
+html[data-kp~=st-home] .car.st-cats .car-i>*{box-shadow:none!important;border-radius:10px!important;transform:none!important;opacity:1!important;filter:none!important}
+html[data-kp~=st-home] .car.st-cats .st-tile{height:100%;box-sizing:border-box}
+html[data-kp~=st-home] .car.st-cats .car-nav{display:none!important}
+html[data-kp~=st-home] .st-prods .car{margin:0 -16px}
+@media (min-width:900px){html[data-kp~=st-home] .car.st-cats{--cs:15.5!important}}

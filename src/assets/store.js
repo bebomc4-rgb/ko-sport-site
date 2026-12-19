@@ -1092,7 +1092,7 @@
   }
   function home() {
     // (v706) «حط التصميم كامل» (ستوديو، لصاحب المتجر بس): الرئيسية متل الكانفس 2. إذا صار أي غلط بترجع الرئيسية العادية
-    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; if (window.KOMedia) KOMedia.scan(app); return; } }
+    if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startRows(); startCars(); if (window.KOMedia) KOMedia.scan(app); return; } }
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
     const html = secs.map((sec) => {
       try {
@@ -1125,9 +1125,10 @@
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
     const lab = (t, href, link) => `<div class="st-lab"><h2><span dir="ltr">${String(++n).padStart(2, "0")}</span>${esc(t)}</h2>${href ? `<a href="${href}">${esc(link)}</a>` : ""}</div>`;
     const order = C.groups.flatMap((g) => g.cats);
-    const tiles = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999)).slice(0, 6)
-      .map((c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="240" height="240" src="${esc(imgW(c.image, 240))}" alt=""></span>${esc(catLabel(c.name))}</a>`).join("");
-    const catSec = tiles ? `<section class="st-sec">${lab("الأقسام", "#/all", "كل الأقسام")}<div class="st-tiles">${tiles}</div></section>` : ""; // قبل الشبكات لحتى يطلع رقمو 02
+    // (v713) «الأقسام خليها متل النهائي ونفس الحجم، بس متل الموقع الأساسي خليهن يتحرّكو متل سلايد»
+    const tileList = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999))
+      .map((c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="240" height="240" src="${esc(imgW(c.image, 240))}" alt=""></span>${esc(catLabel(c.name))}</a>`);
+    const catSec = tileList.length ? `<section class="st-sec">${lab("الأقسام", "#/all", "كل الأقسام")}${tileList.length > 3 ? carousel({ cSize: 40, cGap: 10, cFx: "flat", auto: "on", speed: 3, cLoop: true, cDots: false, noBg: true }, tileList, "car-cats st-cats") : `<div class="st-tiles">${tileList.join("")}</div>`}</section>` : ""; // قبل الشبكات لحتى يطلع رقمو 02
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
     const listFor = (sec) => {
       if (sec.type === "best") { let it = products.filter((p) => p.inStock && p.sold).sort((a, b) => b.sold - a.sold); if (it.length < 6) it = it.concat(products.filter((p) => p.inStock && !p.sold)); return it; }
@@ -1136,14 +1137,16 @@
       return list;
     };
     const grids = (secs.length ? secs : [{ type: "new", title: "وصل جديد" }]).map((sec, i) => {
-      const items = listFor(sec).slice(0, i ? 4 : 6); if (!items.length) return "";
+      const items = listFor(sec).slice(0, +sec.count || 12); if (!items.length) return "";
       const href = sec.type === "products" && sec.cat ? cHref(sec.cat) : "#/all";
-      return `<section class="st-sec">${lab(sec.title || "الأكثر طلباً", href, "شوف الكل")}<div class="st-grid">${items.map(card).join("")}</div></section>`;
+      // (v713) «والأكثر مبيعاً كمان مكدّس بيقلب»: نفس سلايد الموقع الأساسي بإعدادات القسم من اللوحة
+      const look = sec.layout === "car" || sec.layout === "spot" ? sec : { ...sec, layout: "car", cFx: "stack", cSize: 70, cSide: 76, auto: "on", speed: 3 };
+      return `<section class="st-sec st-prods">${lab(sec.title || "الأكثر طلباً", href, "شوف الكل")}${listOf(items, look)}</section>`;
     }).join("");
     return `<div class="st-home">
       <section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ws-dragon.webp" alt="" width="317" height="320" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>
       ${catSec}
-      ${wsVis() ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
+      ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
       ${grids}
       <section class="st-brand"><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></section>
     </div>`;
