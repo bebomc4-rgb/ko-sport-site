@@ -557,7 +557,7 @@
     const kdrag = kpd ? `<span class="kl-drag"><img class="kl-dd" src="${dsrc(kdc)}" alt="" width="40" height="40"><img class="kl-dn" src="${dsrc(kdn)}" alt="" width="40" height="40"></span>` : ""; // التنين بلا إطار، صورة للنهاري وصورة للّيلي
     const k3d = (kp.find((x) => /^k3d-/.test(x)) || "").slice(4); // (v700) KO ذهبي كامل 3D + SPORT 3D + إطار
     const logo3d = k3d ? `<span class="kl-3d f${k3d}"><img class="kl-ko3" src="/assets/brand/ko-gold.webp?v=1" alt="KO SPORT" width="78" height="34"><span class="kl-w3${k3d === "7" ? " sil" : ""}">SPORT</span></span>` : "";
-    const logo0 = kp.includes("slogo") || kp.includes("sfull") ? STUDIO_LOGO : logo3d && kp.includes("klogo") ? logo3d : kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
+    const logo0 = kp.includes("sfull") ? STUDIO_LOGO : logo3d && kp.includes("klogo") ? logo3d : kp.includes("klogo") ? (ksh ? `<img class="kl-ko kl-day" src="/assets/brand/${ksh}.webp?v=5" alt="KO SPORT" width="64" height="28"><img class="kl-ko kl-night" src="/assets/brand/ko-mono.webp" alt="" width="64" height="28">` : `<img class="kl-ko" src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="64" height="28">`) + `<span class="kl-w">SPORT</span>` : kp.includes("logo") ? `<img class="kl-ko" src="/assets/brand/${hdrDark ? "ko-mono" : "ko-mono-dark"}.webp" alt="KO SPORT" width="64" height="28"><span class="kl-w">SPORT</span>`
       : d.logoImage ? `<img src="${esc(d.logoImage)}" alt="${esc(C.name)}">`
       : `${d.logoText1 ? `<span class="logo-ko">${esc(d.logoText1)}</span>` : ""}<span class="logo-sport">${esc(d.logoText2)}</span>`;
     const logo = kwrap ? (kpd === "above" ? `${kdrag}<span class="kl-cap">${logo0}</span>` : kpd === "below" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : kpd === "inend" ? `<span class="kl-cap">${logo0}${kdrag}</span>` : kpd === "end" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
@@ -1091,6 +1091,8 @@
     return true;
   }
   function home() {
+    // (v706) «حط التصميم كامل» (ستوديو، لصاحب المتجر بس): الرئيسية متل الكانفس 2. إذا صار أي غلط بترجع الرئيسية العادية
+    if (document.documentElement.dataset.kth === "studio") { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; if (window.KOMedia) KOMedia.scan(app); return; } }
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
     const html = secs.map((sec) => {
       try {
@@ -1115,6 +1117,36 @@
       im.setAttribute("fetchpriority", "high"); im.setAttribute("data-nofx", ""); im.loading = "eager"; boost++;
     }
     if (window.KOMedia) KOMedia.scan(app);
+  }
+  // (19/12/2026، v706) الرئيسية بالاتجاه 2 «ستوديو» متل الكانفس: كرت «عدّة الأبطال»، مربعات الأقسام، كرت الجملة، شبكة منتجات، وشريط KO SPORT أسود.
+  // المنتجات والأقسام حقيقية (نفس أقسام الرئيسية يلي باللوحة)
+  function studioHome() {
+    let n = 1;
+    const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+    const lab = (t, href, link) => `<div class="st-lab"><h2><span dir="ltr">${String(++n).padStart(2, "0")}</span>${esc(t)}</h2>${href ? `<a href="${href}">${esc(link)}</a>` : ""}</div>`;
+    const order = C.groups.flatMap((g) => g.cats);
+    const tiles = [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999)).slice(0, 6)
+      .map((c) => `<a class="st-tile" href="${cHref(c.name)}"><span><img loading="lazy" decoding="async" width="240" height="240" src="${esc(imgW(c.image, 240))}" alt=""></span>${esc(catLabel(c.name))}</a>`).join("");
+    const catSec = tiles ? `<section class="st-sec">${lab("الأقسام", "#/all", "كل الأقسام")}<div class="st-tiles">${tiles}</div></section>` : ""; // قبل الشبكات لحتى يطلع رقمو 02
+    const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
+    const listFor = (sec) => {
+      if (sec.type === "best") { let it = products.filter((p) => p.inStock && p.sold).sort((a, b) => b.sold - a.sold); if (it.length < 6) it = it.concat(products.filter((p) => p.inStock && !p.sold)); return it; }
+      let list = products.filter((p) => p.inStock && (sec.type !== "products" || !sec.cat || inCat(p, sec.cat)));
+      if (sec.type === "products" && sec.cat) list = orderBy(list, [sec.cat]);
+      return list;
+    };
+    const grids = (secs.length ? secs : [{ type: "new", title: "وصل جديد" }]).map((sec, i) => {
+      const items = listFor(sec).slice(0, i ? 4 : 6); if (!items.length) return "";
+      const href = sec.type === "products" && sec.cat ? cHref(sec.cat) : "#/all";
+      return `<section class="st-sec">${lab(sec.title || "الأكثر طلباً", href, "شوف الكل")}<div class="st-grid">${items.map(card).join("")}</div></section>`;
+    }).join("");
+    return `<div class="st-home">
+      <section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ws-dragon.webp" alt="" width="317" height="320" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>
+      ${catSec}
+      ${wsVis() ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
+      ${grids}
+      <section class="st-brand"><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></section>
+    </div>`;
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -2614,11 +2646,11 @@
   // نفس تصميم v660 بالضبط (ألوان، خطوط Cairo، أشكال، لوغو التنين + KO SPORT).
   const KST_D = { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
     colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } };
-  const STUDIO_LOGO = '<img class="kl-dr" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><span class="kl-w"><b>KO</b> SPORT</span>';
+  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><img class="kl-dr kl-drd" src="/assets/brand/ws-dragon.webp" alt="" width="36" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ws-dragon-w.webp" alt="" width="36" height="36"><span class="kl-w"><b>KO</b> SPORT</span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
   function kthStudio(d) { return { ...d, ...KST_D, colors: { ...KST_D.colors, hdrFg: "", annFg: "", pageFg: "", cardFg: "", price: "", btnFg: "", btn2Fg: "", heroFg: "", ftrFg: "" },
     headingFont: "Cairo", bodyFont: "Cairo", headingWeight: 800, bodyWeight: 500, logoImage: "", logoRound: false, darkBtn: false, darkDefault: "light",
     bnav: { ...(d.bnav || {}), darkBtn: false }, headerBg: "", headerText: "", textColor: "", footerBg: "", footerText: "", heroBg: "", homeText: "", productText: "", priceColor: "" }; }
-  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; if (["carbon", "mix", "final", "studio", "studiologo"].includes(t) && koOwnRaw() && !asCust()) return t; return kthWs() ? "carbon" : ""; } catch { return ""; } }
+  function kthId() { try { const t = localStorage.getItem("ko_kth") || ""; if (["carbon", "mix", "final", "studio"].includes(t) && koOwnRaw() && !asCust()) return t; return kthWs() ? "carbon" : ""; } catch { return ""; } }
   // (18/12/2026) «⭐ النسخة النهائية» (ko_kth = final): صاحب المتجر: «اللوغو خليه الKO الأساسي، لما نقلب ليلي أو نهاري ما يتغيّر لونو،
   // ونفس بطاقات الحالي والأزرار، بس لما ينقلب ليلي اقلب الزر الأسود لأصفر متل كاربون، وحط الكتابة حلوة، والأسعار كبيرة صغّرها شوي،
   // والسعر إذا عليه خصم أحمر وسعر الخصم كمان أحمر، وزر بيبدّل البطاقات بين الحالي والكاربون» (ko_kcards = carbon)
@@ -2659,7 +2691,7 @@
   }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  function kthParts(t) { return t === "studio" ? ["sfull"] : t === "studiologo" ? ["slogo"] : t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
+  function kthParts(t) { return t === "studio" ? ["sfull"] : t === "carbon" ? Object.keys(KP) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
   function kthDesign(d, parts) {
     const has = (k) => parts.includes(k), c = { ...(d.colors || {}) }, o = {};
     if (has("header")) { c.hdrBg = "#111111"; c.hdrFg = ""; o.headerBg = ""; o.headerText = ""; }
