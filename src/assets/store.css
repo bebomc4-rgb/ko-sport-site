@@ -3752,11 +3752,33 @@ html[data-kp~=st-home] .car.st-catcar{--side:1!important;--cs:31!important;--cg:
 @media (min-width:900px){html[data-kp~=st-home] .car.st-catcar{--cs:15.5!important}}
 /* (v719) «خلّي اللوغو يلمع متل اللوغو الحالي، وزر الزائد يلمع، والسعر بنص البطاقة» */
 html[data-kp~=st-logo] header.top .logo{position:relative;overflow:hidden;padding:2px 6px!important}
-html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo::after{content:""!important;display:block!important;position:absolute;inset:-25%;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.35) 44%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.35) 56%,transparent 68%);transform:translateX(-130%);animation:koShine 4.8s ease-in-out infinite;pointer-events:none;z-index:2}
-html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo .st-lg-main{animation:koGlow 4.8s ease-in-out infinite}
+html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo::after{content:""!important;display:block!important;position:absolute;top:-25%;bottom:-25%;width:78px;left:-100px;right:auto;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.35) 44%,rgba(255,255,255,.95) 50%,rgba(255,255,255,.35) 56%,transparent 68%);transform:none;animation:stLogoShine 4.8s ease-in-out infinite;pointer-events:none;z-index:2}
+html[data-kp~=st-logo][data-kp~=st-logo] header.top .logo .st-lg-main{animation:none!important;filter:none!important}
 html[data-kp~=st-cards] .card:not(.wsx-card){container-type:inline-size}
 html[data-kp~=st-cards] .card:not(.wsx-card) .foot-row{justify-content:center!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .price-box{flex:1 1 auto;display:flex!important;justify-content:center;text-align:center}
 html[data-kp~=st-cards] .card:not(.wsx-card) .pz .pz-row{justify-content:center!important}
 html[data-kp~=st-cards] .card:not(.wsx-card) .add{position:absolute!important;left:10px!important;right:auto!important;top:calc(100cqw - 46px)!important;z-index:3;box-shadow:0 4px 12px rgba(0,0,0,.28)!important}
-html[data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{content:""!important;display:block!important;position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-130%);animation:fxShine 3.4s 1s infinite;pointer-events:none}
+html[data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{content:""!important;display:block!important;position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-130%);animation:stAddShine 3.4s 1s infinite;pointer-events:none}
+/* (v720) «حطها بنفس سرعة الموقع السابق، شيل التوهّج الأصفر من اللوغو، وشيل اللمعة من السلة، وزر + بنفس السرعة»:
+   لمعة اللوغو صارت شريط بعرض لوغو الموقع الحالي بيمرق بنفس السرعة (مش مطوّلة على عرض اللوغو)، وزر + بنفس سرعة لمعة زر «للسلة» القديم */
+@keyframes stLogoShine{0%,62%{left:-100px}93%,100%{left:calc(100% + 22px)}}
+@keyframes stAddShine{0%{transform:translateX(-130%)}25%,100%{transform:translateX(130%)}}
+html[data-kth=final] .bnav .bn-fx,html[data-kth=studio] .bnav .bn-fx,html[data-kth=final] .bnav .bn-fx svg,html[data-kth=studio] .bnav .bn-fx svg{animation:none!important;filter:none!important}
+html[data-kth=final] .bnav .bn-fx::before,html[data-kth=final] .bnav .bn-fx::after,html[data-kth=studio] .bnav .bn-fx::before,html[data-kth=studio] .bnav .bn-fx::after{display:none!important;animation:none!important}
+/* (v720) «البطاقة يلي تحت قسم الجملة للتجار خلّي فيها حركة، بس احترافية وفخمة»: شريط KO SPORT الأسود
+   حلقة ذهبية بتلف عالإطار، لمعة ناعمة بتمرق، KO ذهبي معدني بيلمع، تنين بيطفي ويتنفّس، وخلفية فيها ضو ذهبي بيتحرّك ببطء */
+@property --stba{syntax:'<angle>';inherits:false;initial-value:0deg}
+html[data-kp~=st-home] .st-brand{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(120% 140% at 85% 0%,rgba(245,186,19,.20),transparent 55%),linear-gradient(135deg,#0b0b0c,#18191c 60%,#0b0b0c)!important;background-size:220% 220%,100% 100%!important;animation:stBrandBg 10s ease-in-out infinite}
+html[data-kp~=st-home] .st-brand::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--stba),transparent 0 62%,rgba(245,186,19,.95) 76%,rgba(255,236,170,.9) 80%,transparent 92%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:stBrandRing 6s linear infinite;pointer-events:none;z-index:2}
+html[data-kp~=st-home] .st-brand::after{content:"";position:absolute;top:-40%;bottom:-40%;width:90px;left:-130px;background:linear-gradient(105deg,transparent,rgba(255,255,255,.10) 42%,rgba(255,230,150,.26) 50%,rgba(255,255,255,.10) 58%,transparent);animation:stBrandSheen 7s ease-in-out infinite;pointer-events:none;z-index:1}
+html[data-kp~=st-home] .st-brand>span,html[data-kp~=st-home] .st-brand>img{position:relative;z-index:3}
+html[data-kp~=st-home] .st-brand b i{background:linear-gradient(100deg,#B8860B 0%,#F5BA13 30%,#FFF1B8 50%,#F5BA13 70%,#B8860B 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:stGoldText 5s linear infinite;padding-inline-end:3px}
+html[data-kp~=st-home] .st-brand small{animation:stBrandSub 7s ease-in-out infinite}
+html[data-kp~=st-home] .st-brand>img{animation:stDragon 5s ease-in-out infinite}
+@keyframes stBrandBg{0%,100%{background-position:0% 0%,0 0}50%{background-position:100% 100%,0 0}}
+@keyframes stBrandRing{to{--stba:360deg}}
+@keyframes stBrandSheen{0%,55%{left:-130px}88%,100%{left:calc(100% + 40px)}}
+@keyframes stGoldText{to{background-position:-220% 0}}
+@keyframes stBrandSub{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes stDragon{0%,100%{transform:translateY(0) rotate(0);filter:drop-shadow(0 0 0 rgba(245,186,19,0))}50%{transform:translateY(-3px) rotate(-2deg);filter:drop-shadow(0 4px 10px rgba(245,186,19,.45))}}
