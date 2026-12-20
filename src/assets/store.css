@@ -4031,3 +4031,11 @@ html[data-kown][data-kth] .pdp-info .pprice .pz-row{display:contents!important}
 html[data-kown][data-kth] .pdp-info .pprice .pz .new-price{grid-column:2!important;grid-row:1!important;justify-self:center!important;order:0!important;margin:0!important}
 html[data-kown][data-kth] .pdp-info .pprice .pz .old-price{grid-column:1!important;grid-row:1!important;justify-self:end!important;order:0!important;margin:0!important;white-space:nowrap}
 html[data-kown][data-kth] .pdp-info .pprice .pz .pz-off{grid-column:3!important;grid-row:1!important;justify-self:start!important;margin:0!important;position:static!important}
+/* (v760) «طلباتي» بالنهائي: صور الطلب كانت كبيرة ومش فوق بعض، والسعر الطويل بالليرة عم يعصر النص لعمود ضيق (حرف بسطر). صاحب المتجر بس */
+html[data-kown] .ord-row{flex-wrap:wrap!important;row-gap:8px!important}
+html[data-kown] .ord-th{flex:none!important}
+html[data-kown] .ord-th img{width:46px!important;height:46px!important;max-width:46px!important;margin-inline-start:-14px!important}
+html[data-kown] .ord-th img:first-child{margin-inline-start:0!important}
+html[data-kown] .ord-mid{flex:1 1 140px!important;min-width:140px!important}
+html[data-kown] .ord-mid b,html[data-kown] .ord-mid small{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
+html[data-kown] .ord-tot{flex:none!important;white-space:nowrap!important;margin-inline-start:auto!important}
