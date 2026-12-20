@@ -253,7 +253,7 @@
     RAW = settings;
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
     { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement, parts = kthParts(t);
-      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else if (parts.length) { delete h.dataset.kth; h.dataset.kp = parts.join(" "); } else { delete h.dataset.kth; delete h.dataset.kp; } }
+      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
     if (!PV && !PREVIEW && window.KOPromo) { try { KOPromo.init(S.promos); } catch {} }
@@ -1126,7 +1126,6 @@
   // (v733) «الحجم العام للوغو صغير، كبّرو أو حطلي خيار بحسابي»: حجم لوغو ستوديو كلّو (التنين والعامود والكلمة سوا بنفس النسب) = --stlg، محفوظ بـ ko_stlg
   // (v739) صاحب المتجر: «خلّيني أنا اتحكّم بحجم الدراغون وارتفاعو وانخفاضو»: سلايدرين بحسابي، بينحفظو بالجهاز وبيتطبّقو عاللوغو فوق وتحت فوراً
   const STDR = { s: ["ko_stdrs", 0.7, 1.8, 1], y: ["ko_stdry", -0.3, 0.3, 0], l: ["ko_klsp", -0.05, 0.15, 0], g: ["ko_kwg", -0.25, 0.4, 0] }; // (v743) l = مسافة بين كل الحروف، g = مسافة زيادة بين KO و SPORT (بوحدة حجم الكلمة)
-  try { if (!localStorage.getItem("ko_wm746")) { localStorage.removeItem("ko_klsp"); localStorage.removeItem("ko_kwg"); localStorage.setItem("ko_wm746", "1"); } } catch {} // (v746) حروف البوستر: المسافات بتبلّش متل الصورة بالضبط
   function stdrVal(k) { const [key, lo, hi, d] = STDR[k]; try { const v = parseFloat(localStorage.getItem(key)); return v >= lo && v <= hi ? v : d; } catch { return d; } }
   function stdrApply() { const h = document.documentElement.style; h.setProperty("--stDrS", String(stdrVal("s"))); h.setProperty("--stDrY", String(stdrVal("y"))); h.setProperty("--klsp", String(stdrVal("l"))); h.setProperty("--kwg", String(stdrVal("g"))); }
   const stdrLabel = (k, v) => (k === "l" || k === "g" ? (v > 0.004 ? "+" : "") + Math.round(v * 100) : k === "s" ? Math.round(v * 100) + "%" : Math.abs(v) < 0.005 ? "0" : (v < 0 ? "▲ " : "▼ ") + Math.round(Math.abs(v) * 100));
@@ -2800,10 +2799,7 @@
   }
   function kthSport() { try { return localStorage.getItem("ko_ksport") === "gold"; } catch { return false; } }
   function kpPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kpick") || "[]"); return Array.isArray(a) ? Object.keys(KP).filter((k) => a.includes(k)) : []; } catch { return []; } }
-  // (v747) صاحب المتجر: «لسا نفس النسخة القديمة!!» — لوغو التنين + KO SPORT بحروف البوستر كان بيطلع بس عالجهاز يلي مختار عليه «النهائي» و«انقل للنهائي» (ko_kth، ko_kfst محفوظين بالجهاز).
-  // هلق بيطلع لحسابو هو على أي جهاز وأي معاينة، والزباين و«👁 متل الزبون» وصفحات معاينة اللوحة متل ما هنّي
-  function kthOwnLogo() { try { return !PV && !PREVIEW && koOwnRaw() && !asCust(); } catch { return false; } }
-  function kthParts(t) { const p = t === "final" ? kthParts0(t).concat(stPicked().map((k) => "st-" + k)) : kthParts0(t); return kthOwnLogo() && !p.includes("st-logo") ? p.concat("st-logo") : p; }
+  function kthParts(t) { return t === "final" ? kthParts0(t).concat(stPicked().map((k) => "st-" + k)) : kthParts0(t); }
   // (v711) صاحب المتجر: «اللوغو دايماً بالنص ونفس شكل الصفحة الرئيسية»: كاربون الجملة (يلي بينطبق لحالو عالجملة) بلا جزء اللوغو، فبيضل لوغو الموقع نفسو
   function kthWsAuto() { try { return localStorage.getItem("ko_kth") !== "carbon" || !koOwnRaw() || asCust(); } catch { return true; } }
   function kthParts0(t) { return t === "studio" ? ["sfull", ...Object.keys(STP).map((k) => "st-" + k)] : t === "carbon" ? Object.keys(KP).filter((k) => k !== "logo" || !kthWsAuto()) : t === "mix" ? kpPicked() : t === "final" ? ["klogo", "font", "psmall", "pred", "darkgold", ...(kthCards() ? ["cards"] : []), ...(kthLogo() ? [KLOGO[kthLogo()][0]] : []), ...(kthSport() ? ["ksport"] : []), ...(kthPillV() ? ["kpill", "kpv-" + kthPillV()] : []), ...Object.keys(KOPT).filter((g) => kOpt(g)).map((g) => KOPT[g].pre + kOpt(g))] : []; }
