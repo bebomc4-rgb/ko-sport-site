@@ -4023,3 +4023,11 @@ html[data-kown][data-kth] .card .pz-row{display:contents!important}
 html[data-kown][data-kth] .card .pz .new-price{grid-column:2!important;grid-row:1!important;justify-self:center!important;order:0!important;margin:0!important}
 html[data-kown][data-kth] .card .pz .old-price{grid-column:1!important;grid-row:1!important;justify-self:end!important;order:0!important;margin:0!important;white-space:nowrap}
 html[data-kown][data-kth] .card .pz .pz-off{grid-column:3;grid-row:1;justify-self:start;margin:0!important}
+/* (v759) صاحب المتجر: «بصفحة المنتج ليش كمان مو بالنص؟؟» (النهائي): نفس شبكة البطاقة بسعر صفحة المنتج، بكل معاينات صاحب المتجر بس:
+   السعر الأساسي بنص الصفحة تماماً، المشطوب عاليمين لاصق فيه، ونسبة الخصم عاليسار */
+html[data-kown][data-kth] .pdp-info .pprice .price{display:block!important;width:100%!important;flex:1 1 100%!important}
+html[data-kown][data-kth] .pdp-info .pprice .pz{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;align-items:center!important;column-gap:8px!important;width:100%!important;direction:rtl;margin:0!important}
+html[data-kown][data-kth] .pdp-info .pprice .pz-row{display:contents!important}
+html[data-kown][data-kth] .pdp-info .pprice .pz .new-price{grid-column:2!important;grid-row:1!important;justify-self:center!important;order:0!important;margin:0!important}
+html[data-kown][data-kth] .pdp-info .pprice .pz .old-price{grid-column:1!important;grid-row:1!important;justify-self:end!important;order:0!important;margin:0!important;white-space:nowrap}
+html[data-kown][data-kth] .pdp-info .pprice .pz .pz-off{grid-column:3!important;grid-row:1!important;justify-self:start!important;margin:0!important;position:static!important}
