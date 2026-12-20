@@ -4251,3 +4251,19 @@ html[data-kown][data-kth=final] .bnav .bn-cur-ic b{font-size:10px!important;font
 html[data-kown][data-kth=final] .bnav .bn-dark svg{width:24px;height:24px;color:#C99400}
 html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:#F5BA13}
 html[data-kown][data-kth=final] .bnav .bn-duo span{font-size:9.5px!important;font-weight:800;line-height:1;white-space:nowrap;overflow:visible!important;text-overflow:clip!important;max-width:none!important;letter-spacing:-.2px}
+/* (v771) «زيادة على أسعارك» (صاحب المتجر بس): الزر بلوحة المتابعة، سعرو تحت سعر التاجر عالبطاقة وبصفحة المنتج، ونافذة النسبة */
+#app .wsx-kpi.mk{border-color:color-mix(in srgb,var(--c-card-fg) 35%,var(--c-card-bg))}
+#app .wsx-kpi.mk i{background:var(--c-btn2-bg);color:var(--c-btn2-fg)}
+#app .wsx-card .wsx-cost{display:block;color:color-mix(in srgb,var(--c-card-fg) 55%,var(--c-card-bg));font-size:11.5px;font-weight:600;line-height:1.35}
+#app .wsp-info .wsp-cost{display:flex;align-items:center;gap:7px;margin:-6px 0 14px;padding:8px 10px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--c-page-fg) 28%,var(--c-page-bg));color:inherit;font-size:13px;font-weight:600;line-height:1.5}
+#app .wsp-info .wsp-cost .wsi{flex:none;width:16px;height:16px}
+.wsx-mk{display:flex;flex-direction:column;gap:14px;padding-bottom:4px}
+.wsx-mk-note{margin:0;font-size:14px;line-height:1.75;opacity:.85}
+.wsx-mk-chips{display:flex;flex-wrap:wrap;gap:8px}
+.wsx-mk-chips button{min-width:62px;height:42px;padding:0 14px;border-radius:999px;border:1.5px solid color-mix(in srgb,var(--c-card-fg) 18%,var(--c-card-bg));background:var(--c-card-bg);color:var(--c-card-fg);font-weight:700;font-size:14px}
+.wsx-mk-chips button.on{background:var(--c-btn2-bg);color:var(--c-btn2-fg);border-color:var(--c-btn2-bg)}
+.wsx-mk-in{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
+.wsx-mk-box{display:inline-flex;align-items:center;gap:6px;height:46px;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--c-card-fg) 20%,var(--c-card-bg));background:color-mix(in srgb,var(--c-card-fg) 3%,var(--c-card-bg))}
+.wsx-mk-box input{width:80px;height:100%;margin:0;padding:0;border:0;background:none;color:inherit;font-size:18px;font-weight:800;text-align:center;outline:0}
+.wsx-mk-ex{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c-card-fg) 5%,var(--c-card-bg));font-size:13.5px;line-height:1.6}
+.wsx-mk-save{width:100%;height:50px}

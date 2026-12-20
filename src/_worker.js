@@ -659,7 +659,8 @@ async function ordersPost(request, env, ctx) {
   let WSI = null;
   if (body.items.some((it) => isWs(it.id))) {
     if (!(await wsPhones(env)).includes(acct.phone)) return json({ error: "منتجات الجملة متاحة لحسابات معيّنة بس، شيلها من السلة" }, 403);
-    WSI = new Map(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false).map((x) => [x.id, x]));
+    const wsMk = await wsMarkup(env); // (v771) زيادة صاحب المتجر على أسعارو، قبل عروض الجملة
+    WSI = new Map(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false).map((x) => [x.id, wsMarkItem(x, wsMk, false)]));
   }
   const WOFF = WSI ? await wsOffers(env) : null, wsLast = WSI ? await wsLastOrder(env, acct.phone) : 0;
   const wsLoyal = !!(WOFF && wsLast && Date.now() - wsLast <= WOFF.loyal.days * 864e5 && WOFF.loyal.pct > 0);
@@ -3243,6 +3244,18 @@ async function wsBundles(env) { const L = await env.STORE.get("wholesale:bundles
 function wsBundleHits(B, lines) { const have = new Map(); for (const it of lines || []) { const id = String((it && it.id) || ""); if (!/^ws:/.test(id)) continue; const k = id.slice(3); have.set(k, (have.get(k) || 0) + Math.max(0, parseInt(it.qty) || 0)); }
   const out = new Map(); for (const b of B) if (b.items.every((i) => (have.get(i.id) || 0) >= Math.max(1, +i.q || 1))) for (const i of b.items) out.set(i.id, Math.max(out.get(i.id) || 0, Math.min(30, +b.pct))); return out; }
 const wsPhones = async (env) => { const L = await env.STORE.get("wholesale:phones", "json").catch(() => null); return Array.isArray(L) && L.length ? L : WS_PHONES0; };
+// (v771) صاحب المتجر 20/12/2026: «الأسعار يلي كاتبها هيي سعرها عليي، حط زر زيادة نسبة مئوية، مثلاً 15%، وهاد السعر يلي بيظهر للزباين».
+// wholesale:markup = النسبة (0–300). أسعار wholesale:items ضلّت سعر صاحب المتجر. التجار بيوصلهن السعر بعد الزيادة (GET /api/wholesale)،
+// والطلب بينحسب على السعر بعد الزيادة وبعدين عروض الجملة. صاحب المتجر بالمتجر بيوصلو السعر بعد الزيادة + cost (سعرو)؛ اللوحة والإضافة الأسعار الخام
+async function wsMarkup(env) { const v = +(await env.STORE.get("wholesale:markup").catch(() => null)); return isFinite(v) && v > 0 && v <= 300 ? v : 0; }
+const wsMarkP = (p, m) => (p == null || p === "" || !isFinite(+p) || !(m > 0) ? p : Math.round(+p * (100 + m) + 1e-7) / 100); // نفس الحساب بـ store.js (wsMarkC)
+function wsMarkItem(x, m, own) {
+  if (!x || !(m > 0)) return x;
+  const y = { ...x };
+  if (x.price != null && x.price !== "") { y.price = wsMarkP(x.price, m); if (own) y.cost = x.price; }
+  if (Array.isArray(x.vars)) y.vars = x.vars.map((v) => (v && v.price != null && v.price !== "" ? { ...v, price: wsMarkP(v.price, m), ...(own ? { cost: v.price } : {}) } : v));
+  return y;
+}
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
   const a = await acctFromReq(request, env).catch(() => null);
@@ -3315,7 +3328,8 @@ async function wholesaleApi(request, env, path, m) {
     for (const [k, L] of Object.entries(soldAll)) { const n = (Array.isArray(L) ? L : []).filter((t) => t > scut).length; if (n) sold[k] = n; }
     const vipMe = !!(me && me.phone && offers.vip.pct > 0 && offers.vip.phones.includes(ordPhone(me.phone))); // (v689)
     const offersOut = own || staff ? offers : { ...offers, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env);
-    return json({ items, own, offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+    const mk = await wsMarkup(env), itemsOut = staff || !(mk > 0) ? items : items.map((x) => wsMarkItem(x, mk, own)); // (v771)
+    return json({ items: itemsOut, own, ...(own ? { markup: mk } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
@@ -3469,6 +3483,12 @@ async function wholesaleApi(request, env, path, m) {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
     const b = await request.json().catch(() => ({})), id = String(b.id || ""), act = String(b.act || "");
+    if (act === "markup") { // (v771) «زيادة على أسعارك»: النسبة يلي بتنزاد على أسعار صاحب المتجر وبيشوفها التجار (0 = بلا زيادة)
+      const n = Math.round(+String(b.pct == null ? "" : b.pct).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim() * 100) / 100;
+      if (String(b.pct == null ? "" : b.pct).trim() === "" || !isFinite(n) || n < 0 || n > 300) return json({ error: "اكتب نسبة من 0 لـ 300" }, 400);
+      if (n > 0) await env.STORE.put("wholesale:markup", String(n)); else await env.STORE.delete("wholesale:markup");
+      return json({ ok: true, markup: n });
+    }
     if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والكمية والأيام
       const t = b.tier || {}, l = b.loyal || {}, o0 = (await env.STORE.get("wholesale:offers", "json").catch(() => null)) || {}, vp = b.vip || o0.vip || {};
       const v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct }, min: b.min != null ? +b.min : +o0.min || 0, vip: { pct: +vp.pct || 0, phones: (Array.isArray(vp.phones) ? vp.phones : String(vp.phones || "").split(/[\s,،]+/)).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } }; // (v689) + الحد الأدنى والتاجر المميّز

@@ -3916,6 +3916,7 @@
   const wsMinPrice = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return L.length ? Math.min(...L) : null; };
   const wsFrom = (x) => { const L = [wsNum(x.price), ...(x.vars || []).map((v) => wsNum(v.price))].filter((p) => p != null); return new Set(L).size > 1; };
   const wsMoney = (p) => "$" + (+(+p).toFixed(2));
+  const wsCostMin = (x) => { const L = [wsNum(x.cost), ...(x.vars || []).map((v) => wsNum(v.cost))].filter((p) => p != null); return L.length ? Math.min(...L) : null; }; // (v771) سعر صاحب المتجر
   // (15/12/2026) صاحب المتجر: «أحذية كرة القدم خلّيها سيري: قطعة من كل نمرة، وبيّن مجموع القطع وسعر القطعة الواحدة بس ليعرف؛ بالبطاقة سعر القطعة، بس الشرا لازم بالسيري».
   // السيري = قطعة من كل نمرة محفوظة للحذاء (القياسات، وبتنفهم «41-45» كمان). نفس المنطق بـ _worker.js (wsSerieW) لحتى السيرفر يحسب نفس السعر ويرفض الشرا بالقطعة
   const wsShoe = (x) => { const nm = String((x && x.name) || ""); return /(حذاء|أحذية|احذية|بوط|سبادين)/.test(nm) && /(كرة (ال)?قدم|تارتان|فوتبول|سبادين)/.test(nm); };
@@ -3938,6 +3939,19 @@
   // (v508) صاحب المتجر: «البطاقات تبع الجملة حطها متل تبع المفرق تقريباً، لأنو جداً صعبة، ما عم اقدر قلّب بين الصور، وكمان من برا كتير صغيرة»:
   // الشبكة صارت بطاقات المفرق نفسها (.grid/.card)، وكل منتج إلو صفحة متل صفحة المنتج (#/wholesale/<id>) فيها معرض صور بيتقلّب بالسحب والأسهم والمصغّرات
   let WSI = null, WSI_AT = 0, WS_OWN = false, WS_DUPY = null, WS_KEEP = null; const WS_DIRTY = new Map();
+  // (v771) صاحب المتجر: «الأسعار يلي كاتبها هيي سعرها عليي، حط زر زيادة نسبة مئوية (مثلاً 15%) وهاد السعر يلي بيظهر للزباين».
+  // السيرفر بيبعت الأسعار بعد الزيادة (للتجار ولصاحب المتجر بالمتجر)، ولصاحب المتجر بس: cost = سعرو، وWS_MARK = النسبة
+  let WS_MARK = 0, WS_HOLD = 0;
+  const wsMarkC = (p) => (p == null || p === "" || !isFinite(+p) || !(WS_MARK > 0) ? p : Math.round(+p * (100 + WS_MARK) + 1e-7) / 100); // نفس wsMarkP بالسيرفر
+  const wsMkTxt = () => (WS_MARK > 0 ? `+${+WS_MARK}% للتجار` : "بلا زيادة لهلق");
+  const wsReMark = () => { // بعد ما تتغيّر النسبة: منحسب الأسعار من سعر صاحب المتجر (cost) بلا ما نستنّى السيرفر
+    for (const x of WSI || []) {
+      const c = x.cost != null ? x.cost : x.price;
+      if (c != null && c !== "") { if (WS_MARK > 0) { x.cost = c; x.price = wsMarkC(c); } else { x.price = c; delete x.cost; } }
+      if (Array.isArray(x.vars)) x.vars = x.vars.map((v) => { if (!v || v.price == null || v.price === "") return v; const vc = v.cost != null ? v.cost : v.price, o = { ...v, price: WS_MARK > 0 ? wsMarkC(vc) : vc }; if (WS_MARK > 0) o.cost = vc; else delete o.cost; return o; });
+    }
+    wsCartSync();
+  };
   let WS_REGROUP = null;
   // بأي مجموعة المنتج: wa واتساب، np بلا سعر، ok تم التأكيد (لصاحب المتجر)، "" الكل
   const wsGrp = (x) => (x.inbox ? "wa" : wsMinPrice(x) == null ? "np" : WS_OWN && x.ok ? "ok" : "");
@@ -4069,11 +4083,12 @@
   window.addEventListener("hashchange", () => { try { if (sessionStorage.getItem("ko_wsdup") === "1" && /^#?\/?wholesale\/./.test(location.hash.replace(/^#/, ""))) WS_DUPY = WS_DUPY ?? window.scrollY; } catch {} }, true);
   async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
+    if (WSI && Date.now() < WS_HOLD) return WSI; // (v771) لحظة بعد تغيير زيادة الأسعار
     try {
       const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
       if (r.status === 403 || r.status === 401) return false;
       if (!r.ok) throw new Error(String(r.status));
-      const j = await r.json(); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now();
+      const j = await r.json(); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now(); WS_MARK = WS_OWN ? +j.markup || 0 : 0;
       if (j.offers) { WS_OFF = j.offers; store.set("ko_wsoff", WS_OFF); } if (j.loyal) { WS_LOYAL = j.loyal; store.set("ko_wsloyal", WS_LOYAL); } WS_SOLD = j.sold || {}; if (Array.isArray(j.bundles)) { WS_BUN = j.bundles; store.set("ko_wsbun", WS_BUN); }
       return WSI;
     } catch { return null; }
@@ -4129,7 +4144,7 @@
     if (act === "rename") { const nm = prompt("الاسم الجديد:", x.name || ""); if (!nm || !nm.trim()) return; body.name = nm.trim(); }
     if (act === "model") { const md = prompt("رقم الموديل الجديد:", x.model || ""); if (md == null) return; body.model = md.trim(); }
     if (act === "sizes") { const sz = prompt("النمر أو القياسات، افصل بيناتهن بفاصلة (مثلاً: 40-45 أو 40, 41, 42):", (x.sizes || []).join(", ")); if (sz == null) return; body.sizes = sz.trim(); }
-    if (act === "price") { const pr = prompt("السعر بالدولار (فاضي = بلا سعر):", x.price != null ? String(x.price) : ""); if (pr == null) return; const v = pr.trim().replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",", ".").replace(/[$\s]/g, ""); if (v && !(+v >= 0)) { toast("اكتب رقم، مثلاً 12.5"); return; } body.price = v; }
+    if (act === "price") { const c0 = x.cost != null ? x.cost : x.price, pr = prompt(WS_MARK > 0 ? `سعرك (يلي عليك) بالدولار، والتجار بيشوفو +${+WS_MARK}% (فاضي = بلا سعر):` : "السعر بالدولار (فاضي = بلا سعر):", c0 != null ? String(c0) : ""); if (pr == null) return; const v = pr.trim().replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",", ".").replace(/[$\s]/g, ""); if (v && !(+v >= 0)) { toast("اكتب رقم، مثلاً 12.5"); return; } body.price = v; }
     if (act === "redesign" && !confirm("رح ينعمل تصميم جديد للصورة، والقديمة بتضل لتقارن وتختار. كمّل؟")) return;
     t.disabled = true;
     try {
@@ -4150,7 +4165,7 @@
         if (cand.length) { x.img = x[cand[0]]; delete x[cand[0]]; x.nox = [...new Set([...(x.nox || []), cand[0]])]; } else if (ci >= 0) x.img = wsCs(x)[ci].img;
         if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
       else if (act === "move") delete x.inbox;
-      else if (act === "price") { if (body.price === "") delete x.price; else x.price = +body.price; }
+      else if (act === "price") { if (body.price === "") { delete x.price; delete x.cost; } else if (WS_MARK > 0) { x.cost = +body.price; x.price = wsMarkC(+body.price); } else x.price = +body.price; } // (v771)
       else if (act === "ok") x.ok = Date.now();
       else if (act === "unok") delete x.ok;
       else if (act === "delete") { const i = WSI.indexOf(x); if (i >= 0) WSI.splice(i, 1); }
@@ -4194,6 +4209,7 @@
         ${cs.length ? `<span class="wsx-dots" title="${esc(cs.map((c) => c.name).join("، "))}">${cs.slice(0, 6).map((c) => `<i style="background:${esc(c.hex || "#888")}"></i>`).join("")}${cs.length > 6 ? `<small>+${cs.length - 6}</small>` : ""}</span>` : ""}
         <div class="foot-row"><span class="price-box"><span class="price">${mp != null ? `${wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(mp))}</bdi>` : "<small>السعر بيتأكّد</small>"}</span>${mp != null ? `<small class="wsx-unit">${ser ? `للقطعة · سيري ${wsPcs(ser.n)}` : "للقطعة"}</small>` : ""}</span><a class="add" href="${href}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a></div>
         ${mp != null ? `<small class="wsx-prof">${wsIc("up")}<span>ربحك ~<bdi dir="ltr">${esc(wsMoney(wsSug(mp) - mp))}</bdi> بالقطعة</span></small>` : ""}
+        ${WS_OWN && WS_MARK > 0 && wsCostMin(x) != null ? `<small class="wsx-cost">سعرك <bdi dir="ltr">${esc(wsMoney(wsCostMin(x)))}</bdi> · <bdi dir="ltr">+${+WS_MARK}%</bdi></small>` : ""}
       </div>
     </article>`;
   }
@@ -4240,7 +4256,7 @@
       ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : (sec.subs || []).length ? "اختار شو بدك من تحت، أو شوف كل منتجات القسم" : "كل منتجات القسم تحت") : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
       : `<header class="wsx-hero"><span class="wsx-kick">${wsIc("pkg")}قسم الجملة للتجار</span><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">${WS_OFF.tier.pct > 0 ? "كل ما زدت الكمية بينزل سعر القطعة. " : ""}الأسعار بالدولار، وبكل منتج بتشوف قديش رح تربح.</p>${srchBox}<div class="wsx-perks">${WS_OFF.tier.pct > 0 ? `<span>${wsIc("np")}<b>خصم ${WS_OFF.tier.pct}%</b><small>من ${WS_OFF.tier.min} قطعة وطالع</small></span>` : ""}${WS_OFF.loyal.pct > 0 ? `<span>${wsIc("clock")}<b>${WS_OFF.loyal.pct}% زيادة</b><small>للتاجر الدائم</small></span>` : ""}<span>${wsIc("up")}<b>احسب ربحك</b><small>بكل منتج</small></span></div><div class="wsx-stats" data-wsx-stats></div></header>`;
     const panel = view ? "" : koOwn()
-      ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis">${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} · ${WS_OFF.loyal.pct}% للدائم</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-bunedit><i>${wsIc("pkg")}</i><span><b class="t">🎁 الباقات</b><small>${WS_BUN.length ? WS_BUN.length + " باقة" : "عمول باقة"}</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-news><i>${wsIc("up")}</i><span><b class="t">📢 وصل جديد</b><small>ابعت للتجار</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-report><i>${wsIc("sort")}</i><span><b class="t">📊 تقرير الجملة</b><small>الموديلات والتجار</small></span></button></div></div>`
+      ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis"><button type="button" class="wsx-kpi offers mk" data-wsx-markup><i>${wsIc("np")}</i><span><b class="t">زيادة على أسعارك</b><small data-wsx-mk>${esc(wsMkTxt())}</small></span></button>${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} · ${WS_OFF.loyal.pct}% للدائم</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-bunedit><i>${wsIc("pkg")}</i><span><b class="t">🎁 الباقات</b><small>${WS_BUN.length ? WS_BUN.length + " باقة" : "عمول باقة"}</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-news><i>${wsIc("up")}</i><span><b class="t">📢 وصل جديد</b><small>ابعت للتجار</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-report><i>${wsIc("sort")}</i><span><b class="t">📊 تقرير الجملة</b><small>الموديلات والتجار</small></span></button></div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
     // (v765) صاحب المتجر 20/12: «فتت على قسم الملاكمة طلعلي سلايدين (كل الأقسام وأقسام الملاكمة)، بدي شي سهل بدواير واسم بيشبه أقسام الرئيسية بس مو متلها، وتحتها كل منتجات القسم»
     const chips = sec ? `${(sec.subs || []).length ? `<nav class="wsx-subs" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${koOwn() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
@@ -4263,6 +4279,7 @@
     const secList = () => allItems.filter((x) => (WSI || []).includes(x) && !x.inbox && wsMinPrice(x) != null && wsSec(x) === secMain && (!secSub || wsSubOf(x) === secSub));
     const empt = { "": "لسا ما في منتجات جملة", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة", ok: "لسا ما أكّدت ولا منتج: اكبس «أكّد» على أي منتج" };
     const regroup = () => {
+      { const mk = app.querySelector("[data-wsx-mk]"); if (mk) mk.textContent = wsMkTxt(); } // (v771)
       const live = allItems.filter((x) => (WSI || []).includes(x));
       inb = live.filter((x) => x.inbox); const rest = live.filter((x) => !x.inbox);
       np = rest.filter((x) => wsMinPrice(x) == null); const pr = rest.filter((x) => wsMinPrice(x) != null);
@@ -4506,8 +4523,44 @@
       };
     });
   });
+  // (v771) «زيادة على أسعارك»: صاحب المتجر بيختار النسبة يلي بتنزاد على أسعارو، والتجار بيشوفو السعر بعد الزيادة وبيطلبو فيه
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-wsx-markup]"); if (!b) return; e.preventDefault();
+    openSheet("زيادة على أسعارك للتجار", `<div class="wsx-mk" data-wsx-mkf>
+      <p class="wsx-mk-note">الأسعار يلي كاتبها بالجملة هيي سعرك. اختار قديش بدك تزيد عليها، والتجار بيشوفو السعر بعد الزيادة وبيطلبو فيه. إنت بتضل تشوف سعرك تحت سعر التاجر بكل منتج.</p>
+      <div class="wsx-mk-chips">${[0, 10, 15, 20, 25, 30].map((n) => `<button type="button" data-mkn="${n}">${n ? n + "%" : "بلا زيادة"}</button>`).join("")}</div>
+      <label class="wsx-mk-in"><span>أو اكتب النسبة</span><span class="wsx-mk-box"><input type="number" inputmode="decimal" min="0" max="300" step="0.5" dir="ltr" data-mk value="${+WS_MARK || 0}" aria-label="النسبة"><b>%</b></span></label>
+      <div class="wsx-mk-ex" data-mkex></div>
+      <button type="button" class="btn btn-red wsx-mk-save" data-mksave>احفظ</button></div>`, (body) => {
+      const box = body.querySelector("[data-wsx-mkf]"), inp = box.querySelector("[data-mk]"), ex = box.querySelector("[data-mkex]");
+      const val = () => { const t = String(inp.value == null ? "" : inp.value).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim(), n = +t; return t === "" ? 0 : isFinite(n) ? n : NaN; };
+      const show = () => { const n = val(), ok = n >= 0 && n <= 300;
+        box.querySelectorAll("[data-mkn]").forEach((c) => c.classList.toggle("on", ok && +c.dataset.mkn === n));
+        ex.innerHTML = !ok ? "اكتب نسبة من 0 لـ 300" : n > 0 ? `مثلاً: منتج سعرك <bdi dir="ltr">$10</bdi> ← التاجر بيشوفو <b dir="ltr">${esc(wsMoney(Math.round(10 * (100 + n) + 1e-7) / 100))}</b>` : "التجار بيشوفو أسعارك متل ما هيي، بلا زيادة"; };
+      show(); box.oninput = show;
+      box.onclick = async (ev) => {
+        const c = ev.target.closest("[data-mkn]"); if (c) { inp.value = c.dataset.mkn; show(); return; }
+        const sv = ev.target.closest("[data-mksave]"); if (!sv) return;
+        const n = val(); if (!(n >= 0 && n <= 300)) { toast("اكتب نسبة من 0 لـ 300"); return; }
+        sv.disabled = true;
+        try {
+          const j = await wsOwnPost({ act: "markup", pct: n });
+          WS_MARK = +j.markup || 0; wsReMark(); WS_HOLD = Date.now() + 8000; closeSheet();
+          toast(WS_MARK > 0 ? `✅ صار التجار يشوفو الأسعار <bdi dir="ltr">+${+WS_MARK}%</bdi>` : "✅ التجار بيشوفو أسعارك بلا زيادة");
+          setTimeout(() => { if (/^\/wholesale/.test(curRoute())) { WS_KEEP = null; wholesalePage(); } }, 60);
+        } catch (er) { sv.disabled = false; toast("ما زبط: " + esc(er.message)); }
+      };
+    });
+  });
   // (v486) سلة الجملة صارت نفس سلة الموقع: الطلب بيمرق من «إتمام الطلب» وبيطلع بالطلبات باللوحة (صاحب المتجر: «ليش واتساب، خلّي الطلب نظامي متل سلة الموقع»)
   const wsInCart = () => cart.filter((l) => /^ws:/.test(l.id)).reduce((n, l) => n + l.qty * ((l.ws && l.ws.n) || 1), 0); // السيري = عدد قطعو
+  function wsCartSync() { // (v771) بيرجع true إذا تغيّر شي
+    if (!WSI) return false; let ch = false;
+    for (const l of cart) { if (!/^ws:/.test(l.id) || !l.wsp) continue; const x = WSI.find((o) => o.id === l.id.slice(3)); if (!x) continue;
+      const ser = wsSerie(x), s = (l.ws && l.ws.s) || "", v = ser ? null : wsVar(x, s), pr = ser ? ser.price : v && wsNum(v.price) != null ? wsNum(v.price) : wsNum(x.price);
+      if (pr != null && +pr !== +l.wsp.price) { l.wsp.price = pr; ch = true; } }
+    if (ch) saveCart(); return ch;
+  }
   function wsCartAdd(x, c0, size, price, model, qty, ser) {
     const id = "ws:" + x.id, opt = [c0 ? c0.name : "", ser ? `سيري ${ser.label} (${wsPcs(ser.n)})` : size].filter(Boolean).join(" · ");
     const wsp = { name: x.name || "", model: model || "", price: price == null ? 0 : price, image: (c0 && c0.img) || x.img };
@@ -4621,6 +4674,7 @@
       info.innerHTML = `<h1 dir="auto">${esc(x.name || "منتج جملة")}</h1>
         ${md ? `<div class="wsp-md">الموديل: <bdi dir="ltr">#${esc(md)}</bdi></div>` : ""}
         <div class="wsp-price">${showP != null ? `<span class="price">${showP === mp && st.si < 0 && wsFrom(x) ? "<small>من</small> " : ""}<bdi dir="ltr">${esc(wsMoney(showP))}</bdi></span><small>للقطعة</small>` : `<small>السعر بيتأكّد</small>`}</div>
+        ${WS_OWN && WS_MARK > 0 ? (() => { const v = st.si >= 0 ? wsVar(x, sz[st.si]) : null, c = st.si >= 0 || !wsFrom(x) ? (v && wsNum(v.cost) != null ? wsNum(v.cost) : wsNum(x.cost)) : wsCostMin(x); return c != null ? `<div class="wsp-cost">${wsIc("np")}<span>سعرك <bdi dir="ltr">${esc(wsMoney(c))}</bdi> · التجار بيشوفو السعر فوق (<bdi dir="ltr">+${+WS_MARK}%</bdi>)</span></div>` : ""; })() : ""}
         ${ser && ser.price != null ? `<div class="wsp-serp"><span>سعر السيري (${wsPcs(ser.n)}):</span><b dir="ltr">${esc(wsMoney(ser.price))}</b><small>الشرا بالسيري بس</small></div>` : ""}
         <div class="wsx-dyn" data-wsdyn>${tierH()}${loyalH()}</div>
         ${cs.length ? `<div class="wsx-row"><span class="wsx-lb">اللون</span><div class="wsx-chips wsp-wrap">${cs.length > 1 ? `<button type="button" class="wsx-c wsx-mix${st.ci === -2 ? " on" : ""}" data-c="mix" aria-pressed="${st.ci === -2}"><i style="background:conic-gradient(${esc(cs.map((k) => k.hex || "#888").join(","))})"></i>تشكيلة</button>` : ""}${cs.map((k, j) => `<button type="button" class="wsx-c${j === st.ci ? " on" : ""}" data-c="${j}" aria-pressed="${j === st.ci}"><i style="background:${esc(k.hex || "#888")}"></i>${esc(k.name)}</button>`).join("")}</div></div>` : ""}
@@ -4873,9 +4927,11 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   const SIZE_NOTE = `<div class="note size-note">📦 سعر الشحن بيختلف إذا كان الغرض حجمو كبير أو وزنو تقيل، متل الأوزان أو كيس الملاكمة.</div>`;
   function cartView() {
     fnEv("cartv", "", 1);
+    if (WSI && cart.some((l) => /^ws:/.test(l.id))) wsCartSync(); // (v771) أسعار الجملة متل الكتالوج هلق (بعد زيادة صاحب المتجر)
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
+    if (isW && (!WSI || Date.now() - WSI_AT > 60000)) wsFetch().then(() => { if (wsCartSync() && /^\/cart/.test(curRoute())) cartView(); }); // (v771) أسعار الجملة بعد الزيادة
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
       <div class="lines">${(() => { const bu = bundleCalc(lines, autoDiscount(lines)), inSet = {}; for (const id of (bu && bu.ids) || []) inSet[id] = (inSet[id] || 0) + 1; return lines.map((l) => { const i = l.i, n = Math.min(l.qty, inSet[l.p.id] || 0); if (n) inSet[l.p.id] -= n; return `<div class="line">
