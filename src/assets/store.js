@@ -6718,6 +6718,19 @@ ${trustH()}
   // slow connection: the service worker answered from the copy saved on this device, then the real one arrived
   // and it is different (the owner just saved something). Show it now instead of on the next visit.
   let freshT = 0, touched = false;
+  // (v773) صاحب المتجر: «لما حرّك (دواير الأقسام) عم يصير تحديث للصفحة وفي خطأ باللمس»: لما توصل بيانات جديدة بالخلفية (بعد كل نشر أو تعديل منتجات)
+  // كانت الصفحة تنرسم من جديد فوراً، حتى لو الزبون عم يسحب → السحب بيعلق والكبسة بتروح لعنصر تاني. هلق منستنّى لحد ما يوقف لمس وسحب 2.5 ثانية،
+  // ومنرجّع نفس مكان الصفحة ونفس مكان سطور الأقسام الأفقية
+  let lastAct = 0;
+  ["touchstart", "touchmove", "pointerdown", "scroll", "wheel"].forEach((t) => addEventListener(t, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  let freshWait = 0;
+  function freshRoute() {
+    clearTimeout(freshWait);
+    if (Date.now() - lastAct < 2500) { freshWait = setTimeout(freshRoute, 800); return; }
+    const y = scrollY, rows = [...document.querySelectorAll(".all-cats, .cat-tiles")].map((r) => r.scrollLeft);
+    route(null, true);
+    requestAnimationFrame(() => { try { scrollTo(0, y); document.querySelectorAll(".all-cats, .cat-tiles").forEach((r, i) => { if (rows[i] != null) r.scrollLeft = rows[i]; }); } catch {} });
+  }
   ["touchstart", "pointerdown", "keydown", "wheel"].forEach((t) => addEventListener(t, () => { touched = true; }, { passive: true, once: true }));
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
     // a new version of the shop was published: reload only if the visitor hasn't started using the page yet
@@ -6733,7 +6746,7 @@ ${trustH()}
       if (stStr === snapStore.get("ko_snap_settings") && dataStr === snapStore.get("ko_snap_products")) return;
       snapStore.set("ko_snap_settings", stStr); snapStore.set("ko_snap_products", dataStr);
       setData(st, data); chrome(); renderCount(); booted = true;
-      if (!/^\/(checkout|done)/.test(curRoute())) route(null, true);
+      if (!/^\/(checkout|done)/.test(curRoute())) freshRoute();
     }, 250);
   });
 })();
