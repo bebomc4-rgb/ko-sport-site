@@ -2971,7 +2971,9 @@
   // (v778) صاحب المتجر: «ليش عملت كتابة بقسم الجملة؟ بدي لما يجي يعمل لقطة شاشة الموقع يقلو لا يمكنك أخذ لقطة شاشة»: انشالت العلامة المائية،
   // وبدالها شاشة قفل بنفس لون الصفحة فوق كل شي «ما فيك تاخد لقطة شاشة» بتطلع بأي محاولة منقدر نعرفها (مفاتيح اللقطة، الصفحة بتفقد التركيز أو بتروح عالخلفية، الطباعة)
   const WSG = { on: false, el: null, key: false, kt: 0, prt: false };
+  const WS_GUARD_LIVE = false; // (v782) صاحب المتجر 20/12: «شيل خيار منع لقطة الشاشة لانو لسا مو شغال» (الكود ضل، true بيرجّعو)
   function wsGuard(on) {
+    if (!WS_GUARD_LIVE) on = false;
     const h = document.documentElement;
     if (!on) { if (WSG.on) { WSG.on = false; h.classList.remove("ws-guard", "ws-hide"); if (WSG.el) WSG.el.remove(); WSG.el = null; } return; }
     if (!WSG.on) { WSG.on = true; h.classList.add("ws-guard"); }
