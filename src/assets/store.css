@@ -4273,7 +4273,12 @@ html[data-kown][data-kth=final] .bnav .bn-duo span{font-size:9.5px!important;fon
 .all-cats,[data-l-cat=circle] .cat-tiles,#app .cst-circle .cat-tiles{-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-behavior:auto}
 .all-cats .ac,[data-l-cat=circle] .cat-tiles .cat-tile,#app .cst-circle .cat-tile{contain:layout paint;transform:translateZ(0)}
 /* (v775) حماية الجملة من لقطة الشاشة: علامة مائية فوق كل شي (ما بتمنع الكبس)، بلا تحديد ولا حفظ صور، وتغبيش لما الصفحة تفقد التركيز، ولا طباعة */
-.ws-wm{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background-repeat:repeat;background-size:360px 220px;background-position:center}
+/* (v778) بدل العلامة المائية: شاشة قفل «ما فيك تاخد لقطة شاشة» بتغطّي كل شي وقت أي محاولة منقدر نعرفها */
+.ws-lock{position:fixed;inset:0;z-index:2147483000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;background:var(--c-page-bg,#fff);color:var(--c-page-fg,#111);text-align:center}
+.ws-lock svg{width:56px;height:56px}
+.ws-lock b{font-family:var(--head);font-size:22px;line-height:1.35}
+.ws-lock small{font-size:14px;opacity:.7}
+html.ws-guard.ws-hide .ws-lock{display:flex}
 html.ws-guard #app,html.ws-guard .viewer,html.ws-guard .sheet-wrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html.ws-guard #app input,html.ws-guard #app textarea,html.ws-guard #app select,html.ws-guard .sheet-wrap input,html.ws-guard .sheet-wrap textarea{-webkit-user-select:text;user-select:text}
 html.ws-guard #app img,html.ws-guard .viewer img,html.ws-guard .sheet-wrap img{-webkit-user-drag:none;-webkit-touch-callout:none}

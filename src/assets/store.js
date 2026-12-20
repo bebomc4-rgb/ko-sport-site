@@ -2968,18 +2968,17 @@
   // لقطة الشاشة من نظام الموبايل أو الكمبيوتر، والمتصفح ما بيقدر يمنعها (المنع الحقيقي بس جوّا تطبيق أندرويد إذا انبنى بخيار منع اللقطة).
   // فمنخلّيها بلا فايدة ومنصعّبها: علامة مائية على كل الشاشة باسم ورقم يلي فاتح وتاريخ اليوم (أي لقطة بتبيّن مين سرّبها)، والصفحة بتتغبّش
   // لما الشاشة تفقد التركيز أو تروح عالخلفية أو ينكبس PrintScreen أو اختصار لقطة (Win/Cmd + Shift) أو تنطبع، وما في حفظ صور ولا نسخ ولا كبسة يمين
+  // (v778) صاحب المتجر: «ليش عملت كتابة بقسم الجملة؟ بدي لما يجي يعمل لقطة شاشة الموقع يقلو لا يمكنك أخذ لقطة شاشة»: انشالت العلامة المائية،
+  // وبدالها شاشة قفل بنفس لون الصفحة فوق كل شي «ما فيك تاخد لقطة شاشة» بتطلع بأي محاولة منقدر نعرفها (مفاتيح اللقطة، الصفحة بتفقد التركيز أو بتروح عالخلفية، الطباعة)
   const WSG = { on: false, el: null, key: false, kt: 0, prt: false };
   function wsGuard(on) {
     const h = document.documentElement;
     if (!on) { if (WSG.on) { WSG.on = false; h.classList.remove("ws-guard", "ws-hide"); if (WSG.el) WSG.el.remove(); WSG.el = null; } return; }
     if (!WSG.on) { WSG.on = true; h.classList.add("ws-guard"); }
-    const a = (acct() || {}).account || {}, nm = String(a.name || "").replace(/\s+/g, " ").trim().slice(0, 24), d = new Date();
-    const txt = ["KO SPORT", nm, String(a.phone || "").trim(), `${d.getDate()}/${d.getMonth() + 1}`].filter(Boolean).join(" · ");
-    if (!WSG.el || WSG.el.dataset.t !== txt || !WSG.el.isConnected) {
+    if (!WSG.el || !WSG.el.isConnected) {
       if (WSG.el) WSG.el.remove();
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="110" text-anchor="middle" transform="rotate(-28 180 110)" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="14" font-weight="700" fill="#808080" fill-opacity=".22">${esc(txt)}</text></svg>`;
-      WSG.el = document.createElement("div"); WSG.el.className = "ws-wm"; WSG.el.dataset.t = txt; WSG.el.setAttribute("aria-hidden", "true");
-      WSG.el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+      WSG.el = document.createElement("div"); WSG.el.className = "ws-lock"; WSG.el.setAttribute("role", "alert");
+      WSG.el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><b>ما فيك تاخد لقطة شاشة</b><small>قسم الجملة محمي</small>`;
       document.body.appendChild(WSG.el);
     }
     wsHideUpd();
