@@ -3996,7 +3996,7 @@ html[data-kown] .ord-tot{flex:none!important;white-space:nowrap!important;margin
 /* (v761) صاحب المتجر: «جرب حط بالنهائي زر البحث والسلة لون أحمر بالصفحة الرئيسية» (النهائي، حسابو بس) */
 html[data-kown][data-kth=final] body[data-page=home] .top .search-btn,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn{color:#E11D2E!important}
 html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn svg{color:#E11D2E!important;stroke:#E11D2E}
-/* ===== (v762) قسم الجملة بتصميم الموقع نفسو — صاحب المتجر 20/12/2026: «قسم الجملة خليه شي احترافي وسهل متل تصميم الموقع، لانه سيئ جدا ويفتقر للاحترافية»
+/* ===== (v763) قسم الجملة بتصميم الموقع نفسو — صاحب المتجر 20/12/2026: «قسم الجملة خليه شي احترافي وسهل متل تصميم الموقع، لانه سيئ جدا ويفتقر للاحترافية»
    الجملة ما عادت تاخد الكاربون (kthWs)، وكل شي هون من متغيّرات ثيم الموقع (--c-card-bg، --c-btn-bg، --c-btn2-bg، --c-link، --radius) فبتمشي مع أي تصميم ومع الليلي.
    الواجهة بطاقة نظيفة، الأقسام دواير متل أقسام الموقع (.wsx-sec لحالها، ما بتتأثر بشكل أقسام الموقع data-l-cat)، البطاقات بطاقات المفرق نفسها، وصفحة المنتج متل صفحة منتج المفرق.
    أدوات صاحب المتجر (⋯، اللوحة، الأدوات بصفحة المنتج) ضلّت متل ما هي بس بألوان الموقع. */
@@ -4215,3 +4215,8 @@ html[data-theme=dark] #app .wsx-nudge .wsi{color:#fbbf6a}html[data-theme=dark] #
 #app .wsx-sum .wsx-profit.sm{display:flex;align-items:flex-start;gap:7px;margin:2px 0;padding:8px 10px;border:0;border-radius:10px;background:color-mix(in srgb,var(--green,#16703c) 8%,var(--c-card-bg));color:var(--green,#16703c);font-size:12.5px;font-weight:700;line-height:1.55}
 #app .wsx-sum .wsx-profit.sm .wsi{flex:none;width:16px;height:16px;margin-top:2px}
 html[data-theme=dark] #app .wsx-sum .wsx-hint.ok,html[data-theme=dark] #app .wsx-sum .wsx-profit.sm{color:#86efac}
+/* (v764) صاحب المتجر: «بصفحة المنتج بالنهائي حط التقييم تحت الاسم، وسعر الخصم عاليسار والخصم عاليمين، ولا تحط خط بين السعر وزر أضف للسلة» (النهائي، حسابو بس؛ بيمشي كمان إذا نقل صفحة المنتج من الستوديو) */
+html[data-kown][data-kth=final] .pdp-info .rate-line{display:flex!important;margin:2px 0 10px!important}
+html[data-kown][data-kth=final] .pdp-info .pprice{border-bottom:0!important;padding-bottom:0!important}
+html[data-kown][data-kth=final] .pdp-info .pprice .pz .old-price{grid-column:3!important;justify-self:start!important}
+html[data-kown][data-kth=final] .pdp-info .pprice .pz .pz-off{grid-column:1!important;justify-self:end!important}
