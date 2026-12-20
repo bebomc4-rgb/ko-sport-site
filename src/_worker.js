@@ -2534,9 +2534,16 @@ button:disabled{opacity:.6}
 // صاحب المتجر (24/11/2026): «البطاقة لا تطلّعها لحدا تاني. الاسم يلي بتشك فيه بعتلي إشعار، وأنا بقلك إذا وهمي طالع البطاقة أو لا».
 // يعني ما في بطاقة لحالها: الاسم المشكوك فيه بيوصل لصاحب المتجر عالواتس مع رابط /fn/<رمز> فيه زرين، وهوي بيقرّر
 const SUS_WORDS = ["اسم", "اسمي", "عندي", "عندك", "مالي", "مافي", "ما", "لا", "بلا", "مجهول", "حدا", "شي", "شو", "انا", "مو", "بدي", "وهمي", "زبون", "تجربه", "تجريب", "تست", "مرحبا", "هلق", "ليش", "كيف", "يا", "حبيبي", "اخ", "اخي", "حياتي", "قلبي", "متجر", "رياضه", "ابو", "ام"];
+// (v754، صاحب المتجر 20/12/2026: انسجّل اسم «شنق لن بنمك» وما وصلو إشعار): كلمة من حرفين بالاسم (متل «لن») ما بتكون اسم، وأدوات وأفعال شائعة كمان
+const SUS_SHORT_OK = ["ال", "ام", "اب", "طه", "بن", "مي", "ود"]; // أسماء حقيقية من حرفين (طلعت بالحسابات الموجودة)
+const SUS_WORDS2 = ["لن", "لم", "من", "في", "فى", "على", "علي ال", "عن", "هو", "هي", "هاد", "هاي", "هيك", "مين", "وين", "ليش", "كيف", "متى", "يلي", "اللي", "كل", "بس", "لسا", "شنق", "قتل", "موت", "ميت", "كلب", "حمار", "زبالة", "خرا", "طز", "تيست", "نكته", "هههه", "باي", "هاي", "مرحبا"];
 function nameSuspect(name) {
   const w = normAr(name).split(" ").filter(Boolean);
   if (w.length < 2) return "الاسم كلمة وحدة";
+  const short = w.filter((x) => x.length <= 2 && !SUS_SHORT_OK.includes(x));
+  if (short.length) return "فيه كلمة قصيرة كتير مو اسم: " + short.join("، ");
+  const bad2 = w.filter((x) => SUS_WORDS2.includes(x));
+  if (bad2.length) return "فيه كلمات مو أسماء: " + bad2.join("، ");
   const bad = w.filter((x) => SUS_WORDS.includes(x) && x !== "ابو" && x !== "ام");
   if (bad.length) return "فيه كلمات مو أسماء: " + bad.join("، ");
   if (w.filter((x) => x === "ابو" || x === "ام").length >= 2) return "ألقاب مو اسم";
@@ -2570,6 +2577,15 @@ async function susBackfill(env, request) {
   const sus = [];
   for (let i = 0; i < keys.length && i < 1500 && sus.length < 25; i += 50) { const v = await Promise.all(keys.slice(i, i + 50).map((k) => env.STORE.get(k, "json").catch(() => null))); for (const a of v) if (a && a.phone && !a.blocked && !a.idReq && !a.idOk && !a.susAt && !isFakeName(a.name) && nameSuspect(a.name)) sus.push(a); }
   await susNotify(env, request, sus.slice(0, 25));
+}
+// (v754) مرة وحدة: حسابات آخر 14 يوم يلي القواعد الجديدة بتشك فيها وما انبعت عنها إشعار (متل «شنق لن بنمك»)، برسالة وحدة لصاحب المتجر
+async function susBackfill2(env, request) {
+  if (await env.STORE.get("acct:sus2")) return;
+  await env.STORE.put("acct:sus2", new Date().toISOString());
+  const rec = ((await env.STORE.get("acct:recent", "json").catch(() => null)) || []).filter((x) => Array.isArray(x) && Date.now() - (+x[1] || 0) < 14 * 864e5);
+  const sus = [];
+  for (const [ph] of rec) { const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.phone && !a.blocked && !a.idReq && !a.idOk && !a.susAt && !isFakeName(a.name) && nameSuspect(a.name)) sus.push(a); if (sus.length >= 25) break; }
+  if (sus.length) await susNotify(env, request, sus);
 }
 function susPage() {
   if (!idReviewPage.html) idReviewPage();
@@ -7535,6 +7551,7 @@ const koMain = {
     if (!mig7Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig7(env).catch(() => {}));
     if (!mig8Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig8(env).catch(() => {}));
     if (ctx && ctx.waitUntil && env.STORE && !globalThis.__sus1) { globalThis.__sus1 = 1; ctx.waitUntil(susBackfill(env, request).catch(() => { globalThis.__sus1 = 0; })); }
+    if (ctx && ctx.waitUntil && env.STORE && !globalThis.__sus2) { globalThis.__sus2 = 1; ctx.waitUntil(susBackfill2(env, request).catch(() => { globalThis.__sus2 = 0; })); }
     if (ctx && ctx.waitUntil && env.STORE && !globalThis.__waNames) { globalThis.__waNames = 1; ctx.waitUntil(contactsBackfill(env).catch(() => { globalThis.__waNames = 0; })); }
     if (ctx && ctx.waitUntil && env.STORE && Date.now() - (globalThis.__subsAt || 0) > 3600e3) { globalThis.__subsAt = Date.now(); ctx.waitUntil(subsTick(env, false).catch(() => {})); }
     if (mig7Done && !mig9Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig9(env).catch(() => {}));
