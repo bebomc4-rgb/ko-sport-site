@@ -3999,3 +3999,17 @@ html[data-kp~=st-product] .pdp-info .pprice .pz{justify-content:center!important
 /* (v752) «سلايد الأقسام فيه خطأ، عم تتحرّك الصورة بعيد عن البطاقة»: تأثير العمق (parallax تبع v737) كان يحرّك الصورة جوّا البطاقة وقت السحب،
    ومع المشي المتواصل (v751) صارت الصورة تبين كأنها عم تهرب من البطاقة. شلناه: الصورة ثابتة بمكانها وبحجم البطاقة بالضبط */
 html[data-kp~=st-home] .st-crow .st-tile img{animation:none!important;transform:none!important;width:100%!important;max-width:100%!important;margin:0!important}
+/* (v753) صاحب المتجر: «خط الخصم على الليرة السورية ليش شلتو؟ رجّعو، والسعر الأساسي بالليرة أو الدولار بالنص تماماً، وسعر الخصم على اليمين»:
+   (1) بالليرة السعر القديم جوّاتو span (inline-flex) فخط text-decoration ما كان يوصلّو، والخط الوحيد يلي كان يبيّن هو ::after يلي شلناه بـ v750.
+       هلق العكس: شلنا text-decoration ورجّعنا ::after، فصار خط واحد بالليرة وبالدولار.
+   (2) السعر عالبطاقة وبصفحة المنتج صار شبكة 3 أعمدة: السعر الأساسي بالعمود النص (بنص البطاقة تماماً)، والسعر المشطوب عاليمين لاصق فيه،
+       ونسبة الخصم (بصفحة المنتج) عاليسار */
+html[data-kp~=st-cards] .pz .old-price.old-price,html[data-kp~=st-product] .pz .old-price.old-price,html[data-kp~=st-cards] .old-price.old-price,html[data-kp~=st-product] .old-price.old-price{text-decoration:none!important}
+html[data-kp~=st-cards] .old-price::after,html[data-kp~=st-product] .old-price::after{display:block!important}
+html[data-kp~=st-cards] .card .pz,html[data-kp~=st-product] .pdp-info .pprice .pz{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:6px;width:100%;direction:rtl;margin:0!important}
+html[data-kp~=st-cards] .card .pz .old-price{white-space:nowrap}
+html[data-kp~=st-cards] .card .pz-row,html[data-kp~=st-product] .pdp-info .pprice .pz-row{display:contents!important}
+html[data-kp~=st-cards] .card .pz .new-price,html[data-kp~=st-product] .pdp-info .pprice .pz .new-price{grid-column:2;grid-row:1;justify-self:center;order:0!important;margin:0!important}
+html[data-kp~=st-cards] .card .pz .old-price,html[data-kp~=st-product] .pdp-info .pprice .pz .old-price{grid-column:1;grid-row:1;justify-self:end;order:0!important;margin:0!important}
+html[data-kp~=st-product] .pdp-info .pprice .pz .pz-off{grid-column:3;grid-row:1;justify-self:start}
+html[data-kp~=st-cards] .card .price{display:block;width:100%}

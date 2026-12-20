@@ -1197,18 +1197,23 @@
       row._stBuild = build; build();
       // (v751) «بدي الأقسام تضل تمشي متل لوحة إعلانية بدون توقف، ولما الزبون يحركها توقف»: البطاقات بتنكرّر مرة (نسخة مخفية عن قارئ الشاشة)
       // والسلايد بيمشي ناعم ومتواصل (حوالي 28 بكسل بالثانية) وبيلف من الأول بلا ما يبيّن، وبيوقف لما الزبون يلمسو/يسحبو وبيرجع يمشي بعد 5 ثواني
-      let hold = 0; const stop = () => { hold = performance.now() + 5000; };
-      row.addEventListener("touchstart", stop, { passive: true }); row.addEventListener("pointerdown", stop); row.addEventListener("wheel", stop, { passive: true });
+      // (v753) «إذا كبس عليه يوقف ثانيتين وبعدها يضل يمشي، إذا ما ضل عم يحرّكو»: بيوقف طول ما الإصبع عليه، وبعد ما يشيلو (أو يخلص السحب والانزلاق) بثانيتين بيرجع يمشي
+      let hold = 0, touching = false; const stop = () => { hold = performance.now() + 2000; };
+      row.addEventListener("touchstart", () => { touching = true; }, { passive: true }); row.addEventListener("pointerdown", () => { touching = true; });
+      for (const ev of ["touchend", "touchcancel", "pointerup", "pointercancel"]) row.addEventListener(ev, () => { touching = false; stop(); }, { passive: true });
+      row.addEventListener("wheel", stop, { passive: true });
       if (row.scrollWidth - row.clientWidth > 4) {
         const tr = row.querySelector(".st-ctrack");
         [...tr.children].forEach((c) => { const d = c.cloneNode(true); d.setAttribute("aria-hidden", "true"); d.tabIndex = -1; tr.appendChild(d); });
         row._half = row.scrollWidth / 2; row.style.scrollSnapType = "none"; build();
-        const rtl = getComputedStyle(row).direction === "rtl"; let pos = 0, last = 0;
+        const rtl = getComputedStyle(row).direction === "rtl"; let pos = 0, last = 0, set = 0;
         const run = (ts) => {
           if (!row.isConnected) return;
           const dt = last ? Math.min(64, ts - last) : 0; last = ts;
-          if (ts < hold || !row.classList.contains("on") || document.hidden) pos = Math.abs(row.scrollLeft) % row._half;
-          else { pos += dt * 0.028; if (pos >= row._half) pos -= row._half; row.scrollLeft = rtl ? -pos : pos; }
+          const now = Math.abs(row.scrollLeft);
+          if (Math.abs(now - set) > 1.5) { set = now; hold = Math.max(hold, ts + 2000); } // تحرّك بإيد الزبون (سحب أو انزلاق بعد السحب)
+          if (touching || ts < hold || !row.classList.contains("on") || document.hidden) pos = now % row._half;
+          else { pos += dt * 0.028; if (pos >= row._half) pos -= row._half; row.scrollLeft = rtl ? -pos : pos; set = Math.abs(row.scrollLeft); }
           requestAnimationFrame(run);
         };
         requestAnimationFrame(run);
