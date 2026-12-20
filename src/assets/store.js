@@ -6570,7 +6570,8 @@ ${trustH()}
     const c = e.target.closest && e.target.closest(".card[data-pid]");
     if (!c || e.target.closest("a, button, input, select, textarea, label")) return;
     try { if (String(getSelection()).length) return; } catch {}
-    navTo("#/p/" + encodeURIComponent(c.dataset.pid));
+    // (v776) صاحب المتجر: «بقسم الجملة لما اكبس على اللون بالبطاقة أو السعر عم يقلي المنتج مو موجود»: بطاقة الجملة كانت تفتح صفحة منتج المفرق
+    navTo((c.classList.contains("wsx-card") ? "#/wholesale/" : "#/p/") + encodeURIComponent(c.dataset.pid));
   });
 
   // ---------- full-screen photo viewer: swipe between photos, pinch / double-tap to zoom the photo only ----------
