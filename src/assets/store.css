@@ -3994,8 +3994,8 @@ html[data-kown] .ord-mid{flex:1 1 140px!important;min-width:140px!important}
 html[data-kown] .ord-mid b,html[data-kown] .ord-mid small{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
 html[data-kown] .ord-tot{flex:none!important;white-space:nowrap!important;margin-inline-start:auto!important}
 /* (v761) صاحب المتجر: «جرب حط بالنهائي زر البحث والسلة لون أحمر بالصفحة الرئيسية» (النهائي، حسابو بس) */
-html[data-kown][data-kth=final] body[data-page=home] .top .search-btn,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn{color:#E11D2E!important}
-html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn svg{color:#E11D2E!important;stroke:#E11D2E}
+html[data-kown][data-kth=final] .top .search-btn,html[data-kown][data-kth=final] .top .cart-btn{color:#E11D2E!important}
+html[data-kown][data-kth=final] .top .search-btn svg,html[data-kown][data-kth=final] .top .cart-btn svg{color:#E11D2E!important;stroke:#E11D2E}
 /* ===== (v763) قسم الجملة بتصميم الموقع نفسو — صاحب المتجر 20/12/2026: «قسم الجملة خليه شي احترافي وسهل متل تصميم الموقع، لانه سيئ جدا ويفتقر للاحترافية»
    الجملة ما عادت تاخد الكاربون (kthWs)، وكل شي هون من متغيّرات ثيم الموقع (--c-card-bg، --c-btn-bg، --c-btn2-bg، --c-link، --radius) فبتمشي مع أي تصميم ومع الليلي.
    الواجهة بطاقة نظيفة، الأقسام دواير متل أقسام الموقع (.wsx-sec لحالها، ما بتتأثر بشكل أقسام الموقع data-l-cat)، البطاقات بطاقات المفرق نفسها، وصفحة المنتج متل صفحة منتج المفرق.
@@ -4240,3 +4240,14 @@ html[data-kown][data-kth=final] .sticky-buy .btn{background:#F5BA13!important;co
 html[data-kown][data-kth=final] .sticky-buy .sb-img{flex:none;width:48px;height:48px;border-radius:10px;object-fit:cover;background:#fff;border:1px solid rgba(0,0,0,.08)}
 /* (v768) صاحب المتجر: «شيل الأرقام يلي جانب اسم القسم تبع الأكثر مبيعاً وهيك» (02، 03… بعناوين الأقسام بالرئيسية، معاينات صاحب المتجر) */
 html[data-kown] .st-lab h2>span[dir=ltr]{display:none!important}
+
+/* (v770) صاحب المتجر: «خلي السلة وزر البحث أحمر بكل الصفحات، وبدي تحسّن زر العملة والليلي بالنهائي» (حسابو بس): البحث والسلة أحمر بكل الصفحات (فوق)،
+   والعملة والليلي بكبسولة وحدة مرتّبة: أيقونة العملة دائرة ذهبية فيها $ أو ل.س، والليلي أيقونة ذهبية، وكتابة صغيرة واضحة */
+html[data-kown][data-kth=final] .bnav .bn-duo{display:flex!important;align-items:center;justify-content:center;gap:0;margin:6px 4px;padding:2px;box-sizing:border-box;max-width:calc(100% - 8px);min-width:0;overflow:hidden;border-radius:16px;background:rgba(245,186,19,.10);border:1px solid rgba(245,186,19,.55)}
+html[data-kown][data-kth=final] .bnav .bn-duo>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1 1 0;min-width:0;padding:4px 2px;border-radius:12px;opacity:1!important;background:transparent;border:0;color:inherit;transition:background .2s,transform .15s}
+html[data-kown][data-kth=final] .bnav .bn-duo>button:active{transform:scale(.92);background:rgba(245,186,19,.22)}
+html[data-kown][data-kth=final] .bnav .bn-cur-ic{width:24px!important;height:24px!important;border:0!important;background:#F5BA13;color:#111;box-shadow:0 2px 6px rgba(245,186,19,.45)}
+html[data-kown][data-kth=final] .bnav .bn-cur-ic b{font-size:10px!important;font-weight:900}
+html[data-kown][data-kth=final] .bnav .bn-dark svg{width:24px;height:24px;color:#C99400}
+html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:#F5BA13}
+html[data-kown][data-kth=final] .bnav .bn-duo span{font-size:9.5px!important;font-weight:800;line-height:1;white-space:nowrap;overflow:visible!important;text-overflow:clip!important;max-width:none!important;letter-spacing:-.2px}
