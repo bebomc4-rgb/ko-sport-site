@@ -4013,10 +4013,13 @@ html[data-kp~=st-cards] .card .pz .new-price,html[data-kp~=st-product] .pdp-info
 html[data-kp~=st-cards] .card .pz .old-price,html[data-kp~=st-product] .pdp-info .pprice .pz .old-price{grid-column:1;grid-row:1;justify-self:end;order:0!important;margin:0!important}
 html[data-kp~=st-product] .pdp-info .pprice .pz .pz-off{grid-column:3;grid-row:1;justify-self:start}
 html[data-kp~=st-cards] .card .price{display:block;width:100%}
-/* (v756) صاحب المتجر: «حطلي زر لاخدها يمين ويسار مع سعر الخصم وانا بحطها تمام بقسم حسابي»: إزاحة السعر (الأساسي + المشطوب سوا) ببطاقات المنتجات، من حسابو بس */
-/* (v757) «ماعم يتحرك!!»: (1) بالنسخة النهائية البطاقات مو «st-cards» إلا إذا نقلها، فالقاعدة ما كانت تنطبق؛ هلق على أي معاينة لصاحب المتجر (data-kth، الزباين ما عندهن ياها)
-   (2) translate (خاصية لحالها) ما بتشتغل على كل الموبايلات القديمة؛ position:relative + left شغّالة بكل مكان */
-html[data-kth] .card .pz .new-price,html[data-kth] .card .pz .old-price,html[data-kth] .card .price .new-price,html[data-kth] .card .price .old-price,html[data-stpx] .card .pz .new-price,html[data-stpx] .card .pz .old-price{position:relative!important;left:var(--stPx,0px)!important}
-.acc-stpx .stlg-row{direction:ltr}
-.acc-stpx .stpx-demo{max-width:254px;margin:12px auto 4px;pointer-events:none}
-.acc-stpx .stpx-demo .card{width:100%;margin:0}
+/* (v758) صاحب المتجر: «لما عملت يمين 12 حسيت السعر صار بالنص… ولما يصير السعر من رقمين أو 3 أرقام ما عم يضل بالمنتصف، حل المشكلة نهائياً وشيل التعديل من حسابي».
+   السبب: بالنسخة النهائية (وكل معاينة مو ستوديو) السعر كان مجموعة بالنص (المشطوب + السعر + نسبة الخصم)، فالسعر الأساسي بيزيح حسب عرض المشطوب ونسبة الخصم
+   (كل ما تغيّر عدد الأرقام بيتغيّر). هلق بكل معاينات صاحب المتجر (data-kown + data-kth؛ data-kth لحالها بتنحط للزباين بالجملة): شبكة 3 أعمدة، السعر الأساسي بالعمود النص (بنص البطاقة تماماً مهما كان عدد أرقامو)،
+   المشطوب عاليمين لاصق فيه، ونسبة الخصم عاليسار. الزباين ما بيتغيّر عندهن شي */
+html[data-kown][data-kth] .card .price{display:block!important;width:100%!important}
+html[data-kown][data-kth] .card .pz{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;align-items:center!important;column-gap:6px!important;width:100%!important;direction:rtl;margin:0!important}
+html[data-kown][data-kth] .card .pz-row{display:contents!important}
+html[data-kown][data-kth] .card .pz .new-price{grid-column:2!important;grid-row:1!important;justify-self:center!important;order:0!important;margin:0!important}
+html[data-kown][data-kth] .card .pz .old-price{grid-column:1!important;grid-row:1!important;justify-self:end!important;order:0!important;margin:0!important;white-space:nowrap}
+html[data-kown][data-kth] .card .pz .pz-off{grid-column:3;grid-row:1;justify-self:start;margin:0!important}
