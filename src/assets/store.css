@@ -4233,3 +4233,6 @@ html[data-kown][data-kth=final] .pdp-info .pprice .pz .pz-off{grid-column:1!impo
 #app .wsx-subc.on .wsx-subc-im{border-color:var(--c-page-fg);box-shadow:0 0 0 2px var(--c-page-bg),0 0 0 4px var(--c-page-fg)}
 #app .wsx-subc.on b{font-weight:800}
 @media (hover:hover){#app .wsx-subc:hover .wsx-subc-im{transform:translateY(-2px)}}
+/* (v766) صاحب المتجر: «ضيف رقم واحد»: بالنهائي بحسابو، شريط ثابت تحت الشاشة فيه السعر و«أضف» لما زر السلة يطلع من الشاشة */
+html[data-kown][data-kth=final] .sticky-buy:not([hidden]){display:flex!important;position:fixed;left:0;right:0;bottom:calc(var(--bn-h,64px) + var(--bn-b,0px) + env(safe-area-inset-bottom));z-index:45;align-items:center;gap:12px;padding:10px 16px;background:var(--c-card-bg,#fff);color:var(--c-card-fg,#111);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.14)}
+html[data-kown][data-kth=final] .sticky-buy .btn{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important;font-weight:800}

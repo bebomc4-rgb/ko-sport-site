@@ -2164,7 +2164,8 @@
     if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
     // sticky "add to cart" bar when the main button scrolls away (store product page)
     const sticky = $("[data-sticky]"), bl = app.querySelector("[data-buyline]");
-    if (ST2 && sticky && bl && "IntersectionObserver" in window) {
+    const kfinSb = document.documentElement.dataset.kth === "final" && document.documentElement.hasAttribute("data-kown"); // (v766) النهائي بحساب صاحب المتجر: شريط السلة الثابت
+    if ((ST2 || kfinSb) && sticky && bl && "IntersectionObserver" in window) {
       sticky.innerHTML = `<div class="sb-info"><b>${esc(p.name)}</b><span class="price">${priceH(p)}</span></div><button type="button" class="btn btn-black" data-sticky-buy>${ICON.cart}<span>أضف</span></button>`;
       sticky.onclick = (e) => { if (e.target.closest("[data-sticky-buy]")) doBuy(false); };
       const ob = new IntersectionObserver(([en]) => {
