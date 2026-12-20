@@ -254,6 +254,7 @@
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
     { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement, parts = kthParts(t);
       if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
+    try { stdrApply(); } catch {} // (v757) بعد ما يتعرّف الحساب: مكان السعر (data-stpx) بيتطبّق من أول فتحة
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
     if (!PV && !PREVIEW && window.KOPromo) { try { KOPromo.init(S.promos); } catch {} }
@@ -1127,7 +1128,7 @@
   // (v739) صاحب المتجر: «خلّيني أنا اتحكّم بحجم الدراغون وارتفاعو وانخفاضو»: سلايدرين بحسابي، بينحفظو بالجهاز وبيتطبّقو عاللوغو فوق وتحت فوراً
   const STDR = { s: ["ko_stdrs", 0.7, 1.8, 1], y: ["ko_stdry", -0.3, 0.3, 0], l: ["ko_klsp", -0.05, 0.15, 0], g: ["ko_kwg", -0.25, 0.4, 0], p: ["ko_stpx", -60, 60, 0] }; // (v756) p = إزاحة السعر بالبطاقة يمين/يسار (px، صاحب المتجر بيحطها بإيدو) // (v743) l = مسافة بين كل الحروف، g = مسافة زيادة بين KO و SPORT (بوحدة حجم الكلمة)
   function stdrVal(k) { const [key, lo, hi, d] = STDR[k]; try { const v = parseFloat(localStorage.getItem(key)); return v >= lo && v <= hi ? v : d; } catch { return d; } }
-  function stdrApply() { const h = document.documentElement.style; h.setProperty("--stDrS", String(stdrVal("s"))); h.setProperty("--stDrY", String(stdrVal("y"))); h.setProperty("--klsp", String(stdrVal("l"))); h.setProperty("--kwg", String(stdrVal("g"))); h.setProperty("--stPx", stdrVal("p") + "px"); }
+  function stdrApply() { const h = document.documentElement.style; h.setProperty("--stDrS", String(stdrVal("s"))); h.setProperty("--stDrY", String(stdrVal("y"))); h.setProperty("--klsp", String(stdrVal("l"))); h.setProperty("--kwg", String(stdrVal("g"))); h.setProperty("--stPx", stdrVal("p") + "px"); try { document.documentElement.toggleAttribute("data-stpx", koOwnRaw() && !asCust()); } catch {} } // (v757) data-stpx: صاحب المتجر حتى بلا معاينة
   const stdrLabel = (k, v) => (k === "p" ? (Math.abs(v) < 0.5 ? "بالنص" : (v > 0 ? "يمين " : "يسار ") + Math.round(Math.abs(v))) : k === "l" || k === "g" ? (v > 0.004 ? "+" : "") + Math.round(v * 100) : k === "s" ? Math.round(v * 100) + "%" : Math.abs(v) < 0.005 ? "0" : (v < 0 ? "▲ " : "▼ ") + Math.round(Math.abs(v) * 100));
   try { stdrApply(); } catch {}
   document.addEventListener("input", (e) => {

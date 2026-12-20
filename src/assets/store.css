@@ -4014,7 +4014,9 @@ html[data-kp~=st-cards] .card .pz .old-price,html[data-kp~=st-product] .pdp-info
 html[data-kp~=st-product] .pdp-info .pprice .pz .pz-off{grid-column:3;grid-row:1;justify-self:start}
 html[data-kp~=st-cards] .card .price{display:block;width:100%}
 /* (v756) صاحب المتجر: «حطلي زر لاخدها يمين ويسار مع سعر الخصم وانا بحطها تمام بقسم حسابي»: إزاحة السعر (الأساسي + المشطوب سوا) ببطاقات المنتجات، من حسابو بس */
-html[data-kp~=st-cards] .card .pz .new-price,html[data-kp~=st-cards] .card .pz .old-price{translate:var(--stPx,0px) 0} /* على السعرين بس، مو على .pz: transform عليها كان رح يسحب شارة الخصم (absolute) من زاوية الصورة لسطر السعر */
+/* (v757) «ماعم يتحرك!!»: (1) بالنسخة النهائية البطاقات مو «st-cards» إلا إذا نقلها، فالقاعدة ما كانت تنطبق؛ هلق على أي معاينة لصاحب المتجر (data-kth، الزباين ما عندهن ياها)
+   (2) translate (خاصية لحالها) ما بتشتغل على كل الموبايلات القديمة؛ position:relative + left شغّالة بكل مكان */
+html[data-kth] .card .pz .new-price,html[data-kth] .card .pz .old-price,html[data-kth] .card .price .new-price,html[data-kth] .card .price .old-price,html[data-stpx] .card .pz .new-price,html[data-stpx] .card .pz .old-price{position:relative!important;left:var(--stPx,0px)!important}
 .acc-stpx .stlg-row{direction:ltr}
 .acc-stpx .stpx-demo{max-width:254px;margin:12px auto 4px;pointer-events:none}
 .acc-stpx .stpx-demo .card{width:100%;margin:0}
