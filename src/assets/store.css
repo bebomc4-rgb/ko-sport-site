@@ -4039,3 +4039,6 @@ html[data-kown] .ord-th img:first-child{margin-inline-start:0!important}
 html[data-kown] .ord-mid{flex:1 1 140px!important;min-width:140px!important}
 html[data-kown] .ord-mid b,html[data-kown] .ord-mid small{white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
 html[data-kown] .ord-tot{flex:none!important;white-space:nowrap!important;margin-inline-start:auto!important}
+/* (v761) صاحب المتجر: «جرب حط بالنهائي زر البحث والسلة لون أحمر بالصفحة الرئيسية» (النهائي، حسابو بس) */
+html[data-kown][data-kth=final] body[data-page=home] .top .search-btn,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn{color:#E11D2E!important}
+html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn svg{color:#E11D2E!important;stroke:#E11D2E}
