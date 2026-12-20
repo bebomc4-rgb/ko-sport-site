@@ -2629,7 +2629,7 @@ async function accountsList(request, env) {
   const out = [];
   for (let i = 0; i < keys.length && i < 900; i += 50) {
     const vals = await Promise.all(keys.slice(i, i + 50).map((k) => env.STORE.get(k, "json").catch(() => null)));
-    for (const a of vals) if (a && a.phone) out.push({ name: a.name, phone: a.phone, gov: a.governorate, at: a.at, dev: a.dev || "", dev0: a.dev0 || "", seen: a.seen || "", verified: !!a.verified, blocked: !!a.blocked, id: idState(a), idTok: (a.idSub && a.idSub.tok) || "" });
+    for (const a of vals) if (a && a.phone) out.push({ name: a.name, phone: a.phone, gov: a.governorate, at: a.at, dev: a.dev || "", dev0: a.dev0 || "", seen: a.seen || "", verified: !!a.verified, blocked: !!a.blocked, id: idState(a), idTok: (a.idSub && a.idSub.tok) || "", ...(a.susAt ? { sus: 1 } : {}) });
   }
   out.sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
   return json({ total: keys.length, accounts: out });
