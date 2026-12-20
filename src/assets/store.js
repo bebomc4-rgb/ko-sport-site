@@ -2963,6 +2963,39 @@
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
   // (14/12/2026) صاحب المتجر: «الجملة ليش ظاهر للزباين؟»: رقمو مسموحلو بالجملة، فكانت تضل تبيّن بوضع «متل الزبون». هلق بوضع الزبون وبإطار الآيفون الجملة مخفية متل أي زبون عادي
   function wsVis() { return koOwn() || (!asCust() && !ipv() && !!(acct() && acct().account && acct().account.ws)); }
+  // (v774) صاحب المتجر 20/12/2026: «بدي موقع الجملة ما يقدر أي مخلوق يعمل سكرين شوت حتى أنا».
+  // لقطة الشاشة من نظام الموبايل أو الكمبيوتر، والمتصفح ما بيقدر يمنعها (المنع الحقيقي بس جوّا تطبيق أندرويد إذا انبنى بخيار منع اللقطة).
+  // فمنخلّيها بلا فايدة ومنصعّبها: علامة مائية على كل الشاشة باسم ورقم يلي فاتح وتاريخ اليوم (أي لقطة بتبيّن مين سرّبها)، والصفحة بتتغبّش
+  // لما الشاشة تفقد التركيز أو تروح عالخلفية أو ينكبس PrintScreen أو اختصار لقطة (Win/Cmd + Shift) أو تنطبع، وما في حفظ صور ولا نسخ ولا كبسة يمين
+  const WSG = { on: false, el: null, key: false, kt: 0, prt: false };
+  function wsGuard(on) {
+    const h = document.documentElement;
+    if (!on) { if (WSG.on) { WSG.on = false; h.classList.remove("ws-guard", "ws-hide"); if (WSG.el) WSG.el.remove(); WSG.el = null; } return; }
+    if (!WSG.on) { WSG.on = true; h.classList.add("ws-guard"); }
+    const a = (acct() || {}).account || {}, nm = String(a.name || "").replace(/\s+/g, " ").trim().slice(0, 24), d = new Date();
+    const txt = ["KO SPORT", nm, String(a.phone || "").trim(), `${d.getDate()}/${d.getMonth() + 1}`].filter(Boolean).join(" · ");
+    if (!WSG.el || WSG.el.dataset.t !== txt || !WSG.el.isConnected) {
+      if (WSG.el) WSG.el.remove();
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="110" text-anchor="middle" transform="rotate(-28 180 110)" font-family="system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif" font-size="14" font-weight="700" fill="#808080" fill-opacity=".22">${esc(txt)}</text></svg>`;
+      WSG.el = document.createElement("div"); WSG.el.className = "ws-wm"; WSG.el.dataset.t = txt; WSG.el.setAttribute("aria-hidden", "true");
+      WSG.el.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+      document.body.appendChild(WSG.el);
+    }
+    wsHideUpd();
+  }
+  function wsHideUpd() { if (!WSG.on) return; const hide = WSG.key || WSG.prt || document.visibilityState !== "visible" || !document.hasFocus(); document.documentElement.classList.toggle("ws-hide", hide); }
+  addEventListener("blur", wsHideUpd); addEventListener("focus", () => setTimeout(wsHideUpd, 60));
+  document.addEventListener("visibilitychange", wsHideUpd);
+  addEventListener("beforeprint", () => { WSG.prt = true; wsHideUpd(); }); addEventListener("afterprint", () => { WSG.prt = false; wsHideUpd(); });
+  addEventListener("keydown", (e) => { if (!WSG.on) return;
+    if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey) || ((e.ctrlKey || e.metaKey) && /^[ps]$/i.test(e.key))) { WSG.key = true; clearTimeout(WSG.kt); wsHideUpd(); if (/^[ps]$/i.test(e.key) && (e.ctrlKey || e.metaKey)) e.preventDefault(); } }, true);
+  addEventListener("keyup", (e) => { if (!WSG.on || !WSG.key) return;
+    if (e.key === "PrintScreen") { try { navigator.clipboard && navigator.clipboard.writeText(" ").catch(() => {}); } catch {} }
+    clearTimeout(WSG.kt); WSG.kt = setTimeout(() => { WSG.key = false; wsHideUpd(); }, 1500); }, true);
+  const wsGuardIn = (t) => WSG.on && t && t.closest && t.closest("#app, .viewer, .sheet-wrap");
+  document.addEventListener("contextmenu", (e) => { if (wsGuardIn(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("dragstart", (e) => { if (wsGuardIn(e.target)) e.preventDefault(); }, true);
+  document.addEventListener("copy", (e) => { if (WSG.on && !(e.target && e.target.closest && e.target.closest("input, textarea"))) e.preventDefault(); }, true);
   function ownTools() {
     document.documentElement.classList.toggle("nui", nui());
     let t = document.querySelector(".own-tools");
@@ -4931,6 +4964,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
+    wsGuard(!!isW); // (v774) سلة الجملة فيها أسعار الجملة: نفس حماية صفحات الجملة
     if (isW && (!WSI || Date.now() - WSI_AT > 60000)) wsFetch().then(() => { if (wsCartSync() && /^\/cart/.test(curRoute())) cartView(); }); // (v771) أسعار الجملة بعد الزيادة
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
@@ -5972,6 +6006,7 @@ ${trustH()}
     curK = null; // don't record while the page is swapped
     const h = curRoute();
     let [, a, b] = h.split("/");
+    try { wsGuard(a === "wholesale" && wsVis()); } catch {} // (v774) حماية الجملة من لقطة الشاشة
     const sticky = $("[data-sticky]"); if (sticky) sticky.hidden = true;
     // redraw of the same page (fresh data arrived), or the first draw over the page the server already sent
     // (you may have scrolled it while the shop was starting): stay where you are, and hold the page height meanwhile
