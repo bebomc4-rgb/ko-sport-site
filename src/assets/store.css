@@ -4286,3 +4286,10 @@ html.ws-guard.ws-hide #app,html.ws-guard.ws-hide .viewer,html.ws-guard.ws-hide .
 @media print{html.ws-guard body{display:none!important}}
 /* (v775) بدل مستمع touchmove العام (كان بيعلّق السحب): تكبير الصفحة بإصبعين ممنوع بالـCSS، والسحب بيمشي بلا ما يستنّى الجافاسكربت */
 html{touch-action:pan-x pan-y}
+/* (v781) صاحب المتجر: «زر العملة والليلي: الإطار مو زابط شيلو، وكبّر الليلي شوي، وخلّي زر المتجر متحرك متل الحالي» (النهائي، حسابو بس) */
+html[data-kown][data-kth=final] .bnav .bn-duo{background:transparent!important;border:0!important;box-shadow:none!important}
+html[data-kown][data-kth=final] .bnav .bn-dark svg{width:30px!important;height:30px!important}
+html[data-kown][data-kth=final][data-bn-jump=on] body[data-page=home] .bnav .bn-fx{animation:bnJump 2.4s cubic-bezier(.3,1.4,.5,1) infinite!important}
+html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx svg{animation:bnShine 2.6s ease-in-out infinite!important}
+html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx::before{display:block!important;animation:bnShineGlow 2.6s ease-in-out infinite!important}
+@media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] .bnav .bn-fx,html[data-kown][data-kth=final] .bnav .bn-fx svg,html[data-kown][data-kth=final] .bnav .bn-fx::before{animation:none!important}}
