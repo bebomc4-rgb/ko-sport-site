@@ -1131,6 +1131,15 @@
   function stdrApply() { const h = document.documentElement.style; h.setProperty("--stDrS", String(stdrVal("s"))); h.setProperty("--stDrY", String(stdrVal("y"))); h.setProperty("--klsp", String(stdrVal("l"))); h.setProperty("--kwg", String(stdrVal("g"))); }
   const stdrLabel = (k, v) => (k === "l" || k === "g" ? (v > 0.004 ? "+" : "") + Math.round(v * 100) : k === "s" ? Math.round(v * 100) + "%" : Math.abs(v) < 0.005 ? "0" : (v < 0 ? "▲ " : "▼ ") + Math.round(Math.abs(v) * 100));
   try { stdrApply(); } catch {}
+  // (v784) صاحب المتجر: «حطلي بحسابي اقدر اتحكم بمكان وحجم زر العملة والليلي» (الشريط تحت بالنهائي، محفوظ بالجهاز)
+  const BNC = { g: ["ko_bngap", 0, 40, 14, "المسافة بيناتهن", "px"], c: ["ko_bncs", 0.6, 1.8, 1, "حجم العملة", "%"], d: ["ko_bnds", 0.6, 1.8, 1, "حجم الليلي", "%"], x: ["ko_bnx", -80, 80, 0, "يمين / يسار", "px"], y: ["ko_bny", -24, 24, 0, "فوق / تحت", "px"] };
+  const bncVal = (k) => { const [key, lo, hi, d] = BNC[k]; try { const v = parseFloat(localStorage.getItem(key)); return v >= lo && v <= hi ? v : d; } catch { return d; } };
+  const bncLbl = (k, v) => (BNC[k][5] === "%" ? Math.round(v * 100) + "%" : k === "x" ? (v ? (v > 0 ? "◀ " : "▶ ") + Math.abs(v) : "0") : k === "y" ? (v ? (v < 0 ? "▲ " : "▼ ") + Math.abs(v) : "0") : v + "px");
+  function bncApply() { const h = document.documentElement.style; h.setProperty("--bn-gap", bncVal("g") + "px"); h.setProperty("--bn-cs", String(bncVal("c"))); h.setProperty("--bn-ds", String(bncVal("d"))); h.setProperty("--bn-x", -bncVal("x") + "px"); h.setProperty("--bn-y", bncVal("y") + "px"); }
+  try { bncApply(); } catch {}
+  const bncCard = () => `<section class="acc-card bnc-card"><h2>🎚 زر العملة والليلي (تحت)</h2><small>بيبيّن بالنسخة النهائية، لحسابك بس</small>${Object.keys(BNC).map((k) => { const [, lo, hi, , t] = BNC[k], v = bncVal(k); return `<label class="bnc-row"><span>${t} <b data-bnc-v="${k}">${bncLbl(k, v)}</b></span><input type="range" min="${lo}" max="${hi}" step="${BNC[k][5] === "%" ? 0.05 : 1}" value="${v}" data-bnc="${k}"></label>`; }).join("")}<button type="button" class="btn btn-ghost" data-bnc-reset>رجّعهن متل ما كانو</button></section>`;
+  document.addEventListener("input", (e) => { const r = e.target.closest && e.target.closest("[data-bnc]"); if (!r) return; const k = r.dataset.bnc, [key, lo, hi] = BNC[k]; const v = Math.min(hi, Math.max(lo, parseFloat(r.value) || 0)); try { localStorage.setItem(key, String(v)); } catch {} bncApply(); const l = document.querySelector(`[data-bnc-v="${k}"]`); if (l) l.textContent = bncLbl(k, v); });
+  document.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("[data-bnc-reset]")) return; for (const k of Object.keys(BNC)) { try { localStorage.removeItem(BNC[k][0]); } catch {} const r = document.querySelector(`[data-bnc="${k}"]`); if (r) r.value = String(BNC[k][3]); const l = document.querySelector(`[data-bnc-v="${k}"]`); if (l) l.textContent = bncLbl(k, BNC[k][3]); } bncApply(); });
   document.addEventListener("input", (e) => {
     const r = e.target.closest && e.target.closest("[data-stdr]"); if (!r) return;
     const k = r.dataset.stdr, [key, lo, hi] = STDR[k] || []; if (!key) return;
@@ -4854,6 +4863,7 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwnRaw() && !asCust() ? bncCard() : ""}
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 
 

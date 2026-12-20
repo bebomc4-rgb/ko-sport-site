@@ -4299,3 +4299,11 @@ html[data-kown][data-kth=final] .bnav .bn-duo>button{flex:0 1 auto!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>button:active{background:transparent!important}
 html[data-kown][data-kth=final] .bnav .bn-cur-ic{background:transparent!important;color:currentColor!important;box-shadow:none!important;border:1.8px solid currentColor!important}
 html[data-kown][data-kth=final] .bnav .bn-dark svg,html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:currentColor!important}
+/* (v784) تحكّم صاحب المتجر بزر العملة والليلي بالنهائي (من حسابي) */
+html[data-kown][data-kth=final] .bnav .bn-duo{gap:var(--bn-gap,14px)!important;transform:translate(var(--bn-x,0px),var(--bn-y,0px));overflow:visible!important}
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur .bn-cur-ic{transform:scale(var(--bn-cs,1))!important;transform-origin:center}
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{transform:scale(var(--bn-ds,1))!important;transform-origin:center}
+.bnc-card .bnc-row{display:flex;flex-direction:column;gap:6px;margin:12px 0 0;font-size:14px}
+.bnc-card .bnc-row span{display:flex;justify-content:space-between}
+.bnc-card .bnc-row input{width:100%}
+.bnc-card .btn{margin-top:14px}
