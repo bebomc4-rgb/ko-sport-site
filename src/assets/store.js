@@ -1176,13 +1176,13 @@
     app.querySelectorAll("[data-st-crow]").forEach((row) => {
       const dots = row.nextElementSibling; if (!dots || !dots.hasAttribute("data-st-dots")) return;
       const mark = () => {
-        const max = row.scrollWidth - row.clientWidth; if (!row._pg || max <= 0) return;
-        const k = Math.round(Math.min(1, Math.abs(row.scrollLeft) / max) * (row._pg - 1));
+        const W = row._half || row.scrollWidth, max = W - row.clientWidth; if (!row._pg || max <= 0) return;
+        const k = Math.round(Math.min(1, (Math.abs(row.scrollLeft) % W) / max) * (row._pg - 1));
         if (row._on === k) return; row._on = k;
         dots.querySelectorAll("[data-st-dot]").forEach((b, i) => b.classList.toggle("on", i === k));
       };
       const build = () => {
-        const max = row.scrollWidth - row.clientWidth, pages = max > 4 ? Math.ceil(max / row.clientWidth - 0.02) + 1 : 1;
+        const max = (row._half || row.scrollWidth) - row.clientWidth, pages = max > 4 ? Math.ceil(max / row.clientWidth - 0.02) + 1 : 1;
         if (pages < 2) { row._pg = 0; dots.innerHTML = ""; return; }
         if (row._pg !== pages) { row._pg = pages; row._on = -1; dots.innerHTML = Array.from({ length: pages }, (_, i) => `<button type="button" data-st-dot="${i}" aria-label="${i + 1}"><i></i></button>`).join(""); }
         mark();
@@ -1191,22 +1191,29 @@
       row.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; mark(); }); }, { passive: true });
       dots.addEventListener("click", (e) => {
         const b = e.target.closest("[data-st-dot]"); if (!b || !row._pg) return;
-        const max = row.scrollWidth - row.clientWidth, x = (max * +b.dataset.stDot) / (row._pg - 1);
+        const max = (row._half || row.scrollWidth) - row.clientWidth, x = (max * +b.dataset.stDot) / (row._pg - 1); stop();
         row.scrollTo({ left: getComputedStyle(row).direction === "rtl" ? -x : x, behavior: "smooth" });
       });
       row._stBuild = build; build();
-      // (v750) «سلايد الأقسام ما بيتحرّك»: بيمشي لحالو بطاقة كل 3.5 ثانية وبيرجع للأول بالآخر، وبيوقف 6 ثواني إذا الزبون لمسو، وبس وهو ظاهر عالشاشة
-      let hold = 0; const stop = () => { hold = Date.now() + 6000; };
+      // (v751) «بدي الأقسام تضل تمشي متل لوحة إعلانية بدون توقف، ولما الزبون يحركها توقف»: البطاقات بتنكرّر مرة (نسخة مخفية عن قارئ الشاشة)
+      // والسلايد بيمشي ناعم ومتواصل (حوالي 28 بكسل بالثانية) وبيلف من الأول بلا ما يبيّن، وبيوقف لما الزبون يلمسو/يسحبو وبيرجع يمشي بعد 5 ثواني
+      let hold = 0; const stop = () => { hold = performance.now() + 5000; };
       row.addEventListener("touchstart", stop, { passive: true }); row.addEventListener("pointerdown", stop); row.addEventListener("wheel", stop, { passive: true });
-      const tick = setInterval(() => {
-        if (!row.isConnected) return clearInterval(tick);
-        if (Date.now() < hold || !row.classList.contains("on") || document.hidden) return;
-        const max = row.scrollWidth - row.clientWidth; if (max <= 4) return;
-        const t1 = row.querySelector(".st-tile"); if (!t1) return;
-        const step = t1.getBoundingClientRect().width + 8, rtl = getComputedStyle(row).direction === "rtl", cur = Math.abs(row.scrollLeft);
-        const nx = cur >= max - 2 ? 0 : Math.min(max, cur + step);
-        row.scrollTo({ left: rtl ? -nx : nx, behavior: "smooth" });
-      }, 3500);
+      if (row.scrollWidth - row.clientWidth > 4) {
+        const tr = row.querySelector(".st-ctrack");
+        [...tr.children].forEach((c) => { const d = c.cloneNode(true); d.setAttribute("aria-hidden", "true"); d.tabIndex = -1; tr.appendChild(d); });
+        row._half = row.scrollWidth / 2; row.style.scrollSnapType = "none"; build();
+        const rtl = getComputedStyle(row).direction === "rtl"; let pos = 0, last = 0;
+        const run = (ts) => {
+          if (!row.isConnected) return;
+          const dt = last ? Math.min(64, ts - last) : 0; last = ts;
+          if (ts < hold || !row.classList.contains("on") || document.hidden) pos = Math.abs(row.scrollLeft) % row._half;
+          else { pos += dt * 0.028; if (pos >= row._half) pos -= row._half; row.scrollLeft = rtl ? -pos : pos; }
+          requestAnimationFrame(run);
+        };
+        requestAnimationFrame(run);
+        addEventListener("resize", () => { if (row.isConnected) row._half = row.scrollWidth / 2; });
+      }
       if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => row.classList.toggle("on", en.isIntersecting)), { rootMargin: "40px" }).observe(row);
       else row.classList.add("on");
     });
