@@ -3979,8 +3979,6 @@ html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-g.kl-ko{background:linea
 html[data-kp~=st-home] .st-brand .kl-wg{--wf:24px;--wm-sp:#fff;margin:0 0 6px}
 /* (v744) «البطاقة السفلية ما بتتغيّر، خلّيها نفس التصميم»: البطاقة السودا صار فيها نفس لوغو الهيدر (التنين + العامود + KO SPORT)، فبيمشي معها حجم التنين وارتفاعو والمسافات من حسابي.
    التنين الأبيض دايماً (البطاقة سودا)، وSPORT أبيض، وتحتو PREMIUM SPORTS GEAR */
-html[data-kp~=st-home] .st-brand{justify-content:center}
-html[data-kp~=st-home] .st-brand>span{align-items:center}
 html[data-kp~=st-home] .st-brand .st-brand-lg{display:flex;justify-content:center;margin:6px 0 10px}
 html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main{--stF:calc(24px * var(--stlg,1.2))}
 html[data-kp~=st-home] .st-brand .st-brand-lg .kl-wg{--wm-sp:#fff;margin:calc(var(--wf) * -.014) calc(var(--wf) * -.046) calc(var(--wf) * -.014) 0}
@@ -3991,3 +3989,4 @@ html[data-kp~=st-home] .st-brand .st-brand-lg .kl-sep{background:rgba(255,255,25
 html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main,html[data-kp~=st-home] .st-brand .st-brand-lg .kl-wg{display:flex!important;flex-direction:row!important;color:inherit}
 html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main{align-items:flex-start!important}
 html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drs{display:block!important}
+/* (v749) «البطاقة السفلية بدي ياها متل نسخة 721»: رجعت البطاقة السودا متل v721 بالضبط (KO SPORT نص مايل بلمعة دهبية على KO، والتنين القديم عالجنب)، وما عادت تتبع شرايط اللوغو */
