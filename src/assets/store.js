@@ -1195,6 +1195,18 @@
         row.scrollTo({ left: getComputedStyle(row).direction === "rtl" ? -x : x, behavior: "smooth" });
       });
       row._stBuild = build; build();
+      // (v750) «سلايد الأقسام ما بيتحرّك»: بيمشي لحالو بطاقة كل 3.5 ثانية وبيرجع للأول بالآخر، وبيوقف 6 ثواني إذا الزبون لمسو، وبس وهو ظاهر عالشاشة
+      let hold = 0; const stop = () => { hold = Date.now() + 6000; };
+      row.addEventListener("touchstart", stop, { passive: true }); row.addEventListener("pointerdown", stop); row.addEventListener("wheel", stop, { passive: true });
+      const tick = setInterval(() => {
+        if (!row.isConnected) return clearInterval(tick);
+        if (Date.now() < hold || !row.classList.contains("on") || document.hidden) return;
+        const max = row.scrollWidth - row.clientWidth; if (max <= 4) return;
+        const t1 = row.querySelector(".st-tile"); if (!t1) return;
+        const step = t1.getBoundingClientRect().width + 8, rtl = getComputedStyle(row).direction === "rtl", cur = Math.abs(row.scrollLeft);
+        const nx = cur >= max - 2 ? 0 : Math.min(max, cur + step);
+        row.scrollTo({ left: rtl ? -nx : nx, behavior: "smooth" });
+      }, 3500);
       if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => row.classList.toggle("on", en.isIntersecting)), { rootMargin: "40px" }).observe(row);
       else row.classList.add("on");
     });

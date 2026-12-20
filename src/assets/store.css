@@ -3990,3 +3990,9 @@ html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main,html[data-kp~=st-home]
 html[data-kp~=st-home] .st-brand .st-brand-lg .st-lg-main{align-items:flex-start!important}
 html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drs{display:block!important}
 /* (v749) «البطاقة السفلية بدي ياها متل نسخة 721»: رجعت البطاقة السودا متل v721 بالضبط (KO SPORT نص مايل بلمعة دهبية على KO، والتنين القديم عالجنب)، وما عادت تتبع شرايط اللوغو */
+/* (v750) صاحب المتجر: «حط السعر بالمنتصف، وليش سعر الخصم فوقو خطين بالدولار، خليه واحد»:
+   (1) السعر القديم كان عليه خطين: text-decoration (ستوديو) + الخط القديم ::after (الأساسي)، فبالدولار كانو يطلعو على ارتفاعين؛ شلنا ::after بستوديو وضل خط واحد.
+   (2) سعر صفحة المنتج بستوديو صار بالنص (كان عاليمين) */
+html[data-kp~=st-cards] .old-price::after,html[data-kp~=st-product] .old-price::after{display:none!important}
+html[data-kp~=st-product] .pdp-info .pprice .price{width:100%}
+html[data-kp~=st-product] .pdp-info .pprice .pz{justify-content:center!important;margin-inline:auto}
