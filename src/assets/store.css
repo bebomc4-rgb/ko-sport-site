@@ -4267,3 +4267,8 @@ html[data-kown][data-kth=final] .bnav .bn-duo span{font-size:9.5px!important;fon
 .wsx-mk-box input{width:80px;height:100%;margin:0;padding:0;border:0;background:none;color:inherit;font-size:18px;font-weight:800;text-align:center;outline:0}
 .wsx-mk-ex{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c-card-fg) 5%,var(--c-card-bg));font-size:13.5px;line-height:1.6}
 .wsx-mk-save{width:100%;height:50px}
+/* (v772) صاحب المتجر: «دوائر السلايد بقسم كل المنتجات عم تعلق، صلحها بكل الصفحات يلي فيها الأقسام دائرية».
+   السبب: دوائر «كل المنتجات» كانت عم تحمّل الصورة الأصلية الكبيرة (30 صورة كاملة بدائرة 66px)، فالموبايل بيفك صور ضخمة وهوي عم يسحب.
+   هلق صورة مصغّرة (240px) + فك بالخلفية، والسطر وكل دائرة طبقة لحالها (أسحب أنعم). نفس الشي لكل سطور الأقسام الدائرية. الشكل ما تغيّر */
+.all-cats,[data-l-cat=circle] .cat-tiles,#app .cst-circle .cat-tiles{-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scroll-behavior:auto}
+.all-cats .ac,[data-l-cat=circle] .cat-tiles .cat-tile,#app .cst-circle .cat-tile{contain:layout paint;transform:translateZ(0)}
