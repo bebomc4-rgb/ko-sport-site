@@ -2963,7 +2963,7 @@
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
   // (14/12/2026) صاحب المتجر: «الجملة ليش ظاهر للزباين؟»: رقمو مسموحلو بالجملة، فكانت تضل تبيّن بوضع «متل الزبون». هلق بوضع الزبون وبإطار الآيفون الجملة مخفية متل أي زبون عادي
   function wsVis() { return koOwn() || (!asCust() && !ipv() && !!(acct() && acct().account && acct().account.ws)); }
-  // (v774) صاحب المتجر 20/12/2026: «بدي موقع الجملة ما يقدر أي مخلوق يعمل سكرين شوت حتى أنا».
+  // (v775) صاحب المتجر 20/12/2026: «بدي موقع الجملة ما يقدر أي مخلوق يعمل سكرين شوت حتى أنا».
   // لقطة الشاشة من نظام الموبايل أو الكمبيوتر، والمتصفح ما بيقدر يمنعها (المنع الحقيقي بس جوّا تطبيق أندرويد إذا انبنى بخيار منع اللقطة).
   // فمنخلّيها بلا فايدة ومنصعّبها: علامة مائية على كل الشاشة باسم ورقم يلي فاتح وتاريخ اليوم (أي لقطة بتبيّن مين سرّبها)، والصفحة بتتغبّش
   // لما الشاشة تفقد التركيز أو تروح عالخلفية أو ينكبس PrintScreen أو اختصار لقطة (Win/Cmd + Shift) أو تنطبع، وما في حفظ صور ولا نسخ ولا كبسة يمين
@@ -4964,7 +4964,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     const lines = cartLines();
     if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
-    wsGuard(!!isW); // (v774) سلة الجملة فيها أسعار الجملة: نفس حماية صفحات الجملة
+    wsGuard(!!isW); // (v775) سلة الجملة فيها أسعار الجملة: نفس حماية صفحات الجملة
     if (isW && (!WSI || Date.now() - WSI_AT > 60000)) wsFetch().then(() => { if (wsCartSync() && /^\/cart/.test(curRoute())) cartView(); }); // (v771) أسعار الجملة بعد الزيادة
     const tabs = both ? `<div class="cart-tabs" role="tablist"><button type="button" role="tab" data-cmode="r" class="${isW ? "" : "on"}" aria-selected="${!isW}">🛍 سلة المفرق <small>${nR}</small></button><button type="button" role="tab" data-cmode="w" class="${isW ? "on" : ""}" aria-selected="${isW}">📦 سلة الجملة <small>${nW}</small></button></div>` : "";
     app.innerHTML = `<div class="cart-head"><h1 class="page-title">${isW ? "سلة الجملة" : "السلة"}</h1><button type="button" class="clear-cart" data-clear-cart>🗑 ${both ? "فضّي هالسلة" : "حذف كامل السلة"}</button></div>${tabs}${both ? `<small class="note cart-sep">كل سلة إلها طلب لحال.</small>` : ""}<div class="cart-wrap">
@@ -6006,7 +6006,7 @@ ${trustH()}
     curK = null; // don't record while the page is swapped
     const h = curRoute();
     let [, a, b] = h.split("/");
-    try { wsGuard(a === "wholesale" && wsVis()); } catch {} // (v774) حماية الجملة من لقطة الشاشة
+    try { wsGuard(a === "wholesale" && wsVis()); } catch {} // (v775) حماية الجملة من لقطة الشاشة
     const sticky = $("[data-sticky]"); if (sticky) sticky.hidden = true;
     // redraw of the same page (fresh data arrived), or the first draw over the page the server already sent
     // (you may have scrolled it while the shop was starting): stay where you are, and hold the page height meanwhile
@@ -6668,7 +6668,9 @@ ${trustH()}
 
   // Page itself never zooms (only photos in the viewer do)
   document.addEventListener("gesturestart", (e) => { if (!e.target.closest || !e.target.closest(".viewer")) e.preventDefault(); });
-  document.addEventListener("touchmove", (e) => { if (e.touches.length > 1 && !(e.target.closest && e.target.closest(".viewer"))) e.preventDefault(); }, { passive: false });
+  // (v775) صاحب المتجر: «لسا عم يعلّق، حلها من العمق»: هون كان مستمع touchmove على كل الصفحة مش passive (لمنع تكبير الصفحة بإصبعين).
+  // هاد بيجبر المتصفح يستنّى الجافاسكربت مع كل حركة إصبع قبل ما يحرّك أي سحب (يمين/يسار أو فوق/تحت)، فإذا الصفحة مشغولة شوي السحب بيعلّق.
+  // بدالو: touch-action بالـCSS (html: pan-x pan-y) بيمنع تكبير الصفحة بلا جافاسكربت، والسحب بيمشي على طول؛ والصور بالعارض بتتكبّر متل قبل (العارض بيكبّر بإيدو)
 
   // ---------- reveal animations ----------
   const animOn = document.documentElement.classList.contains("anim") && "IntersectionObserver" in window;
