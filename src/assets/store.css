@@ -3998,7 +3998,7 @@ html[data-kown][data-kth=final] body[data-page=home] .top .search-btn,html[data-
 html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[data-kown][data-kth=final] body[data-page=home] .top .cart-btn svg{color:#E11D2E!important;stroke:#E11D2E}
 /* ===== (v762) قسم الجملة بتصميم الموقع نفسو — صاحب المتجر 20/12/2026: «قسم الجملة خليه شي احترافي وسهل متل تصميم الموقع، لانه سيئ جدا ويفتقر للاحترافية»
    الجملة ما عادت تاخد الكاربون (kthWs)، وكل شي هون من متغيّرات ثيم الموقع (--c-card-bg، --c-btn-bg، --c-btn2-bg، --c-link، --radius) فبتمشي مع أي تصميم ومع الليلي.
-   الواجهة بطاقة نظيفة، الأقسام دواير متل أقسام الموقع (.cat-tile + .cst-circle)، البطاقات بطاقات المفرق نفسها، وصفحة المنتج متل صفحة منتج المفرق.
+   الواجهة بطاقة نظيفة، الأقسام دواير متل أقسام الموقع (.wsx-sec لحالها، ما بتتأثر بشكل أقسام الموقع data-l-cat)، البطاقات بطاقات المفرق نفسها، وصفحة المنتج متل صفحة منتج المفرق.
    أدوات صاحب المتجر (⋯، اللوحة، الأدوات بصفحة المنتج) ضلّت متل ما هي بس بألوان الموقع. */
 #app .wsx,#app .wsp{--wsx-b:color-mix(in srgb,var(--c-card-fg) 13%,var(--c-card-bg));--wsx-soft:color-mix(in srgb,var(--c-card-fg) 4%,var(--c-card-bg))}
 /* الواجهة فوق */
@@ -4010,8 +4010,8 @@ html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[d
 #app .wsx-hero .page-title{width:auto;margin:6px 0 4px;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:inherit;font-size:clamp(24px,6.4vw,32px);line-height:1.2;text-shadow:none}
 #app .wsx-hero .wsx-sub{width:auto;margin:0 0 14px;padding:0;max-width:620px;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:0;color:var(--muted)!important;font-size:14px;line-height:1.7}
 #app .wsx-perks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:14px 0 0;padding:0}
-#app .wsx-perks span{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;height:auto;padding:10px;border-radius:12px;border:1px solid var(--wsx-b);background:var(--wsx-soft);color:inherit;box-shadow:none}
-#app .wsx-perks b{font-size:13px;font-weight:800;line-height:1.3}
+#app .wsx-perks span{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;height:auto;padding:10px 8px;border-radius:12px;border:1px solid var(--wsx-b);background:var(--wsx-soft);color:inherit;box-shadow:none}
+#app .wsx-perks b{font-size:12.5px;font-weight:800;line-height:1.3;white-space:nowrap}
 #app .wsx-perks small{color:var(--muted);font-size:11.5px;font-weight:500;line-height:1.35}
 #app .wsx-perks .wsi{width:18px;height:18px;flex:none;margin:0 0 5px;color:var(--c-link,currentColor)}
 @media (min-width:900px){#app .wsx-perks{max-width:640px}}
@@ -4088,7 +4088,7 @@ html[data-kown][data-kth=final] body[data-page=home] .top .search-btn svg,html[d
 #app .wsx2 .wsx-secs .wsx-sec img{position:static;inset:auto;display:block;width:100%;height:auto;aspect-ratio:1;margin:0;padding:3px;object-fit:cover;border-radius:50%;border:2px solid var(--c-link,var(--ink));background:var(--c-card-bg);opacity:1;filter:none;transform:none;transition:transform .15s}
 #app .wsx2 .wsx-secs .wsx-sec .wsx-sec-ic{position:static;inset:auto;display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1;border-radius:50%;border:2px solid var(--c-link,var(--ink));background:var(--c-card-bg);color:var(--c-card-fg)}
 #app .wsx2 .wsx-secs .wsx-sec .wsx-sec-ic .wsi{width:40%;height:40%}
-#app .wsx2 .wsx-secs .wsx-sec b{position:static;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;padding:0;color:inherit;font-size:12.5px;font-weight:700;line-height:1.35;text-shadow:none}
+#app .wsx2 .wsx-secs .wsx-sec b{position:static;inset:auto;background:none;border:0;border-radius:0;box-shadow:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;padding:0;color:inherit;font-size:12.5px;font-weight:700;line-height:1.35;text-shadow:none}
 @media (hover:hover){#app .wsx2 .wsx-secs .wsx-sec:hover img{transform:scale(1.04)}}
 /* صفحة القسم أو المجموعة: عنوان بأيقونة، والأقسام والأقسام الفرعية شرايط شارات متل شارات الموقع */
 #app .wsx-vhead{display:flex;align-items:center;gap:12px;margin:4px 0 14px;padding:0;background:none;border:0}
