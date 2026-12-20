@@ -4293,3 +4293,9 @@ html[data-kown][data-kth=final][data-bn-jump=on] body[data-page=home] .bnav .bn-
 html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx svg{animation:bnShine 2.6s ease-in-out infinite!important}
 html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx::before{display:block!important;animation:bnShineGlow 2.6s ease-in-out infinite!important}
 @media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] .bnav .bn-fx,html[data-kown][data-kth=final] .bnav .bn-fx svg,html[data-kown][data-kth=final] .bnav .bn-fx::before{animation:none!important}}
+/* (v783) صاحب المتجر: «زر العملة والليلي بالنهائي ملاصقين ببعض، بعّد المسافة بيناتهن وشيل الأصفر من عليهن» (النهائي، حسابو بس) */
+html[data-kown][data-kth=final] .bnav .bn-duo{gap:14px!important;padding:2px 6px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button{flex:0 1 auto!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button:active{background:transparent!important}
+html[data-kown][data-kth=final] .bnav .bn-cur-ic{background:transparent!important;color:currentColor!important;box-shadow:none!important;border:1.8px solid currentColor!important}
+html[data-kown][data-kth=final] .bnav .bn-dark svg,html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:currentColor!important}
