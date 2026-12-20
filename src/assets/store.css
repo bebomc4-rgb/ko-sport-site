@@ -3996,3 +3996,6 @@ html[data-kp~=st-home] .st-brand .st-brand-lg .kl-drs{display:block!important}
 html[data-kp~=st-cards] .old-price::after,html[data-kp~=st-product] .old-price::after{display:none!important}
 html[data-kp~=st-product] .pdp-info .pprice .price{width:100%}
 html[data-kp~=st-product] .pdp-info .pprice .pz{justify-content:center!important;margin-inline:auto}
+/* (v752) «سلايد الأقسام فيه خطأ، عم تتحرّك الصورة بعيد عن البطاقة»: تأثير العمق (parallax تبع v737) كان يحرّك الصورة جوّا البطاقة وقت السحب،
+   ومع المشي المتواصل (v751) صارت الصورة تبين كأنها عم تهرب من البطاقة. شلناه: الصورة ثابتة بمكانها وبحجم البطاقة بالضبط */
+html[data-kp~=st-home] .st-crow .st-tile img{animation:none!important;transform:none!important;width:100%!important;max-width:100%!important;margin:0!important}
