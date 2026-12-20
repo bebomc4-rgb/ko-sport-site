@@ -3479,6 +3479,18 @@ async function wholesaleApi(request, env, path, m) {
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
     return json({ items: await wsTrashGet(env) });
   }
+  // (v780) صاحب المتجر: «إذا عرفت أي شخص عمل لقطة شاشة بقسم الجملة ابعتلي واتس: حسابو وأي لحظة وأي منتج»
+  if (path === "/api/wholesale/shot" && m === "POST") {
+    const a = await acctFromReq(request, env).catch(() => null); if (!a || !a.phone) return json({ ok: false }, 401);
+    const b = await request.json().catch(() => ({})), k = "wsshot:" + a.phone;
+    if (await env.STORE.get(k).catch(() => null)) return json({ ok: true, skip: 1 }); // مرة كل دقيقتين لنفس الحساب
+    await env.STORE.put(k, "1", { expirationTtl: 120 }).catch(() => {});
+    const how = { key: "زر أو اختصار لقطة الشاشة", print: "طباعة أو حفظ الصفحة" }[String(b.how)] || "محاولة لقطة";
+    const t = new Date().toLocaleString("ar-SY", { timeZone: "Asia/Damascus", dateStyle: "short", timeStyle: "short" });
+    const txt = `📸 محاولة لقطة شاشة بقسم الجملة\nالحساب: ${clip(a.name || "", 60)} (${a.phone})\nالوقت: ${t}\nالطريقة: ${how}\nالصفحة: ${clip(String(b.what || "صفحة الجملة"), 120)}${b.url ? "\nhttps://ko-sport.online" + clip(String(b.url), 120) : ""}`;
+    await botSign(env, "notify", "963938986875", txt).catch(() => false);
+    return json({ ok: true });
+  }
   if (path === "/api/wholesale/own" && m === "POST") {
     const a = await acctFromReq(request, env).catch(() => null);
     if (!isAdmin(request, env) && !(a && PRED_TESTERS.includes(a.phone))) return json({ error: "مو مسموح" }, 403);
@@ -7802,7 +7814,7 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         if (m === "POST" && id.endsWith("/shot")) return orderShot(request, env, id.slice(0, -5));
         if (m === "PATCH") return orderPatch(request, env, id);
         if (m === "DELETE") return orderDelete(request, env, id);
-      } else if (path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/trash" || path === "/api/wholesale/stats" || path === "/api/wholesale/origs") {
+      } else if (path === "/api/wholesale/shot" || path === "/api/wholesale" || path === "/api/wholesale/extract" || path === "/api/wholesale/work" || path === "/api/wholesale/queue" || path === "/api/wholesale/set-ed" || path === "/api/wholesale/claim" || path === "/api/wholesale/extlog" || path === "/api/wholesale/notify" || path === "/api/wholesale/extkey" || path === "/api/wholesale/bot-add" || path === "/api/wholesale/own" || path === "/api/wholesale/trash" || path === "/api/wholesale/stats" || path === "/api/wholesale/origs") {
         return wholesaleApi(request, env, path, m);
       } else if (path === "/api/images") {
         if (m === "POST") return imageUpload(request, env, ctx);

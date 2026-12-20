@@ -2983,14 +2983,22 @@
     }
     wsHideUpd();
   }
+  // (v780) أي محاولة لقطة واضحة (مفاتيح اللقطة أو الطباعة) بتوصل لصاحب المتجر عالواتساب: الحساب والوقت والمنتج
+  let wsShotAt = 0;
+  function wsShot(how) {
+    if (!WSG.on || Date.now() - wsShotAt < 20000) return; wsShotAt = Date.now();
+    const A = acct(); if (!A || !A.token) return;
+    const h1 = document.querySelector("[data-wsi] h1"), what = h1 ? h1.textContent.trim() : (document.querySelector(".wsx-vhead .page-title") || {}).textContent || (/^\/cart/.test(curRoute()) ? "سلة الجملة" : "صفحة الجملة الرئيسية");
+    try { fetch("/api/wholesale/shot", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify({ how, what: String(what).trim().slice(0, 120), url: location.pathname }) }).catch(() => {}); } catch {}
+  }
   function wsHideUpd() { if (!WSG.on) return; const hide = WSG.key || WSG.prt || document.visibilityState !== "visible" || !document.hasFocus(); document.documentElement.classList.toggle("ws-hide", hide); }
   addEventListener("blur", wsHideUpd); addEventListener("focus", () => setTimeout(wsHideUpd, 60));
   document.addEventListener("visibilitychange", wsHideUpd);
-  addEventListener("beforeprint", () => { WSG.prt = true; wsHideUpd(); }); addEventListener("afterprint", () => { WSG.prt = false; wsHideUpd(); });
+  addEventListener("beforeprint", () => { WSG.prt = true; wsHideUpd(); wsShot("print"); }); addEventListener("afterprint", () => { WSG.prt = false; wsHideUpd(); });
   addEventListener("keydown", (e) => { if (!WSG.on) return;
-    if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey) || ((e.ctrlKey || e.metaKey) && /^[ps]$/i.test(e.key))) { WSG.key = true; clearTimeout(WSG.kt); wsHideUpd(); if (/^[ps]$/i.test(e.key) && (e.ctrlKey || e.metaKey)) e.preventDefault(); } }, true);
+    if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey) || ((e.ctrlKey || e.metaKey) && /^[ps]$/i.test(e.key))) { WSG.key = true; clearTimeout(WSG.kt); wsHideUpd(); if (e.key === "PrintScreen" || (e.metaKey && e.shiftKey)) wsShot("key"); else wsShot("print"); if (/^[ps]$/i.test(e.key) && (e.ctrlKey || e.metaKey)) e.preventDefault(); } }, true);
   addEventListener("keyup", (e) => { if (!WSG.on || !WSG.key) return;
-    if (e.key === "PrintScreen") { try { navigator.clipboard && navigator.clipboard.writeText(" ").catch(() => {}); } catch {} }
+    if (e.key === "PrintScreen") { wsShot("key"); try { navigator.clipboard && navigator.clipboard.writeText(" ").catch(() => {}); } catch {} }
     clearTimeout(WSG.kt); WSG.kt = setTimeout(() => { WSG.key = false; wsHideUpd(); }, 1500); }, true);
   const wsGuardIn = (t) => WSG.on && t && t.closest && t.closest("#app, .viewer, .sheet-wrap");
   document.addEventListener("contextmenu", (e) => { if (wsGuardIn(e.target)) e.preventDefault(); }, true);
