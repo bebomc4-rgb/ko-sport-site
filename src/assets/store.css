@@ -3849,9 +3849,6 @@ html[data-kp~=st-home] .st-crow .st-tile{flex:0 0 calc((100% - 16px) / 3);min-wi
 @media (min-width:900px){html[data-kp~=st-home] .st-crow .st-tile{flex-basis:calc((100% - 40px) / 6)}}
 html[data-kp~=st-home] .st-crow .st-tile:active{transform:scale(.965);border-color:#F5BA13!important;box-shadow:0 8px 20px rgba(17,17,17,.12)}
 html[data-kp~=st-home] .st-crow .st-tile span{position:relative;isolation:isolate}
-html[data-kp~=st-home] .st-crow .st-tile span::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transform:translateX(135%);background:linear-gradient(115deg,rgba(255,246,214,0) 28%,rgba(255,236,170,.55) 45%,rgba(255,255,255,.95) 50%,rgba(255,236,170,.55) 55%,rgba(255,246,214,0) 72%)}
-html[data-kp~=st-home] .st-crow.on .st-tile span::after{animation:stTileShine 7s cubic-bezier(.45,0,.2,1) infinite;animation-delay:calc(var(--i,0) * .24s + .6s)}
-@keyframes stTileShine{0%{transform:translateX(135%);opacity:0}3%{opacity:1}20%{transform:translateX(-135%);opacity:1}21%,100%{transform:translateX(-135%);opacity:0}}
 @supports (animation-timeline:view()){
   html[data-kp~=st-home] .st-crow .st-tile img{width:114%!important;max-width:none!important;margin-inline-start:-7%;animation:stTilePar linear both;animation-timeline:view(inline)}
   @keyframes stTilePar{from{transform:translateX(-5.5%)}to{transform:translateX(5.5%)}}
@@ -4299,8 +4296,4 @@ html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
 /* (v795) صاحب المتجر: «الشريط السفلي يعملو متل الحالي بكلشي تماماً، بس العملة والنهاري ظاهرين مو بالمزيد»: انشالت كل قواعد .bnav الخاصة بالنهائي (v724–v794)، والعملة والليلي صارو زرّين عاديين بالشريط */
 /* (v796) صاحب المتجر: «حط المتجر بالنص» (النهائي، حسابو، 6 أزرار): يمين زرّين ويسار 3 بنفس العرض الكلي، فالمتجر بالنص تماماً */
 html[data-kown][data-kth=final] .bnav:has(> .bn-cur):has(> .bn-dark){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
-/* (v796) صاحب المتجر: «كبس الأزرار بطيء وفي تعليق لما تفتح الصفحة، بدي سلاسة وسرعة»: الحركات الزينة كانت شغّالة للأبد (لمعة اللوغو، لمعة أزرار «للسلة»، بطاقة التنين، نطّة المتجر، تلميح العملة…)
-   وكل فريم منها بيعيد حساب التنسيق الضخم (180 مرة كل 3 ثواني = تقطيع). هلق كل وحدة بتشتغل مرتين وبتوقف، والشكل نفسو */
-html[data-kown][data-kth=final] :is(header.top .logo .st-lg-main,.st-brand,.st-brand small,.st-brand>img,.st-brand b i,.bnav .bn-fx,.bnav .bn-fx svg,.bnav .bn-cur-ic,.add,.buy-now,.btn-red,.btn-primary){animation-iteration-count:2!important}
-html[data-kown][data-kth=final] .st-brand::before,html[data-kown][data-kth=final] .st-brand::after,html[data-kown][data-kth=final] .add::after,html[data-kown][data-kth=final] .buy-now::after,html[data-kown][data-kth=final] .btn-red::after,html[data-kown][data-kth=final] .btn-primary::after,html[data-kown][data-kth=final] .bnav .bn-fx::before,html[data-kown][data-kth=final] .bnav .bn-fx::after{animation-iteration-count:2!important}
-html[data-kown][data-kth=final][data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{animation-iteration-count:2!important}
+/* (v797) صاحب المتجر: «ليش شلت اللمعة والتحرك؟ رجّعهن، واللمعة يلي على سلايد الأقسام شيلها»: رجعت كل الحركات متل قبل v796، وانشالت لمعة stTileShine عن بطاقات سلايد الأقسام (.st-crow) */
