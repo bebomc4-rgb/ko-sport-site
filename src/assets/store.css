@@ -4380,3 +4380,21 @@ html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{transitio
 html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px #111!important}
 /* (v793) الدائرة كانت تصير مربّع وهي نازلة (الزاوية بترجع 0 فوراً): كل أيقونات الشريط دايماً مدوّرة */
 html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{border-radius:50%!important}
+/* (v794) صاحب المتجر: «بس زر المتجر زهر بالليلي والنهاري، الباقي أبيض وأسود متل ما هني، في بطء وتعليق ومربعات، ولما اكبس بيطلع مستطيل — بدي شي احترافي» (النهائي، حسابو):
+   بلا أي حركة أو انتقالات أو ظلال متحركة؛ المتجر دايرة زهر ثابتة بالنص؛ الباقي أسود بالنهاري وأبيض بالليلي (حتى المفتوح)؛ لا مستطيل ولا تظليل عند الكبس */
+html[data-kown][data-kth=final]{--kbn-ac:#FF5C8A;--kbn-fg:#111;-webkit-tap-highlight-color:transparent}
+html[data-kown][data-kth=final][data-theme=dark]{--kbn-ac:#FF5C8A;--kbn-fg:#F2F2F2}
+html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) *,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y){transition:none!important;animation:none!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a *,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo>button,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo>button *{color:var(--kbn-fg)!important;outline:0!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo .bn-cur-ic{border-color:currentColor!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a svg{background:none!important;box-shadow:none!important;padding:0!important;margin:0!important;transform:none!important;border-radius:0!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a span{font-weight:500!important;transform:none!important;opacity:1!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a:focus,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a:active,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) button:focus,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) button:active{background:none!important;box-shadow:none!important;outline:0!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] svg{box-sizing:content-box!important;padding:11px!important;margin:-11px!important;border-radius:50%!important;background:var(--kbn-ac)!important;color:#fff!important;transform:translateY(-18px)!important;box-shadow:0 0 0 5px var(--kbn-ring,#fff),0 6px 14px rgba(255,92,138,.35)!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] svg *{color:#fff!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] span{color:var(--kbn-ac)!important;font-weight:700!important}
+html[data-kown][data-kth=final][data-theme=dark]{--kbn-ring:#111}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a:not([data-nav=all]) svg{background:none!important;box-shadow:none!important;padding:0!important;margin:0!important;transform:none!important;color:var(--kbn-fg)!important;animation:none!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a:not([data-nav=all]) span{color:var(--kbn-fg)!important;font-weight:500!important;animation:none!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a[data-nav=all] svg{animation:none!important;box-shadow:0 0 0 5px var(--kbn-ring,#fff),0 6px 14px rgba(255,92,138,.35)!important;background:var(--kbn-ac)!important;color:#fff!important;transform:translateY(-18px)!important}
