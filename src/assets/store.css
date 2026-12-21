@@ -4330,3 +4330,21 @@ html[data-kown][data-kth=final] .bnav .bn-duo>button,html[data-kown][data-kth=fi
 html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-weight:var(--kbn-fw,500)!important}
 /* (v788) صاحب المتجر: «ل.س عم تطلع برا دائرة العملة»: بالنهائي (حسابو) ل.س أصغر لتوسع جوّا الدائرة (قاعدة v785 كانت مكبّرتها متل $) */
 html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur.syp .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .3)!important;letter-spacing:-.3px!important}
+/* (v789) صاحب المتجر: «بس العملة محدّدة بالأخضر، وباقي الأزرار نفس الرمادي الباهت ونفس الحجم، وكلهن على مستوى واحد» (النهائي، حسابو) */
+html[data-kown][data-kth=final] .bnav>*,html[data-kown][data-kth=final] .bnav .bn-duo>button{color:#8E8E93!important;opacity:1!important;filter:none!important;background:none!important;box-shadow:none!important;top:0!important;transform:none!important;margin:0!important;align-self:center!important}
+html[data-kown][data-kth=final] .bnav svg,html[data-kown][data-kth=final] .bnav .bn-cur-ic{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;color:inherit!important;stroke-width:inherit;animation:none!important;transform:none!important;filter:none!important;margin:0!important;background:none!important;box-shadow:none!important}
+html[data-kown][data-kth=final] .bnav .bn-fx::before,html[data-kown][data-kth=final] .bnav .bn-fx::after,html[data-kown][data-kth=final] .bnav>*::before,html[data-kown][data-kth=final] .bnav>*::after{display:none!important}
+html[data-kown][data-kth=final] .bnav span{color:inherit!important;font-weight:500!important;font-size:var(--bn-fs,11px)!important;margin-top:4px!important;opacity:1!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{color:#16A34A!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur .bn-cur-ic{border-color:#16A34A!important}
+html[data-kown][data-kth=final] .bnav>.on span,html[data-kown][data-kth=final] .bnav>*>span,html[data-kown][data-kth=final] .bnav>.bn-fx.on span{font-weight:500!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-cur,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark{position:relative!important;top:-2px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button>span{margin-top:5px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button>.bn-cur-ic,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark>svg{position:relative!important;top:-2px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-cur,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark{top:0!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button>span{margin-top:2px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button>.bn-cur-ic,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark>svg{top:-6px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button>span{position:relative!important;top:-1px!important}
+html[data-kown][data-kth=final] body .bnav>a.on,html[data-kown][data-kth=final] body .bnav>a.on *,html[data-kown][data-kth=final] body .bnav>.bn-fx,html[data-kown][data-kth=final] body .bnav>.bn-fx *{color:#8E8E93!important;stroke:currentColor}
+html[data-kown][data-kth=final] body .bnav>.bn-fx svg [fill]:not([fill=none]){fill:currentColor!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{color:#8E8E93!important}
