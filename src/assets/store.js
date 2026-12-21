@@ -1258,12 +1258,13 @@
     lab: '<svg viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v6L5.2 18.2A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.8L13.5 9V3M7.8 15h8.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     gym: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
+  // (v819) «حط شعار الدراغون بالكبسولة وشعار KO الموصول، وخلّي زر قريباً يتوهّج»: الدراغون مكان الأيقونة (أسود نهاري/أبيض ليلي)، وKO الموصول جنب العنوان.
   // (v817) «ما تخليني فوت على الكبسولات، بس للعرض، واكتب جنب كلشي قريباً، وخليهن بنفس ألوان هوية الموقع»: div مش رابط، وكلهن «قريباً».
   const stLux = () => `<section class="st-lux" aria-label="أقسام جاية قريباً">${[
     ["cup", "توقّع واربح", "جوائز · نقاط · خصومات"],
     ["lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب"],
     ["gym", "قسم التمارين", "تمارين لكل الرياضات · مع إمكانية إنشاء برنامجك الخاص"],
-  ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ic">${LUX_IC[ic]}</i><span class="stl-t"><b>${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
+  ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ic stl-drg"><img class="stl-dd" src="/assets/brand/ko-dragon.webp" alt="" width="34" height="33" loading="lazy" decoding="async"><img class="stl-dw" src="/assets/brand/ko-dragon-w.webp" alt="" width="34" height="33" loading="lazy" decoding="async"></i><span class="stl-t"><b><img class="stl-ko stl-kod" src="/assets/brand/ko-mono-dark.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async"><img class="stl-ko stl-kow" src="/assets/brand/ko-mono.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async">${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';

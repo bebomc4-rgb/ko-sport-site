@@ -4392,3 +4392,16 @@ html[data-theme=dark] .st-lux .stl-ic{background:#2a2416;color:#f4d98b}
 html[data-theme=dark] .st-lux .stl-t small{color:#f4d98b}
 html[data-theme=dark] .st-lux .stl-tag{color:#121212}
 html[data-theme=dark] .st-lux .stl-c{color:#F2F0EA}
+
+/* (v819) الكبسولات: دراغون بدل الأيقونة (ko-dragon نهاري / ko-dragon-w ليلي)، شعار KO الموصول جنب العنوان (ko-mono-dark نهاري / ko-mono ليلي)، و«قريباً» بيتوهّج (هالة ::after بتتنفّس بالـopacity بس، خفيفة عالمعالج). */
+.st-lux .stl-drg{overflow:hidden}
+.st-lux .stl-drg img{width:34px;height:auto;display:block}
+.st-lux .stl-dw,.st-lux .stl-kow{display:none!important}
+html[data-theme=dark] .st-lux .stl-dd,html[data-theme=dark] .st-lux .stl-kod{display:none!important}
+html[data-theme=dark] .st-lux .stl-dw{display:block!important}
+html[data-theme=dark] .st-lux .stl-kow{display:inline-block!important}
+.st-lux .stl-t b{display:flex;align-items:center;gap:7px}
+.st-lux .stl-ko{flex:none;display:inline-block;width:37px;height:auto}
+.st-lux .stl-tag{position:relative;isolation:isolate}
+.st-lux .stl-tag::after{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:999px;background:#c9a45c;filter:blur(7px);opacity:.25;animation:stlGlow 1.8s ease-in-out infinite}
+@keyframes stlGlow{0%,100%{opacity:.2}50%{opacity:.85}}
