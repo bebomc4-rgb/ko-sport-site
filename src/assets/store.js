@@ -1105,7 +1105,8 @@
       } catch { return ""; }
     }).join("") || classicHero();
     // (v820) كبسولات «قريباً» بالموقع الأساسي إذا انفتحت من اللوحة: فوق «الأكثر مبيعاً» (أو تحت السلايدر إذا ما في قسم أكثر مبيعاً)
-    if (luxCfg().live) { try { const lx = `<div class="hsec hs-lux">${stLux()}</div>`, bi = html.search(/<div class="hsec hs-best"/), si = html.search(/<div class="hsec hs-slider"[\s\S]*?<\/div><div class="hsec /); html = bi >= 0 ? html.slice(0, bi) + lx + html.slice(bi) : lx + html; } catch {} }
+    // (v821) «انحطّو فوق السلايد، لازم بين الشريحة الرئيسية والأكثر مبيعاً»: بعد قسم السلايدر مباشرة (أول hsec بعدو)، وإذا ما في سلايدر فوق «الأكثر مبيعاً»، وإلا بالأول.
+    if (luxCfg().live) { try { const lx = `<div class="hsec hs-lux">${stLux()}</div>`, sl = html.indexOf('<div class="hsec hs-slider"'); let at = sl >= 0 ? html.indexOf('<div class="hsec ', sl + 10) : html.search(/<div class="hsec hs-best"/); if (sl >= 0 && at < 0) at = html.length; if (at < 0) at = 0; html = html.slice(0, at) + lx + html.slice(at); } catch {} }
     let kept = false;
     if (!home.ran) { try { kept = keepServerSlider(html); } catch { kept = false; } }
     home.ran = true;
