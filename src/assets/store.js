@@ -1252,6 +1252,17 @@
     const head = list.length ? `<div class="grp-cats">${list.map(stTile).join("")}</div><h2 class="grp-h">كل منتجات ${esc(nui() ? fixAr(name) : name)}</h2>` : "";
     listing({ title: name, crumbs: `<a href="#/">الرئيسية</a>`, items, key: "grp:" + name, head, seoTitle: name + " | " + (C.name || "KO SPORT") });
   }
+  // (v816) صاحب المتجر: «حط فوق الأكثر مبيعاً كبسولات فخمة باهظة الثمن بالنهائية: قريباً قسم توقّع واربح جوائز ونقاط وخصومات، وكبسولة آخر دراسات الطب الرياضي والتغذية والتدريب، وكبسولة قسم التمارين». النهائي بس (حسابو).
+  const LUX_IC = {
+    cup: '<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    lab: '<svg viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v6L5.2 18.2A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.8L13.5 9V3M7.8 15h8.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    gym: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  };
+  const stLux = () => `<section class="st-lux" aria-label="أقسام مميزة">${[
+    ["#/predict", "cup", "توقّع واربح", "جوائز · نقاط · خصومات", "قريباً"],
+    ["#/exlib/studies", "lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب", ""],
+    ["#/exlib", "gym", "قسم التمارين", "تمارين لكل عضلة بالصور والشرح", ""],
+  ].map(([h, ic, t, d, tag]) => `<a class="stl-c" href="${h}"><i class="stl-ic">${LUX_IC[ic]}</i><span class="stl-t"><b>${t}</b><small>${d}</small></span>${tag ? `<em class="stl-tag">${tag}</em>` : '<i class="stl-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i>'}</a>`).join("")}</section>`;
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
@@ -1284,6 +1295,7 @@
     let slid = ""; try { const sl = ((S.home && S.home.sections) || []).find((x) => x.on !== false && x.type === "slider"); if (sl && (S.design.slides || []).some((x) => x.img || x.title)) slid = SECTIONS.slider(sl); } catch { slid = ""; }
     return `<div class="st-home">
       ${slid ? `<div class="st-slide">${slid}</div>` : `<section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ko-dragon.webp" alt="" width="367" height="360" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>`}
+      ${kthId() === "final" ? stLux() : ""}
       ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
