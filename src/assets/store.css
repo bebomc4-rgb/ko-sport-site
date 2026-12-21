@@ -4348,3 +4348,8 @@ html[data-kown][data-kth=final] .bnav .bn-duo>button>span{position:relative!impo
 html[data-kown][data-kth=final] body .bnav>a.on,html[data-kown][data-kth=final] body .bnav>a.on *,html[data-kown][data-kth=final] body .bnav>.bn-fx,html[data-kown][data-kth=final] body .bnav>.bn-fx *{color:#8E8E93!important;stroke:currentColor}
 html[data-kown][data-kth=final] body .bnav>.bn-fx svg [fill]:not([fill=none]){fill:currentColor!important}
 html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{color:#8E8E93!important}
+/* (v790) الموقع الحي فيه data-bn-act=pill + data-bn-fx=shine + --bi: زر المتجر كان لسا كبير ووردي؛ نفس قواعد v789 بأولوية أعلى */
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo),html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) *{color:#8E8E93!important;--bi:#8E8E93!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;transform:none!important;animation:none!important;filter:none!important;margin:0!important;top:0!important;background:none!important;box-shadow:none!important;padding:0!important;border:0!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo){background:none!important;box-shadow:none!important;transform:none!important;top:0!important;margin:0!important;padding:0!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*::before,html[data-kown][data-kth=final] body .bnav:not(#z)>*::after{display:none!important;content:none!important}
