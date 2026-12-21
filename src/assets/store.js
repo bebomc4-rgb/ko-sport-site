@@ -1178,6 +1178,8 @@
     return [...cats].filter((c) => c.image).sort((a, b) => (order.indexOf(a.name) + 1 || 999) - (order.indexOf(b.name) + 1 || 999));
   }
   const stTile = (c, i) => `<a class="st-tile" href="${cHref(c.name)}" style="--i:${i || 0}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span>${esc(catLabel(c.name))}</a>`;
+  // (v800) صاحب المتجر: «بدي تصميم لسلايد الأقسام بنفس الحجم تقريباً بس عصري وحديث جداً»: بطاقة صورة كاملة بزوايا مدوّرة، والاسم بشارة غامقة فوق الصورة
+  const stTileX = (c, i) => `<a class="st-tile st-tx" href="${cHref(c.name)}" style="--i:${i || 0}"><span><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(c.image, 360))}" alt=""></span><b>${esc(catLabel(c.name))}</b></a>`;
   const grpHref = (t) => "#/grp/" + encodeURIComponent(t);
   // (v737) سلايد أقسام ستوديو: سحب عادي (scroll-snap) بلا حسابات بكل فريم، ونقاط تحت: نقطة لكل «شاشة» أقسام، والمضوّية هي يلي إنت فيها.
   // النقاط بتنكبس (بتنقلك لهديك الشاشة). مكانها محجوز بالـ CSS (ارتفاع ثابت) فما بتحرّك الصفحة لما تنرسم (CLS = 0).
@@ -1261,7 +1263,7 @@
     const catSecF = () => (catSecs.length ? catSecs : [{ title: "الأقسام" }]).map((sec) => {
       const list = stSecCats(sec); if (!list.length) return "";
       const t = (sec.title || "الأقسام").trim(); // (v738) العنوان باللوحة ممكن ينتهي بفراغ: الرابط والمقارنة بلاه، والعرض بتصحيح الإملاء متل عنوان الصفحة
-      return `<section class="st-sec st-catsec">${lab(nui() ? fixAr(t) : t, grpHref(t), "كل الأقسام")}<div class="st-crow" data-st-crow><div class="st-ctrack">${list.map(stTile).join("")}</div></div><div class="st-dots" data-st-dots></div></section>`;
+      return `<section class="st-sec st-catsec">${lab(nui() ? fixAr(t) : t, grpHref(t), "كل الأقسام")}<div class="st-crow" data-st-crow><div class="st-ctrack">${list.map(stTileX).join("")}</div></div><div class="st-dots" data-st-dots></div></section>`;
     }).join(""); // قبل الشبكات لحتى يطلع رقمو 02
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false && ["best", "products", "new"].includes(x.type));
     const listFor = (sec) => {
