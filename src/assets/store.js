@@ -1262,7 +1262,7 @@
   const stLux = () => `<section class="st-lux" aria-label="أقسام جاية قريباً">${[
     ["cup", "توقّع واربح", "جوائز · نقاط · خصومات"],
     ["lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب"],
-    ["gym", "قسم التمارين", "تمارين لكل عضلة بالصور والشرح"],
+    ["gym", "قسم التمارين", "تمارين لكل الرياضات · مع إمكانية إنشاء برنامجك الخاص"],
   ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ic">${LUX_IC[ic]}</i><span class="stl-t"><b>${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
   function studioHome() {
     let n = 1;

@@ -4380,13 +4380,13 @@ html[data-kth=final][data-kp] .card:not(.wsx-card) .add svg,html[data-kth=final]
 html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .add,html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .buy-now,html[data-kth=final][data-kp][data-theme=dark] .buy-line .btn-black,html[data-kth=final][data-kp][data-theme=dark] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important;box-shadow:0 0 0 1.5px #F5BA13!important}
 /* (v815) «حط شريط الحالي تماماً بالنهائي»: انشالو قواعد v814 (حجم العملة/الليلي) وقاعدة أعمدة الشريط تبع النهائي (:has)، فالشريط بالنهائي صار نفس الحالي حرفياً. */
 /* (v817) كبسولات «قريباً» فوق «الأكثر مبيعاً» (النهائي، حسابو بس): للعرض بس (ما بتنكبس)، بألوان هوية الموقع: خلفية وكتابة البطاقة من الثيم (--c-card-bg/--c-card-fg)، والذهبي تبع DESIGN.md (#c9a45c، الغامق #a8843f، الفاتح #fbf6ea؛ بالليلي #2a2416 و#f4d98b). بلا حركة ولا :is/:has. */
-.st-lux{display:grid;gap:10px;margin:14px 0 6px;padding:0 2px}
-.st-lux .stl-c{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid #c9a45c;box-shadow:var(--shadow);cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.st-lux{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:14px 0 6px;padding:0 2px}
+.st-lux .stl-c{min-width:0;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid #c9a45c;box-shadow:var(--shadow);cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .st-lux .stl-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#a8843f;background:#fbf6ea;border:1px solid #c9a45c}
 .st-lux .stl-ic svg{width:24px;height:24px}
 .st-lux .stl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .st-lux .stl-t b{font-family:var(--head);font-size:15px;font-weight:800;line-height:1.25;color:inherit}
-.st-lux .stl-t small{font-size:11.5px;line-height:1.3;color:#a8843f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-lux .stl-t small{font-size:11.5px;line-height:1.35;color:#a8843f}
 .st-lux .stl-tag{flex:none;font-style:normal;font-size:11px;font-weight:800;color:var(--ink);background:#c9a45c;padding:4px 10px;border-radius:999px}
 html[data-theme=dark] .st-lux .stl-ic{background:#2a2416;color:#f4d98b}
 html[data-theme=dark] .st-lux .stl-t small{color:#f4d98b}
