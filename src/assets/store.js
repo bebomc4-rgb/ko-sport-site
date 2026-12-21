@@ -1183,6 +1183,8 @@
   // النقاط بتنكبس (بتنقلك لهديك الشاشة). مكانها محجوز بالـ CSS (ارتفاع ثابت) فما بتحرّك الصفحة لما تنرسم (CLS = 0).
   // اللمعة الذهبية على البطاقات (CSS) بتشتغل بس والسلايد ظاهر عالشاشة (.on)، لحتى ما تتقّل الصفحة
   function startStRows() {
+    // (v798) حركات بطاقة KO SPORT السودا (آخر الرئيسية): كلمة KO الدهبية الماشية ما بتنعمل إلا عالمعالج، فبتوقف لما البطاقة مو ظاهرة عالشاشة وبترجع لما تبيّن (نفس الشكل، بلا شغل عالفاضي)
+    app.querySelectorAll(".st-brand").forEach((c) => { if ("IntersectionObserver" in window) { c.classList.add("st-off"); new IntersectionObserver((es) => es.forEach((en) => c.classList.toggle("st-off", !en.isIntersecting)), { rootMargin: "60px" }).observe(c); } });
     app.querySelectorAll("[data-st-crow]").forEach((row) => {
       const dots = row.nextElementSibling; if (!dots || !dots.hasAttribute("data-st-dots")) return;
       const mark = () => {
@@ -1216,20 +1218,22 @@
         const tr = row.querySelector(".st-ctrack");
         [...tr.children].forEach((c) => { const d = c.cloneNode(true); d.setAttribute("aria-hidden", "true"); d.tabIndex = -1; tr.appendChild(d); });
         row._half = row.scrollWidth / 2; row.style.scrollSnapType = "none"; build();
-        const rtl = getComputedStyle(row).direction === "rtl"; let pos = 0, last = 0, set = 0;
+        const rtl = getComputedStyle(row).direction === "rtl"; let pos = 0, last = 0, set = 0, rid = 0;
+        // (v798) الحلقة كانت تشتغل كل فريم حتى والسلايد مو ظاهر (شغل عالمعالج طول الوقت): هلق بتوقف لما يطلع من الشاشة وبترجع لما يبيّن
         const run = (ts) => {
-          if (!row.isConnected) return;
+          rid = 0; if (!row.isConnected) return;
           const dt = last ? Math.min(64, ts - last) : 0; last = ts;
           const now = Math.abs(row.scrollLeft);
           if (Math.abs(now - set) > 1.5) { set = now; hold = Math.max(hold, ts + 2000); } // تحرّك بإيد الزبون (سحب أو انزلاق بعد السحب)
           if (touching || ts < hold || !row.classList.contains("on") || document.hidden) pos = now % row._half;
           else { pos += dt * 0.028; if (pos >= row._half) pos -= row._half; row.scrollLeft = rtl ? -pos : pos; set = Math.abs(row.scrollLeft); }
-          requestAnimationFrame(run);
+          if (row.classList.contains("on")) rid = requestAnimationFrame(run); else last = 0;
         };
-        requestAnimationFrame(run);
+        row._kick = () => { if (!rid && row.isConnected) rid = requestAnimationFrame(run); };
+        rid = requestAnimationFrame(run);
         addEventListener("resize", () => { if (row.isConnected) row._half = row.scrollWidth / 2; });
       }
-      if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => row.classList.toggle("on", en.isIntersecting)), { rootMargin: "40px" }).observe(row);
+      if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => { row.classList.toggle("on", en.isIntersecting); if (en.isIntersecting && row._kick) row._kick(); }), { rootMargin: "40px" }).observe(row);
       else row.classList.add("on");
     });
   }
@@ -1281,7 +1285,7 @@
       ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
-      <section class="st-brand"><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></section>
+      <section class="st-brand"><i class="stb-glow" aria-hidden="true"></i><i class="stb-ring" aria-hidden="true"><i></i></i><span dir="ltr"><b><i>KO</i> SPORT</b><small>PREMIUM SPORTS GEAR</small></span><span class="stb-dw"><i class="stb-drg" aria-hidden="true"></i><img src="/assets/brand/ws-dragon-w.webp" alt="" width="64" height="65" loading="lazy"></span></section>
     </div>`;
   }
   addEventListener("message", (e) => {
@@ -2787,7 +2791,7 @@
   // نفس تصميم v660 بالضبط (ألوان، خطوط Cairo، أشكال، لوغو التنين + KO SPORT).
   const KST_D = { primary: "#111111", dark: "#111111", background: "#F3F4F7", radius: 10, cardStyle: "border", btnShape: "rounded",
     colors: { hdrBg: "#FFFFFF", pageBg: "#F3F4F7", cardBg: "#FFFFFF", btnBg: "#111111", btn2Bg: "#111111", heroBg: "#FFFFFF", ftrBg: "#111111", annBg: "#111111" } };
-  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ko-dragon.webp" alt="" width="37" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ko-dragon-w.webp" alt="" width="37" height="36"></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-wg" role="img" aria-label="KO SPORT"><i class="kl-g kl-g1 kl-ko"></i><i class="kl-g kl-g2 kl-ko"></i><i class="kl-g kl-g3"></i><i class="kl-g kl-g4"></i><i class="kl-g kl-g5"></i><i class="kl-g kl-g6"></i><i class="kl-g kl-g7"></i></span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
+  const STUDIO_LOGO = '<span class="st-lg st-lg-main"><span class="kl-drs"><img class="kl-dr kl-drd" src="/assets/brand/ko-dragon.webp" alt="" width="37" height="36"><img class="kl-dr kl-drw" src="/assets/brand/ko-dragon-w.webp" alt="" width="37" height="36"><i class="kl-drsh" aria-hidden="true"></i></span><i class="kl-sep" aria-hidden="true"></i><span class="kl-wg" role="img" aria-label="KO SPORT"><i class="kl-g kl-g1 kl-ko"></i><i class="kl-g kl-g2 kl-ko"></i><i class="kl-g kl-g3"></i><i class="kl-g kl-g4"></i><i class="kl-g kl-g5"></i><i class="kl-g kl-g6"></i><i class="kl-g kl-g7"></i></span></span><span class="st-lg-ws"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="69" height="30"><i>جملة</i></span>';
   // (19/12/2026، v707) صاحب المتجر: «حطلي أزرار لأكبس على يلي بدّي انقلو للنهائي»: الستوديو مقسوم لأجزاء (st-…)، ويلي بيختارو (ko_kfst) بينضاف للنسخة النهائية
   const STP = { header: "الهيدر ومربع البحث", logo: "لوغو التنين + KO SPORT", home: "الرئيسية (عدّة الأبطال والأقسام)", cards: "البطاقات", product: "صفحة المنتج", ws: "صفحة الجملة", bnav: "الشريط تحت", bg: "الخلفية الرمادية الفاتحة" };
   function stPicked() { try { const a = JSON.parse(localStorage.getItem("ko_kfst") || "[]"); return Array.isArray(a) ? a.filter((k) => STP[k]) : []; } catch { return []; } }

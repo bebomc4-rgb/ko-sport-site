@@ -4297,3 +4297,44 @@ html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
 /* (v796) صاحب المتجر: «حط المتجر بالنص» (النهائي، حسابو، 6 أزرار): يمين زرّين ويسار 3 بنفس العرض الكلي، فالمتجر بالنص تماماً */
 html[data-kown][data-kth=final] .bnav:has(> .bn-cur):has(> .bn-dark){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
 /* (v797) صاحب المتجر: «ليش شلت اللمعة والتحرك؟ رجّعهن، واللمعة يلي على سلايد الأقسام شيلها»: رجعت كل الحركات متل قبل v796، وانشالت لمعة stTileShine عن بطاقات سلايد الأقسام (.st-crow) */
+/* (v798) صاحب المتجر: «سرّع الموقع من العمق» (بلا ما تشيل ولا حركة): الحركات يلي كانت تشغّل المعالج كل فريم (filter / متغيّر --stx / left)
+   صارت transform و opacity بس، فبتمشي عكرت الشاشة (compositor) بلا شغل عالصفحة، والشكل نفسو بالزبط:
+   1) توهّج لوغو الزباين المدوّر (koGlow كان filter): طبقة color-dodge فوق الصورة بتضوي بنفس التوقيت = brightness(1.15) (الـ drop-shadow أصلاً مقصوص بالدايرة) */
+html[data-logo-round=on] header.top .logo>img{animation:none}
+html[data-logo-round=on] header.top .logo:has(>img){isolation:isolate}
+html[data-logo-round=on] header.top .logo:has(>img)::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#212121;mix-blend-mode:color-dodge;opacity:0;pointer-events:none;animation:koGlowC 4.8s ease-in-out infinite}
+@keyframes koGlowC{0%,70%,100%{opacity:0}82%{opacity:1}}
+/* 2) لمعة لوغو KO SPORT بالهيدر (النهائي): كانت ماشية بـ --stx (المعالج كل فريم). هلق شريط 70px بيتحرّك بـ transform جوّا قناع التنين، بنفس المسار والتوقيت.
+   الحروف: كانت أصلاً بلا لمعة ظاهرة (الشريط كان ثابت برا الحرف، -445px)، فضلّت بلا لمعة متل ما بيشوفها صاحب المتجر */
+.kl-drsh{display:none}
+html[data-kp~=st-logo] header.top .logo .st-lg-main{animation:none!important}
+html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-g{position:relative;background:var(--wm-sp,#111)!important}
+html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-g.kl-ko{background:#F5BA13!important}
+html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-drsh::after{content:"";position:absolute;top:0;left:0;width:70px;height:100%;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%);transform:translateX(-400px);animation:stSweepT 8s linear .4s infinite}
+html[data-kp~=st-logo] header.top .logo .kl-drs::after{display:none!important}
+html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-drsh{display:block;position:absolute;inset:0;pointer-events:none;-webkit-mask:url(/assets/brand/ko-dragon-w.webp) center/contain no-repeat;mask:url(/assets/brand/ko-dragon-w.webp) center/contain no-repeat}
+html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-drsh::after{background:linear-gradient(115deg,rgba(255,255,255,0) 0,rgba(255,255,255,.95) 50%,rgba(255,255,255,0) 100%)}
+html[data-theme=dark][data-kp~=st-logo] header.top .logo .st-lg-main .kl-drsh::after{background:linear-gradient(115deg,rgba(255,255,255,0) 0,#fff 50%,rgba(255,255,255,0) 100%)}
+@keyframes stSweepT{0%{transform:translateX(calc(-100px - var(--o,0px)))}29%,100%{transform:translateX(calc(var(--lw,160px) + 40px - var(--o,0px)))}}
+/* 3) لمعة بطاقة KO SPORT السودا بالرئيسية (النهائي، stBrandSheen كان left): نفس الشريط 90px بيتحرّك بـ transform */
+html[data-kp~=st-home] .st-brand::after{left:0!important;width:100%!important;background:linear-gradient(105deg,transparent,rgba(255,255,255,.10) 42%,rgba(255,230,150,.26) 50%,rgba(255,255,255,.10) 58%,transparent) 0 0/90px 100% no-repeat!important;transform:translateX(-130px);animation:stBrandSheenT 7s ease-in-out infinite!important}
+@keyframes stBrandSheenT{0%,55%{transform:translateX(-130px)}88%,100%{transform:translateX(calc(100% + 40px))}}
+/* 4) بطاقة KO SPORT السودا بالرئيسية (النهائي): التوهّج الدهبي الماشي (stBrandBg) والإطار الدهبي الدوّار (stBrandRing) وتوهّج التنين (stDragon)
+   كانوا يعيدو رسم البطاقة كل فريم. هلق: طبقة التوهّج بتتحرّك بـ transform، والإطار تدرّج مخروطي بيدور بـ rotate جوّا قناع الإطار نفسو،
+   والتنين بيتحرّك بـ transform وتوهّجو طبقة مضبّبة ثابتة بتضوي بـ opacity. نفس الأشكال والتوقيت */
+html[data-kp~=st-home]:not([data-theme=dark]) .st-brand{background:linear-gradient(135deg,#0b0b0c,#18191c 60%,#0b0b0c)!important;background-size:100% 100%!important}
+html[data-kp~=st-home] .st-brand{animation:none!important}
+.st-brand .stb-glow,.st-brand .stb-ring,.st-brand .stb-drg{display:none}
+html[data-kp~=st-home]:not([data-theme=dark]) .st-brand .stb-glow{display:block;position:absolute;left:0;top:0;width:220%;height:220%;z-index:-1;pointer-events:none;background:radial-gradient(120% 140% at 85% 0%,rgba(245,186,19,.20),transparent 55%);animation:stbGlowT 10s ease-in-out infinite}
+@keyframes stbGlowT{0%,100%{transform:translate(0,0)}50%{transform:translate(-54.5455%,-54.5455%)}}
+html[data-kp~=st-home] .st-brand::before{display:none!important}
+html[data-kp~=st-home] .st-brand .stb-ring{display:block;position:absolute;inset:0;border-radius:inherit;padding:1.5px;box-sizing:border-box;pointer-events:none;z-index:2;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+html[data-kp~=st-home] .st-brand .stb-ring>i{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 62%,rgba(245,186,19,.95) 76%,rgba(255,236,170,.9) 80%,transparent 92%);transform:translate(-50%,-50%);animation:stbRingT 6s linear infinite}
+@keyframes stbRingT{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
+html[data-kp~=st-home] .st-brand>.stb-dw{position:relative;z-index:3;display:block;flex:none;line-height:0}
+html[data-kp~=st-home] .st-brand .stb-dw>img{position:relative;display:block;animation:stDragonT 5s ease-in-out infinite}
+@keyframes stDragonT{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-2deg)}}
+html[data-kp~=st-home] .st-brand .stb-drg{display:block;position:absolute;inset:0;pointer-events:none;filter:blur(5px);opacity:0;transform:translateY(0) rotate(0) translateY(4px);animation:stDrgGlowT 5s ease-in-out infinite}
+html[data-kp~=st-home] .st-brand .stb-drg::before{content:"";position:absolute;inset:0;background:rgba(245,186,19,.45);-webkit-mask:url(/assets/brand/ws-dragon-w.webp) 0 0/100% 100% no-repeat;mask:url(/assets/brand/ws-dragon-w.webp) 0 0/100% 100% no-repeat}
+@keyframes stDrgGlowT{0%,100%{opacity:0;transform:translateY(0) rotate(0) translateY(4px)}50%{opacity:1;transform:translateY(-3px) rotate(-2deg) translateY(4px)}}
+html[data-kp~=st-home] .st-brand.st-off,html[data-kp~=st-home] .st-brand.st-off *,html[data-kp~=st-home] .st-brand.st-off::before,html[data-kp~=st-home] .st-brand.st-off::after,html[data-kp~=st-home] .st-brand.st-off *::before,html[data-kp~=st-home] .st-brand.st-off *::after{animation-play-state:paused!important}

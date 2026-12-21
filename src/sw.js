@@ -1,6 +1,6 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v797";
+const V = "ko-v798";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 const KEEP = [SHELL, ASSET, IMG, DATA];
