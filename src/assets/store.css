@@ -4424,3 +4424,7 @@ html[data-theme=dark] .st-lux .stl-c:nth-child(3){background:linear-gradient(180
 .st-lux.stl-bk .stl-c:nth-child(1),html[data-theme=dark] .st-lux.stl-bk .stl-c:nth-child(1){background:linear-gradient(180deg,#0E0E0F,#16130D)}
 .st-lux.stl-bk .stl-c:nth-child(2),html[data-theme=dark] .st-lux.stl-bk .stl-c:nth-child(2){background:linear-gradient(180deg,#16130D,#1F190D)}
 .st-lux.stl-bk .stl-c:nth-child(3),html[data-theme=dark] .st-lux.stl-bk .stl-c:nth-child(3){background:linear-gradient(180deg,#1F190D,#2A210E)}
+/* (v823) «في مسافة كبيرة خالية فوق الكبسولات وتحتها»: كانت 72px فوق (padding تبع .hsec) + 14px، و64px تحت. هلق 14px فوق و20px قبل القسم يلي بعدها. */
+.hsec.hs-lux{padding-top:14px!important;padding-bottom:0!important}
+.hs-lux .st-lux{margin:0 12px!important}
+.hsec.hs-lux+.hsec{padding-top:20px!important}
