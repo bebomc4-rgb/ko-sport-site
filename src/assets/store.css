@@ -4368,3 +4368,5 @@ html[data-kp~=st-home] .st-crow .st-tile.st-tx:active>b,html[data-theme=dark][da
 /* (v804) صاحب المتجر: «كبسولة الأقسام الصفرا مو زابطة بالرئيسية: خليها أسود نهاري وكتابة بيضا، والليلي أسود لكن فاتح شوي». النهائي (حسابو بس): شارة اسم القسم نهاري #111، وليلي #2C2D32، والكتابة بيضا بالوضعين. وقت الكبس دهبي متل قبل. بلا backdrop-filter. */
 html[data-kp~=st-home] .st-crow .st-tile.st-tx>b{background:#111;color:#fff;border:1px solid rgba(255,255,255,.12);box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}
 html[data-theme=dark][data-kp~=st-home] .st-crow .st-tile.st-tx>b{background:#2C2D32;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 10px -4px rgba(0,0,0,.7)}
+/* (v805) صاحب المتجر: «اللون الأصفر تبع كبسولة زر أضف الثابت بصفحة المنتج بدي ياه أفتح شوي». النهائي (حسابو بس): #F5BA13 صار #F8CB4E. */
+html[data-kown][data-kth=final] .sticky-buy .btn{background:#F8CB4E!important;border-color:#F8CB4E!important}
