@@ -4998,7 +4998,6 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
         ${(() => { const live = lines.filter((l) => l.p.inStock), d = autoDiscount(live), amt = d && !d.freeShip ? d.amount : 0, bu = bundleCalc(live, d), ba = bu ? bu.amount : 0, shown = Math.round((amt - (bu ? bu.part : 0)) * 100) / 100;
           return (amt || ba ? `<div class="sum-row"><span>قبل الحسم</span><s>${money(cartTotal())}</s></div>` : "") + (shown > 0 ? `<div class="sum-row disc"><span>🏷 ${esc(d.name)}</span><b dir="ltr">−${money(shown)}</b></div>` : "") + (bu ? `<div class="sum-row disc"><span>🎁 ${esc(bu.name)} (حسم ${bu.pct}%)</span><b dir="ltr">−${money(bu.full)}</b></div>` : "") +
             `<div class="sum-row total"><span>المجموع</span><span>${money(cartTotal() - amt - ba)}</span></div><small class="note">المجموع بدون التوصيل.</small>`; })()}
-        <small class="note">عندك كود خصم؟ بتكتبه بصفحة إتمام الطلب.</small>
         <a class="btn btn-red" href="#/checkout">${both ? (isW ? "إتمام طلب الجملة" : "إتمام طلب المفرق") : "إتمام الطلب"}</a>
 ${trustH()}
       </div></div>${nui() ? bunNudgeH(lines) : ""}${upsellH(lines)}`;

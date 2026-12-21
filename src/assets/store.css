@@ -4353,3 +4353,15 @@ html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo),html[data-kown
 html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;transform:none!important;animation:none!important;filter:none!important;margin:0!important;top:0!important;background:none!important;box-shadow:none!important;padding:0!important;border:0!important}
 html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo){background:none!important;box-shadow:none!important;transform:none!important;top:0!important;margin:0!important;padding:0!important}
 html[data-kown][data-kth=final] body .bnav:not(#z)>*::before,html[data-kown][data-kth=final] body .bnav:not(#z)>*::after{display:none!important;content:none!important}
+/* (v791) صاحب المتجر: «طيّن حركة، الزر يلي بينكبس يطلع لفوق، شيل الأخضر من العملة وبس المتجر ملوّن، تصميم جديد وعصري للسفلي» (النهائي، حسابو):
+   شريط أبيض مدوّر من فوق بظل ناعم؛ كل الأزرار رمادي؛ الزر المفتوح (.on) بيطلع لفوق بدائرة بلون الموقع مع نطّة خفيفة، والمتجر ملوّن دايماً */
+html[data-kown][data-kth=final] body .bnav:not(#z){border-radius:22px 22px 0 0!important;box-shadow:0 -6px 24px rgba(0,0,0,.08)!important;border-top:0!important;overflow:visible!important}
+html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur,html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur *{color:#8E8E93!important}
+html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur .bn-cur-ic{border-color:currentColor!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{transition:transform .38s cubic-bezier(.34,1.56,.64,1),background-color .25s,box-shadow .25s,color .25s!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on),html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on) *{color:var(--c-btn-bg,#E11D48)!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{box-sizing:content-box!important;padding:10px!important;border-radius:50%!important;background:var(--c-btn-bg,#E11D48)!important;color:var(--c-btn-fg,#fff)!important;transform:translateY(-20px)!important;box-shadow:0 8px 18px color-mix(in srgb,var(--c-btn-bg,#E11D48) 40%,transparent),0 0 0 5px var(--bn-bg,#fff)!important;margin:-10px!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on span{color:var(--c-btn-bg,#E11D48)!important;font-weight:700!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>a:active svg{transform:scale(.88)!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg *{color:inherit!important}
+html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>button>span{top:2px!important}
