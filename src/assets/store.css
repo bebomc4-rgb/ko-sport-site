@@ -4307,3 +4307,11 @@ html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{transform:scale(var(-
 .bnc-card .bnc-row span{display:flex;justify-content:space-between}
 .bnc-card .bnc-row input{width:100%}
 .bnc-card .btn{margin-top:14px}
+/* (v785) صاحب المتجر: «وازنهن مع باقي الأزرار، حجم الأزرار مو زابط» (النهائي، حسابو): العملة والليلي بنفس حجم ومستوى أيقونات الشريط والكتابة بنفس الحجم */
+html[data-kown][data-kth=final] .bnav .bn-duo{align-items:stretch!important;margin:0!important;padding:0 4px!important;height:100%}
+html[data-kown][data-kth=final] .bnav .bn-duo>button{justify-content:center!important;gap:0!important;padding:0!important;height:100%}
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;min-width:var(--bn-ic,26px)!important}
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .42)!important}
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-size:var(--bn-fs,11px)!important;margin-top:4px}
+html[data-kown][data-kth=final] .bnav .bn-duo>button{position:relative;top:-3px}

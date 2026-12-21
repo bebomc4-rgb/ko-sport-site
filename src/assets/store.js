@@ -1132,7 +1132,7 @@
   const stdrLabel = (k, v) => (k === "l" || k === "g" ? (v > 0.004 ? "+" : "") + Math.round(v * 100) : k === "s" ? Math.round(v * 100) + "%" : Math.abs(v) < 0.005 ? "0" : (v < 0 ? "▲ " : "▼ ") + Math.round(Math.abs(v) * 100));
   try { stdrApply(); } catch {}
   // (v784) صاحب المتجر: «حطلي بحسابي اقدر اتحكم بمكان وحجم زر العملة والليلي» (الشريط تحت بالنهائي، محفوظ بالجهاز)
-  const BNC = { g: ["ko_bngap", 0, 40, 14, "المسافة بيناتهن", "px"], c: ["ko_bncs", 0.6, 1.8, 1, "حجم العملة", "%"], d: ["ko_bnds", 0.6, 1.8, 1, "حجم الليلي", "%"], x: ["ko_bnx", -80, 80, 0, "يمين / يسار", "px"], y: ["ko_bny", -24, 24, 0, "فوق / تحت", "px"] };
+  const BNC = { g: ["ko_bngap", 0, 40, 14, "المسافة بيناتهن", "px"], c: ["ko_bncs2", 0.6, 1.8, 1, "حجم العملة", "%"], d: ["ko_bnds2", 0.6, 1.8, 1, "حجم الليلي", "%"], x: ["ko_bnx", -80, 80, 0, "يمين / يسار", "px"], y: ["ko_bny2", -24, 24, 0, "فوق / تحت", "px"] };
   const bncVal = (k) => { const [key, lo, hi, d] = BNC[k]; try { const v = parseFloat(localStorage.getItem(key)); return v >= lo && v <= hi ? v : d; } catch { return d; } };
   const bncLbl = (k, v) => (BNC[k][5] === "%" ? Math.round(v * 100) + "%" : k === "x" ? (v ? (v > 0 ? "◀ " : "▶ ") + Math.abs(v) : "0") : k === "y" ? (v ? (v < 0 ? "▲ " : "▼ ") + Math.abs(v) : "0") : v + "px");
   function bncApply() { const h = document.documentElement.style; h.setProperty("--bn-gap", bncVal("g") + "px"); h.setProperty("--bn-cs", String(bncVal("c"))); h.setProperty("--bn-ds", String(bncVal("d"))); h.setProperty("--bn-x", -bncVal("x") + "px"); h.setProperty("--bn-y", bncVal("y") + "px"); }
