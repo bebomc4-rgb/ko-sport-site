@@ -4323,3 +4323,8 @@ html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(5px)
 html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:repeat(calc(var(--bn-n,5) + 1),1fr)!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{transform:none!important;top:-3px!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(9px)!important;top:-3px!important}
+/* (v787) صاحب المتجر: «خلّي زر المتجر بالنص وشيل الخط الغامق من العملة والليلي» (النهائي، حسابو): يمين زرّين ويسار 3 بنفس عرض النصّين، فالمتجر بالنص تماماً؛ كتابة العملة والليلي بنفس سماكة الباقي */
+html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:none!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button,html[data-kown][data-kth=final] .bnav .bn-duo>button span,html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-weight:inherit!important;text-shadow:none!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-weight:var(--kbn-fw,500)!important}
