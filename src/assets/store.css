@@ -4371,3 +4371,7 @@ html[data-theme=dark][data-kp~=st-home] .st-crow .st-tile.st-tx>b{background:#2C
 /* (v807) صاحب المتجر: «كبسولة الخصم رجّعها متل ما كانت (انشال تعديل v806). بدي تعدل زر +للسلة ببطاقة المنتج: دايماً أسود، وبالليلي إطار أصفر حوالين الكبسولة». النهائي (st-cards، حسابو بس). */
 html[data-kp~=st-cards] .card:not(.wsx-card) .add{background:#111!important;color:#fff!important;border-color:#111!important}
 html[data-theme=dark][data-kp~=st-cards] .card:not(.wsx-card) .add{background:#111!important;color:#fff!important;border-color:#111!important;box-shadow:0 0 0 1.5px #F5BA13!important}
+/* (v808) صاحب المتجر: «زر للسلة وأضف للسلة نهاري وليلي نفس اللون، بس بالليل إطار أصفر حوالين الكبسولات». زر «أضف إلى السلّة» بصفحة المنتج (st-product، حسابو بس): أسود بالوضعين متل زر البطاقة، وبالليلي حلقة صفرا. */
+html[data-kp~=st-product] .buy-line .btn-black,html[data-kp~=st-product] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important}
+html[data-kp~=st-product] .buy-line .btn-black svg{color:#fff!important}
+html[data-theme=dark][data-kp~=st-product] .buy-line .btn-black,html[data-theme=dark][data-kp~=st-product] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important;box-shadow:0 0 0 1.5px #F5BA13!important}
