@@ -3718,8 +3718,6 @@ html[data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{content:""!importan
    لمعة اللوغو صارت شريط بعرض لوغو الموقع الحالي بيمرق بنفس السرعة (مش مطوّلة على عرض اللوغو)، وزر + بنفس سرعة لمعة زر «للسلة» القديم */
 @keyframes stLogoShine{0%,62%{left:-100px}93%,100%{left:calc(100% + 22px)}}
 @keyframes stAddShine{0%{transform:translateX(-130%)}25%,100%{transform:translateX(130%)}}
-html[data-kth=final] .bnav .bn-fx,html[data-kth=studio] .bnav .bn-fx,html[data-kth=final] .bnav .bn-fx svg,html[data-kth=studio] .bnav .bn-fx svg{animation:none!important;filter:none!important}
-html[data-kth=final] .bnav .bn-fx::before,html[data-kth=final] .bnav .bn-fx::after,html[data-kth=studio] .bnav .bn-fx::before,html[data-kth=studio] .bnav .bn-fx::after{display:none!important;animation:none!important}
 /* (v720) «البطاقة يلي تحت قسم الجملة للتجار خلّي فيها حركة، بس احترافية وفخمة»: شريط KO SPORT الأسود
    حلقة ذهبية بتلف عالإطار، لمعة ناعمة بتمرق، KO ذهبي معدني بيلمع، تنين بيطفي ويتنفّس، وخلفية فيها ضو ذهبي بيتحرّك ببطء */
 @property --stba{syntax:'<angle>';inherits:false;initial-value:0deg}
@@ -4243,14 +4241,6 @@ html[data-kown] .st-lab h2>span[dir=ltr]{display:none!important}
 
 /* (v770) صاحب المتجر: «خلي السلة وزر البحث أحمر بكل الصفحات، وبدي تحسّن زر العملة والليلي بالنهائي» (حسابو بس): البحث والسلة أحمر بكل الصفحات (فوق)،
    والعملة والليلي بكبسولة وحدة مرتّبة: أيقونة العملة دائرة ذهبية فيها $ أو ل.س، والليلي أيقونة ذهبية، وكتابة صغيرة واضحة */
-html[data-kown][data-kth=final] .bnav .bn-duo{display:flex!important;align-items:center;justify-content:center;gap:0;margin:6px 4px;padding:2px;box-sizing:border-box;max-width:calc(100% - 8px);min-width:0;overflow:hidden;border-radius:16px;background:rgba(245,186,19,.10);border:1px solid rgba(245,186,19,.55)}
-html[data-kown][data-kth=final] .bnav .bn-duo>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1 1 0;min-width:0;padding:4px 2px;border-radius:12px;opacity:1!important;background:transparent;border:0;color:inherit;transition:background .2s,transform .15s}
-html[data-kown][data-kth=final] .bnav .bn-duo>button:active{transform:scale(.92);background:rgba(245,186,19,.22)}
-html[data-kown][data-kth=final] .bnav .bn-cur-ic{width:24px!important;height:24px!important;border:0!important;background:#F5BA13;color:#111;box-shadow:0 2px 6px rgba(245,186,19,.45)}
-html[data-kown][data-kth=final] .bnav .bn-cur-ic b{font-size:10px!important;font-weight:900}
-html[data-kown][data-kth=final] .bnav .bn-dark svg{width:24px;height:24px;color:#C99400}
-html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:#F5BA13}
-html[data-kown][data-kth=final] .bnav .bn-duo span{font-size:9.5px!important;font-weight:800;line-height:1;white-space:nowrap;overflow:visible!important;text-overflow:clip!important;max-width:none!important;letter-spacing:-.2px}
 /* (v771) «زيادة على أسعارك» (صاحب المتجر بس): الزر بلوحة المتابعة، سعرو تحت سعر التاجر عالبطاقة وبصفحة المنتج، ونافذة النسبة */
 #app .wsx-kpi.mk{border-color:color-mix(in srgb,var(--c-card-fg) 35%,var(--c-card-bg))}
 #app .wsx-kpi.mk i{background:var(--c-btn2-bg);color:var(--c-btn2-fg)}
@@ -4287,114 +4277,23 @@ html.ws-guard.ws-hide #app,html.ws-guard.ws-hide .viewer,html.ws-guard.ws-hide .
 /* (v775) بدل مستمع touchmove العام (كان بيعلّق السحب): تكبير الصفحة بإصبعين ممنوع بالـCSS، والسحب بيمشي بلا ما يستنّى الجافاسكربت */
 html{touch-action:pan-x pan-y}
 /* (v781) صاحب المتجر: «زر العملة والليلي: الإطار مو زابط شيلو، وكبّر الليلي شوي، وخلّي زر المتجر متحرك متل الحالي» (النهائي، حسابو بس) */
-html[data-kown][data-kth=final] .bnav .bn-duo{background:transparent!important;border:0!important;box-shadow:none!important}
-html[data-kown][data-kth=final] .bnav .bn-dark svg{width:30px!important;height:30px!important}
-html[data-kown][data-kth=final][data-bn-jump=on] body[data-page=home] .bnav .bn-fx{animation:bnJump 2.4s cubic-bezier(.3,1.4,.5,1) infinite!important}
-html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx svg{animation:bnShine 2.6s ease-in-out infinite!important}
-html[data-kown][data-kth=final][data-bn-fx=shine] body[data-page=home] .bnav .bn-fx::before{display:block!important;animation:bnShineGlow 2.6s ease-in-out infinite!important}
-@media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] .bnav .bn-fx,html[data-kown][data-kth=final] .bnav .bn-fx svg,html[data-kown][data-kth=final] .bnav .bn-fx::before{animation:none!important}}
 /* (v783) صاحب المتجر: «زر العملة والليلي بالنهائي ملاصقين ببعض، بعّد المسافة بيناتهن وشيل الأصفر من عليهن» (النهائي، حسابو بس) */
-html[data-kown][data-kth=final] .bnav .bn-duo{gap:14px!important;padding:2px 6px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button{flex:0 1 auto!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button:active{background:transparent!important}
-html[data-kown][data-kth=final] .bnav .bn-cur-ic{background:transparent!important;color:currentColor!important;box-shadow:none!important;border:1.8px solid currentColor!important}
-html[data-kown][data-kth=final] .bnav .bn-dark svg,html[data-theme=dark][data-kown][data-kth=final] .bnav .bn-dark svg{color:currentColor!important}
 /* (v784) تحكّم صاحب المتجر بزر العملة والليلي بالنهائي (من حسابي) */
-html[data-kown][data-kth=final] .bnav .bn-duo{gap:var(--bn-gap,14px)!important;transform:translate(var(--bn-x,0px),var(--bn-y,0px));overflow:visible!important}
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur .bn-cur-ic{transform:scale(var(--bn-cs,1))!important;transform-origin:center}
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{transform:scale(var(--bn-ds,1))!important;transform-origin:center}
 .bnc-card .bnc-row{display:flex;flex-direction:column;gap:6px;margin:12px 0 0;font-size:14px}
 .bnc-card .bnc-row span{display:flex;justify-content:space-between}
 .bnc-card .bnc-row input{width:100%}
 .bnc-card .btn{margin-top:14px}
 /* (v785) صاحب المتجر: «وازنهن مع باقي الأزرار، حجم الأزرار مو زابط» (النهائي، حسابو): العملة والليلي بنفس حجم ومستوى أيقونات الشريط والكتابة بنفس الحجم */
-html[data-kown][data-kth=final] .bnav .bn-duo{align-items:stretch!important;margin:0!important;padding:0 4px!important;height:100%}
-html[data-kown][data-kth=final] .bnav .bn-duo>button{justify-content:center!important;gap:0!important;padding:0!important;height:100%}
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;min-width:var(--bn-ic,26px)!important}
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .42)!important}
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-size:var(--bn-fs,11px)!important;margin-top:4px}
-html[data-kown][data-kth=final] .bnav .bn-duo>button{position:relative;top:-3px}
 /* (v786) صاحب المتجر: «خلّي المسافة بين كل الأزرار متساوية، بس بين العملة والليلي صغّرها شوي» (النهائي، حسابو): زرّين الثنائي صارو أزرار عادية بالشريط بنفس العرض، وبيقرّبو من بعض 5px كل واحد */
-html[data-kown][data-kth=final] .bnav .bn-duo{display:contents!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button{flex:1 1 0!important;min-width:0!important;top:0!important;position:relative}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{transform:translateX(-5px)}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(5px)}
-html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:repeat(calc(var(--bn-n,5) + 1),1fr)!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{transform:none!important;top:-3px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(9px)!important;top:-3px!important}
 /* (v787) صاحب المتجر: «خلّي زر المتجر بالنص وشيل الخط الغامق من العملة والليلي» (النهائي، حسابو): يمين زرّين ويسار 3 بنفس عرض النصّين، فالمتجر بالنص تماماً؛ كتابة العملة والليلي بنفس سماكة الباقي */
-html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:none!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button,html[data-kown][data-kth=final] .bnav .bn-duo>button span,html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-weight:inherit!important;text-shadow:none!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-weight:var(--kbn-fw,500)!important}
 /* (v788) صاحب المتجر: «ل.س عم تطلع برا دائرة العملة»: بالنهائي (حسابو) ل.س أصغر لتوسع جوّا الدائرة (قاعدة v785 كانت مكبّرتها متل $) */
-html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur.syp .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .3)!important;letter-spacing:-.3px!important}
 /* (v789) صاحب المتجر: «بس العملة محدّدة بالأخضر، وباقي الأزرار نفس الرمادي الباهت ونفس الحجم، وكلهن على مستوى واحد» (النهائي، حسابو) */
-html[data-kown][data-kth=final] .bnav>*,html[data-kown][data-kth=final] .bnav .bn-duo>button{color:#8E8E93!important;opacity:1!important;filter:none!important;background:none!important;box-shadow:none!important;top:0!important;transform:none!important;margin:0!important;align-self:center!important}
-html[data-kown][data-kth=final] .bnav svg,html[data-kown][data-kth=final] .bnav .bn-cur-ic{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;color:inherit!important;stroke-width:inherit;animation:none!important;transform:none!important;filter:none!important;margin:0!important;background:none!important;box-shadow:none!important}
-html[data-kown][data-kth=final] .bnav .bn-fx::before,html[data-kown][data-kth=final] .bnav .bn-fx::after,html[data-kown][data-kth=final] .bnav>*::before,html[data-kown][data-kth=final] .bnav>*::after{display:none!important}
-html[data-kown][data-kth=final] .bnav span{color:inherit!important;font-weight:500!important;font-size:var(--bn-fs,11px)!important;margin-top:4px!important;opacity:1!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{color:#16A34A!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur .bn-cur-ic{border-color:#16A34A!important}
-html[data-kown][data-kth=final] .bnav>.on span,html[data-kown][data-kth=final] .bnav>*>span,html[data-kown][data-kth=final] .bnav>.bn-fx.on span{font-weight:500!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-cur,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark{position:relative!important;top:-2px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button>span{margin-top:5px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button>.bn-cur-ic,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark>svg{position:relative!important;top:-2px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-cur,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark{top:0!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button>span{margin-top:2px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button>.bn-cur-ic,html[data-kown][data-kth=final] .bnav .bn-duo>button.bn-dark>svg{top:-6px!important}
-html[data-kown][data-kth=final] .bnav .bn-duo>button>span{position:relative!important;top:-1px!important}
-html[data-kown][data-kth=final] body .bnav>a.on,html[data-kown][data-kth=final] body .bnav>a.on *,html[data-kown][data-kth=final] body .bnav>.bn-fx,html[data-kown][data-kth=final] body .bnav>.bn-fx *{color:#8E8E93!important;stroke:currentColor}
-html[data-kown][data-kth=final] body .bnav>.bn-fx svg [fill]:not([fill=none]){fill:currentColor!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{color:#8E8E93!important}
 /* (v790) الموقع الحي فيه data-bn-act=pill + data-bn-fx=shine + --bi: زر المتجر كان لسا كبير ووردي؛ نفس قواعد v789 بأولوية أعلى */
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo),html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) *{color:#8E8E93!important;--bi:#8E8E93!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important;transform:none!important;animation:none!important;filter:none!important;margin:0!important;top:0!important;background:none!important;box-shadow:none!important;padding:0!important;border:0!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo){background:none!important;box-shadow:none!important;transform:none!important;top:0!important;margin:0!important;padding:0!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*::before,html[data-kown][data-kth=final] body .bnav:not(#z)>*::after{display:none!important;content:none!important}
 /* (v791) صاحب المتجر: «طيّن حركة، الزر يلي بينكبس يطلع لفوق، شيل الأخضر من العملة وبس المتجر ملوّن، تصميم جديد وعصري للسفلي» (النهائي، حسابو):
    شريط أبيض مدوّر من فوق بظل ناعم؛ كل الأزرار رمادي؛ الزر المفتوح (.on) بيطلع لفوق بدائرة بلون الموقع مع نطّة خفيفة، والمتجر ملوّن دايماً */
-html[data-kown][data-kth=final] body .bnav:not(#z){border-radius:22px 22px 0 0!important;box-shadow:0 -6px 24px rgba(0,0,0,.08)!important;border-top:0!important;overflow:visible!important}
-html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur,html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur *{color:#8E8E93!important}
-html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>.bn-cur .bn-cur-ic{border-color:currentColor!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{transition:transform .38s cubic-bezier(.34,1.56,.64,1),background-color .25s,box-shadow .25s,color .25s!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on),html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on) *{color:var(--c-btn-bg,#E11D48)!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{box-sizing:content-box!important;padding:10px!important;border-radius:50%!important;background:var(--c-btn-bg,#E11D48)!important;color:var(--c-btn-fg,#fff)!important;transform:translateY(-20px)!important;box-shadow:0 8px 18px color-mix(in srgb,var(--c-btn-bg,#E11D48) 40%,transparent),0 0 0 5px var(--bn-bg,#fff)!important;margin:-10px!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on span{color:var(--c-btn-bg,#E11D48)!important;font-weight:700!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>a:active svg{transform:scale(.88)!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg *{color:inherit!important}
-html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>button>span{top:2px!important}
 /* (v792) صاحب المتجر: «بالليلي ما عجبني الأصفر، حط زهر أو أحمر فاتح للون المتجر، وبدي حركة انسيابية أحلى» (النهائي، حسابو) */
-html[data-kown][data-kth=final]{--kbn-ac:var(--c-btn-bg,#E11D48);--kbn-acfg:var(--c-btn-fg,#fff)}
-html[data-kown][data-kth=final][data-theme=dark]{--kbn-ac:#FF5C8A;--kbn-acfg:#fff}
-html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on),html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on) *{color:var(--kbn-ac)!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{background:var(--kbn-ac)!important;color:var(--kbn-acfg)!important;box-shadow:0 10px 22px color-mix(in srgb,var(--kbn-ac) 45%,transparent),0 0 0 5px var(--bn-bg,#fff)!important;animation:kbnRise .7s cubic-bezier(.22,1,.36,1) both!important}
-html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px var(--bn-bg,#111)!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on span{color:var(--kbn-ac)!important;animation:kbnLbl .5s ease both!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{transition:transform .55s cubic-bezier(.22,1,.36,1),background-color .4s ease,box-shadow .4s ease,color .3s ease,padding .4s ease!important}
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{transition:color .3s ease,transform .4s ease!important}
-@keyframes kbnRise{0%{transform:translateY(0) scale(.55);box-shadow:0 0 0 0 color-mix(in srgb,var(--kbn-ac) 60%,transparent),0 0 0 5px var(--bn-bg,#fff)}55%{transform:translateY(-23px) scale(1.06)}75%{transform:translateY(-19px) scale(.98)}100%{transform:translateY(-20px) scale(1)}}
-@keyframes kbnLbl{0%{opacity:.3;transform:translateY(4px)}100%{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{animation:none!important}}
-html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px #111!important}
 /* (v793) الدائرة كانت تصير مربّع وهي نازلة (الزاوية بترجع 0 فوراً): كل أيقونات الشريط دايماً مدوّرة */
-html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{border-radius:50%!important}
 /* (v794) صاحب المتجر: «بس زر المتجر زهر بالليلي والنهاري، الباقي أبيض وأسود متل ما هني، في بطء وتعليق ومربعات، ولما اكبس بيطلع مستطيل — بدي شي احترافي» (النهائي، حسابو):
    بلا أي حركة أو انتقالات أو ظلال متحركة؛ المتجر دايرة زهر ثابتة بالنص؛ الباقي أسود بالنهاري وأبيض بالليلي (حتى المفتوح)؛ لا مستطيل ولا تظليل عند الكبس */
-html[data-kown][data-kth=final]{--kbn-ac:#FF5C8A;--kbn-fg:#111;-webkit-tap-highlight-color:transparent}
-html[data-kown][data-kth=final][data-theme=dark]{--kbn-ac:#FF5C8A;--kbn-fg:#F2F2F2}
 html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) *,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y){transition:none!important;animation:none!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a *,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo>button,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo>button *{color:var(--kbn-fg)!important;outline:0!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) .bn-duo .bn-cur-ic{border-color:currentColor!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a svg{background:none!important;box-shadow:none!important;padding:0!important;margin:0!important;transform:none!important;border-radius:0!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a span{font-weight:500!important;transform:none!important;opacity:1!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a:focus,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a:active,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) button:focus,html[data-kown][data-kth=final] body .bnav:not(#z):not(#y) button:active{background:none!important;box-shadow:none!important;outline:0!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] svg{box-sizing:content-box!important;padding:11px!important;margin:-11px!important;border-radius:50%!important;background:var(--kbn-ac)!important;color:#fff!important;transform:translateY(-18px)!important;box-shadow:0 0 0 5px var(--kbn-ring,#fff),0 6px 14px rgba(255,92,138,.35)!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] svg *{color:#fff!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a[data-nav=all] span{color:var(--kbn-ac)!important;font-weight:700!important}
-html[data-kown][data-kth=final][data-theme=dark]{--kbn-ring:#111}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a:not([data-nav=all]) svg{background:none!important;box-shadow:none!important;padding:0!important;margin:0!important;transform:none!important;color:var(--kbn-fg)!important;animation:none!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a:not([data-nav=all]) span{color:var(--kbn-fg)!important;font-weight:500!important;animation:none!important}
-html[data-kown][data-kth=final] body .bnav:not(#z):not(#y):not(#x)>a[data-nav=all] svg{animation:none!important;box-shadow:0 0 0 5px var(--kbn-ring,#fff),0 6px 14px rgba(255,92,138,.35)!important;background:var(--kbn-ac)!important;color:#fff!important;transform:translateY(-18px)!important}
+/* (v795) صاحب المتجر: «الشريط السفلي يعملو متل الحالي بكلشي تماماً، بس العملة والنهاري ظاهرين مو بالمزيد»: انشالت كل قواعد .bnav الخاصة بالنهائي (v724–v794)، والعملة والليلي صارو زرّين عاديين بالشريط */
