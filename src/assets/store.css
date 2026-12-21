@@ -4434,3 +4434,21 @@ html[data-theme=dark] .st-lux .stl-c:nth-child(3){background:linear-gradient(180
 .st-lux .stl-c:nth-child(2)::after{animation-delay:.4s}
 .st-lux .stl-c:nth-child(3)::after{animation-delay:.8s}
 @keyframes stlCapGlow{0%,100%{opacity:.15}50%{opacity:1}}
+
+/* (v825) الكبسولات بهوية بطاقة KO SPORT تحت الرئيسية (.st-brand): أسود متدرّج بهالة دهبية من فوق، إطار دهبي دوّار (conic + mask متل stb-ring)، لمعة بتمرق كل 7 ثواني، والتنين وKO أبيض. نفس الشي نهاري وليلي، وبيلغي تدرّج v822. */
+.st-lux .stl-c,.st-lux .stl-c:nth-child(1),.st-lux .stl-c:nth-child(2),.st-lux .stl-c:nth-child(3),html[data-theme=dark] .st-lux .stl-c:nth-child(1),html[data-theme=dark] .st-lux .stl-c:nth-child(2),html[data-theme=dark] .st-lux .stl-c:nth-child(3),.st-lux.stl-bk .stl-c:nth-child(1),.st-lux.stl-bk .stl-c:nth-child(2),.st-lux.stl-bk .stl-c:nth-child(3){background:radial-gradient(120% 160% at 85% 0%,rgba(245,186,19,.20),transparent 55%),linear-gradient(135deg,#0b0b0c,#18191c 60%,#0b0b0c);color:#fff;border-color:transparent}
+.st-lux .stl-ring{position:absolute;inset:0;border-radius:inherit;padding:1.5px;box-sizing:border-box;pointer-events:none;z-index:2;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.st-lux .stl-ring>i{position:absolute;left:50%;top:50%;width:130%;aspect-ratio:1;background:conic-gradient(from 0deg,rgba(201,164,92,.35) 0 60%,rgba(245,186,19,.95) 76%,rgba(255,236,170,.95) 80%,rgba(201,164,92,.35) 92%);transform:translate(-50%,-50%);animation:stbRingT 6s linear infinite}
+.st-lux .stl-c:nth-child(2) .stl-ring>i{animation-delay:-2s}
+.st-lux .stl-c:nth-child(3) .stl-ring>i{animation-delay:-4s}
+.st-lux .stl-sh{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:1}
+.st-lux .stl-sh>i{position:absolute;top:0;bottom:0;left:0;width:90px;background:linear-gradient(105deg,transparent,rgba(255,255,255,.10) 42%,rgba(255,230,150,.26) 50%,rgba(255,255,255,.10) 58%,transparent);transform:translateX(-130px);animation:stlSheen 7s ease-in-out infinite}
+.st-lux .stl-c:nth-child(2) .stl-sh>i{animation-delay:.5s}
+.st-lux .stl-c:nth-child(3) .stl-sh>i{animation-delay:1s}
+@keyframes stlSheen{0%,55%{transform:translateX(-130px)}88%,100%{transform:translateX(520px)}}
+.st-lux .stl-ic,html[data-theme=dark] .st-lux .stl-ic{background:radial-gradient(circle at 35% 30%,#2B2516,#0E0D0A 70%);border-color:rgba(245,186,19,.55)}
+.st-lux .stl-t,.st-lux .stl-ic,.st-lux .stl-tag{position:relative;z-index:3}
+.st-lux .stl-t small,html[data-theme=dark] .st-lux .stl-t small{color:#f4d98b}
+.st-lux .stl-dd,.st-lux .stl-kod{display:none!important}
+.st-lux .stl-dw{display:block!important}
+.st-lux .stl-kow{display:inline-block!important}

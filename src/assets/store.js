@@ -1264,12 +1264,13 @@
   // (v819) «حط شعار الدراغون بالكبسولة وشعار KO الموصول، وخلّي زر قريباً يتوهّج»: الدراغون مكان الأيقونة (أسود نهاري/أبيض ليلي)، وKO الموصول جنب العنوان.
   // (v817) «ما تخليني فوت على الكبسولات، بس للعرض، واكتب جنب كلشي قريباً، وخليهن بنفس ألوان هوية الموقع»: div مش رابط، وكلهن «قريباً».
   // (v820) من اللوحة ← التصميم: design.lux.live = «اعرضها للزباين بالموقع الأساسي»، design.lux.black = «الكبسولة سودا والتنين أبيض بالنهاري والليلي».
+  // (v825) «بدي شكل الكبسولات نفس هوية بطاقة KO SPORT يلي تحت بالنهائي»: خلفية سودا، إطار دهبي دوّار، لمعة بتمرق، تنين وKO أبيض.
   const luxCfg = () => (S && S.design && S.design.lux) || {};
   const stLux = () => `<section class="st-lux${luxCfg().black ? " stl-bk" : ""}" aria-label="أقسام جاية قريباً">${[
     ["cup", "توقّع واربح", "جوائز · نقاط · خصومات"],
     ["lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب"],
     ["gym", "قسم التمارين", "تمارين لكل الرياضات · مع إمكانية إنشاء برنامجك الخاص"],
-  ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ic stl-drg"><img class="stl-dd" src="/assets/brand/ko-dragon.webp" alt="" width="34" height="33" loading="lazy" decoding="async"><img class="stl-dw" src="/assets/brand/ko-dragon-w.webp" alt="" width="34" height="33" loading="lazy" decoding="async"></i><span class="stl-t"><b><img class="stl-ko stl-kod" src="/assets/brand/ko-mono-dark.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async"><img class="stl-ko stl-kow" src="/assets/brand/ko-mono.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async">${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
+  ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ring" aria-hidden="true"><i></i></i><i class="stl-sh" aria-hidden="true"><i></i></i><i class="stl-ic stl-drg"><img class="stl-dd" src="/assets/brand/ko-dragon.webp" alt="" width="34" height="33" loading="lazy" decoding="async"><img class="stl-dw" src="/assets/brand/ko-dragon-w.webp" alt="" width="34" height="33" loading="lazy" decoding="async"></i><span class="stl-t"><b><img class="stl-ko stl-kod" src="/assets/brand/ko-mono-dark.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async"><img class="stl-ko stl-kow" src="/assets/brand/ko-mono.webp" alt="KO" width="37" height="16" loading="lazy" decoding="async">${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
