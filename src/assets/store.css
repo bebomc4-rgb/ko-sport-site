@@ -4338,3 +4338,6 @@ html[data-kp~=st-home] .st-brand .stb-drg{display:block;position:absolute;inset:
 html[data-kp~=st-home] .st-brand .stb-drg::before{content:"";position:absolute;inset:0;background:rgba(245,186,19,.45);-webkit-mask:url(/assets/brand/ws-dragon-w.webp) 0 0/100% 100% no-repeat;mask:url(/assets/brand/ws-dragon-w.webp) 0 0/100% 100% no-repeat}
 @keyframes stDrgGlowT{0%,100%{opacity:0;transform:translateY(0) rotate(0) translateY(4px)}50%{opacity:1;transform:translateY(-3px) rotate(-2deg) translateY(4px)}}
 html[data-kp~=st-home] .st-brand.st-off,html[data-kp~=st-home] .st-brand.st-off *,html[data-kp~=st-home] .st-brand.st-off::before,html[data-kp~=st-home] .st-brand.st-off::after,html[data-kp~=st-home] .st-brand.st-off *::before,html[data-kp~=st-home] .st-brand.st-off *::after{animation-play-state:paused!important}
+/* (v799) «تقليل الحركة» (.reduce، من إعداد الجهاز): نفس التصرّف تبع قبل v798 بالزبط — الإطار الدهبي الدوّار كان شغّال (كان ::before)، وتوهّج لوغو الزباين كان واقف */
+html.reduce[data-kp~=st-home] .st-brand .stb-ring>i{animation-name:stbRingT!important;animation-duration:6s!important;animation-timing-function:linear!important;animation-iteration-count:infinite!important;animation-delay:0s!important}
+html.reduce[data-logo-round=on] header.top .logo:has(>img)::before{animation:none}
