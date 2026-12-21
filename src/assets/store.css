@@ -4378,3 +4378,5 @@ html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{transitio
 @keyframes kbnLbl{0%{opacity:.3;transform:translateY(4px)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{animation:none!important}}
 html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px #111!important}
+/* (v793) الدائرة كانت تصير مربّع وهي نازلة (الزاوية بترجع 0 فوراً): كل أيقونات الشريط دايماً مدوّرة */
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{border-radius:50%!important}
