@@ -4315,3 +4315,11 @@ html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-size:calc(var(--
 html[data-kown][data-kth=final] .bnav .bn-duo .bn-dark svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-size:var(--bn-fs,11px)!important;margin-top:4px}
 html[data-kown][data-kth=final] .bnav .bn-duo>button{position:relative;top:-3px}
+/* (v786) صاحب المتجر: «خلّي المسافة بين كل الأزرار متساوية، بس بين العملة والليلي صغّرها شوي» (النهائي، حسابو): زرّين الثنائي صارو أزرار عادية بالشريط بنفس العرض، وبيقرّبو من بعض 5px كل واحد */
+html[data-kown][data-kth=final] .bnav .bn-duo{display:contents!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>button{flex:1 1 0!important;min-width:0!important;top:0!important;position:relative}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{transform:translateX(-5px)}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(5px)}
+html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:repeat(calc(var(--bn-n,5) + 1),1fr)!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-cur{transform:none!important;top:-3px!important}
+html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:translateX(9px)!important;top:-3px!important}

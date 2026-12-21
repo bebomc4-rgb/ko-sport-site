@@ -1,7 +1,8 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v785";
-const SHELL = "ko-shell-" + V, ASSET = "ko-assets-" + V, IMG = "ko-img-" + V, DATA = "ko-data-" + V;
+const V = "ko-v786";
+// الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
+const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 const KEEP = [SHELL, ASSET, IMG, DATA];
 
 // No pre-caching of the home page: a stored copy of "/" is what used to keep showing an old
@@ -108,9 +109,9 @@ self.addEventListener("fetch", (e) => {
       e.respondWith(networkFirst(new Request(url.origin + p, { credentials: "same-origin", cache: "no-store" }), DATA, 4000, e.clientId));
     return;
   }
-  if (p.startsWith("/assets/")) { e.respondWith(url.searchParams.has("v") ? cacheFirst(req, ASSET, 80) : swr(req, ASSET, 80)); return; }
+  if (p.startsWith("/assets/")) { e.respondWith(url.searchParams.has("v") ? cacheFirst(req, ASSET, 120) : swr(req, ASSET, 120)); return; }
   if (p.startsWith("/img/") || p.startsWith("/imgs/") || p.startsWith("/cdn-cgi/image/")) { e.respondWith(swr(req, IMG, 200)); return; }
-  if (/\.(png|svg|webmanifest|woff2?)$/.test(p)) e.respondWith(swr(req, ASSET, 80));
+  if (/\.(png|svg|webmanifest|woff2?)$/.test(p)) e.respondWith(swr(req, ASSET, 120));
 });
 
 // ---- push notifications ----
