@@ -4328,3 +4328,5 @@ html[data-kown][data-kth=final] .bnav:has(.bn-duo){grid-template-columns:1.5fr 1
 html[data-kown][data-kth=final] .bnav .bn-duo>.bn-dark{transform:none!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>button,html[data-kown][data-kth=final] .bnav .bn-duo>button span,html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur-ic b{font-weight:inherit!important;text-shadow:none!important}
 html[data-kown][data-kth=final] .bnav .bn-duo>button span{font-weight:var(--kbn-fw,500)!important}
+/* (v788) صاحب المتجر: «ل.س عم تطلع برا دائرة العملة»: بالنهائي (حسابو) ل.س أصغر لتوسع جوّا الدائرة (قاعدة v785 كانت مكبّرتها متل $) */
+html[data-kown][data-kth=final] .bnav .bn-duo .bn-cur.syp .bn-cur-ic b{font-size:calc(var(--bn-ic,26px) * .3)!important;letter-spacing:-.3px!important}
