@@ -4405,3 +4405,12 @@ html[data-theme=dark] .st-lux .stl-kow{display:inline-block!important}
 .st-lux .stl-tag{position:relative;isolation:isolate}
 .st-lux .stl-tag::after{content:"";position:absolute;inset:-3px;z-index:-1;border-radius:999px;background:#c9a45c;filter:blur(7px);opacity:.25;animation:stlGlow 1.8s ease-in-out infinite}
 @keyframes stlGlow{0%,100%{opacity:.2}50%{opacity:.85}}
+
+/* (v820) خيار اللوحة design.lux.black: الكبسولة سودا والتنين وKO أبيض بالوضعين. */
+.st-lux.stl-bk .stl-c{background:#111;color:#F2F0EA}
+.st-lux.stl-bk .stl-ic{background:#1E1B14;color:#f4d98b}
+.st-lux.stl-bk .stl-t small{color:#f4d98b}
+.st-lux.stl-bk .stl-dd,.st-lux.stl-bk .stl-kod{display:none!important}
+.st-lux.stl-bk .stl-dw{display:block!important}
+.st-lux.stl-bk .stl-kow{display:inline-block!important}
+.hs-lux .st-lux{margin:14px 12px 6px}

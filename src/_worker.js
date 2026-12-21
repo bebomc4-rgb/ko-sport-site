@@ -341,6 +341,7 @@ async function settingsPut(request, env) {
     const obj = (x) => x == null || (typeof x === "object" && !Array.isArray(x)), oneOf = (x, l) => x == null || x === "" || l.includes(x), colOk = (x) => x == null || x === "" || COLOR.test(x), num = (x, lo, hi) => x == null || x === "" || (+x >= lo && +x <= hi);
     if (!oneOf(d.slideDir, ["rtl", "ltr"]) || !oneOf(d.darkPos, ["hdr-start", "hdr-end", "right", "left", "bnav"]) || !oneOf(d.rowDir, ["rtl", "ltr"]) || !oneOf(d.hdrStart, ["cart", "menu"]) || !num(d.darkSize, 28, 64) || !num(d.logoPx, 20, 140) || !okUrl(d.appIcon192) || !okUrl(d.appIcon512) || !oneOf(d.darkDefault, ["light", "dark", "system"])) return json({ error: "خيارات الاتجاه أو الوضع الداكن غلط" }, 400);
     if (![d.fx, d.open, d.bnav, d.games, d.darkPal, d.conv, d.pg].every(obj)) return json({ error: "إعدادات المؤثرات غلط" }, 400);
+    if (d.lux != null) { if (!obj(d.lux)) return json({ error: "إعدادات كبسولات قريباً غلط" }, 400); d.lux = { live: d.lux.live === true, black: d.lux.black === true }; } // (v820)
     if (!obj(d.pz)) return json({ error: "إعدادات السعر غلط" }, 400);
     if (!obj(d.cu)) return json({ error: "إعدادات العملة غلط" }, 400);
     { const u = d.cu || {}; if (!oneOf(u.txt, ["full", "short", "custom"]) || !oneOf(u.pos, ["beside", "below", "same"]) || !num(u.size, 30, 100) || String(u.custom || "").length > 14 || /[<>]/.test(u.custom || "") || !(u.oldUnit == null || typeof u.oldUnit === "boolean")) return json({ error: "خيارات الكلام بعد السعر غلط" }, 400); }

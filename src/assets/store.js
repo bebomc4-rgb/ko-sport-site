@@ -1096,7 +1096,7 @@
     // (v706) «حط التصميم كامل» (ستوديو، لصاحب المتجر بس): الرئيسية متل الكانفس 2. إذا صار أي غلط بترجع الرئيسية العادية
     if ((document.documentElement.dataset.kp || "").split(" ").includes("st-home")) { let sh = ""; try { sh = studioHome(); } catch { sh = ""; } if (sh) { app.innerHTML = sh; home.ran = true; startSlider(); startRows(); startCars(); startStRows(); if (window.KOMedia) KOMedia.scan(app); return; } }
     const secs = ((S.home && S.home.sections) || []).filter((x) => x.on !== false);
-    const html = secs.map((sec) => {
+    let html = secs.map((sec) => {
       try {
         let h = (SECTIONS[sec.type] || (() => ""))(sec); if (!h) return "";
         if (sec.full && sec.type !== "slider") h = `<div class="sec-full">${h}</div>`;
@@ -1104,6 +1104,8 @@
         return `<div class="hsec hs-${sec.type}" data-si="${S.home.sections.indexOf(sec)}"${gt}>${h}</div>`;
       } catch { return ""; }
     }).join("") || classicHero();
+    // (v820) كبسولات «قريباً» بالموقع الأساسي إذا انفتحت من اللوحة: فوق «الأكثر مبيعاً» (أو تحت السلايدر إذا ما في قسم أكثر مبيعاً)
+    if (luxCfg().live) { try { const lx = `<div class="hsec hs-lux">${stLux()}</div>`, bi = html.search(/<div class="hsec hs-best"/), si = html.search(/<div class="hsec hs-slider"[\s\S]*?<\/div><div class="hsec /); html = bi >= 0 ? html.slice(0, bi) + lx + html.slice(bi) : lx + html; } catch {} }
     let kept = false;
     if (!home.ran) { try { kept = keepServerSlider(html); } catch { kept = false; } }
     home.ran = true;
@@ -1260,7 +1262,9 @@
   };
   // (v819) «حط شعار الدراغون بالكبسولة وشعار KO الموصول، وخلّي زر قريباً يتوهّج»: الدراغون مكان الأيقونة (أسود نهاري/أبيض ليلي)، وKO الموصول جنب العنوان.
   // (v817) «ما تخليني فوت على الكبسولات، بس للعرض، واكتب جنب كلشي قريباً، وخليهن بنفس ألوان هوية الموقع»: div مش رابط، وكلهن «قريباً».
-  const stLux = () => `<section class="st-lux" aria-label="أقسام جاية قريباً">${[
+  // (v820) من اللوحة ← التصميم: design.lux.live = «اعرضها للزباين بالموقع الأساسي»، design.lux.black = «الكبسولة سودا والتنين أبيض بالنهاري والليلي».
+  const luxCfg = () => (S && S.design && S.design.lux) || {};
+  const stLux = () => `<section class="st-lux${luxCfg().black ? " stl-bk" : ""}" aria-label="أقسام جاية قريباً">${[
     ["cup", "توقّع واربح", "جوائز · نقاط · خصومات"],
     ["lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب"],
     ["gym", "قسم التمارين", "تمارين لكل الرياضات · مع إمكانية إنشاء برنامجك الخاص"],
@@ -1297,7 +1301,7 @@
     let slid = ""; try { const sl = ((S.home && S.home.sections) || []).find((x) => x.on !== false && x.type === "slider"); if (sl && (S.design.slides || []).some((x) => x.img || x.title)) slid = SECTIONS.slider(sl); } catch { slid = ""; }
     return `<div class="st-home">
       ${slid ? `<div class="st-slide">${slid}</div>` : `<section class="st-hero"><img class="st-hero-dr" src="/assets/brand/ko-dragon.webp" alt="" width="367" height="360" fetchpriority="high"><div class="st-hero-t"><p class="st-kick" dir="ltr">PREMIUM SPORTS GEAR</p><h1>عدّة الأبطال</h1><p class="st-sub">قفازات وواقيات وملابس تمرين، كلها بمكان واحد</p><a class="st-btn" href="#/all">تسوّق هلق${chev}</a></div></section>`}
-      ${kthId() === "final" ? stLux() : ""}
+      ${kthId() === "final" || luxCfg().live ? stLux() : ""}
       ${grids}
       ${catSec}
       ${true ? `<a class="st-ws" href="#/wholesale"><img src="/assets/brand/ko-mono-dark.webp" alt="KO" width="58" height="25"><span><b>قسم الجملة للتجار</b><small>أسعار الجملة بالدولار، وكل ما زدت الكمية بينزل السعر</small></span>${chev}</a>` : ""}
