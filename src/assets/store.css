@@ -4428,3 +4428,9 @@ html[data-theme=dark] .st-lux .stl-c:nth-child(3){background:linear-gradient(180
 .hsec.hs-lux{padding-top:14px!important;padding-bottom:0!important}
 .hs-lux .st-lux{margin:0 12px!important}
 .hsec.hs-lux+.hsec{padding-top:20px!important}
+/* (v824) «الكبسولة بدي ياها كلها تتوهّج»: هالة دهبية حوالين كل كبسولة بتتنفّس (::after فيه box-shadow ثابت والحركة opacity بس)، وكل كبسولة متأخرة شوي عن يلي قبلها. */
+.st-lux .stl-c{position:relative;isolation:isolate}
+.st-lux .stl-c::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;box-shadow:0 0 18px 3px rgba(201,164,92,.75),0 0 0 1px rgba(201,164,92,.6);opacity:.15;animation:stlCapGlow 2.4s ease-in-out infinite}
+.st-lux .stl-c:nth-child(2)::after{animation-delay:.4s}
+.st-lux .stl-c:nth-child(3)::after{animation-delay:.8s}
+@keyframes stlCapGlow{0%,100%{opacity:.15}50%{opacity:1}}
