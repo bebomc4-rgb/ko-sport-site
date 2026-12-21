@@ -4365,3 +4365,16 @@ html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on span{color:var(-
 html[data-kown][data-kth=final] body .bnav:not(#z)>a:active svg{transform:scale(.88)!important}
 html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg *{color:inherit!important}
 html[data-kown][data-kth=final] body .bnav:not(#z) .bn-duo>button>span{top:2px!important}
+/* (v792) صاحب المتجر: «بالليلي ما عجبني الأصفر، حط زهر أو أحمر فاتح للون المتجر، وبدي حركة انسيابية أحلى» (النهائي، حسابو) */
+html[data-kown][data-kth=final]{--kbn-ac:var(--c-btn-bg,#E11D48);--kbn-acfg:var(--c-btn-fg,#fff)}
+html[data-kown][data-kth=final][data-theme=dark]{--kbn-ac:#FF5C8A;--kbn-acfg:#fff}
+html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on),html[data-kown][data-kth=final] body .bnav:not(#z)>a[data-nav=all]:not(.on) *{color:var(--kbn-ac)!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{background:var(--kbn-ac)!important;color:var(--kbn-acfg)!important;box-shadow:0 10px 22px color-mix(in srgb,var(--kbn-ac) 45%,transparent),0 0 0 5px var(--bn-bg,#fff)!important;animation:kbnRise .7s cubic-bezier(.22,1,.36,1) both!important}
+html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px var(--bn-bg,#111)!important}
+html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on span{color:var(--kbn-ac)!important;animation:kbnLbl .5s ease both!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) svg{transition:transform .55s cubic-bezier(.22,1,.36,1),background-color .4s ease,box-shadow .4s ease,color .3s ease,padding .4s ease!important}
+html[data-kown][data-kth=final] body .bnav:not(#z)>*:not(.bn-duo) span{transition:color .3s ease,transform .4s ease!important}
+@keyframes kbnRise{0%{transform:translateY(0) scale(.55);box-shadow:0 0 0 0 color-mix(in srgb,var(--kbn-ac) 60%,transparent),0 0 0 5px var(--bn-bg,#fff)}55%{transform:translateY(-23px) scale(1.06)}75%{transform:translateY(-19px) scale(.98)}100%{transform:translateY(-20px) scale(1)}}
+@keyframes kbnLbl{0%{opacity:.3;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){html[data-kown][data-kth=final] body .bnav:not(#z):not(#y)>a.on svg{animation:none!important}}
+html[data-kown][data-kth=final][data-theme=dark] body .bnav:not(#z):not(#y)>a.on svg{box-shadow:0 10px 24px color-mix(in srgb,var(--kbn-ac) 50%,transparent),0 0 0 5px #111!important}
