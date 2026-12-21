@@ -1258,11 +1258,12 @@
     lab: '<svg viewBox="0 0 24 24"><path d="M9.5 3h5M10.5 3v6L5.2 18.2A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.6-2.8L13.5 9V3M7.8 15h8.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     gym: '<svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
-  const stLux = () => `<section class="st-lux" aria-label="أقسام مميزة">${[
-    ["#/predict", "cup", "توقّع واربح", "جوائز · نقاط · خصومات", "قريباً"],
-    ["#/exlib/studies", "lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب", ""],
-    ["#/exlib", "gym", "قسم التمارين", "تمارين لكل عضلة بالصور والشرح", ""],
-  ].map(([h, ic, t, d, tag]) => `<a class="stl-c" href="${h}"><i class="stl-ic">${LUX_IC[ic]}</i><span class="stl-t"><b>${t}</b><small>${d}</small></span>${tag ? `<em class="stl-tag">${tag}</em>` : '<i class="stl-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i>'}</a>`).join("")}</section>`;
+  // (v817) «ما تخليني فوت على الكبسولات، بس للعرض، واكتب جنب كلشي قريباً، وخليهن بنفس ألوان هوية الموقع»: div مش رابط، وكلهن «قريباً».
+  const stLux = () => `<section class="st-lux" aria-label="أقسام جاية قريباً">${[
+    ["cup", "توقّع واربح", "جوائز · نقاط · خصومات"],
+    ["lab", "آخر الدراسات", "الطب الرياضي · التغذية · التدريب"],
+    ["gym", "قسم التمارين", "تمارين لكل عضلة بالصور والشرح"],
+  ].map(([ic, t, d]) => `<div class="stl-c" aria-disabled="true"><i class="stl-ic">${LUX_IC[ic]}</i><span class="stl-t"><b>${t}</b><small>${d}</small></span><em class="stl-tag">قريباً</em></div>`).join("")}</section>`;
   function studioHome() {
     let n = 1;
     const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';

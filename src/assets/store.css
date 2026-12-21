@@ -4379,17 +4379,16 @@ html[data-kth=final][data-kp] .card:not(.wsx-card) .add,html[data-kth=final][dat
 html[data-kth=final][data-kp] .card:not(.wsx-card) .add svg,html[data-kth=final][data-kp] .buy-line .btn-black svg{color:#fff!important;stroke:currentColor}
 html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .add,html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .buy-now,html[data-kth=final][data-kp][data-theme=dark] .buy-line .btn-black,html[data-kth=final][data-kp][data-theme=dark] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important;box-shadow:0 0 0 1.5px #F5BA13!important}
 /* (v815) «حط شريط الحالي تماماً بالنهائي»: انشالو قواعد v814 (حجم العملة/الليلي) وقاعدة أعمدة الشريط تبع النهائي (:has)، فالشريط بالنهائي صار نفس الحالي حرفياً. */
-
-/* (v816) كبسولات فخمة فوق «الأكثر مبيعاً» (النهائي، حسابو بس): أسود لامع بإطار دهبي رفيع، أيقونة دهبية، وشارة «قريباً». نفس الشكل نهاري وليلي. بلا حركة ولا backdrop-filter، وبلا :is/:has (متصفح التطبيق). */
+/* (v817) كبسولات «قريباً» فوق «الأكثر مبيعاً» (النهائي، حسابو بس): للعرض بس (ما بتنكبس)، بألوان هوية الموقع: خلفية وكتابة البطاقة من الثيم (--c-card-bg/--c-card-fg)، والذهبي تبع DESIGN.md (#c9a45c، الغامق #a8843f، الفاتح #fbf6ea؛ بالليلي #2a2416 و#f4d98b). بلا حركة ولا :is/:has. */
 .st-lux{display:grid;gap:10px;margin:14px 0 6px;padding:0 2px}
-.st-lux .stl-c{position:relative;display:flex;align-items:center;gap:12px;min-height:66px;padding:10px 14px 10px 12px;border-radius:999px;text-decoration:none;color:#F4F1E8;background:linear-gradient(135deg,#1A1A1D 0%,#0B0B0C 55%,#17140C 100%);border:1px solid rgba(214,170,60,.55);box-shadow:inset 0 1px 0 rgba(255,236,170,.14),0 10px 22px -14px rgba(0,0,0,.75);overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent}
-.st-lux .stl-c::before{content:"";position:absolute;inset:0 0 50% 0;z-index:-1;border-radius:999px 999px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0))}
-.st-lux .stl-c:active{transform:scale(.98)}
-.st-lux .stl-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#E9C46A;background:radial-gradient(circle at 35% 30%,#2B2516,#0E0D0A 70%);border:1px solid rgba(233,196,106,.6);box-shadow:inset 0 0 0 3px rgba(233,196,106,.08)}
+.st-lux .stl-c{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid #c9a45c;box-shadow:var(--shadow);cursor:default;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.st-lux .stl-ic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#a8843f;background:#fbf6ea;border:1px solid #c9a45c}
 .st-lux .stl-ic svg{width:24px;height:24px}
 .st-lux .stl-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.st-lux .stl-t b{font-size:15px;font-weight:800;line-height:1.25;color:#FFF;letter-spacing:0}
-.st-lux .stl-t small{font-size:11.5px;line-height:1.3;color:#CBB57A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st-lux .stl-tag{flex:none;font-style:normal;font-size:11px;font-weight:800;color:#111;background:linear-gradient(180deg,#F6DA8A,#D9A93A);padding:4px 10px;border-radius:999px;box-shadow:0 2px 8px -2px rgba(217,169,58,.6)}
-.st-lux .stl-go{flex:none;display:grid;place-items:center;width:24px;height:24px;color:#E9C46A;margin-inline-start:2px}.st-lux .stl-go svg{width:22px;height:22px}
-html[data-theme=dark] .st-lux .stl-c{border-color:rgba(233,196,106,.7)}
+.st-lux .stl-t b{font-family:var(--head);font-size:15px;font-weight:800;line-height:1.25;color:inherit}
+.st-lux .stl-t small{font-size:11.5px;line-height:1.3;color:#a8843f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-lux .stl-tag{flex:none;font-style:normal;font-size:11px;font-weight:800;color:var(--ink);background:#c9a45c;padding:4px 10px;border-radius:999px}
+html[data-theme=dark] .st-lux .stl-ic{background:#2a2416;color:#f4d98b}
+html[data-theme=dark] .st-lux .stl-t small{color:#f4d98b}
+html[data-theme=dark] .st-lux .stl-tag{color:#121212}
+html[data-theme=dark] .st-lux .stl-c{color:#F2F0EA}
