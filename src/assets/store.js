@@ -6354,7 +6354,8 @@ ${trustH()}
     const fx = ["none", "pulse", "fire", "glow", "bounce", "shine"].includes(b.fx) ? b.fx : b.fx == null ? "fire" : "none", fxOn = ["main", "all", "cart"].includes(b.fxOn) ? b.fxOn : "main";
     de.setAttribute("data-bn-fx", fx);
     // (19/12/2026، v710) صاحب المتجر: «بالستوديو والنسخة النهائية في بس زر العملة، ما في زر الليلي والنهاري، خلّيه دايماً»: بالمعاينات زر الليلي/النهاري دايماً موجود ولحالو (مش جوّا «المزيد»)
-    const kPrev = ["final", "studio"].includes(kthId());
+    // (v815) صاحب المتجر: «حط شريط الحالي تماماً بالنهائي»: النهائي ما عاد يطلّع العملة والليلي بالشريط مباشرة، بيمشي متل الزبون بالزبط (ضمن «المزيد» حسب الإعدادات). الستوديو متل ما هو.
+    const kPrev = ["studio"].includes(kthId());
     const darkIn = kPrev || b.darkBtn !== false || (d.darkBtn === true && d.darkPos === "bnav"), toBrowse = bnMenuTo() === "browse", curIn = bnCurOn();
     de.setAttribute("data-bn-cur", curIn ? "on" : "off"); de.setAttribute("data-bn-dark", darkIn ? "on" : "off");
     de.setAttribute("data-hdr-start", (d.hdrStart || "cart") === "cart" && LAY.nav !== "off" ? "cart" : "menu"); // without the bottom bar the menu button has to stay

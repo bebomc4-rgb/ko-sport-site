@@ -4295,7 +4295,6 @@ html{touch-action:pan-x pan-y}
 html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
 /* (v795) صاحب المتجر: «الشريط السفلي يعملو متل الحالي بكلشي تماماً، بس العملة والنهاري ظاهرين مو بالمزيد»: انشالت كل قواعد .bnav الخاصة بالنهائي (v724–v794)، والعملة والليلي صارو زرّين عاديين بالشريط */
 /* (v796) صاحب المتجر: «حط المتجر بالنص» (النهائي، حسابو، 6 أزرار): يمين زرّين ويسار 3 بنفس العرض الكلي، فالمتجر بالنص تماماً */
-html[data-kown][data-kth=final] .bnav:has(> .bn-cur):has(> .bn-dark){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
 /* (v797) صاحب المتجر: «ليش شلت اللمعة والتحرك؟ رجّعهن، واللمعة يلي على سلايد الأقسام شيلها»: رجعت كل الحركات متل قبل v796، وانشالت لمعة stTileShine عن بطاقات سلايد الأقسام (.st-crow) */
 /* (v798) صاحب المتجر: «سرّع الموقع من العمق» (بلا ما تشيل ولا حركة): الحركات يلي كانت تشغّل المعالج كل فريم (filter / متغيّر --stx / left)
    صارت transform و opacity بس، فبتمشي عكرت الشاشة (compositor) بلا شغل عالصفحة، والشكل نفسو بالزبط:
@@ -4379,7 +4378,4 @@ html[data-theme=dark][data-kp~=st-product] .buy-line .btn-black,html[data-theme=
 html[data-kth=final][data-kp] .card:not(.wsx-card) .add,html[data-kth=final][data-kp] .card:not(.wsx-card) .buy-now,html[data-kth=final][data-kp] .buy-line .btn-black,html[data-kth=final][data-kp] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important}
 html[data-kth=final][data-kp] .card:not(.wsx-card) .add svg,html[data-kth=final][data-kp] .buy-line .btn-black svg{color:#fff!important;stroke:currentColor}
 html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .add,html[data-kth=final][data-kp][data-theme=dark] .card:not(.wsx-card) .buy-now,html[data-kth=final][data-kp][data-theme=dark] .buy-line .btn-black,html[data-kth=final][data-kp][data-theme=dark] .pdp .btn-black{background:#111!important;color:#fff!important;border-color:#111!important;box-shadow:0 0 0 1.5px #F5BA13!important}
-/* (v814) صاحب المتجر: «كل ما اكبس على زر عم ينزلو الأزرار لتحت ويرجعو يطلعو، الشريط كلو غلط». السبب: v810–v813 غيّرت padding وposition لكل الأزرار غير .on، فلما ينكبس زر ويصير .on بيتغيّر حجمو وبيرجع (ومع transition بيبيّن نط). انشال كلو. الشريط رجع متل الحالي بالزبط، والتعديل هلق على العملة والليلي بس وبلا ما يمس الترتيب: سبب الزيحان الأصلي إنو دائرة العملة 0.9 من حجم الأيقونات (سطر 1584) فكلمتها بتطلع لفوق؛ هلق صندوقها نفس --bn-ic متل باقي الأيقونات، وإطارها 1.5px، وخط القمر/الشمس 1.5 بدل 1.8. النهائي والستوديو (صاحب المتجر بس). */
-html[data-kth=final] .bnav .bn-cur .bn-cur-ic,html[data-kth=studio] .bnav .bn-cur .bn-cur-ic{height:var(--bn-ic,26px)!important;min-width:var(--bn-ic,26px)!important;border-width:1.5px!important}
-html[data-kth=final] .bnav .bn-dark svg,html[data-kth=studio] .bnav .bn-dark svg{width:var(--bn-ic,26px)!important;height:var(--bn-ic,26px)!important}
-html[data-kth=final] .bnav .bn-dark svg path,html[data-kth=studio] .bnav .bn-dark svg path,html[data-kth=final] .bnav .bn-dark svg circle,html[data-kth=studio] .bnav .bn-dark svg circle{stroke-width:1.5px!important}
+/* (v815) «حط شريط الحالي تماماً بالنهائي»: انشالو قواعد v814 (حجم العملة/الليلي) وقاعدة أعمدة الشريط تبع النهائي (:has)، فالشريط بالنهائي صار نفس الحالي حرفياً. */
