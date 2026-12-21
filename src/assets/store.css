@@ -4297,3 +4297,10 @@ html{touch-action:pan-x pan-y}
    بلا أي حركة أو انتقالات أو ظلال متحركة؛ المتجر دايرة زهر ثابتة بالنص؛ الباقي أسود بالنهاري وأبيض بالليلي (حتى المفتوح)؛ لا مستطيل ولا تظليل عند الكبس */
 html[data-kown][data-kth=final] *{-webkit-tap-highlight-color:transparent}
 /* (v795) صاحب المتجر: «الشريط السفلي يعملو متل الحالي بكلشي تماماً، بس العملة والنهاري ظاهرين مو بالمزيد»: انشالت كل قواعد .bnav الخاصة بالنهائي (v724–v794)، والعملة والليلي صارو زرّين عاديين بالشريط */
+/* (v796) صاحب المتجر: «حط المتجر بالنص» (النهائي، حسابو، 6 أزرار): يمين زرّين ويسار 3 بنفس العرض الكلي، فالمتجر بالنص تماماً */
+html[data-kown][data-kth=final] .bnav:has(> .bn-cur):has(> .bn-dark){grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr!important}
+/* (v796) صاحب المتجر: «كبس الأزرار بطيء وفي تعليق لما تفتح الصفحة، بدي سلاسة وسرعة»: الحركات الزينة كانت شغّالة للأبد (لمعة اللوغو، لمعة أزرار «للسلة»، بطاقة التنين، نطّة المتجر، تلميح العملة…)
+   وكل فريم منها بيعيد حساب التنسيق الضخم (180 مرة كل 3 ثواني = تقطيع). هلق كل وحدة بتشتغل مرتين وبتوقف، والشكل نفسو */
+html[data-kown][data-kth=final] :is(header.top .logo .st-lg-main,.st-brand,.st-brand small,.st-brand>img,.st-brand b i,.bnav .bn-fx,.bnav .bn-fx svg,.bnav .bn-cur-ic,.add,.buy-now,.btn-red,.btn-primary){animation-iteration-count:2!important}
+html[data-kown][data-kth=final] .st-brand::before,html[data-kown][data-kth=final] .st-brand::after,html[data-kown][data-kth=final] .add::after,html[data-kown][data-kth=final] .buy-now::after,html[data-kown][data-kth=final] .btn-red::after,html[data-kown][data-kth=final] .btn-primary::after,html[data-kown][data-kth=final] .bnav .bn-fx::before,html[data-kown][data-kth=final] .bnav .bn-fx::after{animation-iteration-count:2!important}
+html[data-kown][data-kth=final][data-kp~=st-cards] .card:not(.wsx-card) .add.shn::after{animation-iteration-count:2!important}
