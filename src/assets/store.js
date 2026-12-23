@@ -4889,6 +4889,7 @@
       </a>
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwn() ? `<a class="acc-card acc-pred" href="#/branch"><span class="apr-l"><b>🏪 مبيعات الفرعين</b><small>فرع قدسيا وفرع المرجة: شو انباع، المصاري، الربح والمخزون</small></span><span class="apr-go">افتح ›</span></a>` : brMine() && !koOwnRaw() ? `<a class="acc-card acc-pred" href="#/branch/${brMine()}"><span class="apr-l"><b>🧾 كاشير ${BR_N[brMine()]}</b><small>اقرا الباركود وسجّل المبيعات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 <!-- v789: بطاقة تزبيط العملة والليلي انشالت بطلب صاحب المتجر -->
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 
@@ -6105,6 +6106,7 @@ ${trustH()}
     else if (a === "u" && b) userPage(decodeURIComponent(b));
     else if (a === "predict") predictPage();
     else if (a === "build") buildPage();
+    else if (a === "branch") { if (!brOk(b)) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector("[data-brx]")) return finishRoute(hs, keepScroll, keepY, revisit); branchPage(b || ""); }
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر
@@ -6284,6 +6286,16 @@ ${trustH()}
 
   // ---------- games ----------
   const gamesOn = () => !!(S.design.games && S.design.games.on);
+  // مبيعات الفرعين (24/12/2026، v827): صاحب المتجر بيشوف كلشي، وموظف الفرع (account.br من السيرفر) كاشير فرعو بس. branch.js بيتحمّل بس لما تنفتح الصفحة
+  const BR_N = { q: "فرع قدسيا", m: "فرع المرجة" };
+  const brMine = () => { const x = acct(), r = (x && x.account && x.account.br) || ""; return BR_N[r] ? r : ""; };
+  const brOk = (b) => koOwn() || (!!brMine() && b === brMine());
+  function branchPage(b) {
+    app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
+    const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP }, app, b); };
+    if (window.KOBranch) return go();
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=827"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+  }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
     app.innerHTML = '<div class="loading">جاري التحميل…</div>';
