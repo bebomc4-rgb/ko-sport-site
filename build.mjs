@@ -40,6 +40,9 @@ if (!w.includes("__BUILD_AT__")) throw new Error("build stamp placeholder not fo
 w = w.replace("__BUILD_AT__", new Date().toISOString().slice(0, 16).replace("T", " ") + "Z");
 fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, "_worker.js"), emb + w);
 execSync(`node --check "${path.join(out, "_worker.js")}"`, { stdio: "inherit" });
+// (v830) ملفات wasm (قارئ باركود الكاشير، 1 ميغا تقريباً): ما بتنضمّ لـ _worker.js لحتى ما يتقّل على الزباين. بتنسخ كملف عادي بمجلد النشر، و embed-runtime بيجيبها من ASSETS الحقيقي
+fs.rmSync(path.join(out, "assets"), { recursive: true, force: true });
+for (const n of fs.readdirSync(path.join(src, "assets")).filter((f) => f.endsWith(".wasm"))) { fs.mkdirSync(path.join(out, "assets"), { recursive: true }); fs.copyFileSync(path.join(src, "assets", n), path.join(out, "assets", n)); }
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`✓ dist/_worker.js — ${Object.keys(files).length} files embedded, ${(fs.statSync(path.join(out, "_worker.js")).size / 1024).toFixed(0)} KB`);
 console.log("للرفع: npx wrangler pages deploy dist --project-name ko-sport   (أو ارفع dist/_worker.js بملف zip من لوحة Cloudflare)");

@@ -3,7 +3,7 @@
    #/branch/q و #/branch/m = الكاشير   ·   #/branch = تقارير صاحب المتجر */
 (function () {
   "use strict";
-  let H, app, root, S, cam = null, ac = null, zx = null, det, detAll, T = null;
+  let H, app, root, S, cam = null, ac = null, T = null;
   const BR = { q: "فرع قدسيا", m: "فرع المرجة" };
   const MODE = { s: { t: "بيع", go: "أكّد البيع", ok: "انسجّل البيع" }, r: { t: "مرتجع", go: "أكّد المرتجع", ok: "انسجّل المرتجع" }, i: { t: "وصل بضاعة", go: "ضيف عالمخزون", ok: "انضافت البضاعة" }, c: { t: "جرد", go: "أكّد الجرد", ok: "انسجّل الجرد" }, o: { t: "نقل", go: "انقل البضاعة", ok: "انتقلت البضاعة" } };
   const HELP = { s: "اقرا باركود كل قطعة انباعت، وبعدين أكّد.", r: "زبون رجّع بضاعة: بتنقص من المبيعات وبترجع عالمخزون.", i: "بضاعة جديدة وصلت عالفرع: بتنزاد عالمخزون.", c: "اكتب العدد الموجود فعلاً بالفرع، والرقم القديم بيتصحّح.", o: "بضاعة رايحة عالفرع التاني: بتنقص من هون وبتنزاد هونيك." };
@@ -37,11 +37,11 @@
 .brx-note{color:var(--muted);font-size:14px;margin:0 0 12px;line-height:1.6}
 .brx-box{background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:0 0 12px}
 .brx-box h2{font-size:18px;margin:0 0 10px}
-.brx-cam{position:relative;border-radius:var(--radius);overflow:hidden;background:#111;height:230px;margin:0 0 10px}
+.brx-cam{position:relative;border-radius:var(--radius);overflow:hidden;background:#111;height:min(42vh,calc((100vw - 32px)*.78));margin:0 0 10px;touch-action:manipulation}.brx-cam.big{height:min(52vh,calc(100vw - 32px))}
 .brx-cam video{width:100%;height:100%;object-fit:cover;display:block}
-.brx-cam i{position:absolute;inset:26% 9%;border:2px solid #f4d98b;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.34);pointer-events:none;transition:border-color .15s}
-.brx-cam.hit i{border-color:#37d67a;border-width:4px}
-.brx-cam button{position:absolute;bottom:9px;font:600 14px/1 var(--body);color:#fff;background:rgba(0,0,0,.62);border:0;border-radius:999px;padding:12px 15px;cursor:pointer}.brx-cam [data-camx]{inset-inline-start:9px}.brx-cam [data-torch]{inset-inline-end:9px}
+.brx-cam i{position:absolute;inset:16% 8% 22%;border:2px solid #f4d98b;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.16);pointer-events:none;transition:border-color .12s}.brx-cam.hit i{border-color:#37d67a;border-width:5px}
+.brx-cam [data-hint]{position:absolute;top:9px;inset-inline:9px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 auto;padding:8px 14px;border-radius:14px;background:rgba(0,0,0,.72);color:#fff;font-weight:600;font-size:15px;line-height:1.4;text-align:center;word-break:break-word;pointer-events:none}.brx-cam [data-hint][hidden]{display:none}.brx-cam.hit [data-hint]{background:#12813f}
+.brx-cam .b{position:absolute;bottom:8px;inset-inline:8px;display:flex;gap:6px;justify-content:center}.brx-cam .b button{font:600 14px/1 var(--body);color:#fff;background:rgba(0,0,0,.68);border:0;border-radius:999px;padding:0 13px;min-height:44px;cursor:pointer;white-space:nowrap}.brx-cam .b button[hidden]{display:none}
 .brx .btn{min-height:50px}.brx-wide{width:100%}
 .brx input,.brx select{font:inherit;font-size:16px;width:100%;box-sizing:border-box;min-height:48px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
 .brx-sug{display:grid;gap:6px;margin-top:8px}.brx-pick{display:flex;gap:10px;align-items:center;width:100%;text-align:start;font:inherit;padding:7px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;cursor:pointer}
@@ -61,7 +61,7 @@
 .brx-void{opacity:.55}.brx-void b{text-decoration:line-through}
 .brx-n{flex:none;min-width:50px;text-align:center;font-weight:800;font-size:17px}.brx-n small{font-weight:400}
 .brx-cost input{width:112px;flex:none;text-align:center}
-@media(max-width:560px){.brx-two{grid-template-columns:1fr}.brx-cam{height:210px}}`;
+@media(max-width:560px){.brx-two{grid-template-columns:1fr}}`;
   const img = (u) => `<img class="brx-im" src="${esc(H.imgW(u, 160))}" alt="" loading="lazy" decoding="async">`;
   function shell(html) { stopCam(); app.innerHTML = `<div class="brx" data-brx>${html}</div>`; root = app.firstElementChild; app.onclick = app.onchange = null; }
 
@@ -75,7 +75,7 @@
   const keep = () => ls.set(cartKey(), { mode: S.mode, cart: S.cart, at: Date.now() });
 
   async function cashier(b) {
-    document.title = "كاشير " + BR[b];
+    T = null; document.title = "كاشير " + BR[b];
     shell(`<div class="loading">عم حضّر كاشير ${BR[b]}…</div>`); const me = root;
     let j; try { j = await api("state?b=" + b); } catch (e) { if (me.isConnected) fail(e, () => cashier(b)); return; }
     if (!me.isConnected) return;
@@ -87,7 +87,7 @@
       <div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا واقرا الباركود</button></div><div data-cammsg></div>
       <form class="row" data-find style="margin:10px 0 0;flex-wrap:nowrap"><input data-q autocomplete="off" enterkeyhint="search" inputmode="numeric" placeholder="أو اكتب رقم الباركود" aria-label="رقم الباركود"></form>
       <div data-msg style="margin-top:12px"></div><div class="brx-box" data-cart></div><div class="brx-box" data-today></div>`);
-    root.addEventListener("click", onCash);
+    root.addEventListener("click", onCash); root.addEventListener("change", onShot); reader(); // القارئ بينزل بالخلفية قبل ما تنفتح الكاميرا
     // ما في إضافة بالاسم: ولا قطعة بتفوت أو بتطلع إلا بباركود (صاحب المتجر 24/12/2026). قارئ الباركود الموصول بالجهاز بيكتب الرقم وبيكبس Enter
     $("[data-find]").addEventListener("submit", (e) => { e.preventDefault(); const q = $("[data-q]"), c = codeOf(q.value); if (!q.value.trim()) return; q.value = ""; if (c) hit(c); else H.toast("هاد مو رقم باركود"); });
     root.addEventListener("change", (e) => { const l = S.cart[+(e.target.closest("[data-i]") || { dataset: { i: -1 } }).dataset.i]; if (!l) return; const v = parseFloat(lat(e.target.value));
@@ -106,11 +106,11 @@
   function add(k) {
     const l = S.cart.find((x) => x.k === k), n = nameOf(k);
     if (l) { l.q++; S.cart.splice(S.cart.indexOf(l), 1); S.cart.unshift(l); } else S.cart.unshift({ k, q: 1, p: n.price == null ? null : n.price });
-    msg(""); cart(); beep(1);
+    msg(""); cart(); beep(1, "✓ " + n.name + (n.opt ? " (" + n.opt + ")" : ""));
   }
   function hit(c) {
     const k = S.code.get(c); if (k && S.by.has(nameOf(k).id)) return add(k);
-    beep(0); newCode(c);
+    beep(0, "باركود جديد"); newCode(c);
   }
   function newCode(c) { // باركود أول مرة منشوفو: مين المنتج؟
     H.openSheet("باركود جديد", `<div class="brx"><p style="margin:0 0 4px">الباركود <bdi dir="ltr"><b>${esc(c)}</b></bdi> أول مرة بينقرا.</p><p class="brx-note">اختار المنتج مرة وحدة، وبعدها بينعرف لحالو بالفرعين.</p><input data-lq autocomplete="off" placeholder="اكتب اسم المنتج" aria-label="اسم المنتج"><div class="brx-sug" data-ls></div><p class="brx-bad" data-le></p></div>`, (box) => {
@@ -159,10 +159,7 @@
   async function onCash(e) {
     const t = e.target, at = (q) => t.closest(q); let x;
     if ((x = at("[data-mode]"))) { msg(""); return mode(x.dataset.mode); }
-    if (at("[data-camon]")) return startCam();
-    if (at("[data-camx]")) return stopCam(true);
-    if (at("[data-torch]")) { if (cam) { cam.torch = !cam.torch; cam.tr.applyConstraints({ advanced: [{ torch: cam.torch }] }).catch(() => {}); } return; }
-    if (at("[data-web]")) { location.href = "https://" + (location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online") + "/ar/branch/" + S.b; return; }
+    if (camClick(e)) return;
     if ((x = at("[data-cur]"))) { S.cur = x.dataset.cur; return cart(); }
     if (at("[data-go]")) return go();
     if (at("[data-clear]")) { S.cart = []; return cart(); }
@@ -174,88 +171,170 @@
 
   document.addEventListener("keydown", (e) => { if (!live() || e.ctrlKey || e.metaKey || e.altKey || !/^[0-9A-Za-z٠-٩]$/.test(e.key) || document.querySelector("[data-sheet]") || /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) return; const q = $("[data-find] [data-q]"); if (q) q.focus(); });
 
-  // ---------- الكاميرا ----------
-  function beep(ok) { try { if (navigator.vibrate) navigator.vibrate(ok ? 60 : [60, 60, 60]); if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = ok ? 1350 : 420; g.gain.value = 0.35; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.11); } catch (e) {} const c = $("[data-cam] .brx-cam"); if (c && ok) { c.classList.add("hit"); setTimeout(() => c.classList.remove("hit"), 350); } }
-  const loadZx = () => (window.KOZxing ? Promise.resolve() : (zx = zx || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/assets/zxing.js?v=2"; s.onload = ok; s.onerror = () => { zx = null; no(new Error("ما نزل قارئ الباركود، جرّب كمان مرة")); }; document.head.appendChild(s); })));
-  async function detector() { // أندرويد كروم فيه قارئ جاهز؛ الآيفون وغيرو على zxing.js
-    if (det !== undefined) return det; det = null;
-    try { if ("BarcodeDetector" in window) { const f = await window.BarcodeDetector.getSupportedFormats(), w = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"].filter((x) => f.includes(x)); if (w.includes("ean_13")) det = new window.BarcodeDetector({ formats: w }); } } catch (e) {}
-    return det;
+  // ---------- القارئ: محرّك tools/scan بعاملين بالخلفية (الصفحة ما بتعلّق): 0 = سريع لكل إطار، 1 = كل الأنواع على الصورة كلها. عالجهاز الضعيف واحد بيعمل التنين ----------
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  let RD = null;
+  function reader() {
+    if (RD) return RD;
+    const me = (RD = { w: [], job: new Map(), n: 0 }), N = IOS || (navigator.hardwareConcurrency || 4) > 2 ? 2 : 1; // (الآيفون دايماً بيقول نواتين مهما كان قوي)
+    me.kill = () => { me.w.forEach((w) => { try { w.k.terminate(); } catch (e) {} }); me.job.forEach((f) => f({ r: null, info: {} })); me.job.clear(); if (RD === me) RD = null; };
+    me.ready = new Promise((ok, no) => {
+      const die = (x) => { me.kill(); no(new Error("reader " + x)); };
+      for (let i = 0; i < N; i++) { const w = { i, up: false, busy: false, at: 0 };
+        try { w.k = new Worker("/assets/scan-worker.js?v=1"); } catch (e) { return die(e.message); }
+        w.k.onmessage = ({ data: d }) => { if (d.ready) { w.up = true; return ok(me); } if (d.fail) return die(d.fail); const f = me.job.get(d.id); me.job.delete(d.id); w.busy = false; if (f) f(d); };
+        w.k.onerror = (e) => { if (e.preventDefault) e.preventDefault(); die("worker"); }; me.w.push(w); }
+    }); me.ready.catch(() => {}); return me;
   }
-  async function detectorAll() { // للاختبار: كل الأنواع وكمان QR
-    if (detAll !== undefined) return detAll; detAll = null;
-    try { if ("BarcodeDetector" in window) { const f = (await window.BarcodeDetector.getSupportedFormats()).filter((x) => x !== "unknown"); if (f.includes("ean_13")) detAll = new window.BarcodeDetector({ formats: f }); } } catch (e) {}
-    return detAll;
-  }
+  const ask = (w, im, mode, lin) => new Promise((ok) => { const id = ++RD.n; w.busy = true; w.at = Date.now(); RD.job.set(id, ok); w.k.postMessage({ id, w: im.width, h: im.height, buf: im.data.buffer, mode, lin }, [im.data.buffer]); });
   let cv = null;
-  function grab(src, w, h, sx, sy, sw, sh, rot) { cv = cv || document.createElement("canvas"); cv.width = rot ? h : w; cv.height = rot ? w : h; const c = cv.getContext("2d", { willReadFrequently: true }); if (rot) { c.translate(h, 0); c.rotate(Math.PI / 2); } c.drawImage(src, sx, sy, sw, sh, 0, 0, w, h); c.setTransform(1, 0, 0, 1, 0, 0); return c.getImageData(0, 0, cv.width, cv.height); }
-  async function startCam() {
-    const box = $("[data-cam]"), note = $("[data-cammsg]"); note.innerHTML = ""; if (cam) return;
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
-    const btn = $("[data-camon]"); if (btn) { btn.disabled = true; btn.textContent = "عم افتح الكاميرا…"; }
-    let st = null;
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("none");
-      const p = navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-      let late = false; p.then((s) => { if (late) s.getTracks().forEach((t) => t.stop()); }).catch(() => {});
-      st = await (H.IN_APP ? Promise.race([p, new Promise((_, no) => setTimeout(() => { late = true; no(new Error("app")); }, 9000))]) : p);
-      if (!(await (T ? detectorAll() : detector()))) await loadZx();
-    } catch (e) { if (st) st.getTracks().forEach((t) => t.stop()); if (live()) noCam(e); return; }
-    if (!live() || !box.isConnected) { st.getTracks().forEach((t) => t.stop()); return; }
-    box.innerHTML = `<div class="brx-cam"><video playsinline muted autoplay></video><i></i><button type="button" data-camx>سكّر الكاميرا</button></div>`;
-    const v = box.querySelector("video"), tr = st.getVideoTracks()[0]; v.srcObject = st; v.play().catch(() => {});
-    const me = (cam = { st, tr, v, torch: false, seen: {}, c: "", at: 0 });
-    try { if ((tr.getCapabilities() || {}).torch) box.firstChild.insertAdjacentHTML("beforeend", `<button type="button" data-torch>الفلاش</button>`); } catch (e) {}
-    const loop = async () => {
-      if (cam !== me) return; if (!v.isConnected) return stopCam();
-      if (T && v.videoWidth && !document.hidden) {
-        let r = null; try { if (detAll) { const R = await detAll.detect(v); if (R.length) r = { t: R[0].rawValue, f: R[0].format }; } else { const W = v.videoWidth, Hh = v.videoHeight, odd = (me.n = (me.n || 0) + 1) % 2, sh = odd ? Hh * 0.5 : Hh, w = Math.min(960, W), h = Math.round((sh * w) / W); r = window.KOZxing.any(grab(v, w, h, 0, (Hh - sh) / 2, W, sh)); } } catch (e) {}
-        if (cam === me && r && r.t) tried(me, r);
-      } else if (v.videoWidth && !document.querySelector("[data-sheet]") && !document.hidden) {
-        let c = ""; try {
-          if (det) { const R = (await det.detect(v)).filter((r) => { const y = (r.boundingBox.y + r.boundingBox.height / 2) / v.videoHeight, x = (r.boundingBox.x + r.boundingBox.width / 2) / v.videoWidth; return y > 0.2 && y < 0.8 && x > 0.1 && x < 0.9; }); c = R.length ? R[0].rawValue : ""; }
-          else { const W = v.videoWidth, Hh = v.videoHeight, sw = W * 0.9, sh = Hh * 0.42, w = Math.min(960, Math.round(sw)), h = Math.round((sh * w) / sw); c = window.KOZxing.read(grab(v, w, h, (W - sw) / 2, (Hh - sh) / 2, sw, sh)); }
-        } catch (e) {}
-        if (cam === me && (c = codeOf(c))) seen(me, c);
-      }
-      setTimeout(loop, det ? 90 : 110);
-    };
-    loop();
+  function grab(src, x, y, sw, sh, w, h) { if (!cv) { cv = document.createElement("canvas"); cv.c = cv.getContext("2d", { willReadFrequently: true }); } if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } cv.c.drawImage(src, x, y, sw, sh, 0, 0, w, h); return cv.c.getImageData(0, 0, w, h); }
+
+  // ---------- الصوت ----------
+  function sound() { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); } catch (e) {} } // playback: الآيفون بيطلّع الصوت حتى لو زر الصامت شغّال
+  function beep(ok, txt) {
+    try { if (navigator.vibrate) navigator.vibrate(ok ? 70 : [70, 60, 70]); } catch (e) {}
+    try { if (ac) { if (ac.state !== "running") ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, V = 0.32; o.type = "square"; o.frequency.value = ok ? 2000 : 480; g.gain.setValueAtTime(V, t); if (!ok) { g.gain.setValueAtTime(0, t + 0.11); g.gain.setValueAtTime(V, t + 0.17); } o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + (ok ? 0.11 : 0.28)); } } catch (e) {}
+    const c = $("[data-cam] .brx-cam"), h = c && c.querySelector("[data-hint]"); if (!c) return;
+    c.classList.toggle("hit", !!ok); clearTimeout(beep.t); if (h && txt) { h.textContent = txt; h.hidden = false; } if (cam) cam.till = Date.now() + 2200; beep.t = setTimeout(() => { c.classList.remove("hit"); }, ok ? 900 : 0);
   }
-  // لازم قرايتين متل بعض ورا بعض، ونفس الباركود ما بينعدّ مرة تانية إلا إذا طلع من قدّام الكاميرا ثانية ونص
-  function seen(me, c) { const n = Date.now(), last = me.seen[c] || 0; if (last && n - last < 1500) { me.seen[c] = n; return; } if (me.c === c && n - me.at < 1200) { me.seen[c] = n; me.c = ""; hit(c); } else { me.c = c; me.at = n; } }
-  // الاختبار: من أول قراية فوراً (صوت + رقم). ونفس الباركود بيعيد الصوت إذا شلتو ورجّعتو
-  function tried(me, r) { const n = Date.now(), last = me.seen[r.t] || 0; me.seen[r.t] = n; if (last && n - last < 900) return; showTry(r); }
-  const FN = { ean_13: "EAN-13", ean_8: "EAN-8", upc_a: "UPC-A", upc_e: "UPC-E", code_128: "Code 128", code_39: "Code 39", code_93: "Code 93", codabar: "Codabar", itf: "ITF", qr_code: "QR", data_matrix: "Data Matrix", aztec: "Aztec", pdf417: "PDF417" };
+
+  // ---------- الكاميرا ----------
+  const backs = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId && !/front|user|selfie|أمام/i.test(d.label)); } catch (e) { return []; } };
+  async function open(id) {
+    const v = { width: { ideal: 1920 }, height: { ideal: 1080 }, ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: "environment" } }) };
+    try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: v }); }
+    catch (e) { if (!id || /NotAllowed|Security/.test(e.name || "")) throw e; ls.set("ko_brcam", ""); return open(""); } // الكاميرا المحفوظة ما عادت موجودة
+  }
+  async function startCam() {
+    const box = $("[data-cam]"), note = $("[data-cammsg]"); note.innerHTML = ""; if (cam || startCam.on) return; startCam.on = 1; sound();
+    const btn = $("[data-camon]"); if (btn) { btn.disabled = true; btn.textContent = "عم افتح الكاميرا…"; }
+    let st = null; const off = (s) => s && s.getTracks().forEach((t) => t.stop());
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("none"); reader();
+      const id = ls.get("ko_brcam", ""), p = open(id); let late = false; p.then((s) => { if (late) off(s); }).catch(() => {});
+      st = await (H.IN_APP ? Promise.race([p, new Promise((_, no) => setTimeout(() => { late = true; no(new Error("app")); }, 9000))]) : p);
+      // أندرويد فيه كم كاميرا ورا: الأساسية (يلي بتركّز منيح) رقمها 0، وكروم أحياناً بيختار الواسعة
+      const m = !id && /camera2? (\d+), facing back/i.exec((st.getVideoTracks()[0] || {}).label || ""); if (m && m[1] !== "0") { const d = (await backs()).find((x) => /camera2? 0, facing back/i.test(x.label)); if (d) { off(st); st = await open(d.deviceId); ls.set("ko_brcam", d.deviceId); } }
+    } catch (e) { startCam.on = 0; off(st); if (live()) noCam(e); return; }
+    startCam.on = 0; if (!live() || !box.isConnected) return off(st);
+    box.innerHTML = `<div class="brx-cam${T ? " big" : ""}"><video playsinline muted autoplay></video><i></i><p data-hint hidden></p><div class="b"><button type="button" data-camx>سكّر</button><button type="button" data-zoom></button><button type="button" data-camsw hidden>بدّل الكاميرا</button><button type="button" data-torch hidden>الفلاش</button></div></div>`;
+    const v = box.querySelector("video"), tr = st.getVideoTracks()[0]; v.srcObject = st; v.play().catch(() => {});
+    const me = (cam = { st, tr, v, torch: false, seen: {}, maybe: {}, t0: Date.now(), good: 0, cnt: 0, f: 0, dz: 1, cap: {}, res: { width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    tr.addEventListener("ended", () => { if (cam === me) stopCam(true); }); // الموبايل أخد الكاميرا (اتصال أو تطبيق تاني)
+    tune(me); nat(me); loop(me);
+    backs().then((L) => { if (cam === me && L.length > 1) box.querySelector("[data-camsw]").hidden = false; });
+  }
+  // تركيز مستمر + زووم 2 (بيخلّي الموبايل أبعد من الباركود، وهيك العدسة بتركّز). بلا زووم بالجهاز: دقة أعلى وزووم بالصورة
+  const cons = (me) => { const c = me.cap, o = {}; if (me.hw) o.zoom = me.hz; if (c.torch) o.torch = me.torch; if ((c.focusMode || []).includes("continuous")) o.focusMode = "continuous"; return Object.keys(o).length ? me.tr.applyConstraints({ ...(IOS ? me.res : {}), advanced: [o] }) : Promise.resolve(); };
+  async function tune(me) {
+    zoom(me, ls.get("ko_brz", 2)); // زووم بالصورة فوراً، وبعدين زووم العدسة أول ما الجهاز يقول شو بيقدر (كروم بيتأخر شوي)
+    for (let i = 0; i < 4 && !me.set; i++) { if (i) await nap(350); if (cam !== me) return; let c = {}; try { c = (me.tr.getCapabilities && me.tr.getCapabilities()) || {}; } catch (e) {} if (c.zoom || c.torch || c.focusMode) { me.cap = c; me.set = 1; } }
+    const z = me.cap.zoom, b = $("[data-torch]"); me.hw = z && z.max >= (z.min >= 50 ? 100 : 1) * 1.5 ? z : null; if (me.cap.torch && b) b.hidden = false;
+    if (me.set) await zoom(me, me.z);
+    if (cam === me && !me.hw && (navigator.deviceMemory || 4) > 3) { me.res = { width: { ideal: 3840 }, height: { ideal: 2160 } }; try { await me.tr.applyConstraints(me.res); } catch (e) {} }
+  }
+  async function zoom(me, z) {
+    me.z = z; ls.set("ko_brz", z); let dz = z; const h = me.hw, b = $("[data-zoom]"); if (b) b.textContent = "زووم ×" + z;
+    if (h) { const u = h.min >= 50 ? 100 : 1; me.hz = Math.min(h.max, Math.max(h.min, z * u)); let ok = 0; for (let i = 0; i < 4 && !ok; i++) { try { await cons(me); ok = 1; } catch (e) { await nap(300); } if (cam !== me || me.z !== z) return; } if (ok) dz = (z * u) / me.hz; else me.hw = null; } else cons(me).catch(() => {});
+    if (cam !== me) return; me.dz = Math.max(1, dz); me.v.style.transform = me.dz > 1.02 ? `scale(${me.dz})` : "";
+  }
+  function focus(me, e) { const f = me.cap.focusMode || []; if (!f.includes("single-shot")) return; const b = me.v.getBoundingClientRect(), pt = { x: Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)) }; me.tr.applyConstraints({ advanced: [{ ...(me.hw ? { zoom: me.hz } : {}), focusMode: "single-shot", pointsOfInterest: [pt] }] }).catch(() => {}); clearTimeout(me.ft); me.ft = setTimeout(() => { if (cam === me) cons(me).catch(() => {}); }, 2500); }
+  function camClick(e) { // كبسات الكاميرا، نفسها بالكاشير وبالاختبار
+    const at = (q) => e.target.closest(q), me = cam;
+    if (at("[data-camon]")) { startCam(); return true; }
+    if (at("[data-camx]")) { stopCam(true); return true; }
+    if (at("[data-web]")) { location.href = "https://" + (location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online") + "/ar/branch" + (T ? "" : "/" + S.b); return true; }
+    if (!me) return false;
+    if (at("[data-torch]")) { me.torch = !me.torch; cons(me).catch(() => {}); return true; }
+    if (at("[data-zoom]")) { zoom(me, me.z >= 3 ? 1 : me.z + 1); return true; }
+    if (at("[data-camsw]")) { backs().then((L) => { const i = L.findIndex((d) => d.deviceId === (me.tr.getSettings() || {}).deviceId), n = L[(i + 1) % L.length]; if (!n || cam !== me) return; ls.set("ko_brcam", n.deviceId); stopCam(true); startCam(); }); return true; }
+    if (at(".brx-cam")) { focus(me, e); return true; } // كبسة عالصورة = ركّز هون (الفيديو نفسو ما بياخد كبسات بهالموقع)
+    return false;
+  }
+  function say(me, t) { const h = $("[data-hint]"); if (!h || Date.now() < (me.till || 0)) return; if (h.textContent !== t) h.textContent = t; h.hidden = !t; }
+  function loop(me) {
+    const tick = () => {
+      if (cam !== me) return; if (!me.v.isConnected) return stopCam();
+      const sheet = !T && document.querySelector("[data-sheet]"); if (sheet) { const n = Date.now(); if (n - (me.hold || 0) > 1000) me.hs = n; me.hold = n; } // نافذة «باركود جديد» مفتوحة
+      if (me.v.videoWidth && !sheet && !document.hidden) { try { feed(me); } catch (e) {} }
+      let go = 0; const nx = () => { if (!go) { go = 1; clearTimeout(me.tm); tick(); } }; me.tm = setTimeout(nx, me.v.requestVideoFrameCallback ? 220 : 45); if (me.v.requestVideoFrameCallback) me.v.requestVideoFrameCallback(nx);
+    };
+    tick();
+  }
+  // الجزء الباين من الفيديو بالصفحة (مع هامش صغير)، بدقة الكاميرا نفسها
+  function area(me) { const v = me.v, W = v.videoWidth, Hh = v.videoHeight, b = v.parentElement, s = Math.max(b.clientWidth / W, b.clientHeight / Hh) * me.dz, w = Math.min(W, (b.clientWidth / s) * 1.04), h = Math.min(Hh, (b.clientHeight / s) * 1.04); return [(W - w) / 2, (Hh - h) / 2, w, h]; }
+  function feed(me) {
+    if (!RD) { if (Date.now() - (me.rt || 0) > 3000) { me.rt = Date.now(); reader(); } say(me, "النت ضعيف، عم حمّل القارئ…"); return; }
+    if (!RD.w.some((w) => w.up)) { if (Date.now() - me.t0 > 600) say(me, "عم حضّر القارئ…"); return; }
+    for (const w of RD.w) {
+      if (!w.up) continue; if (w.busy) { if (Date.now() - w.at > 9000) RD.kill(); continue; }
+      const mode = w.i === 1 || (RD.w.length === 1 && ++me.f % 5 === 0) ? "full" : "fast"; let [x, y, sw, sh] = area(me); const M = Math.max(sw, sh);
+      if (M > 1300 && w.i === 0 && (me.g = (me.g || 0) + 1) % 3 === 0) { x += (sw - (sw * 1280) / M) / 2; y += (sh - (sh * 1280) / M) / 2; sw *= 1280 / M; sh *= 1280 / M; } // صورة كبيرة: كل تالت إطار النص بالدقة الكاملة
+      const k = Math.min(1, 1280 / Math.max(sw, sh)), im = grab(me.v, x, y, sw, sh, Math.round(sw * k), Math.round(sh * k));
+      ask(w, im, mode, !T).then((d) => { if (cam !== me) return; me.cnt++; if (d.r) got(me, d.r); if (mode === "fast" && d.info) hint(me, d.info, d.r); });
+    }
+  }
+  // قارئ أندرويد الجاهز (إذا موجود) مساعد زيادة: قرايتو لازم تتكرّر لحتى تنقبل
+  async function nat(me) {
+    let D = null; try { if (!("BarcodeDetector" in window)) return; const F = await window.BarcodeDetector.getSupportedFormats(), w = T ? F.filter((x) => x !== "unknown") : ["ean_13", "ean_8", "upc_a", "code_128"].filter((x) => F.includes(x)); if (!w.includes("ean_13")) return; D = new window.BarcodeDetector({ formats: w }); } catch (e) { return; }
+    for (let bad = 0; cam === me && bad < 6;) {
+      if (me.v.videoWidth && !document.hidden && (T || !document.querySelector("[data-sheet]"))) try { const L = await D.detect(me.v), [x, y, w, h] = area(me), c = (r) => [r.boundingBox.x + r.boundingBox.width / 2, r.boundingBox.y + r.boundingBox.height / 2], O = L.filter((r) => { const [a, b] = c(r); return a > x && a < x + w && b > y && b < y + h; }).sort((a, b) => Math.hypot(c(a)[0] - x - w / 2, c(a)[1] - y - h / 2) - Math.hypot(c(b)[0] - x - w / 2, c(b)[1] - y - h / 2)); bad = 0; if (cam === me && O[0]) got(me, { t: O[0].rawValue, f: O[0].format, sure: 0 }, T ? 2 : 3); } catch (e) { bad++; }
+      await nap(80);
+    }
+  }
+  // sure = المحرّك تأكّد بطريقتين. غير هيك لازم نفس القراية تتكرّر خلال ثانيتين ونص. ونفس الباركود ما بينعدّ مرة تانية إلا إذا طلع من قدّام الكاميرا
+  // hold: الباركود يلي فتح نافذة «باركود جديد» لسا قدّام الكاميرا بعد ما تسكّرت، ما بينعدّ مرة تانية
+  function got(me, r, need) {
+    const n = Date.now(), t = T ? r.t : codeOf(r.t); if (!t) return;
+    if (!r.sure) { const L = (me.maybe[t] = (me.maybe[t] || []).filter((x) => n - x < 2500)); L.push(n); if (L.length < (need || 2)) return; }
+    me.good = n; let last = me.seen[t] || 0; if (last && me.hold && last > me.hs - 1500) last = Math.max(last, me.hold); me.seen[t] = n; if (last && n - last < (T ? 900 : 1500)) return;
+    if (T) showTry(r); else hit(t);
+  }
+  function hint(me, i, r) {
+    const n = Date.now(); if (i.lum != null) me.lum = i.lum; if (r || n - me.good < 900) { me.kt = 0; if (n - me.good > 300) say(me, ""); return; }
+    if (i.k) { me.kt = me.kt || n; me.k0 = n; me.m = i.m; } else if (n - (me.k0 || 0) > 700) me.kt = 0;
+    say(me, me.kt && n - me.kt > 700 ? (me.m > 0.9 ? "بعّد الموبايل شوي" : me.m < 0.2 ? "قرّب شوي، أو كبّر الزووم" : "ثبّت إيدك، وبعّد شوي لتوضح الخطوط") : me.lum != null && me.lum < 40 ? "المكان معتم" + (me.cap && me.cap.torch ? "، شغّل الفلاش" : "، قرّب من الضو") : !me.good || n - me.good > 5000 ? "حط الباركود بالمربع، والموبايل بعيد عنو شبر" : "");
+    if (!T && n - Math.max(me.t0, me.good) > 9000) { const b = $("[data-cammsg]"); if (b && !b.firstChild) b.innerHTML = PHOTO("ما عم ينقرا؟ صوّرو صورة"); }
+  }
+  const FN = { ean13: "باركود منتجات EAN-13", ean8: "باركود منتجات EAN-8", upca: "باركود منتجات UPC-A", upce: "باركود منتجات UPC-E", code128: "Code 128", code39: "Code 39", code93: "Code 93", codabar: "Codabar", itf: "ITF", itf14: "ITF-14", qrcode: "QR", microqrcode: "Micro QR", rmqrcode: "rMQR", datamatrix: "Data Matrix", aztec: "Aztec", pdf417: "PDF417", maxicode: "MaxiCode" }, fmt = (f) => FN[String(f || "").toLowerCase().replace(/[^a-z0-9]/g, "")] || String(f || "");
   function showTry(r) {
-    beep(1); T.n++; T.last = r; const c = codeOf(r.t), k = c && T.codes && T.codes.get(c), x = k && T.by.get(k.split("|")[0]);
-    T.log = [{ ...r, x: x ? x[1] + (k.includes("|") ? " (" + k.slice(k.indexOf("|") + 1) + ")" : "") : "" }, ...T.log.filter((o) => o.t !== r.t)].slice(0, 15); tryBox();
+    const c = codeOf(r.t), k = c && T.codes && T.codes.get(c), x = k && T.by.get(k.split("|")[0]), nm = x ? x[1] + (k.includes("|") ? " (" + k.slice(k.indexOf("|") + 1) + ")" : "") : "";
+    beep(1, "✓ " + r.t.slice(0, 60)); T.n++; T.last = r;
+    T.log = [{ ...r, x: nm }, ...T.log.filter((o) => o.t !== r.t)].slice(0, 15); tryBox();
   }
   function tryBox() {
     const box = $("[data-try]"); if (!box) return; const L = T.log, a = L[0];
-    box.className = "brx-box" + (a ? " brx-ok" : ""); box.innerHTML = a ? `<small>انقرا ✓ · ${esc(FN[a.f] || a.f || "")}</small><div class="brx-k" style="word-break:break-all"><bdi dir="ltr">${esc(a.t.slice(0, 200))}</bdi></div><small>${a.x ? "مسجّل عندك: " + esc(a.x) : T.codes ? "مو مسجّل عندك (عادي، هاد اختبار بس)" : ""}</small>${L.length > 1 ? L.slice(1).map((o) => `<div class="brx-kv"><bdi dir="ltr" style="word-break:break-all">${esc(o.t.slice(0, 80))}</bdi><span>${esc(o.x || FN[o.f] || "")}</span></div>`).join("") : ""}` : `<p class="brx-note" style="margin:0">حط أي باركود قدّام الكاميرا.</p>`;
+    box.className = "brx-box" + (a ? " brx-ok" : ""); box.innerHTML = a ? `<small>انقرا ✓ · ${esc(fmt(a.f))}</small><div class="brx-k" style="word-break:break-word;${a.t.length > 20 ? "font-size:18px" : ""}"><bdi dir="ltr">${esc(a.t.slice(0, 300))}</bdi></div><small>${a.x ? "مسجّل عندك: " + esc(a.x) : T.codes ? "مو مسجّل عندك (عادي، هاد اختبار بس)" : ""}</small>${L.length > 1 ? L.slice(1).map((o) => `<div class="brx-kv"><bdi dir="ltr" style="word-break:break-all">${esc(o.t.slice(0, 80))}</bdi><span>${esc(o.x || fmt(o.f))}</span></div>`).join("") : ""}` : `<p class="brx-note" style="margin:0">حط أي باركود قدّام الكاميرا.</p>`;
   }
+  const PHOTO = (t) => `<label class="btn btn-ghost brx-wide">${t}<input type="file" accept="image/*" capture="environment" data-shot hidden></label><p class="brx-bad" data-shoterr style="margin:8px 0 0"></p>`;
+  const onShot = (ev) => { if (!ev.target.matches("[data-shot]")) return; ev.stopPropagation(); const f = ev.target.files[0]; ev.target.value = ""; if (f) shot(f); };
   function tester() { // «زر اختبار أي باركود فوراً، مو شرط يكون مسجّل» (صاحب المتجر 24/12/2026): ما بيسجّل ولا بيحفظ شي
     document.title = "جرّب باركود"; T = null; S = null;
-    shell(`<div class="crumbs"><a href="#/account">حسابي</a> / <button type="button" class="brx-lk" data-tback style="padding:0">مبيعات الفرعين</button></div><h1 class="page-title">جرّب باركود</h1><p class="brx-note">أي باركود بالدنيا، مسجّل أو لأ. هون ما بينحفظ شي.</p><div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا</button></div><div data-cammsg></div><div class="brx-box" data-try style="margin-top:12px"></div><p class="brx-note">ما سمعت صوت؟ علّي صوت الموبايل، وبالآيفون طفّي زر الصامت.</p>`);
+    shell(`<div class="crumbs"><a href="#/account">حسابي</a> / <button type="button" class="brx-lk" data-tback style="padding:0">مبيعات الفرعين</button></div><h1 class="page-title" style="margin-bottom:8px">جرّب باركود</h1><div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا</button></div><div data-cammsg></div><div class="brx-box" data-try style="margin-top:10px"></div>${PHOTO("أو صوّر الباركود صورة")}<p class="brx-note" style="margin-top:10px">أي باركود أو QR بالدنيا، مسجّل أو لأ. هون ما بينحفظ شي.</p><p class="brx-note"><small data-diag></small></p>`);
     const me = root; T = { n: 0, log: [], codes: null }; tryBox();
-    root.addEventListener("click", (e) => { const at = (q) => e.target.closest(q); if (at("[data-tback]")) { stopCam(); T = null; return owner(); } if (at("[data-camon]")) return startCam(); if (at("[data-camx]")) return stopCam(true); if (at("[data-torch]") && cam) { cam.torch = !cam.torch; cam.tr.applyConstraints({ advanced: [{ torch: cam.torch }] }).catch(() => {}); } if (at("[data-web]")) location.href = "https://" + (location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online") + "/ar/branch"; });
+    root.addEventListener("change", onShot); root.addEventListener("click", (e) => { if (e.target.closest("[data-tback]")) { stopCam(); T = null; return owner(); } camClick(e); });
     startCam(); // من نفس الكبسة، فالصوت مسموح
+    const iv = setInterval(() => { if (!me.isConnected) return clearInterval(iv); const d = $("[data-diag]"), c = cam; if (!d || !c || !c.v.videoWidth) return; d.textContent = `${c.v.videoWidth}×${c.v.videoHeight} · زووم ${c.z}${c.hw ? "" : " (صورة)"} · ${c.cnt} قراية بالثانية`; c.cnt = 0; }, 1000);
     api("setup").then((j) => { if (!me.isConnected || !T) return; T.by = new Map(j.items.map((x) => [x[0], x])); T.codes = new Map(j.codes); const l = T.log; T.log = l.map((o) => { const k = T.codes.get(codeOf(o.t)), x = k && T.by.get(k.split("|")[0]); return { ...o, x: x ? x[1] : "" }; }); tryBox(); }).catch(() => {});
   }
   function noCam(e) {
-    const box = $("[data-cam]"), den = e && /NotAllowed|Security/.test(e.name || ""); stopCam(true);
-    $("[data-cammsg]").innerHTML = `<div class="brx-box" style="margin-top:10px"><p style="margin:0 0 10px">${H.IN_APP ? "الكاميرا المباشرة ما بتفتح جوّا التطبيق. افتح الصفحة بالمتصفح، أو صوّر الباركود صورة:" : den ? "الكاميرا ممنوعة على الموقع. اسمحلها من إعدادات المتصفح، أو صوّر الباركود صورة:" : "ما قدرت افتح الكاميرا. فيك تصوّر الباركود صورة:"}</p><div class="row">${H.IN_APP ? `<button type="button" class="btn btn-dark" data-web>افتح بالمتصفح</button>` : ""}<label class="btn btn-ghost">صوّر الباركود<input type="file" accept="image/*" capture="environment" data-shot hidden></label></div><p class="brx-bad" data-shoterr style="margin:8px 0 0"></p></div>`;
-    $("[data-shot]").addEventListener("change", (ev) => { ev.stopPropagation(); const f = ev.target.files[0]; ev.target.value = ""; if (f) shot(f); });
+    const den = e && /NotAllowed|Security/.test(e.name || ""); stopCam(true);
+    $("[data-cammsg]").innerHTML = `<div class="brx-box" style="margin-top:10px"><p style="margin:0 0 10px">${H.IN_APP ? "الكاميرا المباشرة ما بتفتح جوّا التطبيق. افتح الصفحة بالمتصفح، أو صوّر الباركود صورة:" : den ? "الكاميرا ممنوعة على الموقع. اسمحلها من إعدادات المتصفح، أو صوّر الباركود صورة:" : "ما قدرت افتح الكاميرا. فيك تصوّر الباركود صورة:"}</p>${H.IN_APP ? `<button type="button" class="btn btn-dark brx-wide" data-web style="margin-bottom:8px">افتح بالمتصفح</button>` : ""}${T ? "" : PHOTO("صوّر الباركود")}</div>`;
   }
-  async function shot(f) {
-    const er = $("[data-shoterr]"), u = URL.createObjectURL(f); er.textContent = "عم اقرا الباركود…"; let c = "";
-    try { const im = new Image(); im.src = u; await im.decode(); if (T) { let r = null; if (await detectorAll()) { const R = await detAll.detect(im).catch(() => []); if (R.length) r = { t: R[0].rawValue, f: R[0].format }; } if (!r) { await loadZx(); for (const rot of [0, 1]) for (const mx of [1000, 1600, 600]) { if (r) break; const k = Math.min(1, mx / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k); r = window.KOZxing.any(grab(im, w, h, 0, 0, im.naturalWidth, im.naturalHeight, rot)); } } if (!live()) return; er.textContent = r ? "" : "ما قدرت اقراه. قرّب عالباركود وخلّي الإضاءة منيحة."; if (r) showTry(r); return; }
-      if (await detector()) { const R = await det.detect(im).catch(() => []); if (R.length) c = R[0].rawValue; }
-      if (!c) { await loadZx(); for (const rot of [0, 1]) for (const mx of [1000, 1600, 600]) { if (c) break; const k = Math.min(1, mx / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k); c = window.KOZxing.read(grab(im, w, h, 0, 0, im.naturalWidth, im.naturalHeight, rot)); } } } catch (e) {} finally { URL.revokeObjectURL(u); }
-    if (!live()) return; c = codeOf(c); er.textContent = c ? "" : "ما قدرت اقراه. قرّب عالباركود وخلّي الإضاءة منيحة، أو اكتب الرقم."; if (c) hit(c);
+  async function shot(f) { // صورة وحدة: منعطيها وقتها (كذا قياس، وقص النص)
+    const er = $("[data-shoterr]"), u = URL.createObjectURL(f); er.textContent = "عم اقرا الصورة…"; let r = null, net = false; const may = new Map();
+    try {
+      const im = new Image(); im.src = u; await im.decode(); const W = im.naturalWidth, Hh = im.naturalHeight, M = Math.max(W, Hh); let last = "";
+      for (const [z, m] of [[1, 1500], [1, 2600], [2, 1500], [1, 800], [3, 1300]]) { // [قص النص، أطول ضلع]
+        const sw = W / z, sh = Hh / z, k = Math.min(1, m / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k), key = z + ":" + w; if (key === last) continue; last = key;
+        let R; try { R = await reader().ready; } catch (e) { net = true; break; } const wk = R.w.find((x) => x.up && !x.busy) || R.w.find((x) => x.up); const d = await ask(wk, grab(im, (W - sw) / 2, (Hh - sh) / 2, sw, sh, w, h), "deep", !T);
+        if (d.r && (T || codeOf(d.r.t))) { const n = (may.get(d.r.t) || 0) + 1; may.set(d.r.t, n); if (d.r.sure || T || n > 1) { r = d.r; break; } }
+      }
+    } catch (e) {} finally { URL.revokeObjectURL(u); }
+    if (!live() || !er.isConnected) return; er.textContent = r ? "" : net ? "ما نزل القارئ، النت ضعيف. جرّب كمان مرة." : "ما قدرت اقراه. خلّي الباركود واضح ومالي نص الصورة" + (T ? "." : "، أو اكتب الرقم."); if (r) T ? showTry(r) : hit(codeOf(r.t));
   }
-  function stopCam(btn) { if (cam) { try { cam.st.getTracks().forEach((t) => t.stop()); } catch (e) {} cam = null; } const box = btn && live() && $("[data-cam]"); if (box) box.innerHTML = `<button type="button" class="btn btn-dark brx-wide" data-camon>${T ? "افتح الكاميرا" : "افتح الكاميرا واقرا الباركود"}</button>`; }
+  function stopCam(btn) { if (cam) { const c = cam; cam = null; clearTimeout(c.tm); clearTimeout(c.ft); try { c.st.getTracks().forEach((t) => t.stop()); } catch (e) {} } const box = btn && live() && $("[data-cam]"); if (box) box.innerHTML = `<button type="button" class="btn btn-dark brx-wide" data-camon>${T ? "افتح الكاميرا" : "افتح الكاميرا واقرا الباركود"}</button>`; }
   document.addEventListener("visibilitychange", () => { if (document.hidden && cam) stopCam(true); });
   function fail(e, again) { shell(`<div class="empty"><b>${esc(e.message)}</b><button type="button" class="btn btn-dark" data-again>جرّب كمان مرة</button></div>`); $("[data-again]").onclick = again; }
 
@@ -265,7 +344,7 @@
   const range = (p) => { const t = day(0); if (p === "y") return [day(-1), day(-1)]; if (p === "w") return [day(-6), t]; if (p === "m") return [t.slice(0, 6) + "01", t]; if (p === "p") { const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, 0)).toISOString().slice(0, 10).replace(/-/g, ""); return [d.slice(0, 6) + "01", d]; } return [t, t]; };
   let O = null;
   function owner(tab) {
-    document.title = "مبيعات الفرعين"; S = null; O = O || { per: "d", b: "q" }; O.tab = tab || O.tab || "sales";
+    T = null; document.title = "مبيعات الفرعين"; S = null; setTimeout(() => { if (live()) reader(); }, 1500); O = O || { per: "d", b: "q" }; O.tab = tab || O.tab || "sales";
     shell(`<div class="crumbs"><a href="#/account">حسابي</a></div><h1 class="page-title">مبيعات الفرعين</h1>
       <div class="row" style="margin-bottom:14px">${Object.keys(BR).map((b) => `<a class="btn btn-dark" style="flex:1" href="#/branch/${b}">كاشير ${BR[b].slice(4)}</a>`).join("")}</div><button type="button" class="btn btn-ghost brx-wide" data-test style="margin-bottom:14px">جرّب باركود (اختبار الكاميرا)</button>
       <div class="brx-tabs">${Object.keys(TABS).map((t) => `<button type="button" data-tab="${t}" class="${t === O.tab ? "on" : ""}">${TABS[t]}</button>`).join("")}</div><div data-body><div class="loading">جاري التحميل…</div></div>`);

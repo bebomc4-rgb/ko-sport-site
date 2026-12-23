@@ -2,6 +2,7 @@
 // التشغيل: node build.mjs && node smoke.mjs   — إذا طلع «❌» ممنوع الرفع.
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
+import fs from "node:fs";
 
 const mem = new Map();
 const STORE = {
@@ -14,7 +15,8 @@ const STORE = {
 const env = {
   STORE,
   AI: { run: async () => ({ response: "" }) },
-  ASSETS: { fetch: async () => new Response("", { status: 404 }) },
+  // متل Cloudflare: الملفات العادية يلي جنب _worker.js بمجلد dist (متل wasm تبع قارئ الباركود)
+  ASSETS: { fetch: async (r) => { try { const p = new URL(r.url || r).pathname; return p.includes("..") ? new Response("", { status: 404 }) : new Response(fs.readFileSync(new URL("./dist" + p, import.meta.url)), { headers: { "content-type": p.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" } }); } catch { return new Response("", { status: 404 }); } } },
 };
 const waits = [];
 const ctx = { waitUntil: (p) => waits.push(Promise.resolve(p).catch(() => {})), passThroughOnException() {} };
@@ -27,6 +29,7 @@ const ver = (sw.match(/ko-v(\d+)/) || [])[1];
 const checks = [
   ["/", /^$/, 301], ["/ar/", /<html/i], ["/ar/all", /<html/i], ["/ar/cart", /<html/i],
   ["/sw.js", /ko-v\d+/], [`/assets/store.js?v=${ver}`, /renderBnav|function/], [`/assets/store.css?v=${ver}`, /\{/], [`/assets/admin.js?v=${ver}`, /function/], [`/assets/fx.js?v=${ver}`, /./],
+  ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/admin.html", /<html/i], ["/api/catalog", /./], ["/catalog.txt", /./],
 ];
 let bad = 0;
