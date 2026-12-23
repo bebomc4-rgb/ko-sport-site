@@ -579,8 +579,8 @@
         ...(c.acct && c.acct.id === 2 && c.acct.idTok ? [["شوف الهوية وأكّد", MI.id, () => window.open("/id/" + encodeURIComponent(c.acct.idTok), "_blank")]] : []),
         ...(c.acct ? [[c.acct.id ? "إلغاء طلب الهوية" : "اسم وهمي: اطلب اسمو الحقيقي والهوية", MI.id, async () => {
           const on = !c.acct.id;
-          if (on && !confirm(`رح يطلعلو «تأكيد الاسم» أول ما يفتح الموقع: يكتب اسمو الحقيقي ويرفع صورة الهوية، وبيوصلك إشعار عالواتس. نكمّل؟`)) return;
-          try { const j = await api("/api/accounts/idreq", { method: "PUT", body: JSON.stringify({ phone: c.acct.phone, on }) }); c.acct.id = j.id; if (!j.id) c.acct.idTok = ""; renderCustomers(); toast(on ? "تمام، رح يطلعلو طلب الاسم والهوية" : "انلغى طلب الهوية"); } catch (err) { toast(err.message); }
+          if (on && !confirm(`رح ينقفل حسابو لحتى يكتب اسمو الحقيقي ويرفع صورة الهوية، وما بيفتح إلا إذا وافقت إنت. بيوصلك إشعار عالواتس. نكمّل؟`)) return;
+          try { const j = await api("/api/accounts/idreq", { method: "PUT", body: JSON.stringify({ phone: c.acct.phone, on }) }); c.acct.id = j.id; if (!j.id) c.acct.idTok = ""; renderCustomers(); toast(on ? "انقفل حسابو لحتى يبعت الهوية وتوافق" : "انلغى طلب الهوية"); } catch (err) { toast(err.message); }
         }]] : []),
         [c.blocked ? "إلغاء الحظر" : "حظر", c.blocked ? MI.ok : MI.block, async () => { try { await saveCust(c, { blocked: !c.blocked }); renderCustomers(); toast(c.blocked ? "انلغى الحظر" : "انحظر العميل"); } catch (err) { toast(err.message); } }],
         ...(c.stored ? [["إزالة البيانات المحفوظة", MI.del, async () => { if (!confirm("نحذف بيانات هالعميل المحفوظة؟ (طلباته بتضل)")) return; try { await api("/api/customers/" + encodeURIComponent(c.key), { method: "DELETE" }); delete CUST[c.key]; renderCustomers(); } catch (err) { toast(err.message); } }, true]] : [])]);

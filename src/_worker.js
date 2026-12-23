@@ -580,6 +580,7 @@ async function ordersPost(request, env, ctx) {
 
   // ordering needs a customer account (three-part name, Syrian phone, governorate, password)
   const acctWhy = {}, acct = await acctFromReq(request, env, acctWhy);
+  if (!acct && acctWhy.reason === "id") return json({ error: "لازم نتأكّد من اسمك أول. اكتب اسمك الحقيقي وارفع صورة الهوية، وأول ما نوافق بيفتح حسابك", needId: true }, 403);
   if (!acct) return acctWhy.reason === "missing" || acctWhy.reason === "busy"
     ? json({ error: "حسابك لسا عم يتجهّز، جرّب تكبس «اطلب» كمان مرة بعد ثواني" }, 503)
     : json({ error: "لازم تسجّل حساب أو تدخل على حسابك قبل ما تطلب", needLogin: true, logout: !!acctWhy.reason }, 401);
@@ -1166,7 +1167,16 @@ async function acctToken(env, a) {
 const SESS = "ko_sess";
 const sessOf = (request) => { const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)ko_sess=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; };
 const sessCookie = (t) => t ? `${SESS}=${encodeURIComponent(t)}; Max-Age=34560000; Path=/; HttpOnly; Secure; SameSite=Lax` : `${SESS}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`;
+// (v829) صاحب المتجر (24/12/2026): «كيف خليتو يفوت على حسابو بدون هوية؟»: قبل، بطاقة «تأكيد الاسم» كانت قفل عالشاشة بس.
+// هلق الحساب يلي اسمو لسا ما تأكّد (idState: 1 لازم يبعت، 2 بعت وناطر الموافقة) مقفول بالسيرفر: ما بيمشي منو غير فحص الحالة وإرسال الهوية والخروج
+const ID_OPEN = ["/api/acct/me", "/api/acct/id", "/api/acct/idout"];
+const idLocked = (a) => !!a && !PRED_TESTERS.includes(a.phone) && idState(a) > 0;
 async function acctFromReq(request, env, why) {
+  const a = await acctFromReq0(request, env, why);
+  if (idLocked(a) && !ID_OPEN.includes(new URL(request.url).pathname)) { if (why) why.reason = "id"; return null; }
+  return a;
+}
+async function acctFromReq0(request, env, why) {
   const h = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim(), c = sessOf(request);
   if (!h && !c) { if (why) why.reason = "none"; return null; } // ما في دخول محفوظ أصلاً
   if (h && h !== c) { const w = {}, a = await acctFromTok(h, env, w); if (a) return a; if (!c) { if (why) why.reason = w.reason; return null; } }
@@ -1191,7 +1201,8 @@ const FAKE_NAMES = ["مالك اسم عندي", "ما الك اسم عندي"];
 const FAKE_PARTS = ["مالك اسم", "ما الك اسم", "مالك علاقة", "ما الك علاقة", "مالك علاقه", "ما خصك", "مو شغلك", "مالك دخل", "ما الك دخل"];
 const isFakeName = (n) => { const x = normAr(n); return !!x && (FAKE_NAMES.some((f) => normAr(f) === x) || FAKE_PARTS.some((f) => (" " + x + " ").includes(" " + normAr(f) + " "))); };
 // 0 = ما في شي، 1 = لازم يكتب اسمو الحقيقي ويرفع الهوية، 2 = بعتهن وناطر تأكيد صاحب المتجر
-const idState = (a) => (a.idSub ? 2 : a.idReq || (!a.idOk && isFakeName(a.name)) ? 1 : 0);
+const ID_KEEP = 7 * 864e5; // (v829) صورة الهوية بتضل 7 أيام: بعدها بلا قرار بيرجع يطلب منو يبعت (وإلا حسابو بيضل مقفول للأبد)
+const idState = (a) => (a.idSub && Date.now() - (Date.parse(a.idSub.at) || 0) < ID_KEEP ? 2 : a.idSub ? 1 : a.idReq || (!a.idOk && isFakeName(a.name)) ? 1 : 0);
 const acctOut = (a) => ({ name: a.name, phone: a.phone, governorate: a.governorate, at: a.at, av: a.av || "", id: idState(a), idRej: a.idRej ? 1 : 0, ...(a.loc && locValid(a.loc) ? { loc: { lat: +a.loc.lat, lng: +a.loc.lng } } : {}) });
 // (v552) موقع الزبون المحفوظ (📍 موقعي الحالي): أرقام بس، وما في (0،0)
 const locValid = (l) => !!l && Number.isFinite(+l.lat) && Number.isFinite(+l.lng) && Math.abs(+l.lat) <= 90 && Math.abs(+l.lng) <= 180 && !(+l.lat === 0 && +l.lng === 0);
@@ -2514,7 +2525,7 @@ button:disabled{opacity:.6}
     box.innerHTML = '<dl><dt>الرقم</dt><dd dir="ltr">' + esc(j.phone) + '</dd><dt>كان كاتب</dt><dd>«' + esc(j.old) + '»</dd><dt>كتب هلق</dt><dd class="new">«' + esc(j.name) + '»</dd>' + (j.gov ? '<dt>المحافظة</dt><dd>' + esc(j.gov) + '</dd>' : '') + '<dt>الوثيقة</dt><dd>' + esc(j.doc || 'هوية') + '</dd></dl><p style="font-size:13px;opacity:.8">تأكّد إنو الاسم الثلاثي والرقم الوطني باينين. الصورة بتنحذف نهائياً أول ما تأكّد أو ترفض.</p>'
       + '<img class="id" src="' + j.img + '" alt="صورة الهوية">'
       + '<p class="mut">قارن الاسم مع الهوية. أول ما تأكّد أو ترفض، صورة الهوية بتنحذف لحالها.</p>'
-      + '<div class="btns"><button class="ok" data-ok="1">✅ الاسم صح، أكّد</button><button class="no" data-ok="0">❌ ما طابق الهوية، ارفض</button></div>';
+      + '<div class="btns"><button class="ok" data-ok="1">✅ الاسم صح، افتح حسابو</button><button class="no" data-ok="0">❌ ما طابق الهوية، ارفض</button></div>';
   }).catch(function(e){ box.innerHTML = '<p class="done">' + esc(e.message) + '</p>'; });
   box.addEventListener("click", function(e){
     var b = e.target.closest("[data-ok]"); if (!b) return;
@@ -2522,8 +2533,8 @@ button:disabled{opacity:.6}
     if (!ok && !confirm("أكيد بدك ترفض؟ الزبون رح يطلعلو طلب الاسم والهوية من جديد.")) return;
     box.querySelectorAll("button").forEach(function(x){ x.disabled = true; });
     call({ ok: ok }).then(function(j){
-      box.innerHTML = ok ? '<p class="done">✅ تمام. صار اسمو «' + esc(j.name) + '» بالموقع، وانبعت لجهات الاتصال. والصورة انحذفت نهائياً.</p>'
-        : '<p class="done">تمام، انرفض. صورة الهوية انحذفت، والزبون رح يطلعلو طلب الاسم والهوية من جديد.</p>';
+      box.innerHTML = ok ? '<p class="done">✅ تمام. انفتح حسابو باسم «' + esc(j.name) + '»، وانبعتلو خبر عالواتساب، والاسم انبعت لجهات الاتصال. والصورة انحذفت نهائياً.</p>'
+        : '<p class="done">تمام، انرفض وحسابو ضل مقفول. صورة الهوية انحذفت، والزبون رح يطلعلو طلب الاسم والهوية من جديد.</p>';
     }).catch(function(err){ box.querySelectorAll("button").forEach(function(x){ x.disabled = false; }); alert(err.message); });
   });
 })();
@@ -2599,12 +2610,12 @@ function susPage() {
   function call(body){ body.tok = tok; return fetch("/api/acct/susdec", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || "صار خطأ، جرّب كمان مرة"); return j; }); }); }
   call({ view: 1 }).then(function(j){
     box.innerHTML = '<dl><dt>الرقم</dt><dd dir="ltr">' + esc(j.phone) + '</dd><dt>الاسم</dt><dd class="new">«' + esc(j.name) + '»</dd>' + (j.gov ? '<dt>المحافظة</dt><dd>' + esc(j.gov) + '</dd>' : '') + '<dt>ليش شكّيت</dt><dd>' + esc(j.why) + '</dd></dl>'
-      + (j.done ? '<p class="done">' + esc(j.done) + '</p>' : '<p class="mut">إذا وهمي: أول ما يفتح الموقع بتطلعلو بطاقة «تأكيد الاسم» (اسمو الحقيقي + صورة الهوية)، وبيوصلك إشعار. إذا طبيعي: ما بيطلعلو شي.</p><div class="btns"><button class="ok" data-f="1">🪪 وهمي، طالعلو البطاقة</button><button class="no" data-f="0">👍 طبيعي، خلّيه</button></div>');
+      + (j.done ? '<p class="done">' + esc(j.done) + '</p>' : '<p class="mut">إذا وهمي: حسابو بينقفل، وأول ما يفتح الموقع بتطلعلو بطاقة «تأكيد الاسم» (اسمو الحقيقي + صورة الهوية)، وما بيفتح إلا إذا وافقت إنت. إذا طبيعي: ما بيطلعلو شي.</p><div class="btns"><button class="ok" data-f="1">🪪 وهمي، اقفل حسابو</button><button class="no" data-f="0">👍 طبيعي، خلّيه</button></div>');
   }).catch(function(e){ box.innerHTML = '<p class="done">' + esc(e.message) + '</p>'; });
   box.addEventListener("click", function(e){
     var b = e.target.closest("[data-f]"); if (!b) return; var fake = b.getAttribute("data-f") === "1";
     box.querySelectorAll("button").forEach(function(x){ x.disabled = true; });
-    call({ fake: fake }).then(function(){ box.innerHTML = fake ? '<p class="done">🪪 تمام. أول ما يفتح الموقع بتطلعلو بطاقة «تأكيد الاسم»، وبيوصلك إشعار شو عمل.</p>' : '<p class="done">👍 تمام، ما رح يطلعلو شي.</p>'; })
+    call({ fake: fake }).then(function(){ box.innerHTML = fake ? '<p class="done">🔒 انقفل حسابو. أول ما يفتح الموقع بتطلعلو بطاقة «تأكيد الاسم»، وبيوصلك إشعار شو عمل.</p>' : '<p class="done">👍 تمام، ما رح يطلعلو شي.</p>'; })
       .catch(function(err){ box.querySelectorAll("button").forEach(function(x){ x.disabled = false; }); alert(err.message); });
   });
 })();
@@ -2638,7 +2649,8 @@ async function accountsList(request, env) {
 }
 // ---------- التسجيل والدخول بالواتساب (مساعدات لـ acctApi) ----------
 const waNh = async (n) => (/^[A-Za-z0-9_-]{16,64}$/.test(String(n || "")) ? (await sha("wa|" + n)).slice(0, 32) : "");
-const waFlags = (d) => ({ ...(d.created ? { created: true } : {}), ...(d.existed ? { existed: true } : {}), ...(d.missing ? { missing: true } : {}), ...(d.blocked ? { blocked: true } : {}) });
+// (v829) needId: رقمو تأكّد بس اسم حسابو لسا ما تأكّد (1 لازم يبعت الهوية، 2 ناطر الموافقة). بلا created/existed، لحتى البوت ما يقلّو «دخلت على حسابك»
+const waFlags = (d) => d.needId && !d.blocked ? { needId: d.needId } : ({ ...(d.created ? { created: true } : {}), ...(d.existed ? { existed: true } : {}), ...(d.missing ? { missing: true } : {}), ...(d.blocked ? { blocked: true } : {}) });
 // خانات الحساب الجديد (الاسم الثلاثي بالعربي، المحافظة، كلمة السر)
 async function waRegFields(b) {
   const name = clip(String(b.name || "").replace(/\s+/g, " ").trim(), 80), parts = name.split(" ").filter(Boolean), pw = String(b.password || "");
@@ -2656,7 +2668,7 @@ async function waRegFields(b) {
 async function waFinish(env, request, ctx, t, pend, phone, push) {
   const now = new Date().toISOString(), ex = await env.STORE.get("acct:" + phone, "json");
   let d;
-  if (ex) d = ex.blocked ? { phone, blocked: 1 } : pend.hash && ex.hash === pend.hash ? { phone, acct: ex, created: 1 } : { phone, existed: 1 }; // نفس التسجيل (البوت والصفحة بنفس اللحظة)
+  if (ex) d = ex.blocked ? { phone, blocked: 1 } : pend.hash && ex.hash === pend.hash ? { phone, acct: ex, created: 1 } : { phone, existed: 1, ...(idLocked(ex) ? { needId: idState(ex) } : {}) }; // نفس التسجيل (البوت والصفحة بنفس اللحظة)
   else if (pend.login) d = { phone, missing: 1 };
   else {
     const dv = push ? "" : devOf(request); // wa-done جاي من البوت، مو من جهاز الزبون
@@ -2693,11 +2705,16 @@ async function acctApi(request, env, path, m, ctx) {
     if (m === "GET") stat(env, ctx, a ? "me:ok" : "me:" + (why.reason || "x"));
     // بس الحساب الموقوف أو كلمة سر تغيّرت بيطلّعو الزبون. غير هيك (ضغط أو حساب لسا عم يوصل) بيضل داخل
     if (!a) return json({ error: "سجّل دخول من جديد", reason: why.reason || "", logout: why.reason === "blocked" || why.reason === "password" || why.reason === "token" }, 401);
-    if (m === "GET" && idState(a) === 1 && !a.idSeen) { // فتح الموقع وطلعتلو بطاقة «تأكيد الاسم»: منخبّر صاحب المتجر (مرة وحدة)
+    if (m === "PUT" && idLocked(a)) return json({ error: "لازم نتأكّد من اسمك أول", needId: true }, 403);
+    if (m === "GET" && idState(a) === 1 && !(a.idSeen && Date.now() - Date.parse(a.idSeen) < 864e5)) { // فتح الموقع وطلعتلو بطاقة «تأكيد الاسم»: منخبّر صاحب المتجر (v829: مرة باليوم، قبل كانت مرة بالعمر)
       a.idSeen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {});
-      later(ctx, ownerNotify(env, request, `👀 زبون اسمو وهمي فتح موقع KO SPORT\n\nالرقم: ${a.phone}\nالاسم يلي كاتبو: «${a.name}»\n\nطلعتلو بطاقة «تأكيد الاسم»: ما منقبل أسماء وهمية، يكتب اسمو الحقيقي ويرفع صورة الهوية. بخبّرك شو بيعمل.`));
+      later(ctx, ownerNotify(env, request, `👀 زبون اسمو وهمي فتح موقع KO SPORT\n\nالرقم: ${a.phone}\nالاسم يلي كاتبو: «${a.name}»\n\nحسابو مقفول وطالعلو بطاقة «تأكيد الاسم»: لازم يكتب اسمو الحقيقي ويرفع صورة الهوية، وما بيفتح إلا إذا وافقت إنت. بخبّرك شو بيعمل.`));
     }
-    if (m === "GET") { await acctTouch(env, request, a); const [_pc, _br] = await Promise.all([predCfg(env), brOf(env, a.phone).catch(() => "")]); const _pt = (!OWNER_ONLY_EXTRAS && _pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(_pc.testers) ? _pc.testers : [])].includes(a.phone); return json({ ok: true, account: { ...acctOut(a), predOpen: _pt, ws: (await wsPhones(env)).includes(a.phone), br: _br }, token: await acctToken(env, a) }); } // predOpen: يشوف قسم التوقعات (live أو تستر)
+    if (m === "GET" && idState(a) === 2 && Date.now() - Date.parse(a.idSub.at) > 12 * 3600e3 && !(a.idNag && Date.now() - Date.parse(a.idNag) < 864e5)) { // (v829) ناطر الموافقة وحسابو مقفول: تذكير لصاحب المتجر (مرة باليوم، ومن بعد 12 ساعة)
+      a.idNag = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {});
+      later(ctx, ownerNotify(env, request, `⏳ تذكير: زبون بعت الهوية وناطر موافقتك، وحسابو مقفول\n\nالرقم: ${a.phone}\nالاسم: «${a.idSub.name || a.name}»\n\nشوف الهوية ووافق أو ارفض:\n${SITE}/id/${a.idSub.tok}`));
+    }
+    if (m === "GET") { await acctTouch(env, request, a); const [_pc, _br] = await Promise.all([predCfg(env), brOf(env, a.phone).catch(() => "")]); const _pt = (!OWNER_ONLY_EXTRAS && _pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(_pc.testers) ? _pc.testers : [])].includes(a.phone); return json({ ok: true, account: { ...acctOut(a), ...(idLocked(a) ? {} : { predOpen: _pt, ws: (await wsPhones(env)).includes(a.phone), br: _br }) }, token: await acctToken(env, a) }); } // predOpen: يشوف قسم التوقعات (live أو تستر)
     if (m === "PUT") {
       const b = await request.json().catch(() => ({}));
       if (b.governorate) { if (!ACCT_GOVS.includes(b.governorate)) return json({ error: "اختار المحافظة" }, 400); a.governorate = b.governorate; }
@@ -2747,7 +2764,7 @@ async function acctApi(request, env, path, m, ctx) {
     a.idSub = { at: now, name, tok }; delete a.idRej;
     await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
     const link = SITE + "/id/" + tok;
-    later(ctx, ownerNotify(env, request, `🪪 الزبون كتب اسمو الحقيقي ورفع ${doc}\n\nالرقم: ${a.phone}\nكان كاتب: «${a.old || a.name}»\nكتب هلق: «${name}»${a.governorate ? "\nالمحافظة: " + a.governorate : ""}\n\nشوف صورة الهوية وأكّد أو ارفض من هون (الصورة بتنحذف لحالها أول ما تأكّد):\n${link}`,
+    later(ctx, ownerNotify(env, request, `🪪 الزبون كتب اسمو الحقيقي ورفع ${doc}\n\nالرقم: ${a.phone}\nكان كاتب: «${a.old || a.name}»\nكتب هلق: «${name}»${a.governorate ? "\nالمحافظة: " + a.governorate : ""}\n\n🔒 حسابو مقفول لحتى توافق. شوف صورة الهوية ووافق أو ارفض من هون (الصورة بتنحذف لحالها بعد قرارك):\n${link}`,
       { title: "🪪 زبون رفع الهوية", body: `${name} — ${a.phone}`, url: "/id/" + tok, tag: "id-" + a.phone }));
     return json({ ok: true, account: acctOut(a) });
   }
@@ -2774,11 +2791,12 @@ async function acctApi(request, env, path, m, ctx) {
     const a = await env.STORE.get("acct:" + r.phone, "json");
     if (!a || !a.idSub || a.idSub.tok !== tok) { await env.STORE.delete("acctid:" + tok); return json({ error: "هالطلب قديم (الزبون بعت طلب أحدث أو الحساب انحذف). انحذفت صورة الهوية" }, 409); }
     const now = new Date().toISOString(), ok = !!b.ok;
-    if (ok) { a.name = r.name; a.idOk = { at: now, name: r.name, old: r.old }; delete a.idReq; delete a.idSub; delete a.idRej; delete a.idSeen; }
+    if (ok) { a.name = r.name; a.idOk = { at: now, name: r.name, old: r.old }; delete a.idReq; delete a.idSub; delete a.idRej; delete a.idSeen; delete a.idNag; }
     else { delete a.idSub; a.idRej = { at: now }; if (!a.idReq) a.idReq = { at: now, why: "owner" }; }
     await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
     await env.STORE.delete("acctid:" + tok); // صورة الهوية انحذفت
     if (ok) await acctNamed(env, ctx, { phone: a.phone, name: a.name }, true); // الاسم الصح لجهات اتصال واتساب المتجر (بيكتب فوق الاسم الوهمي)
+    if (ok) later(ctx, botSign(env, "welcome", a.phone, `✅ أهلاً ${a.name.split(" ")[0]}، تأكّدنا من اسمك وانفتح حسابك بمتجر KO SPORT 🎉\n\nصار فيك تطلب وتتابع طلباتك من حسابك:\n${SITE}/#/account`)); // (v829) الحساب كان مقفول، فمنخبّرو إنو انفتح
     return json({ ok: true, name: a.name });
   }
   // «سجّل / ادخل بالواتساب»: الزبون بيبعت KO-XXXXXX من واتسابو لرقم المتجر، وهيك بيتأكّد رقمو.
@@ -2891,7 +2909,7 @@ async function acctApi(request, env, path, m, ctx) {
     }
     if (!push && pend.nh && pend.nh !== (await waNh(b.n))) return json({ error: "هالرمز مو من هالجهاز، جرّب من جديد", expired: true }, 403);
     const dt = pend.at ? Math.round((Date.now() - Date.parse(pend.at)) / 100) / 10 : -1;
-    if (pend.done) { wd({ k: push ? "done-again" : "check-done", s: dt, login: !!pend.login, colo: (request.cf || {}).colo }); return push ? json({ ok: true, done: true, ...waFlags(pend.done) }) : waLogin(env, request, ctx, pend.done); }
+    if (pend.done) { wd({ k: push ? "done-again" : "check-done", s: dt, login: !!pend.login, colo: (request.cf || {}).colo }); return push ? json({ ok: true, ...(pend.done.needId ? {} : { done: true }), ...waFlags(pend.done) }) : waLogin(env, request, ctx, pend.done); }
     const signed = push && (await botSignedOk(env, b, t)); if (signed) stat(env, ctx, "wa:signed");
     const c = signed ? { known: true, phone: String(b.phone) } : await botCall(env, "claim", t);
     let phone = c && c.known ? syPhone(c.phone || "") : "";

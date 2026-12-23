@@ -2307,7 +2307,7 @@
     else if (!ckGet()) ckSet(a);
     return a && a.token && a.account ? a : null;
   };
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} };
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2321,10 +2321,10 @@
         .then((r) => r.json().then((j) => {
           if (!(r.ok && j.token) || (acct() || {}).token) return;
           try { localStorage.removeItem("ko_wa_pending"); sessionStorage.removeItem("ko_wa_pay"); } catch {}
-          acctSet(j); soundOk();
+          acctSet(j); if (!j.account.id) soundOk();
           const old = store.get("ko_customer", {}) || {};
           store.set("ko_customer", { ...old, name: j.account.name, phone: j.account.phone, governorate: old.governorate || j.account.governorate });
-          toast(j.existed ? "✓ أهلين " + esc(String(j.account.name || "").split(" ")[0]) + "، دخلت عحسابك" : "✓ تأكّد حسابك وصرت داخل");
+          if (!j.account.id) toast(j.existed ? "✓ أهلين " + esc(String(j.account.name || "").split(" ")[0]) + "، دخلت عحسابك" : "✓ تأكّد حسابك وصرت داخل");
           if (/^#?\/?(account|login|auth)/.test(location.hash.replace(/^#\/?/, ""))) location.hash = "#/account"; else try { route(); } catch {}
         })).catch(() => {}).finally(() => { waResBusy = false; });
     } catch { waResBusy = false; }
@@ -2506,10 +2506,10 @@
       try { localStorage.removeItem("ko_wa_pending"); sessionStorage.removeItem("ko_wa_pay"); } catch {}
       vreg = null;
       acctSet(j);
-      soundOk();
+      if (!j.account.id) soundOk();
       const old = store.get("ko_customer", {}) || {};
       store.set("ko_customer", { ...old, name: j.account.name, phone: j.account.phone, governorate: old.governorate || j.account.governorate });
-      toast(j.existed || tab === "login" ? "✓ أهلين " + esc(j.account.name.split(" ")[0]) : "✓ انعمل حسابك");
+      if (!j.account.id) toast(j.existed || tab === "login" ? "✓ أهلين " + esc(j.account.name.split(" ")[0]) : "✓ انعمل حسابك");
       next();
     };
     // the store's WhatsApp is offline right now: no waiting — one field (the number) and the account is ready at once
@@ -5726,6 +5726,7 @@ ${trustH()}
         const r = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         if (r.status === 401 && j.needLogin) { fnEv("fail", "انتهت الجلسة وطلبنا يدخل من جديد"); if (j.logout || !acct()) acctOut(); authView(() => checkout(), "انتهت جلستك، ادخل على حسابك من جديد لتكمّل الطلب.", "login"); return; }
+        if (j.needId) { fnEv("fail", "الاسم لسا ما تأكّد"); btn.disabled = false; btn.textContent = "تأكيد الطلب"; idRefresh(); return; } // (v829) حسابو انقفل لحتى يتأكّد اسمو
         if (!r.ok) throw new Error(j.error || "صار خطأ");
         { const sentK = new Set(lines.map((l) => cartKey(l.id, l.opt))); cart = cart.filter((l) => !sentK.has(cartKey(l.id, l.opt))); } // بس السلة يلي انطلبت
         if (cart.length) setCartMode(cart.some(isWsL) ? "w" : "r");
@@ -6109,7 +6110,7 @@ ${trustH()}
     else if (a === "branch") { if (!brOk(b)) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector("[data-brx]")) return finishRoute(hs, keepScroll, keepY, revisit); branchPage(b || ""); }
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
-    else if (a === "idcard" && koOwn()) { home(); idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر
+    else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
     else home();
     if (a !== "exlib") exlWarm(); // خارج سلسلة else-if (v394 حشرها بنصها فصار home() يمسح المكتبة وصفحة الطلب ما تنفتح)
     finishRoute(hs, keepScroll, keepY, revisit);
@@ -6197,11 +6198,51 @@ ${trustH()}
   if (/[?&]idpreview=1/.test(location.search)) setTimeout(() => idCard({ name: "مالك علاقة علاقتين" }, true), 800); // معاينة بطاقة «تأكيد الاسم»
 
   // ---------- بطاقة «تأكيد الاسم» (صاحب المتجر 24/11/2026): اسم وهمي ← الاسم الحقيقي + صورة الهوية ----------
-  // السيرفر بيقرّر (account.id: 1 = لازم يبعت، 2 = بعت وناطر تأكيد). البطاقة ما بتتسكّر لحتى يبعت أو يطلع من الحساب
+  // السيرفر بيقرّر (account.id: 1 = لازم يبعت، 2 = بعت وناطر تأكيد). البطاقة ما بتتسكّر لحتى يوافق صاحب المتجر أو يطلع من الحساب
+  // (v829، صاحب المتجر 24/12/2026: «كيف خليتو يفوت على حسابو بدون هوية؟»): الحساب مقفول بالسيرفر كمان (idLocked)، وخلفية البطاقة مسكّرة كلياً، وبعد الإرسال بيضل مقفول لحد الموافقة
   function idCheck() {
-    const A = acct();
-    if (!A || !A.account || A.account.id !== 1 || document.querySelector("[data-idc]")) return;
-    idCard(A.account, false);
+    const A = acct(), st = koOwnRaw() ? 0 : +((A && A.account && A.account.id) || 0), el = document.querySelector("[data-idc]"), was = el ? el.dataset.idc : "";
+    if (was === "pv" || was === String(st)) return;
+    if (!st) { if (el) { idClose(); if (was === "2") { try { soundOk(); } catch {} toast("✅ تأكّدنا من اسمك وانفتح حسابك"); } } return; }
+    if (st === 2) idWait(A.account); else idCard(A.account, false);
+    setTimeout(idRefresh, 1500); // يمكن صاحب المتجر وافق أو فتح الحساب من قبل
+  }
+  // منسأل السيرفر عن حالة الحساب (وافق صاحب المتجر؟)
+  let idBusy = false;
+  function idRefresh() {
+    const A = acct(); if (!A || idBusy) return; idBusy = true;
+    fetch("/api/acct/me", { credentials: "same-origin", cache: "no-store", headers: { authorization: "Bearer " + A.token } }).then(async (r) => {
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.token && j.account && acct()) { const open = !j.account.id && A.account.id; acctSet({ token: j.token, account: j.account }); idCheck(); if (open) route(null, true); }
+      else if (r.status === 401 && j && j.logout) { if (j.reason === "blocked") { try { localStorage.setItem("ko_blk", A.account.phone); } catch {} } acctOut(); idClose(); route(null, true); if (j.reason === "blocked") blockedView(); }
+    }).catch(() => {}).finally(() => { idBusy = false; });
+  }
+  setInterval(() => { if (document.visibilityState === "visible" && document.querySelector('[data-idc="2"]')) idRefresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && document.querySelector('[data-idc="2"]')) idRefresh(); });
+  const ID_BG = "background:var(--paper,#f5f3ef)"; // ما بيبيّن شي من الموقع ورا البطاقة
+  function idOutBtn(w, preview) {
+    w.querySelector("[data-idc-out]").onclick = () => {
+      if (preview) { idClose(); return; }
+      const A = acct(); if (A) fetch("/api/acct/idout", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).catch(() => {});
+      acctOut(); idClose(); route(null, false);
+    };
+  }
+  // بعت وناطر: الحساب مقفول لحتى يوافق صاحب المتجر، والصفحة بتفتح لحالها أول ما يوافق
+  function idWait(ac, preview) {
+    idClose();
+    const w = document.createElement("div");
+    w.className = "idc-wrap"; w.setAttribute("data-idc", preview ? "pv" : "2"); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "idc-t"); if (!preview) w.style.cssText = ID_BG;
+    w.innerHTML = `<div class="idc">
+      ${preview ? `<div class="idc-pv">معاينة: هيك بتطلع للزبون</div>` : ""}
+      <div class="idc-ic" aria-hidden="true">⏳</div>
+      <h2 id="idc-t">وصلتنا، وعم نتأكّد من اسمك</h2>
+      <p class="idc-txt">حسابك بيفتح أول ما نوافق، وبيوصلك خبر عالواتساب. ما في داعي تبعت شي تاني.</p>
+      <p class="idc-note" style="margin-bottom:14px">🔒 صورة الهوية بتنحذف نهائياً أول ما نتأكّد منها.</p>
+      <a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${String(C.whatsapp || "963998676991").replace(/\D/g, "")}">💬 تواصل معنا على واتساب</a>
+      <button class="idc-out" type="button" data-idc-out style="display:block;margin:10px auto 0">${preview ? "سكّر المعاينة" : "اطلع من الحساب"}</button>
+    </div>`;
+    document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
+    idOutBtn(w, preview);
   }
   function idClose() { document.querySelectorAll("[data-idc]").forEach((x) => x.remove()); if (!document.querySelector("[data-sheet]")) document.documentElement.classList.remove("sheet-lock"); }
   // الصورة بتصغر قبل الرفع (أسرع وأخف): أطول ضلع 1600 بكسل، JPEG
@@ -6222,13 +6263,14 @@ ${trustH()}
   function idCard(ac, preview) {
     idClose();
     const w = document.createElement("div");
-    w.className = "idc-wrap"; w.setAttribute("data-idc", ""); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "idc-t");
+    w.className = "idc-wrap"; w.setAttribute("data-idc", preview ? "pv" : "1"); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "idc-t"); if (!preview) w.style.cssText = ID_BG;
     const UP = "📷 صوّر الوثيقة أو اختار صورة";
     w.innerHTML = `<div class="idc">
       ${preview ? `<div class="idc-pv">معاينة: هيك بتطلع للزبون</div>` : ""}
       <div class="idc-ic" aria-hidden="true">🪪</div>
       <h2 id="idc-t">تأكيد الاسم</h2>
-      <p class="idc-lead">ما منقبل أسماء وهمية بحسابات <bdi dir="ltr">KO&nbsp;SPORT</bdi>.</p>
+      <p class="idc-lead">🔒 حسابك مقفول لحتى نتأكّد من اسمك</p>
+      <p class="idc-txt" style="margin-bottom:6px">ما منقبل أسماء وهمية بحسابات <bdi dir="ltr">KO&nbsp;SPORT</bdi>.</p>
       <p class="idc-txt">اسمك عنا هلق: «<b>${esc(ac.name || "")}</b>». اكتب اسمك الحقيقي متل ما هو بالهوية، وارفع صورة الهوية أو جواز السفر أو رخصة السواقة لنتأكّد.</p>
       ${ac.idRej ? `<p class="idc-err">الاسم يلي بعتّو ما طابق الهوية، جرّب مرة تانية.</p>` : ""}
       <form class="idc-form" data-idc-form novalidate>
@@ -6254,11 +6296,7 @@ ${trustH()}
       try { img = await idShrink(file); pv.innerHTML = `<img src="${img}" alt="صورة الهوية"><small>✓ تمام. اكبس هون لتغيّرها</small>`; }
       catch { img = ""; pv.textContent = UP; setErr(fileEl, "ما قدرنا نفتح الصورة، جرّب صورة تانية"); }
     });
-    w.querySelector("[data-idc-out]").onclick = () => {
-      if (preview) { idClose(); return; }
-      const A = acct(); if (A) fetch("/api/acct/idout", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).catch(() => {});
-      acctOut(); idClose(); route(null, false);
-    };
+    idOutBtn(w, preview);
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       const nm = nameEl.value.replace(/\s+/g, " ").trim(); let bad = false;
@@ -6277,9 +6315,7 @@ ${trustH()}
           if (j.field === "img") setErr(fileEl, j.error); else if (j.field === "name") setErr(nameEl, j.error); else toast(esc(j.error || "صار خطأ، جرّب كمان مرة"));
           return;
         }
-        if (j.account && A) acctSet({ token: A.token, account: { ...A.account, ...j.account } });
-        w.querySelector(".idc").innerHTML = `<div class="idc-ic" aria-hidden="true">✅</div><h2>وصلتنا، شكراً!</h2><p class="idc-txt">منتأكّد من الاسم بأقرب وقت، وبعدها صورة الهوية بتنحذف لحالها.</p><button class="btn btn-red idc-send" type="button" data-idc-ok>كمّل تسوّق</button>`;
-        w.querySelector("[data-idc-ok]").onclick = idClose;
+        if (j.account && A) { acctSet({ token: A.token, account: { ...A.account, ...j.account } }); idCheck(); } // (v829) بطاقة «عم نتأكّد»: الحساب بيضل مقفول لحد الموافقة
       } catch { btn.disabled = false; btn.textContent = "إرسال"; toast("ما في نت؟ جرّب كمان مرة"); }
     });
   }
@@ -6790,11 +6826,11 @@ ${trustH()}
     if (!t) return;
     try { const u = new URL(location.href); u.searchParams.delete("w"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch {}
     if (!/^[A-Za-z0-9]{6}$/.test(t)) return;
-    if (acct()) { toast("✅ إنت داخل على حسابك"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+    if (acct()) { if (!acct().account.id) toast("✅ إنت داخل على حسابك"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
     fetch("/api/acct/wa-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t }) })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (r.ok && j.token) { acctSet(j); try { localStorage.removeItem("ko_wa_pending"); } catch {} try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        if (r.ok && j.token) { acctSet(j); try { localStorage.removeItem("ko_wa_pending"); } catch {} if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo("#/account")).catch(() => {}); return; }
         toast(esc(j.error || "الرابط انتهى، ارجع للموقع وادخل بالواتساب"));
       })
       .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
@@ -6808,7 +6844,7 @@ ${trustH()}
     fetch("/api/acct/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: m[1], code: m[2] }) })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (r.ok && j.token) { acctSet(j); try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        if (r.ok && j.token) { acctSet(j); if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo("#/account")).catch(() => {}); return; }
         toast(esc(j.error || "الرابط انتهى، اطلب كود جديد"));
       })
       .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
