@@ -2932,9 +2932,10 @@
     if (!(koOwnRaw() && !asCust() && !ipv())) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "kfin-fab"; b.dataset.kfin = ""; document.body.appendChild(b); b.addEventListener("click", kfinToggle); }
     const fin = kthId() === "final";
-    b.classList.toggle("on", fin); b.textContent = fin ? "⭐ النهائي ⇄" : "الحالي ⇄";
+    b.classList.toggle("on", fin); b.textContent = fin ? "⭐ النهائي ⇄" : "الحالي ⇄"; kfinHide();
     b.setAttribute("aria-label", fin ? "إنت عالنسخة النهائية، اكبس لترجع عالحالي" : "إنت عالشكل الحالي، اكبس لتشوف النهائي");
   }
+  function kfinHide() { const b = document.querySelector("[data-kfin]"); if (b) b.hidden = /^\/branch(\/|$)/.test(curRoute()); } // (v831) بصفحات الفرعين كان يغطّي زر «+» تبع العدد
   function kfinToggle() {
     const to = kthId() === "final" ? "" : "final";
     try { if (to) localStorage.setItem("ko_kth", to); else localStorage.removeItem("ko_kth"); localStorage.removeItem("ko_kpk"); } catch {}
@@ -6127,7 +6128,7 @@ ${trustH()}
     curK = hs.koK;
     closeMenu();
     if (!route.o && window.KOFx) { route.o = 1; KOFx.open(); }
-    idCheck();
+    idCheck(); kfinHide();
   }
 
   // ---------- بوابة الدخول ----------
@@ -6330,7 +6331,7 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=830"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=831"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

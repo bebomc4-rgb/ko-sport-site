@@ -42,6 +42,10 @@
 .brx-cam i{position:absolute;inset:16% 8% 22%;border:2px solid #f4d98b;border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.16);pointer-events:none;transition:border-color .12s}.brx-cam.hit i{border-color:#37d67a;border-width:5px}
 .brx-cam [data-hint]{position:absolute;top:9px;inset-inline:9px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 auto;padding:8px 14px;border-radius:14px;background:rgba(0,0,0,.72);color:#fff;font-weight:600;font-size:15px;line-height:1.4;text-align:center;word-break:break-word;pointer-events:none}.brx-cam [data-hint][hidden]{display:none}.brx-cam.hit [data-hint]{background:#12813f}
 .brx-cam .b{position:absolute;bottom:8px;inset-inline:8px;display:flex;gap:6px;justify-content:center}.brx-cam .b button{font:600 14px/1 var(--body);color:#fff;background:rgba(0,0,0,.68);border:0;border-radius:999px;padding:0 13px;min-height:44px;cursor:pointer;white-space:nowrap}.brx-cam .b button[hidden]{display:none}
+.brx-cam{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.brx-cam [data-cnt]{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;min-width:92px;padding:4px 20px;box-sizing:border-box;border-radius:22px;background:rgba(18,129,63,.92);color:#fff;font:800 60px/1.25 var(--head);text-align:center;direction:ltr;pointer-events:none;opacity:0}.brx-cam [data-cnt].on{animation:brxcnt 1.1s ease-out}@keyframes brxcnt{0%{opacity:1;transform:scale(1.18)}14%,70%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+.brx-now{border:2px solid var(--green);border-radius:var(--radius);background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));padding:11px 12px;margin:0 0 10px}.brx-now[hidden]{display:none}.brx-now b{display:block;line-height:1.35;word-break:break-word}.brx-now small{margin:2px 0 9px;line-height:1.45}
+.brx-now .q{display:flex;gap:8px}.brx-now .q button{flex:none;width:62px;min-height:58px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}.brx .brx-now .q input{flex:1;min-width:0;min-height:58px;padding:4px 8px;text-align:center;font-size:28px;font-weight:800;border-width:2px}
 .brx .btn{min-height:50px}.brx-wide{width:100%}
 .brx input,.brx select{font:inherit;font-size:16px;width:100%;box-sizing:border-box;min-height:48px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
 .brx-sug{display:grid;gap:6px;margin-top:8px}.brx-pick{display:flex;gap:10px;align-items:center;width:100%;text-align:start;font:inherit;padding:7px;border:1px solid var(--line);border-radius:12px;background:transparent;color:inherit;cursor:pointer}
@@ -84,16 +88,16 @@
     if (fresh) S.cart = old.cart.filter((l) => S.by.has(nameOf(l.k).id));
     shell(`<div class="crumbs"><a href="${j.own ? "#/branch" : "#/account"}">${j.own ? "مبيعات الفرعين" : "حسابي"}</a></div><h1 class="page-title">كاشير ${BR[b]}</h1>
       <div class="brx-tabs" data-modes>${Object.keys(MODE).map((m) => `<button type="button" data-mode="${m}">${MODE[m].t}</button>`).join("")}</div><p class="brx-note" data-help></p>
-      <div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا واقرا الباركود</button></div><div data-cammsg></div>
+      <div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا واقرا الباركود</button></div><div class="brx-now" data-now hidden></div><div data-cammsg></div>
       <form class="row" data-find style="margin:10px 0 0;flex-wrap:nowrap"><input data-q autocomplete="off" enterkeyhint="search" inputmode="numeric" placeholder="أو اكتب رقم الباركود" aria-label="رقم الباركود"></form>
       <div data-msg style="margin-top:12px"></div><div class="brx-box" data-cart></div><div class="brx-box" data-today></div>`);
-    root.addEventListener("click", onCash); root.addEventListener("change", onShot); reader(); // القارئ بينزل بالخلفية قبل ما تنفتح الكاميرا
+    root.addEventListener("click", onCash); root.addEventListener("change", onShot); taps(); reader(); // القارئ بينزل بالخلفية قبل ما تنفتح الكاميرا
     // ما في إضافة بالاسم: ولا قطعة بتفوت أو بتطلع إلا بباركود (صاحب المتجر 24/12/2026). قارئ الباركود الموصول بالجهاز بيكتب الرقم وبيكبس Enter
     $("[data-find]").addEventListener("submit", (e) => { e.preventDefault(); const q = $("[data-q]"), c = codeOf(q.value); if (!q.value.trim()) return; q.value = ""; if (c) hit(c); else H.toast("هاد مو رقم باركود"); });
     root.addEventListener("change", (e) => { const l = S.cart[+(e.target.closest("[data-i]") || { dataset: { i: -1 } }).dataset.i]; if (!l) return; const v = parseFloat(lat(e.target.value));
       if (e.target.matches("[data-qty]")) { l.q = Number.isFinite(v) && v >= (S.mode === "c" ? 0 : 1) ? Math.min(100000, Math.round(v)) : l.q; }
       if (e.target.matches("[data-pr]") && Number.isFinite(v) && v >= 0) { const shown = l.p == null ? "" : priceVal(l.p); if (String(shown) !== String(v)) l.p = S.cur === "syp" ? v / S.rate : v; }
-      cart(); });
+      clearTimeout(chT); chT = setTimeout(() => { if (live() && S && S.cart) cart(); }, 250); }); // الرسم بيتأخر شوي: إذا كتب السعر وكبس «أكّد» فوراً، الزر لازم يضل مكانو لحتى توصل الكبسة (قبل كانت أول كبسة تضيع)
     mode(S.mode); today(); flush();
   }
   const priceVal = (p) => (S.cur === "syp" ? Math.round(p * S.rate) : Math.round(p * 100) / 100);
@@ -102,16 +106,41 @@
   const pickRow = (x, at) => `<button type="button" class="brx-pick" ${at}="${esc(x[0])}">${img(x[3])}<span>${esc(x[1])}<small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}${usd(x[2])}</small></span></button>`;
   function msg(html, ok) { const m = $("[data-msg]"); if (m) m.innerHTML = html ? `<div class="brx-box${ok ? " brx-ok" : ""}">${html}</div>` : ""; }
 
-  // صنف انضاف: نفس الصنف مرتين بيزيد العدد
+  // صنف انضاف: نفس الصنف مرتين بيزيد العدد. S.k = آخر باركود انقرا (عليه بتمشي الكبسات والمستطيل)
+  const full = (k) => { const n = nameOf(k); return n.name + (n.opt ? " (" + n.opt + ")" : ""); }, curL = () => (S && S.k && S.cart ? S.cart.find((l) => l.k === S.k) : null), minQ = () => (S.mode === "c" ? 0 : 1);
   function add(k) {
-    const l = S.cart.find((x) => x.k === k), n = nameOf(k);
-    if (l) { l.q++; S.cart.splice(S.cart.indexOf(l), 1); S.cart.unshift(l); } else S.cart.unshift({ k, q: 1, p: n.price == null ? null : n.price });
-    msg(""); cart(); beep(1, "✓ " + n.name + (n.opt ? " (" + n.opt + ")" : ""));
+    let l = S.cart.find((x) => x.k === k); const n = nameOf(k);
+    if (l) { l.q++; S.cart.splice(S.cart.indexOf(l), 1); S.cart.unshift(l); } else S.cart.unshift((l = { k, q: 1, p: n.price == null ? null : n.price }));
+    S.k = k; msg(""); cart(); beep(1, "✓ " + full(k) + (l.q > 1 ? " ×" + l.q : "")); pop(l.q);
   }
   function hit(c) {
     const k = S.code.get(c); if (k && S.by.has(nameOf(k).id)) return add(k);
-    beep(0, "باركود جديد"); newCode(c);
+    S.k = ""; now(); beep(0, "باركود جديد"); newCode(c); // S.k فاضي: كبسة عالصورة ما بتزيد المنتج يلي قبلو بالغلط
   }
+
+  // ---------- العدد (صاحب المتجر 24/12/2026): «إذا كبست على الشاشة 5 مرات يرن 5 مرات نفس الباركود، وإذا كمية كبيرة حطلي مستطيل اكتب العدد»، نفسها بالبيع والمرتجع والوصل والجرد والنقل ----------
+  let tyAt = 0, chT = 0;
+  const typing = () => { const a = document.activeElement; return !!a && live() && root.contains(a) && a.matches("[data-nq],[data-qty],[data-pr]"); };
+  const busy = () => !T && !!(document.querySelector("[data-sheet]") || typing()); // نافذة مفتوحة أو عم يكتب رقم: الكاميرا ما بتضيف شي
+  function pop(q) { const c = $("[data-cam] .brx-cam"); if (!c) return; let o = c.querySelector("[data-cnt]"); if (!o) { o = document.createElement("output"); o.setAttribute("data-cnt", ""); c.appendChild(o); } o.textContent = q; o.classList.remove("on"); void o.offsetWidth; o.classList.add("on"); }
+  function now() { // المستطيل: آخر منتج انقرا وعددو
+    const b = $("[data-now]"), l = curL(); if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; return; }
+    if (b.dataset.k !== l.k) { b.dataset.k = l.k; b.innerHTML = `<b>${esc(full(l.k))}</b><small>كل كبسة عالصورة = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>`; }
+    b.hidden = false; const q = b.querySelector("[data-nq]"); if (document.activeElement !== q) q.value = l.q;
+  }
+  function plus(d) { const l = curL(); if (!l) return false; const q = Math.min(100000, Math.max(minQ(), l.q + d)); if (cam) cam.lr = cam.seen[cam.lc] = Date.now(); if (q === l.q) return true; l.q = q; cart(); if (d > 0) beep(1, "✓ " + full(l.k) + " ×" + q, 1); pop(q); return true; }
+  function taps() { // pointer بدل click: كبسات سريعة ورا بعض ما بتضيع حتى لو الإصبع زاح شوي. السحب (سكرول) ما بينحسب
+    const P = new Map();
+    root.addEventListener("pointerdown", (e) => { if (cam && e.target.closest(".brx-cam") && !e.target.closest("button")) P.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), ty: typing() }); });
+    root.addEventListener("pointercancel", (e) => P.delete(e.pointerId));
+    root.addEventListener("pointerup", (e) => { const p = P.get(e.pointerId); P.delete(e.pointerId); if (!p || !cam || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 20 || Date.now() - p.t > 900) return; if (p.ty) { if (typing()) document.activeElement.blur(); return; } sound(); if (plus(1)) return; const n = Date.now(); if (cam.lc && n - cam.lr < 1500) { cam.seen[cam.lc] = n; hit(cam.lc); } else focus(cam, e); }); // p.ty: كان عم يكتب، فالكبسة بس بتسكّر الكيبورد. والقائمة فضيت (بيعة جديدة) والباركود لسا قدّام الكاميرا: الكبسة بتضيفو
+    root.addEventListener("focusin", (e) => { tyAt = Date.now(); if (!e.target.matches("[data-nq]")) return; const l = curL(), q = e.target; q.dataset.q0 = l ? l.q : ""; q.placeholder = l ? l.q : ""; q.value = ""; }); // الخانة بتفضى لحالها، فالرقم الجديد بيحل محل القديم (التحديد ما بيضل ثابت بكل الموبايلات)
+    root.addEventListener("input", (e) => { tyAt = Date.now(); if (!e.target.matches("[data-nq]")) return; const l = curL(), t = lat(e.target.value).replace(/\D/g, ""), v = parseInt(t); if (!l || t.length > 6) return; if (!t || v >= minQ()) { l.q = t ? Math.min(100000, v) : +e.target.dataset.q0; cart(); } });
+    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-nq]")) { e.preventDefault(); e.target.blur(); } });
+    root.addEventListener("focusout", (e) => { if (!e.target.matches("[data-nq]")) return; const q = e.target, l = curL(), q0 = +q.dataset.q0, c = codeOf(q.value); if (l && (/[A-Za-z]/.test(c) || c.replace(/\D/g, "").length >= 7)) { l.q = q0; cart(); setTimeout(() => { now(); hit(c); }, 0); return; } // قارئ باركود موصول كتب الرقم بخانة العدد: هاد باركود مو عدد
+      setTimeout(now, 0); if (l && l.q !== q0) { beep(1, "✓ " + full(l.k) + " ×" + l.q, 1); pop(l.q); } });
+  }
+  if (window.visualViewport) { let h = visualViewport.height; visualViewport.addEventListener("resize", () => { const n = visualViewport.height; if (n > h + 100 && H && typing()) document.activeElement.blur(); h = n; }); } // الكيبورد تسكّر بزر الرجوع: الكاميرا بترجع تقرا
   function newCode(c) { // باركود أول مرة منشوفو: مين المنتج؟
     H.openSheet("باركود جديد", `<div class="brx"><p style="margin:0 0 4px">الباركود <bdi dir="ltr"><b>${esc(c)}</b></bdi> أول مرة بينقرا.</p><p class="brx-note">اختار المنتج مرة وحدة، وبعدها بينعرف لحالو بالفرعين.</p><input data-lq autocomplete="off" placeholder="اكتب اسم المنتج" aria-label="اسم المنتج"><div class="brx-sug" data-ls></div><p class="brx-bad" data-le></p></div>`, (box) => {
       const q = box.querySelector("[data-lq]"), ls2 = box.querySelector("[data-ls]"), er = box.querySelector("[data-le]"); let busy = false;
@@ -122,13 +151,13 @@
   }
   function cart() {
     keep(); const box = $("[data-cart]"), m = S.mode, L = S.cart, sl = sale(m); if (!box) return;
-    if (!L.length) { box.innerHTML = `<h2>${MODE[m].t}</h2><p class="brx-note" style="margin:0">لسا ما في أصناف.</p>`; return; }
+    if (!L.length) { box.innerHTML = `<h2>${MODE[m].t}</h2><p class="brx-note" style="margin:0">لسا ما في أصناف.</p>`; now(); return; }
     const tot = L.reduce((a, l) => a + l.p * l.q, 0), cnt = L.reduce((a, l) => a + l.q, 0);
     box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${MODE[m].t}: ${pcs(cnt)}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
       <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${esc(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small><small>${st == null ? "المخزون مو مجرود" : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small></div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
         <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : ""}</div></div>`; }).join("")}</div>
       ${sl ? `<div class="brx-sum"><span>المجموع</span><span>${S.cur === "syp" ? syp(tot * S.rate) : usd(tot)}<small style="text-align:end">${S.cur === "syp" ? usd(tot) : S.rate > 0 ? syp(tot * S.rate) : ""}</small></span></div>` : ""}
-      <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`;
+      <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
   }
   function go() {
     if (!S.cart.length) return; if (sale(S.mode) && S.cart.some((l) => l.p == null)) { H.toast("في صنف بلا سعر، اكتب سعرو أول"); return; } // القائمة بتفضى فوراً، فكبستين ورا بعض ما بيسجّلو مرتين
@@ -160,6 +189,7 @@
     const t = e.target, at = (q) => t.closest(q); let x;
     if ((x = at("[data-mode]"))) { msg(""); return mode(x.dataset.mode); }
     if (camClick(e)) return;
+    if ((x = at("[data-nd]"))) { sound(); return void plus(+x.dataset.nd); }
     if ((x = at("[data-cur]"))) { S.cur = x.dataset.cur; return cart(); }
     if (at("[data-go]")) return go();
     if (at("[data-clear]")) { S.cart = []; return cart(); }
@@ -192,9 +222,9 @@
 
   // ---------- الصوت ----------
   function sound() { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== "running") ac.resume(); } catch (e) {} } // playback: الآيفون بيطلّع الصوت حتى لو زر الصامت شغّال
-  function beep(ok, txt) {
-    try { if (navigator.vibrate) navigator.vibrate(ok ? 70 : [70, 60, 70]); } catch (e) {}
-    try { if (ac) { if (ac.state !== "running") ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, V = 0.32; o.type = "square"; o.frequency.value = ok ? 2000 : 480; g.gain.setValueAtTime(V, t); if (!ok) { g.gain.setValueAtTime(0, t + 0.11); g.gain.setValueAtTime(V, t + 0.17); } o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + (ok ? 0.11 : 0.28)); } } catch (e) {}
+  function beep(ok, txt, tap) {
+    try { if (navigator.vibrate) navigator.vibrate(ok ? (tap ? 35 : 70) : [70, 60, 70]); } catch (e) {}
+    try { if (ac) { if (ac.state !== "running") ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, V = 0.32; o.type = "square"; o.frequency.value = ok ? 2000 : 480; g.gain.setValueAtTime(V, t); if (!ok) { g.gain.setValueAtTime(0, t + 0.11); g.gain.setValueAtTime(V, t + 0.17); } o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + (ok ? (tap ? 0.075 : 0.11) : 0.28)); } } catch (e) {}
     const c = $("[data-cam] .brx-cam"), h = c && c.querySelector("[data-hint]"); if (!c) return;
     c.classList.toggle("hit", !!ok); clearTimeout(beep.t); if (h && txt) { h.textContent = txt; h.hidden = false; } if (cam) cam.till = Date.now() + 2200; beep.t = setTimeout(() => { c.classList.remove("hit"); }, ok ? 900 : 0);
   }
@@ -249,14 +279,14 @@
     if (at("[data-torch]")) { me.torch = !me.torch; cons(me).catch(() => {}); return true; }
     if (at("[data-zoom]")) { zoom(me, me.z >= 3 ? 1 : me.z + 1); return true; }
     if (at("[data-camsw]")) { backs().then((L) => { const i = L.findIndex((d) => d.deviceId === (me.tr.getSettings() || {}).deviceId), n = L[(i + 1) % L.length]; if (!n || cam !== me) return; ls.set("ko_brcam", n.deviceId); stopCam(true); startCam(); }); return true; }
-    if (at(".brx-cam")) { focus(me, e); return true; } // كبسة عالصورة = ركّز هون (الفيديو نفسو ما بياخد كبسات بهالموقع)
+    if (at(".brx-cam")) { if (T) focus(me, e); return true; } // (بالكاشير الكبسة = قطعة زيادة، شوف taps) // كبسة عالصورة = ركّز هون (الفيديو نفسو ما بياخد كبسات بهالموقع)
     return false;
   }
   function say(me, t) { const h = $("[data-hint]"); if (!h || Date.now() < (me.till || 0)) return; if (h.textContent !== t) h.textContent = t; h.hidden = !t; }
   function loop(me) {
     const tick = () => {
       if (cam !== me) return; if (!me.v.isConnected) return stopCam();
-      const sheet = !T && document.querySelector("[data-sheet]"); if (sheet) { const n = Date.now(); if (n - (me.hold || 0) > 1000) me.hs = n; me.hold = n; } // نافذة «باركود جديد» مفتوحة
+      const sheet = busy(); if (sheet && typing()) { if (Date.now() - tyAt > 9000) document.activeElement.blur(); else { me.till = 0; say(me, "عم تكتب العدد… الكاميرا ناطرة"); } } if (sheet) { const n = Date.now(); if (n - (me.hold || 0) > 1000) me.hs = n; me.hold = n; } // نافذة «باركود جديد» مفتوحة
       if (me.v.videoWidth && !sheet && !document.hidden) { try { feed(me); } catch (e) {} }
       let go = 0; const nx = () => { if (!go) { go = 1; clearTimeout(me.tm); tick(); } }; me.tm = setTimeout(nx, me.v.requestVideoFrameCallback ? 220 : 45); if (me.v.requestVideoFrameCallback) me.v.requestVideoFrameCallback(nx);
     };
@@ -272,14 +302,14 @@
       const mode = w.i === 1 || (RD.w.length === 1 && ++me.f % 5 === 0) ? "full" : "fast"; let [x, y, sw, sh] = area(me); const M = Math.max(sw, sh);
       if (M > 1300 && w.i === 0 && (me.g = (me.g || 0) + 1) % 3 === 0) { x += (sw - (sw * 1280) / M) / 2; y += (sh - (sh * 1280) / M) / 2; sw *= 1280 / M; sh *= 1280 / M; } // صورة كبيرة: كل تالت إطار النص بالدقة الكاملة
       const k = Math.min(1, 1280 / Math.max(sw, sh)), im = grab(me.v, x, y, sw, sh, Math.round(sw * k), Math.round(sh * k));
-      ask(w, im, mode, !T).then((d) => { if (cam !== me) return; me.cnt++; if (d.r) got(me, d.r); if (mode === "fast" && d.info) hint(me, d.info, d.r); });
+      ask(w, im, mode, !T).then((d) => { if (cam !== me) return; me.cnt++; if (d.r) got(me, d.r); else if (!T && d.info && d.info.k && me.lc && Date.now() - me.lr < 3500) me.seen[me.lc] = Date.now(); /* الخطوط لسا قدّام الكاميرا بس مهزوزة (كبسة عالشاشة بتهزّ الموبايل): مو قطعة جديدة */ if (mode === "fast" && d.info) hint(me, d.info, d.r); });
     }
   }
   // قارئ أندرويد الجاهز (إذا موجود) مساعد زيادة: قرايتو لازم تتكرّر لحتى تنقبل
   async function nat(me) {
     let D = null; try { if (!("BarcodeDetector" in window)) return; const F = await window.BarcodeDetector.getSupportedFormats(), w = T ? F.filter((x) => x !== "unknown") : ["ean_13", "ean_8", "upc_a", "code_128"].filter((x) => F.includes(x)); if (!w.includes("ean_13")) return; D = new window.BarcodeDetector({ formats: w }); } catch (e) { return; }
     for (let bad = 0; cam === me && bad < 6;) {
-      if (me.v.videoWidth && !document.hidden && (T || !document.querySelector("[data-sheet]"))) try { const L = await D.detect(me.v), [x, y, w, h] = area(me), c = (r) => [r.boundingBox.x + r.boundingBox.width / 2, r.boundingBox.y + r.boundingBox.height / 2], O = L.filter((r) => { const [a, b] = c(r); return a > x && a < x + w && b > y && b < y + h; }).sort((a, b) => Math.hypot(c(a)[0] - x - w / 2, c(a)[1] - y - h / 2) - Math.hypot(c(b)[0] - x - w / 2, c(b)[1] - y - h / 2)); bad = 0; if (cam === me && O[0]) got(me, { t: O[0].rawValue, f: O[0].format, sure: 0 }, T ? 2 : 3); } catch (e) { bad++; }
+      if (me.v.videoWidth && !document.hidden && !busy()) try { const L = await D.detect(me.v), [x, y, w, h] = area(me), c = (r) => [r.boundingBox.x + r.boundingBox.width / 2, r.boundingBox.y + r.boundingBox.height / 2], O = L.filter((r) => { const [a, b] = c(r); return a > x && a < x + w && b > y && b < y + h; }).sort((a, b) => Math.hypot(c(a)[0] - x - w / 2, c(a)[1] - y - h / 2) - Math.hypot(c(b)[0] - x - w / 2, c(b)[1] - y - h / 2)); bad = 0; if (cam === me && O[0]) got(me, { t: O[0].rawValue, f: O[0].format, sure: 0 }, T ? 2 : 3); } catch (e) { bad++; }
       await nap(80);
     }
   }
@@ -288,7 +318,7 @@
   function got(me, r, need) {
     const n = Date.now(), t = T ? r.t : codeOf(r.t); if (!t) return;
     if (!r.sure) { const L = (me.maybe[t] = (me.maybe[t] || []).filter((x) => n - x < 2500)); L.push(n); if (L.length < (need || 2)) return; }
-    me.good = n; let last = me.seen[t] || 0; if (last && me.hold && last > me.hs - 1500) last = Math.max(last, me.hold); me.seen[t] = n; if (last && n - last < (T ? 900 : 1500)) return;
+    me.good = n; let last = me.seen[t] || 0; if (last && me.hold && last > me.hs - 1500) last = Math.max(last, me.hold); me.seen[t] = n; me.lc = t; me.lr = n; if (last && n - last < (T ? 900 : 1500)) return;
     if (T) showTry(r); else hit(t);
   }
   function hint(me, i, r) {
