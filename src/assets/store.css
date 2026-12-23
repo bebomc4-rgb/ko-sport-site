@@ -4452,3 +4452,5 @@ html[data-theme=dark] .st-lux .stl-c:nth-child(3){background:linear-gradient(180
 .st-lux .stl-dd,.st-lux .stl-kod{display:none!important}
 .st-lux .stl-dw{display:block!important}
 .st-lux .stl-kow{display:inline-block!important}
+/* (v826) كبسة الشريط السفلي ما بتنلغي إذا الإصبع زاح شوي (شوف bnT بـ store.js) */
+.bnav[data-bnav]{touch-action:none}

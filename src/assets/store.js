@@ -6332,11 +6332,32 @@ ${trustH()}
     } catch {}
   }
   // (v581) صاحب المتجر: «الشريط يلي تحت لما اكبس في بطء، وفي إطار حوالين الرسمة»: الزر بيتعلّم فوراً عند اللمس (قبل ما تفتح الصفحة)، بلا مربع لمس رمادي. هلق لصاحب المتجر بس (html.ko-own)
+  // (v826) صاحب المتجر: «أحياناً عم اكبس على زر حسابي وما عم تنتقل»: الزر كان يضوي عند اللمس، بس الصفحة ما بتفتح إلا إذا الموبايل بعت click،
+  // وهاد بيلغيه المتصفح إذا الإصبع زاح شوي، أو إذا الصفحة لسا عم تمشي من السكرول. هلق الكبسة بتتنفّذ أول ما ينرفع الإصبع عن الزر (touch-action:none على الشريط بـ store.css)،
+  // وحواف الشريط بتحسب لأقرب زر، وإذا الكبسة انلغت الضو بيرجع لزر الصفحة المفتوحة. الماوس ولوحة المفاتيح متل ما هني.
+  let bnT = null, bnG = null;
+  const bnBtns = (nav) => [...nav.querySelectorAll("a,button")].filter((x) => !x.closest("[data-bn-pop]"));
+  const bnLit = () => { const [, a] = curRoute().split("/"), nk = !a ? "home" : ["all", "c", "g", "grp", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : ["account", "games"].includes(a) ? a : ""; document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", !!nk && x.dataset.nav === nk)); };
   document.addEventListener("pointerdown", (e) => {
-    if (!document.documentElement.classList.contains("ko-own")) return;
-    const it = e.target.closest && e.target.closest(".bnav [data-nav]"); if (!it || !it.dataset.nav) return;
-    it.parentNode.querySelectorAll("[data-nav].on").forEach((x) => x !== it && x.classList.remove("on")); it.classList.add("on");
+    bnG = null; if (e.isPrimary === false) return; bnT = null;
+    const nav = e.target.closest && e.target.closest(".bnav"); if (!nav || e.button > 0 || e.target.closest("[data-bn-pop]")) return;
+    const L = bnBtns(nav), touch = e.pointerType !== "mouse"; let i = L.indexOf(e.target.closest("a,button"));
+    if (i < 0) { if (!touch) return; let best = 1e9; L.forEach((x, k) => { const r = x.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); if (r.width && d < best) { best = d; i = k; } }); if (i < 0) return; }
+    if (touch) bnT = { id: e.pointerId, i, t: Date.now() };
+    const it = L[i]; if (!it.dataset.nav) return;
+    nav.querySelectorAll("[data-nav].on").forEach((x) => x !== it && x.classList.remove("on")); it.classList.add("on");
   }, { passive: true });
+  document.addEventListener("pointerup", (e) => {
+    const T = bnT; if (!T || e.pointerId !== T.id) return; bnT = null;
+    const nav = document.querySelector("[data-bnav]"), it = nav && bnBtns(nav)[T.i]; if (!it) return; // بالرقم مو بالعنصر: الشريط ممكن ينرسم من جديد بنص الكبسة
+    if (it.target) { bnLit(); return; } // رابط برّا الموقع (واتساب): بيضل على كبسة المتصفح
+    const r = it.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (Date.now() - T.t > 900 || e.clientX < r.left - 16 || e.clientX > r.right + 16 || e.clientY < n.top - 40 || e.clientY > n.bottom + 16) { bnLit(); return; }
+    tapGhost = 0; bnG = { t: Date.now(), x: e.clientX, y: e.clientY }; it.click();
+  });
+  document.addEventListener("pointercancel", (e) => { if (bnT && e.pointerId === bnT.id) { bnT = null; bnLit(); } });
+  // الـclick يلي بيبعتو المتصفح بعد نفس اللمسة: انعملت خلص، فما منعيدها (بتنمحى مع أي لمسة جديدة)
+  window.addEventListener("click", (e) => { if (bnG && e.isTrusted && Date.now() - bnG.t < 700 && Math.abs(e.clientX - bnG.x) < 40 && Math.abs(e.clientY - bnG.y) < 40) { bnG = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   // (14/12/2026) صاحب المتجر: «حط زر 3 نقاط، ولما يكبس يطلعو زر العملة والليلي، لأنو كانو كتير صغار»: خانة «المزيد» بتفتح نافذة صغيرة فيها الزرين بحجم كبير
   const bnStack = (a, b) => (a && b ? `<div class="bn-more"><button type="button" class="bn-more-btn" data-action="more" aria-label="المزيد" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg><span>المزيد</span></button><div class="bn-more-pop" data-bn-pop hidden>${a}${b}</div></div>` : a + b);
   // (v724) صاحب المتجر: «تحت بدّي زر المتجر يكون بالنص، بس زر العملة والليلي بدّي ياهن ظاهرين»: بالمعاينات العملة والليلي بخانة وحدة جنب بعض (ظاهرين، مش بـ «المزيد»)، فبيضلّو 5 خانات والمتجر بالنص
