@@ -2935,7 +2935,7 @@
     b.classList.toggle("on", fin); b.textContent = fin ? "⭐ النهائي ⇄" : "الحالي ⇄"; kfinHide();
     b.setAttribute("aria-label", fin ? "إنت عالنسخة النهائية، اكبس لترجع عالحالي" : "إنت عالشكل الحالي، اكبس لتشوف النهائي");
   }
-  function kfinHide() { const b = document.querySelector("[data-kfin]"); if (b) b.hidden = /^\/branch(\/|$)/.test(curRoute()); } // (v831) بصفحات الفرعين كان يغطّي زر «+» تبع العدد
+  function kfinHide() { const b = document.querySelector("[data-kfin]"); if (b) b.hidden = /^\/(branch|goods)(\/|$)/.test(curRoute()); } // (v831) بصفحات الفرعين كان يغطّي زر «+» تبع العدد، وبالفرز بيغطّي أزرار الأقسام
   function kfinToggle() {
     const to = kthId() === "final" ? "" : "final";
     try { if (to) localStorage.setItem("ko_kth", to); else localStorage.removeItem("ko_kth"); localStorage.removeItem("ko_kpk"); } catch {}
@@ -4891,6 +4891,7 @@
 
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/branch"><span class="apr-l"><b>🏪 مبيعات الفرعين</b><small>فرع قدسيا وفرع المرجة: شو انباع، المصاري، الربح والمخزون</small></span><span class="apr-go">افتح ›</span></a>` : brMine() && !koOwnRaw() ? `<a class="acc-card acc-pred" href="#/branch/${brMine()}"><span class="apr-l"><b>🧾 كاشير ${BR_N[brMine()]}</b><small>اقرا الباركود وسجّل المبيعات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwn() ? `<a class="acc-card acc-pred" href="#/goods"><span class="apr-l"><b>🗂 فرز البضاعة</b><small>الجملة والمفرق سوا، مقسومين متل ما بدك. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 <!-- v789: بطاقة تزبيط العملة والليلي انشالت بطلب صاحب المتجر -->
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 
@@ -6081,7 +6082,7 @@ ${trustH()}
     if (!acct() && a !== "page" && !KO_BOT) { gateView(); return finishRoute(hs, keepScroll, keepY, revisit); }
     // (v535) ضمانة: «زر الرجوع من منتج جملة لازم يرجّع لقسم الجملة». إذا الرجوع (مو كبسة رابط) وصّل لبرّا الجملة، منحوّل لقائمة الجملة
     { let wb = null; try { wb = sessionStorage.getItem("ko_wsback"); sessionStorage.removeItem("ko_wsback"); } catch {}
-      const pop = NAV_POP; NAV_POP = false; if (wb && a !== "wholesale" && pop) { navTo("/wholesale", true); return; } }
+      const pop = NAV_POP; NAV_POP = false; if (wb && a !== "wholesale" && a !== "goods" && pop) { navTo("/wholesale", true); return; } }
     if (!keepScroll && !KO_BOT) { if (a === "p" && b) koHit("p", b); else if (a === "c" && b) koHit("c", catFromSlug(b)); }
     if (!a) home();
     else if (a === "browse") browse();
@@ -6101,7 +6102,7 @@ ${trustH()}
     else if (a === "page") page(b || "");
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
-    else if (["predict", "me", "rank", "u", "exlib"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (["predict", "me", "rank", "u", "exlib", "goods"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
@@ -6109,6 +6110,7 @@ ${trustH()}
     else if (a === "predict") predictPage();
     else if (a === "build") buildPage();
     else if (a === "branch") { if (!brOk(b)) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector("[data-brx]")) return finishRoute(hs, keepScroll, keepY, revisit); branchPage(b || ""); }
+    else if (a === "goods") { if (keepScroll === true && route.n > 1 && app.querySelector("[data-gds]")) return finishRoute(hs, keepScroll, keepY, revisit); goodsPage(); }
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
@@ -6365,6 +6367,13 @@ ${trustH()}
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
     const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=838"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+  }
+  // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
+  function goodsPage() {
+    document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
+    const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, catLabel, wsCat, wsSecOf, wsSubName }, app); };
+    if (window.KOGoods) return go();
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=839"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

@@ -31,6 +31,7 @@ const checks = [
   ["/sw.js", /ko-v\d+/], [`/assets/store.js?v=${ver}`, /renderBnav|function/], [`/assets/store.css?v=${ver}`, /\{/], [`/assets/admin.js?v=${ver}`, /function/], [`/assets/fx.js?v=${ver}`, /./],
   ["/ar/branch/m", /x-ko|KOBranch[\s\S]*serviceWorker/], ["/ar/branch/q/tags", /KOBranch/], ["/go.html", /go-sw\.js/], ["/go-sw.js", /Response\.redirect/],
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
+  ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
   ["/admin.html", /<html/i], ["/api/catalog", /./], ["/catalog.txt", /./],
 ];
 let bad = 0;
