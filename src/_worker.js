@@ -2695,6 +2695,16 @@ async function waLogin(env, request, ctx, d) {
   stat(env, ctx, "wa:in");
   return json({ ok: true, token: await acctToken(env, a), account: acctOut(a), ...(d.created ? {} : { existed: true }) });
 }
+// الحساب متل ما بتحتاجو الواجهة. predOpen: يشوف قسم التوقعات (live أو تستر)، ws: الجملة، br: موظف أي فرع
+async function acctFull(env, a) {
+  if (idLocked(a)) return acctOut(a); const [pc, br, ws] = await Promise.all([predCfg(env), brOf(env, a.phone).catch(() => ""), wsPhones(env)]);
+  return { ...acctOut(a), predOpen: (!OWNER_ONLY_EXTRAS && pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(pc.testers) ? pc.testers : [])].includes(a.phone), ws: ws.includes(a.phone), br };
+}
+// (v835) صاحب المتجر من تطبيق الأندرويد: «أول ما ينكبس على الباركود انقلني أنا أو الموظف لصفحة المتصفح جوّا التطبيق». الكاميرا والطباعة ما بيشتغلو جوّا التطبيق (WebView)،
+// فالكاشير بينفتح بتبويب المتصفح، والتذكرة هي يلي بتفوّتو على حسابو هونيك بلا تسجيل دخول: مشفّرة (الرقم مو مبيّن بالرابط)، 5 دقايق، ولصاحب المتجر وموظفي الفروع بس
+const goKey = async (env) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ko-go|" + (await acctSecret(env)))), "AES-GCM", false, ["encrypt", "decrypt"]);
+async function goMake(env, a) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await goKey(env), new TextEncoder().encode(JSON.stringify({ p: a.phone, v: String(a.hash || "").slice(0, 8), e: Date.now() + 300e3 })))), u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return b64u(u); }
+async function goRead(env, t) { if (!/^[A-Za-z0-9_-]{60,400}$/.test(t)) return null; const k = await goKey(env); try { const u = unb64u(t), j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, k, u.slice(12)))); return j && j.e > Date.now() ? j : null; } catch { return null; } }
 async function acctApi(request, env, path, m, ctx) {
   if (!env.STORE) return json({ error: "الحسابات مو متاحة هلق" }, 503);
   if (path === "/api/acct/orders" && m === "GET") return acctOrders(request, env);
@@ -2714,7 +2724,7 @@ async function acctApi(request, env, path, m, ctx) {
       a.idNag = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {});
       later(ctx, ownerNotify(env, request, `⏳ تذكير: زبون بعت الهوية وناطر موافقتك، وحسابو مقفول\n\nالرقم: ${a.phone}\nالاسم: «${a.idSub.name || a.name}»\n\nشوف الهوية ووافق أو ارفض:\n${SITE}/id/${a.idSub.tok}`));
     }
-    if (m === "GET") { await acctTouch(env, request, a); const [_pc, _br] = await Promise.all([predCfg(env), brOf(env, a.phone).catch(() => "")]); const _pt = (!OWNER_ONLY_EXTRAS && _pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(_pc.testers) ? _pc.testers : [])].includes(a.phone); return json({ ok: true, account: { ...acctOut(a), ...(idLocked(a) ? {} : { predOpen: _pt, ws: (await wsPhones(env)).includes(a.phone), br: _br }) }, token: await acctToken(env, a) }); } // predOpen: يشوف قسم التوقعات (live أو تستر)
+    if (m === "GET") { await acctTouch(env, request, a); return json({ ok: true, account: await acctFull(env, a), token: await acctToken(env, a) }); }
     if (m === "PUT") {
       const b = await request.json().catch(() => ({}));
       if (b.governorate) { if (!ACCT_GOVS.includes(b.governorate)) return json({ error: "اختار المحافظة" }, 400); a.governorate = b.governorate; }
@@ -2826,6 +2836,12 @@ async function acctApi(request, env, path, m, ctx) {
     await env.STORE.put(k, String(Date.now()), { expirationTtl: STK_TTL, metadata: { id, n: String(a.name || "").trim().split(/\s+/)[0].slice(0, 30) } });
     await env.STORE.put("stk:any", "1", { expirationTtl: STK_TTL });
     return json({ ok: true });
+  }
+  if (path === "/api/acct/go") { // بلا t: التطبيق بياخد تذكرة. مع t: صفحة go.html بالمتصفح بتبدّلها بدخول (والكوكي بتنحط لحالها)
+    if (await throttle(request, "go", 200, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
+    if (!b.t) { const a = await acctFromReq(request, env); if (!a) return json({ error: "سجّل دخول من جديد" }, 401); if (!PRED_TESTERS.includes(a.phone) && !(await brOf(env, a.phone))) return json({ error: "هالصفحة مو متاحة لحسابك" }, 403); return json({ ok: true, t: await goMake(env, a) }, 200, { "cache-control": "no-store" }); }
+    const g = await goRead(env, String(b.t)), a = g && (await env.STORE.get("acct:" + g.p, "json")); if (!a || a.blocked || idLocked(a) || String(a.hash || "").slice(0, 8) !== g.v) return json({ error: "الرابط خلص وقتو. ارجع للتطبيق واكبس مرة تانية." }, 410);
+    return json({ ok: true, token: await acctToken(env, a), account: await acctFull(env, a) }, 200, { "cache-control": "no-store" });
   }
   // (v552) «📍 موقعي الحالي» جوّا تطبيق الأندرويد (ما بيعطي الموقع): التطبيق بيفتح المتصفح على /loc.html?c=<رمز>، المتصفح بيبعت الموقع هون (loc-put)،
   // والصفحة بالتطبيق بتسأل كل 3 ثواني (loc-wait). الرمز لمرة وحدة، 15 دقيقة، ومربوط بحساب الزبون. الموقع بينحفظ بحسابو كمان

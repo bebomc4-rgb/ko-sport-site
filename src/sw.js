@@ -1,6 +1,6 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v834";
+const V = "ko-v835";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 const KEEP = [SHELL, ASSET, IMG, DATA];
@@ -79,7 +79,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   const p = url.pathname;
-  if (p.startsWith("/admin") || p.startsWith("/id/") || p.startsWith("/media/") || p.startsWith("/exlib") || p.startsWith("/api/exlib") || p === "/sw.js" || p === "/reset" || p === "/review" || p === "/map" || p === "/loc.html" || p === "/locdiag.txt" || p === "/wsdiag.txt" || p === "/wadiag.txt" || p.startsWith("/api/diag") || req.headers.has("range") || p.endsWith(".mp4")) return;
+  if (p.startsWith("/admin") || p.startsWith("/id/") || p.startsWith("/media/") || p.startsWith("/exlib") || p.startsWith("/api/exlib") || p === "/sw.js" || p === "/reset" || p === "/review" || p === "/map" || p === "/loc.html" || p === "/go.html" || p === "/labels.html" || p === "/locdiag.txt" || p === "/wsdiag.txt" || p === "/wadiag.txt" || p.startsWith("/api/diag") || req.headers.has("range") || p.endsWith(".mp4")) return;
 
   // pages: network first, fall back to the last cached home page
   if (req.mode === "navigate") {

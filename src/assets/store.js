@@ -6113,6 +6113,7 @@ ${trustH()}
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
     else home();
+    if (IN_APP && (a === "account" || a === "branch") && (koOwn() || brMine())) brTicket(); // تذكرة الكاشير جاهزة قبل الكبسة
     if (a !== "exlib") exlWarm(); // خارج سلسلة else-if (v394 حشرها بنصها فصار home() يمسح المكتبة وصفحة الطلب ما تنفتح)
     finishRoute(hs, keepScroll, keepY, revisit);
   }
@@ -6327,11 +6328,38 @@ ${trustH()}
   const BR_N = { q: "فرع قدسيا", m: "فرع المرجة" };
   const brMine = () => { const x = acct(), r = (x && x.account && x.account.br) || ""; return BR_N[r] ? r : ""; };
   const brOk = (b) => koOwn() || (!!brMine() && b === brMine());
+  // (v835) صاحب المتجر من تطبيق الأندرويد: «انت لحالك افتح صفحة متصفح جوّا التطبيق… أول ما ينكبس على الباركود انقلني أنا أو الموظف». الكاميرا المباشرة والطباعة ما بيشتغلو
+  // جوّا التطبيق (WebView)، فالكاشير والباركودات والاختبار بينفتحو فوراً بتبويب المتصفح يلي جوّا التطبيق (التطبيق بيفتح الدومين التاني هيك، متل loc.html)، ومعهن تذكرة
+  // دخول 5 دقايق (go.html) لحتى ما يطلب تسجيل دخول. ko_brin = «كمّل جوّا التطبيق» إذا المتصفح ما فتح. تقارير الفرعين (#/branch) بتضل بالتطبيق
+  const BRW = { t: "", at: 0, p: null }, brOut = () => { try { return IN_APP && !sessionStorage.getItem("ko_brin"); } catch { return IN_APP; } };
+  const brTicket = () => { const A = acct(); if (!A) return Promise.resolve(""); if (BRW.t && Date.now() - BRW.at < 140e3) return Promise.resolve(BRW.t);
+    return (BRW.p = BRW.p || fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).then((r) => r.json()).then((j) => { BRW.t = (j && j.t) || ""; BRW.at = Date.now(); return BRW.t; }).catch(() => "").then((t) => { BRW.p = null; return t; })); };
+  const brUrl = (path, t) => (location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online") + `/go.html?to=${encodeURIComponent(path)}${t ? "&t=" + t : ""}`;
+  function brWeb(path) {
+    const go = (t) => { let gone = false; const seen = () => { if (document.hidden) gone = true; }, u = "https://" + brUrl(path, t); document.addEventListener("visibilitychange", seen);
+      try { window.top.location.href = u; } catch { location.href = u; }
+      setTimeout(() => { document.removeEventListener("visibilitychange", seen); if (!gone && !document.hidden) brStuck(path, t); }, 4500); };
+    if (BRW.t && Date.now() - BRW.at < 140e3) return go(BRW.t); // جاهزة من قبل (brTicket): بينفتح بنفس الكبسة
+    toast("عم نفتح الكاشير…"); Promise.race([brTicket(), new Promise((r) => setTimeout(r, 6000, ""))]).then(go);
+  }
+  function brStuck(path, t) { // التطبيق ما فتح المتصفح
+    const it = (pkg) => esc(`intent://${brUrl(path, t)}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`);
+    openSheet("ما فتح المتصفح؟", `<div style="display:grid;gap:10px"><button type="button" class="btn btn-dark" data-bw>جرّب كمان مرة</button><a class="btn btn-ghost" href="${it("com.android.chrome")}">افتحو بكروم</a><button type="button" class="btn btn-ghost" data-bin>كمّل جوّا التطبيق، بلا كاميرا مباشرة ولا طباعة</button></div>`, (x) => {
+      x.querySelector("[data-bw]").onclick = () => { closeSheet(); brWeb(path); }; x.querySelector("[data-bin]").onclick = () => { try { sessionStorage.setItem("ko_brin", "1"); } catch {} closeSheet(); setTimeout(() => (curRoute() === path ? route(null, false) : navTo(path)), 60); }; });
+  }
+  if (IN_APP) document.addEventListener("click", (e) => { // كبسة على أي رابط كاشير: المتصفح بينفتح، والصفحة يلي بالتطبيق بتضل مكانها
+    const a = e.target.closest && e.target.closest("a[href]"), m = a && /\/branch\/(?:[qm](?:\/tags)?|test)$/.exec(a.getAttribute("href") || ""); if (!m || !brOut()) return; e.preventDefault(); e.stopImmediatePropagation(); brWeb(m[0]);
+  }, true);
   function branchPage(b) {
+    if (b && brOut()) { // فتح الصفحة مباشرة (مو من كبسة رابط)
+      const path = curRoute(), w = path !== "/branch/test"; document.title = "كاشير الفرع"; app.onclick = null; app.onchange = null;
+      app.innerHTML = `<div class="empty" data-brout><b>${w ? "الكاشير بيفتح بصفحة المتصفح" : "الاختبار بيفتح بصفحة المتصفح"}</b>لأن الكاميرا والطباعة ما بيشتغلو جوّا التطبيق<div style="display:grid;gap:14px;justify-items:center;margin-top:18px"><button type="button" class="btn btn-dark" data-bw>افتحو</button><a href="#/account">رجوع لحسابي</a></div></div>`;
+      app.querySelector("[data-bw]").onclick = () => brWeb(path); if (document.readyState === "complete") brWeb(path); else addEventListener("load", () => { if (curRoute() === path) brWeb(path); }, { once: true }); return; // بعد ما تخلص الصفحة: الانتقال بنص التحميل بيوقّفو
+    }
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
-    const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
+    const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=834"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=835"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
