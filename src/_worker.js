@@ -3375,6 +3375,14 @@ async function brTag(env, request, ctx, o) {
   await Promise.all([env.STORE.put("brp:" + batch.id, JSON.stringify({ b: o.b, rows })), o.stock ? fxRate(env, ctx, await getSettings(env, request)).catch(() => 0).then((rate) => brWrite(env, o.b, "i", o.ts, o.op, rows.map((r) => [r.k, r.q]), o.who, rate)) : null]);
   return { ok: true, item: brRow(p, p.price), batch, site, add };
 }
+const pjRows = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((r) => ({ k: clip(r && r.k, 200), c: clip(r && r.c, 13), n: clip(r && r.n, 90), o: clip(r && r.o, 60), p: r && r.p != null && isFinite(+r.p) ? +r.p : null, q: Math.round(+(r && r.q)) })).filter((r) => r.k && /^\d{13}$/.test(r.c) && r.q >= 1 && r.q <= 5000);
+// (v837) الطباعة من الهاتف: الهاتف بيبعت طلب (brj:<وقت>:<op>)، وصفحة الطباعة المفتوحة عالكمبيوتر بتسحبو، بتحجزو (brk1:<op>) وبتطبعو. الحجز قبل الطباعة: ولا طلب بينطبع مرتين.
+// لوائح KV بتتأخر لحد دقيقة، فالطلب والحجز بينكتبو كمان بذاكرة أقرب سيرفر (Cache API) ليوصلو بثواني؛ إذا الهاتف والكمبيوتر على سيرفرين مختلفين بيوصل عن طريق KV.
+const PJ_OLD = 30 * 60e3, pjC = () => (typeof caches !== "undefined" ? caches.default : null);
+const pjGet = async (n) => { try { const c = pjC(), r = c && (await c.match(edgeKey("pj:" + n))); return r ? await r.json() : null; } catch { return null; } };
+const pjPut = async (n, v) => { try { const c = pjC(); if (c) await c.put(edgeKey("pj:" + n), new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" } })); } catch {} };
+const pjState = async (env, op) => (await pjGet("s:" + op)) || (await env.STORE.get("brk1:" + op, "json"));
+const pjSet = async (env, op, v) => { await env.STORE.put("brk1:" + op, JSON.stringify(v), { expirationTtl: 7200 }); await pjPut("s:" + op, v); };
 const brPq = async (env) => (await Promise.all((await brList(env, "brp:")).slice(-200).map(async (k) => { const v = await env.STORE.get(k.name, "json"); return v && Array.isArray(v.rows) && v.rows.length ? { id: k.name.slice(4), b: v.b, rows: v.rows } : null; }))).filter(Boolean);
 async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url);
@@ -3486,8 +3494,27 @@ async function branchApi(request, env, path, m, ctx) {
     const set = {}; for (const [i, k, q] of (Array.isArray(body.set) ? body.set : []).slice(0, 200)) if (okId(i) && +q >= 0 && +q <= 5000) (set[i] = set[i] || {})[k] = Math.round(+q);
     for (const [i, S] of Object.entries(set)) { const v = await env.STORE.get("brp:" + i, "json"); if (!v) continue; const rows = v.rows.map((r) => (S[r.k] != null ? { ...r, q: S[r.k] } : r)).filter((r) => r.q > 0); if (rows.length) await env.STORE.put("brp:" + i, JSON.stringify({ ...v, rows })); else await env.STORE.delete("brp:" + i); }
     await Promise.all((Array.isArray(body.del) ? body.del : []).slice(0, 200).map(String).filter(okId).map((i) => env.STORE.delete("brp:" + i)));
-    const add = (Array.isArray(body.add) ? body.add : []).slice(0, 200).map((r) => ({ k: clip(r && r.k, 200), c: clip(r && r.c, 13), n: clip(r && r.n, 90), o: clip(r && r.o, 60), p: r && r.p != null && isFinite(+r.p) ? +r.p : null, q: Math.round(+(r && r.q)) })).filter((r) => r.k && /^\d{13}$/.test(r.c) && r.q >= 1 && r.q <= 5000);
+    const add = pjRows(body.add);
     if (add.length) await env.STORE.put(`brp:${Date.now()}:${newKey()}`, JSON.stringify({ b: "", rows: add })); return json({ ok: true }, 200, no);
+  }
+  if (act === "job" || act === "jobs") {
+    const op = String((m === "GET" ? U.searchParams.get("op") : body.op) || ""), good = /^[a-z0-9]{12,30}$/.test(op), now = Date.now();
+    if (act === "jobs" && m === "GET") { // صفحة الطباعة عم تسأل. f=1: من KV كمان
+      let L = ((await pjGet("list")) || []).filter((j) => j.at > now - PJ_OLD);
+      if (U.searchParams.get("f")) { const has = new Set(L.map((j) => j.op)), K = (await brList(env, "brj:")).map((k) => k.name).filter((n) => +n.split(":")[1] > now - PJ_OLD && !has.has(n.split(":")[2])); L.push(...(await Promise.all(K.slice(-40).map((n) => env.STORE.get(n, "json")))).filter(Boolean)); }
+      L = (await Promise.all(L.map(async (j) => ((await pjState(env, j.op)) ? null : j)))).filter((j, i, X) => j && X.findIndex((q) => q && q.op === j.op) === i).sort((x, y) => x.at - y.at); return json({ jobs: L }, 200, no);
+    }
+    if (!good) return bad("الطلب مو صحيح");
+    const st = await pjState(env, op);
+    if (act === "job" && m === "GET") return json({ st: st ? (st.x ? "x" : "d") : "w" }, 200, no);
+    if (act === "jobs" && m === "POST") { const s = clip(body.s, 30); if (!s) return bad("الطلب مو صحيح"); if (st) return json({ ok: st.s === s }, 200, no); await pjSet(env, op, { s, at: now }); return json({ ok: true }, 200, no); } // حجز
+    if (act === "job" && m === "POST" && body.cancel) { if (st) return json({ st: st.x ? "x" : "d" }, 200, no); await pjSet(env, op, { x: 1, at: now }); return json({ st: "x" }, 200, no); }
+    if (act === "job" && m === "POST") {
+      if (st) return json({ ok: true }, 200, no); const L = ((await pjGet("list")) || []).filter((j) => j.at > now - PJ_OLD); if (L.some((j) => j.op === op)) return json({ ok: true }, 200, no); // انبعت مرتين (نت ضعيف)
+      const rows = pjRows(body.rows), n = rows.reduce((a, r) => a + r.q, 0), ts = Math.round(+body.ts); if (!rows.length) return bad("ما في لصاقات"); if (n > 2000) return bad("كتير لصاقات بمرة وحدة (أكتر من 2000)، قسّمهن");
+      const at = ts > now - PJ_OLD && ts <= now + 60e3 ? Math.min(ts, now) : now, j = { op, at, rows, sz: /^(\d\dx\d\d|a24|a40)$/.test(body.sz) ? body.sz : "30x20", pr: body.pr ? 1 : 0 }; // المفتاح من وقت الطلب: الإعادة بتكتب فوق نفسها
+      await env.STORE.put(`brj:${at}:${op}`, JSON.stringify(j), { expirationTtl: 7200 }); await pjPut("list", [...L, j].slice(-20)); return json({ ok: true }, 200, no);
+    }
   }
   const xid = String((m === "GET" ? U.searchParams.get("id") : body.id) || "").replace(/^x:/, ""), draft = async () => { const d = /^[a-z0-9]{6,30}$/.test(xid) ? await brxGet(env, xid) : null; if (!d) throw brErr("المنتج مو موجود، حدّث الصفحة", 404); return d; };
   const imgsOf = (L) => (Array.isArray(L) ? L : []).filter((u) => /^\/img\/[a-z0-9]{10,40}$/.test(u)).slice(0, 12);

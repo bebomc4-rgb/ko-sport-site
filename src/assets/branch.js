@@ -1,6 +1,6 @@
 /* KO SPORT — مبيعات الفرعين وكاشير الباركود (صاحب المتجر 24/12/2026).
    store.js بيحمّل هالملف بس لما تنفتح #/branch (صاحب المتجر أو موظف فرع)، فما بيوصل شي منو للزباين. السيرفر (branchApi) هوي يلي بيتأكّد مين مسموحلو.
-   #/branch/q و #/branch/m = الكاشير   ·   #/branch/<فرع>/tags = باركودات ولصاقات (صاحب المتجر)   ·   #/branch = تقارير صاحب المتجر */
+   #/branch/q و #/branch/m = الكاشير   ·   #/branch/<فرع>/tags = باركودات ولصاقات (صاحب المتجر)   ·   #/branch/<فرع>/print = صفحة الطباعة عالكمبيوتر   ·   #/branch = تقارير صاحب المتجر */
 (function () {
   "use strict";
   let H, app, root, S, cam = null, ac = null, T = null;
@@ -523,7 +523,7 @@
     shell(`<div data-tm><div class="crumbs"><a href="#/branch/${b}">كاشير ${BR[b]}</a></div><h1 class="page-title" style="margin-bottom:10px">باركودات ولصاقات</h1><div class="brx-seg">${Object.keys(TT).map((t) => `<button type="button" data-tt="${t}"></button>`).join("")}</div><div data-tmsg></div><div data-tb></div></div><div data-tx hidden></div>`);
     root.addEventListener("click", onTag); root.addEventListener("input", onTagIn); root.addEventListener("change", (e) => { const t = e.target; if (t.matches("[data-pf]")) { const L = [...t.files]; t.value = ""; addPh(L); } else if (t.matches("[data-tc]")) { G.c = t.value; G.lim = 40; tagList(); } else if (t.matches("[data-psz],[data-ppr]")) { ls.set("ko_brl_cfg2", { sz: $("[data-psz]").value, pr: $("[data-ppr]").checked ? 1 : 0 }); prn(); } });
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.matches("[data-say]")) say1(); });
-    tagBody(); const iv = setInterval(async () => { if (G !== me2 || !live()) return clearInterval(iv); if (G.tab !== "pr" || document.hidden || G.ask || pqT || (document.activeElement || {}).tagName === "INPUT") return; try { const n = pqOf((await api("pq")).pq); rec().forEach((r) => { if (hold(r) && !n.some((t) => t.id === r.batch.id)) n.push(r.batch); }); if (G === me2 && G.tab === "pr" && !pqT && JSON.stringify(n) !== JSON.stringify(G.pq)) { G.pq = n; tagBody(); } } catch (e) {} }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
+    tagBody(); jobTick(me2); const iv = setInterval(async () => { if (G !== me2 || !live()) return clearInterval(iv); if (G.tab !== "pr" || document.hidden || G.ask || pqT || (document.activeElement || {}).tagName === "INPUT") return; try { const n = pqOf((await api("pq")).pq); rec().forEach((r) => { if (hold(r) && !n.some((t) => t.id === r.batch.id)) n.push(r.batch); }); if (G === me2 && G.tab === "pr" && !pqT && JSON.stringify(n) !== JSON.stringify(G.pq)) { G.pq = n; tagBody(); } } catch (e) {} }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
   }
   const todo = () => G.items.filter((x) => x[6] !== "g" && !G.has.has(x[0]));
   function tagBody() {
@@ -646,14 +646,15 @@
   async function pqDel(ids) { ls.set("ko_brtx", [...ids.map((i) => [i, Date.now()]), ...gone()].slice(0, 400)); G.pq = pqOf(G.pq); G.ask = null; if (ids.includes(G.last)) G.msg = ""; tagBody(); try { await api("pq", { del: ids }); } catch (e) { ls.set("ko_brtx", gone().filter((r) => !ids.includes(r[0]))); H.toast(esc(e.message)); } }
   function prn() {
     const box = $("[data-tb]"), c = cfg(), L = pqL(), n = sumQ(L); if (!box) return; const [w, h] = dim(c.sz), z = Math.min(w < 34 ? 2.4 : 1.7, 300 / (w * 3.78));
-    if (!L.length) { box.innerHTML = `<p class="brx-note">ما في لصاقات ناطرة. يلي بتطالعو من الموبايل بيطلع هون لحالو، حتى لو فاتح الصفحة من الكمبيوتر.</p>`; return; }
-    box.innerHTML = `${G.ask ? `<div class="brx-box brx-ok"><b>انطبعو كلهن مظبوط؟</b><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-askok style="flex:1">إي، شيلهن من هون</button><button type="button" class="btn btn-ghost" data-askno style="flex:1">لأ، خلّيهن</button></div></div>` : ""}<div class="brx-box">${L.map((r) => `<div class="brx-li" data-pi="${esc(r.id)}" data-k="${esc(r.k)}"><div><b>${nmH(r.n)}</b>${r.o ? `<small style="color:inherit;font-weight:600">${esc(r.o)}</small>` : ""}<small><bdi dir="ltr">${esc(r.c)}</bdi></small></div><input data-pn inputmode="numeric" value="${r.q}" style="width:72px;flex:none;text-align:center" aria-label="عدد اللصاقات"><button type="button" class="brx-x" data-px aria-label="شيل">✕</button></div>`).join("")}</div>
-      <div class="brx-box brx-f"><div class="brx-pv" style="width:${Math.round(w * 3.78 * z)}px;height:${Math.round(h * 3.78 * z)}px"><iframe title="شكل اللصاقة" tabindex="-1" scrolling="no" style="width:${w}mm;height:${h}mm;transform:scale(${z.toFixed(3)})"></iframe></div><select data-psz aria-label="قياس اللصاقة">${Object.keys(SZ).map((k) => `<option value="${k}"${k === c.sz ? " selected" : ""}>${SZ[k]}</option>`).join("")}</select><label class="brx-ck"><input type="checkbox" data-ppr${c.pr ? " checked" : ""}><span>اطبع السعر كمان</span></label><button type="button" class="btn btn-red brx-wide" data-print>اطبع ${lbl(n)}</button>${matchMedia("(pointer:coarse)").matches ? "<small>الطابعة موصولة بالكمبيوتر؟ افتح الموقع منو بحسابك، ورح تلاقي نفس القائمة هون.</small>" : ""}<div class="row"><button type="button" class="brx-lk" data-print1>جرّب لصاقة وحدة أول</button><button type="button" class="brx-lk" data-pclear>فضّي القائمة</button></div></div>`;
+    const J = jobGet(), jb = J ? jobBox(J) : "";
+    if (!L.length) { box.innerHTML = jb + `<p class="brx-note">ما في لصاقات ناطرة. يلي بتطالعو من الموبايل بيطلع هون لحالو، حتى لو فاتح الصفحة من الكمبيوتر.</p>`; return; }
+    box.innerHTML = `${jb}${G.ask ? `<div class="brx-box brx-ok"><b>انطبعو كلهن مظبوط؟</b><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-askok style="flex:1">إي، شيلهن من هون</button><button type="button" class="btn btn-ghost" data-askno style="flex:1">لأ، خلّيهن</button></div></div>` : ""}<div class="brx-box">${L.map((r) => `<div class="brx-li" data-pi="${esc(r.id)}" data-k="${esc(r.k)}"><div><b>${nmH(r.n)}</b>${r.o ? `<small style="color:inherit;font-weight:600">${esc(r.o)}</small>` : ""}<small><bdi dir="ltr">${esc(r.c)}</bdi></small></div><input data-pn inputmode="numeric" value="${r.q}" style="width:72px;flex:none;text-align:center" aria-label="عدد اللصاقات"><button type="button" class="brx-x" data-px aria-label="شيل">✕</button></div>`).join("")}</div>
+      <div class="brx-box brx-f"><div class="brx-pv" style="width:${Math.round(w * 3.78 * z)}px;height:${Math.round(h * 3.78 * z)}px"><iframe title="شكل اللصاقة" tabindex="-1" scrolling="no" style="width:${w}mm;height:${h}mm;transform:scale(${z.toFixed(3)})"></iframe></div><select data-psz aria-label="قياس اللصاقة">${Object.keys(SZ).map((k) => `<option value="${k}"${k === c.sz ? " selected" : ""}>${SZ[k]}</option>`).join("")}</select><label class="brx-ck"><input type="checkbox" data-ppr${c.pr ? " checked" : ""}><span>اطبع السعر كمان</span></label>${TOUCH() ? `<button type="button" class="btn btn-red brx-wide" data-psend${J ? " disabled" : ""}><span data-pcnt>اطبع ${lbl(n)}</span></button><small>بتطلع من الطابعة الموصولة بالكمبيوتر، إذا صفحة الطباعة مفتوحة عليه.</small><button type="button" class="brx-lk" data-print>الطابعة موصولة بالهاتف؟ اطبع من هون</button>` : `<button type="button" class="btn btn-red brx-wide" data-print><span data-pcnt>اطبع ${lbl(n)}</span></button><a class="btn btn-ghost brx-wide" href="#/branch/${G.b}/print">خلّي هالكمبيوتر يطبع من الهاتف</a>`}<div class="row"><button type="button" class="brx-lk" data-print1>جرّب لصاقة وحدة أول</button><button type="button" class="brx-lk" data-pclear>فضّي القائمة</button></div></div>`;
     box.querySelector("iframe").srcdoc = sheet([{ ...toL(L[0]), n: 1 }], 1);
   }
   const dim = (sz) => ({ a24: [70, 37], a40: [52.5, 29.7] }[sz] || sz.split("x").map(Number));
 
-  const onTagIn = (e) => { const t = e.target, F = G.F; if (t.matches("[data-tf]")) { G.f = t.value; G.lim = 40; return tagList(); } if (t.matches("[data-pn]")) { const li = t.closest("[data-pi]"), v = int(t.value); if (v) { pqSet(li.dataset.pi, li.dataset.k, v); const b = $("[data-print]"); if (b) b.textContent = "اطبع " + lbl(sumQ(pqL())); } return; } if (!F) return;
+  const onTagIn = (e) => { const t = e.target, F = G.F; if (t.matches("[data-tf]")) { G.f = t.value; G.lim = 40; return tagList(); } if (t.matches("[data-pn]")) { const li = t.closest("[data-pi]"), v = int(t.value); if (v) { pqSet(li.dataset.pi, li.dataset.k, v); const b = $("[data-pcnt]"); if (b) b.textContent = "اطبع " + lbl(sumQ(pqL())); } return; } if (!F) return;
     if (t.matches("[data-rq]")) { F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
   async function onTag(e) {
     const at = (q) => e.target.closest(q), F = G.F; let x;
@@ -668,7 +669,10 @@
     if ((x = at("[data-pd]"))) { F.im.splice(+x.dataset.pd, 1); return photos(); }
     if ((x = at("[data-pm]"))) { const i = +x.dataset.pm, p = F.im[i]; if (p.bad) sendPh(F, p); else if (i) { F.im.splice(i, 1); F.im.unshift(p); } return photos(); }
     if ((x = at("[data-undr]"))) { if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = "أكيد؟ بينحذف مع باركودو ومخزونو"; return; } x.disabled = true; try { await api("undraft", { id: F.p }, 45000); G.drafts = G.drafts.filter((d) => d[0] !== F.p); G.items = S.items = G.items.filter((q) => q[0] !== F.p); G.pq = G.pq.filter((t) => !t.rows.some((r) => idOf(r.k) === F.p)); ls.set("ko_brt", ls.get("ko_brt", []).filter((r) => r.item[0] !== F.p)); H.toast("انحذف المنتج"); formEnd(); } catch (er) { x.disabled = false; $("[data-terr]").textContent = er.message; } return; }
-    if (at("[data-pnow]")) { const t = G.pq.find((q) => q.id === G.last); if (t && print(t.rows.map(toL), [t.id])) { G.tab = "pr"; G.ask = [t.id]; G.msg = ""; tagBody(); } return; }
+    if (at("[data-pnow]")) { const t = G.pq.find((q) => q.id === G.last); if (t && TOUCH()) { G.tab = "pr"; G.msg = ""; if (jobGet()) H.toast("في طباعة قبلها لسا ما خلصت"); else jobNew(t.rows.map(toL), [t.id]); window.scrollTo(0, 0); return tagBody(); } if (t && print(t.rows.map(toL), [t.id])) { G.tab = "pr"; G.ask = [t.id]; G.msg = ""; tagBody(); } return; }
+    if (at("[data-psend]")) { if (!jobGet()) jobNew(pqL().map(toL), G.pq.map((t) => t.id)); G.ask = null; tagBody(); return window.scrollTo(0, 0); }
+    if ((x = at("[data-jx]"))) return jobStop(x);
+    if (at("[data-print1]") && TOUCH()) { if (!jobGet()) jobNew([{ ...toL(pqL()[0]), n: 1 }], []); tagBody(); return window.scrollTo(0, 0); }
     if (at("[data-print1]")) return void print([{ ...toL(pqL()[0]), n: 1 }]);
     if (at("[data-print]")) { const ids = G.pq.map((t) => t.id); if (print(pqL().map(toL), ids)) { G.ask = ids; tagBody(); window.scrollTo(0, 0); } return; }
     if (at("[data-askok],[data-askno]")) { sessionStorage.removeItem("ko_brask"); if (at("[data-askok]")) return pqDel(G.ask); G.ask = null; return tagBody(); }
@@ -679,8 +683,8 @@
   function ean(code) { const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"], PAR = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"], inv = (t) => t.replace(/./g, (q) => (q === "1" ? "0" : "1")), rev = (t) => [...t].reverse().join(""); let b = "101"; for (let i = 1; i < 7; i++) b += PAR[+code[0]][i - 1] === "L" ? L[+code[i]] : rev(inv(L[+code[i]])); b += "01010"; for (let i = 7; i < 13; i++) b += inv(L[+code[i]]); return b + "101"; }
   function bars(code, mm, w) { const b = ean(code); let r = ""; for (let i = 0; i < b.length; ) { if (b[i] === "0") { i++; continue; } let n = 1; while (b[i + n] === "1") n++; r += `<rect x="${i}" y="0" width="${n}" height="10"/>`; i += n; } // خط فاضي زيادة من كل طرف لحتى ما ينقصّ أول أو آخر خط، والبداية على نقطة طابعة كاملة
     return `<svg viewBox="-1 0 97 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="width:${(97 * mm).toFixed(3)}mm;margin-right:${(Math.floor((w - 97 * mm) / 2 / 0.125) * 0.125).toFixed(3)}mm">${r}</svg>`; }
-  function sheet(P, pv, tab) { // pv = معاينة: لصاقة وحدة بلا شريط. tab = صفحة بنفس التبويب: بتطبع لحالها، وفيها زر رجوع
-    const c = cfg(), a4 = pv ? null : { a24: [3, 8], a40: [4, 10] }[c.sz], [w, h] = dim(c.sz), mm = w >= 48 ? 0.375 : 0.25, small = h < 28, tiny = h < 22; // tiny (30×20): الباركود بياخد حقو أول شي (24 مم عرض و7.5 مم ارتفاع عالأقل)، والاسم الطويل بينختصر بـ …
+  function sheet(P, pv, tab, cf) { // pv = معاينة: لصاقة وحدة بلا شريط. tab = صفحة بنفس التبويب: بتطبع لحالها، وفيها زر رجوع
+    const c = cf || cfg(), a4 = pv ? null : { a24: [3, 8], a40: [4, 10] }[c.sz], [w, h] = dim(c.sz), mm = w >= 48 ? 0.375 : 0.25, small = h < 28, tiny = h < 22; // tiny (30×20): الباركود بياخد حقو أول شي (24 مم عرض و7.5 مم ارتفاع عالأقل)، والاسم الطويل بينختصر بـ …
     const one = (l) => `<div class="l"><div class="n"${tiny && l.opt.length > 23 ? ' style="-webkit-line-clamp:1"' : ""}>${esc(l.name).replace(/#(\S.*)$/, '<bdi dir="ltr" style="white-space:nowrap">$1</bdi>')}</div>${l.opt ? `<div class="o" style="font-size:${Math.max(2.1, Math.min(tiny ? 2.4 : small ? 2.7 : 3.5, (w - 3) / (l.opt.length * 0.54))).toFixed(2)}mm">${esc(l.opt)}</div>` : ""}${bars(l.code, mm, w)}<div class="d"><span dir="ltr">${l.code}</span>${c.pr && l.p != null ? `<b dir="ltr">$${Math.round(l.p * 100) / 100}</b>` : ""}</div></div>`;
     const all = []; for (const l of P) { const t = one(l); for (let i = 0; i < l.n; i++) all.push(t); }
     let body = all.join(""); if (a4) { const per = a4[0] * a4[1]; body = ""; for (let i = 0; i < all.length; i += per) body += `<div class="pg">${all.slice(i, i + per).join("")}</div>`; }
@@ -691,6 +695,58 @@
     if (H.IN_APP) { H.web("/branch/" + G.b + "/tags"); return false; }
     if (matchMedia("(pointer:coarse)").matches) try { sessionStorage.setItem("ko_lbl", sheet(P, 0, 1)); if (ask) sessionStorage.setItem("ko_brask", JSON.stringify({ ask, at: Date.now() })); setTimeout(() => { location.href = "/labels.html"; }, 30); return true; } catch (e) {} // (ما وسعت الذاكرة؟ نافذة)
     const w = window.open("", "_blank"); if (!w) { H.toast("المتصفح منع نافذة الطباعة. اسمحلها، أو افتح الموقع من كروم."); return false; } w.document.open(); w.document.write(sheet(P)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 350); return true;
+  }
+
+  // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
+  // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3;
+  const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
+  function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), sz: c.sz, pr: c.pr, rows: P.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
+  const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
+  function jobShow() { if (G && !G.F && G.tab === "pr" && (document.activeElement || {}).tagName !== "INPUT") tagBody(); }
+  async function jobStop(x) { const j = jobGet(); if (!j) return tagBody(); x.disabled = true; try { const r = await api("job", { op: j.op, cancel: 1 }); if (r.st === "d") return jobDone(j); jobSet(null); H.toast("انلغت الطباعة"); tagBody(); } catch (e) { x.disabled = false; H.toast(esc(e.message)); } }
+  function jobDone(j) { jobSet(null); const ids = j.ids.filter((i) => G.pq.some((t) => t.id === i)); H.toast("وصلت للكمبيوتر، عم تنطبع ✓"); if (ids.length) G.ask = ids; if (!G.F && G.tab === "pr") { tagBody(); window.scrollTo(0, 0); } }
+  let jT = 0;
+  async function jobTick(me) {
+    clearTimeout(jT); const j = jobGet(); if (!j || G !== me || !live()) return; const late = Date.now() - j.at > 90e3; let next = 2500, err = null;
+    try {
+      if (j.st === "s") { await api("job", { op: j.op, ts: j.ts, rows: j.rows, sz: j.sz, pr: j.pr }); if (G !== me || (jobGet() || {}).op !== j.op) return; jobSet({ ...j, st: "w", rows: 0 }); jobShow(); }
+      else if (!document.hidden) { const r = await api("job?op=" + j.op); if (G !== me || !live() || (jobGet() || {}).op !== j.op) return; if (r.st === "d") return jobDone(j); if (r.st === "x") { jobSet(null); return jobShow(); } if (Date.now() - j.at > J_OLD) { jobSet(null); H.toast("ما انطبعو: الكمبيوتر ما رد. اللصاقات لسا بالقائمة."); return jobShow(); } }
+    } catch (e) { err = e; next = 5000; if (!e.net && G === me) { jobSet(null); H.toast("ما انبعتت الطباعة: " + esc(e.message)); return jobShow(); } }
+    if (G !== me) return; if (late !== !!j.l) { const k = jobGet(); if (k) { jobSet({ ...k, l: late ? 1 : 0 }); jobShow(); } }
+    jT = setTimeout(jobTick, next, me);
+  }
+  // الكمبيوتر: صفحة بتضل مفتوحة، بتسأل كل 4 ثواني (وكل 20 ثانية من التخزين الأساسي) وبتطبع لحالها. كروم لازم ينفتح بـ --kiosk-printing لحتى ما يسأل كل مرة
+  const KIOSK = () => `cmd /c start "" ${/Edg\//.test(navigator.userAgent) ? "msedge" : "chrome"} --kiosk-printing --disable-background-timer-throttling --user-data-dir="%LOCALAPPDATA%\\KOPrint" --app=https://ko-sport.online/ar/branch/${T_B}/print`;
+  let T_B = "m";
+  function station(b) {
+    T = S = G = null; T_B = b; document.title = "صفحة الطباعة"; const id = newOp(), born = Date.now(); let n = 0, ask = 0, free = null, wl = null; const log = [];
+    shell(`<div data-stn><div class="crumbs"><a href="#/branch/${b}/tags">باركودات ولصاقات</a></div><h1 class="page-title" style="margin-bottom:10px">صفحة الطباعة</h1><div class="brx-box" data-ss><b data-st>عم نوصل…</b><small data-sd style="display:block;margin-top:4px"></small></div><div class="brx-box" data-sl hidden></div>
+      <div class="brx-box"><h2>أول مرة عالكمبيوتر</h2><ol style="margin:0;padding-inline-start:20px;line-height:1.9"><li>خلّي طابعة اللصاقات هي الطابعة الأساسية بالويندوز، وقياس ورقها ${dim(cfg().sz).join("×")} مم.</li><li>اكبس «انسخ الأمر».</li><li>عسطح المكتب: كبسة يمين، «جديد»، «اختصار». الصق الأمر، اكبس «التالي»، وسمّيه «طباعة».</li><li>افتح الاختصار وسجّل دخول بحسابك مرة وحدة. بعدها سكّرو وافتحو من جديد.</li><li>اكبس «اطبع لصاقة تجربة». إذا طلعت لحالها بلا ما يسأل، خلص. من الهاتف بس بتكبس «اطبع».</li></ol><div class="row" style="margin-top:12px"><button type="button" class="btn btn-dark" data-scp style="flex:1">انسخ الأمر</button><button type="button" class="btn btn-ghost" data-stest style="flex:1">اطبع لصاقة تجربة</button></div><code data-cmd dir="ltr" style="display:block;margin-top:10px;font-size:12px;overflow-wrap:anywhere;user-select:all;text-align:left"></code></div></div>`);
+    const me = root, on = () => me.isConnected && root === me, say2 = (t, d, bad) => { $("[data-st]", me).textContent = t; $("[data-sd]", me).textContent = d; $("[data-ss]", me).classList.toggle("brx-ok", !bad); }; $("[data-cmd]", me).textContent = KIOSK();
+    const ready = () => say2("جاهز، ناطر الهاتف", ask ? "المتصفح عم يسأل قبل كل طباعة. لحتى يطبع لحالو، افتح الصفحة من الاختصار (الخطوات تحت)." : "اترك هالصفحة مفتوحة والكمبيوتر صاحي.");
+    async function put(rows, sz, pr) {
+      const f = document.createElement("iframe"); f.title = "طباعة"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = sheet(rows.map(toL), 0, 0, { sz, pr }); document.body.appendChild(f); await Promise.race([ld, new Promise((r) => setTimeout(r, 5000))]); await new Promise((r) => setTimeout(r, 250));
+      const t = Date.now(); f.contentWindow.focus(); f.contentWindow.print(); ask = Date.now() - t > 2500 ? 1 : 0; setTimeout(() => f.remove(), 60e3);
+    }
+    async function tick() {
+      if (!on()) { if (free) free(); if (wl) wl.release().catch(() => {}); return; } let wait = 4000;
+      try {
+        const { jobs } = await api("jobs" + (n++ % 5 ? "" : "?f=1")); if (!on()) return tick();
+        for (const j of jobs) {
+          const dn = ls.get("ko_brjd", []); if (dn.includes(j.op)) continue; const k = j.rows.reduce((a, r) => a + r.q, 0); if (!(await api("jobs", { op: j.op, s: id })).ok) continue; if (!on()) return tick();
+          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr); log.unshift([Date.now(), k]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 6).map((x) => `<div class="brx-li"><b>${lbl(x[1])}</b><small>${tm(x[0])}</small></div>`).join("");
+        }
+        ready(); if (!jobs.length && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
+      } catch (e) { wait = 8000; if (on()) e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
+      setTimeout(tick, wait);
+    }
+    const wake = async () => { try { if (navigator.wakeLock && !document.hidden) wl = await navigator.wakeLock.request("screen"); } catch (e) {} }; document.addEventListener("visibilitychange", function v() { if (!on()) return document.removeEventListener("visibilitychange", v); wake(); });
+    me.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-scp]")) { try { await navigator.clipboard.writeText(KIOSK()); H.toast("انتسخ ✓"); } catch (er) { const r = document.createRange(); r.selectNodeContents($("[data-cmd]", me)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); H.toast("حدّدتلك الأمر، اكبس Ctrl+C"); } }
+      if (e.target.closest("[data-stest]")) { const c = cfg(); await put([{ k: "t", c: "2000000000008", n: "لصاقة تجربة", o: "أسود / 12oz", p: 10, q: 1 }], c.sz, c.pr); if (free || !navigator.locks) ready(); }
+    });
+    wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { ifAvailable: true }, (k) => { if (!k) return say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. سكّر هي أو هديك.", 1); return new Promise((r) => { free = r; tick(); }); }); else tick();
   }
 
   async function onOwn(e) {
@@ -707,5 +763,5 @@
     if ((x = at("[data-savecost]"))) { const set = {}; for (const [k, v] of Object.entries(O.ch)) { const n = lat(v).trim(); if (n && !(parseFloat(n) >= 0)) return H.toast("في كلفة مو رقم، صلّحها"); set[k] = n === "" ? "" : parseFloat(n); } return run(async () => { const j = await api("cost", { set }); O.d.cost = j.cost; O.ch = {}; H.toast("انحفظت الكلفة ✓"); if (live()) { x.textContent = "احفظ"; list(); } }); }
   }
 
-  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
+  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.own && H.sub === "print" ? station(b) : H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
 })();
