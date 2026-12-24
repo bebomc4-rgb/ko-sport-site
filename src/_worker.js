@@ -526,7 +526,7 @@ async function productsPut(request, env) {
   // save it over the full catalogue. A list like that is refused; a field merely left out keeps its saved value.
   {
     const old = await getProducts(env, request).catch(() => []), byId = new Map((Array.isArray(old) ? old : []).map((p) => [p && p.id, p]));
-    const KEEP = ["description", "specs", "details", "options", "also", "sports", "images", "originalImage", "oldUrl"];
+    const KEEP = ["description", "specs", "details", "options", "also", "sports", "images", "originalImage", "oldUrl", "bx"];
     let cut = 0;
     for (const p of list) { const o = p && byId.get(p.id); if (!o) continue; if (o.description && p.description === undefined) cut++; for (const k of KEEP) if (p[k] === undefined && o[k] !== undefined) p[k] = o[k]; }
     if (cut > Math.max(5, byId.size * 0.2)) return json({ error: "لوحة التحكم فاتحة نسخة ناقصة من المنتجات، فما حفظنا شي حتى ما ينمحى شي. حدّث الصفحة وجرّب كمان مرة." }, 409);
@@ -3214,7 +3214,9 @@ const MAX_IMG = 3 * 1024 * 1024;
 // كل عملية مفتاح لحالها (ما في ملف واحد بينكتب فوقو)، فلو بيعتين صارو بنفس الثانية ما بتضيع ولا وحدة:
 //   bre:<فرع>:<يوم>:<وقت>:<عملية>:<جزء>  والتفاصيل كلها بالـ metadata = {m, i:[[صنف، كمية، سعر$، كلفة$، سعر الموقع إذا تغيّر]], w, n, r}
 //     m: s بيع، r مرتجع، i وصل بضاعة، c جرد، o نقل للفرع التاني (بينكتب معو i بالفرع التاني بنفس الرقم، f = الفرع المقابل) | w رقم مين سجّل، n اسمو، r سعر الدولار | الجزء «~» = العملية ملغية
-//   brb:<باركود> = {k: صنف، nm اسمو، pr سعرو (لو انحذف من الموقع بيضل معروف)، g: 1 = باركود طبعناه نحنا (200…)}   brx:<رقم> = منتج مو بالموقع {n, p, o}   brk:<فرع> = {to: يوم، s: {صنف: كمية}} (لقطة المخزون)   brcfg:staff = {رقم: {b, n}}   brcfg:cost = {منتج: كلفة$}
+//   brb:<باركود> = {k: صنف، nm اسمو، pr سعرو (لو انحذف من الموقع بيضل معروف)، g: 1 = باركود طبعناه نحنا (200…)}   brx:<رقم> = منتج مو بالموقع (metadata للقوائم السريعة: {n, p, o, im أول صورة, at, big: 1 = الأنواع كتار فهي بالقيمة}، والقيمة JSON كاملة {n, d وصف, im[], o[], p سعر المفرق, wp سعر الجملة, cat, mod موديل, at, r رقمو بالمفرق, w رقمو بالجملة})   brk:<فرع> = {to: يوم، s: {صنف: كمية}} (لقطة المخزون)   brcfg:staff = {رقم: {b, n}}   brcfg:cost = {منتج: كلفة$}
+//   brp:<ts13>:<op> = دفعة ناطرة الطباعة {b, rows: [{k, c باركود, n اسم, o نوع, p سعر, q عدد}]} (v833، على السيرفر: بيسجّل من الموبايل وبيطبع من الكمبيوتر)
+//   منتج جديد (x:<رقم>) انتشر عالموقع: المنتج بالمفرق والجملة فيه bx = الرقم، وبالكاشير بيضل x:<رقم> لحتى الباركودات والمخزون والكلفة ما تتغيّر
 // رقم المنتج: مفرق = رقمو بالموقع، جملة = ws:<رقم>، مو بالموقع = x:<رقم>. «صنف» = رقم المنتج، وإذا إلو خيار: رقم المنتج|الخيار. المخزون هون لحالو: ما بيغيّر «متوفر/خالص» بالموقع ولا بيلمس كاش الزباين.
 const BR = { q: "فرع قدسيا", m: "فرع المرجة" };
 const BR_D0 = "20261223", BR_LAG = 3, BR_EDIT = 48 * 3600e3; // اللقطة بتضل ورا 3 أيام؛ التأخير والإلغاء مسموحين لـ 48 ساعة، فاللقطة ما بتتغيّر بعد ما تنعمل
@@ -3266,20 +3268,24 @@ async function brStock(env, ctx, b) {
 }
 // كل يلي ممكن ينباع: مفرق + جملة + يلي مو بالموقع + يلي انحذف من الموقع وإلو باركود. rc = الكلفة المعروفة من الجملة (سعر صاحب المتجر)
 async function brCatalog(env, request, codes) {
-  const [list, ws, mk, xs] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:")]), M = new Map();
-  for (const p of list) M.set(String(p.id), { id: String(p.id), name: p.name, price: +p.price || 0, img: p.image || (p.images || [])[0] || "", opts: [...new Set(p.options || [])], src: "r", p });
+  const [list, ws, mk, xs] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:")]), M = new Map(), uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+  for (const p of list) { const id = p.bx ? "x:" + p.bx : String(p.id); M.set(id, { id, name: p.name, price: +p.price || 0, img: p.image || (p.images || [])[0] || "", opts: [...new Set(p.options || [])], src: "r", p }); }
   for (const x of Array.isArray(ws) ? ws : []) { if (!x || !x.id || x.inbox) continue;
     const ser = wsSerieW(x), sz = ser ? ser.sizes : (x.sizes || []).map((z) => String(z).trim()).filter(Boolean), cs = [...new Set((x.colors || []).map((c) => String((c && c.name) || "").trim()).filter(Boolean))], opts = [], vp = {}, vc = {}, num = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
     for (const c of cs.length ? cs : [""]) for (const z of sz.length ? sz : [""]) { const o = clip([c, z].filter(Boolean).join(" / "), 60); if (!o || opts.includes(o) || opts.length >= 200) continue; opts.push(o);
       const v = z ? (x.vars || []).find((q) => q && String(q.s).trim().toLowerCase() === z.toLowerCase()) : null, pv = v ? num(v.price) : null; if (pv != null) { vc[o] = pv; vp[o] = wsMarkP(pv, mk); } }
-    const raw = num(x.price); M.set("ws:" + x.id, { id: "ws:" + x.id, name: clip((x.name || "منتج جملة") + (x.model ? " #" + x.model : ""), 120), price: raw == null ? null : wsMarkP(raw, mk), img: x.img || "", opts, vp, vc, rc: raw, src: "w" }); }
-  for (const k of xs) { const d = k.metadata; if (d && d.n) M.set("x:" + k.name.slice(4), { id: "x:" + k.name.slice(4), name: d.n, price: d.p == null ? null : +d.p, img: "", opts: d.o || [], src: "x" }); }
+    const raw = num(x.price), id = x.bx ? "x:" + x.bx : "ws:" + x.id, had = M.get(id); if (had) { had.opts = uni(had.opts, opts); had.w = x; continue; } // جملة ومفرق سوا: بالكاشير اسم وسعر المفرق
+    M.set(id, { id, name: clip((x.name || "منتج جملة") + (x.model ? " #" + x.model : ""), 120), price: raw == null ? null : wsMarkP(raw, mk), img: x.img || "", opts, vp, vc, rc: raw, src: "w", w: x }); }
+  const big = new Map(await Promise.all(xs.filter((k) => k.metadata && k.metadata.big).map(async (k) => [k.name, ((await env.STORE.get(k.name, "json").catch(() => null)) || {}).o || []])));
+  for (const k of xs) { const d = k.metadata, id = "x:" + k.name.slice(4), o = big.get(k.name) || (d && d.o) || []; if (!d || !d.n) continue; const had = M.get(id); if (had) { had.opts = uni(had.opts, o); continue; } M.set(id, { id, name: d.n, price: d.p == null ? null : +d.p, img: d.im || "", opts: o, src: "x" }); }
   for (const c of codes || []) { const d = c.metadata; if (!d || !d.k) continue; const j = d.k.indexOf("|"), id = j < 0 ? d.k : d.k.slice(0, j), o = j < 0 ? "" : d.k.slice(j + 1); let g = M.get(id);
     if (!g) M.set(id, (g = { id, name: d.nm || id, price: d.pr == null ? null : +d.pr, img: "", opts: [], src: "g" })); if (o && !g.opts.includes(o)) g.opts = [...g.opts, o]; }
   return M;
 }
 const brPrice = (x, opt) => (x.vp && x.vp[opt] != null ? x.vp[opt] : x.price);
 const brCost = (x, opt, cost) => (cost && cost[x.id] != null ? +cost[x.id] : x.vc && x.vc[opt] != null ? x.vc[opt] : x.rc != null ? x.rc : null);
+// سعر المفرق بعد الخصومات يلي بتنطبق لحالها (متل الموقع)
+const brNet = (S) => { const auto = (S.discounts || []).filter((d) => d && d.type !== "code"); return (p) => { const it = { id: p.id, name: p.name, qty: 1, price: +p.price || 0, category: p.category, also: p.also || [] }; let d = null; try { d = auto.length ? pickDiscount(auto, [it], it.price, "", {}).best : null; } catch {} return brRound(Math.max(0, it.price - (d ? +d.amount || 0 : 0))); }; };
 const brRow = (x, price) => [x.id, x.name, price, x.img, x.opts, x.vp && Object.keys(x.vp).length ? x.vp : 0, x.src];
 // باركود المتجر: EAN-13 بيبلّش بـ 200 (رقم مخصّص للاستعمال جوّا المحلات). بينحسب من الصنف نفسو، فنفس الصنف دايماً نفس الباركود
 async function brGen(env, k) {
@@ -3289,26 +3295,101 @@ async function brGen(env, k) {
   }
   throw new Error("barcode");
 }
+// عملية وحدة ← مفاتيحها (حد الـ metadata 1024 بايت: العملية الكبيرة بتنقسم على كم جزء)
+async function brWrite(env, b, mode, ts, op, rows, who, rate, other) {
+  const day = brDay(ts), key = `bre:${b}:${day}:${String(ts).padStart(13, "0")}:${op}:`, parts = [[]], size = (i) => new TextEncoder().encode(JSON.stringify({ m: mode, i, ...who, r: rate, f: "q" })).length;
+  for (const r of rows) { const c = parts[parts.length - 1]; if (c.length && size([...c, r]) > 980) parts.push([r]); else c.push(r); }
+  if (other) await Promise.all(parts.map((i, n) => env.STORE.put(key.replace(`bre:${b}:`, `bre:${other}:`) + n, "1", { metadata: { m: "i", i, ...who, r: rate, f: b } })));
+  await Promise.all(parts.map((i, n) => env.STORE.put(key + n, "1", { metadata: { m: mode, i, ...who, r: rate, ...(other ? { f: other } : {}) } })));
+  return { op, day, ts, m: mode, i: rows, ...who, r: rate, ...(other ? { f: other } : {}) };
+}
+// ---------- الباركودات من الكاشير (v833، صاحب المتجر 24/12/2026): منتج بلا باركود، بضاعة وصلت (لون وقياس وعدد)، ومنتج جديد من صورة ----------
+// منتج مو بالموقع (القديم كانت قيمتو "1" وكلشي بالـ metadata)
+async function brxGet(env, id) { const r = await env.STORE.getWithMetadata("brx:" + id, "text"), md = r && r.metadata; if (!md) return null; let v = null; try { v = JSON.parse(r.value); } catch {} return v && typeof v === "object" ? { im: [], o: [], ...v } : { n: md.n, p: md.p == null ? null : md.p, o: md.o || [], im: [], at: md.at }; }
+async function brxPut(env, id, d) {
+  const md = { n: d.n, p: d.p == null ? null : d.p, at: d.at, ...(d.im && d.im[0] ? { im: d.im[0] } : {}) }, full = { ...md, o: d.o || [] };
+  await env.STORE.put("brx:" + id, JSON.stringify(d), { metadata: new TextEncoder().encode(JSON.stringify(full)).length <= 1000 ? full : { ...md, big: 1 } });
+}
+const brxRow = (id, d) => ({ id: "x:" + id, name: d.n, price: d.p == null ? null : +d.p, img: (d.im || [])[0] || "", opts: [...(d.o || [])], src: "x" });
+const BR_HEX = { اسود: "#111111", ابيض: "#ffffff", احمر: "#d32f2f", ازرق: "#1565c0", كحلي: "#0d1b4c", اخضر: "#2e7d32", زيتي: "#556b2f", كاكي: "#8a7f5c", اصفر: "#fbc02d", برتقالي: "#ef6c00", اورانج: "#ef6c00", بني: "#6d4c41", رمادي: "#808080", سكني: "#808080", رصاصي: "#6b6f73", فضي: "#c0c0c0", ذهبي: "#c9a227", زهري: "#ec7fa9", وردي: "#ec7fa9", فوشي: "#d81b7a", بنفسجي: "#6a3fa0", موف: "#8e5bb5", بيج: "#d9c7a3", جملي: "#b98a5a", عسلي: "#b5722e", سماوي: "#6ec1e4", تركواز: "#1fb5ad", خمري: "#6d1b2b", عنابي: "#6d1b2b", نيلي: "#283593", فسفوري: "#c6ff00" };
+const brHex = (c) => { for (const x of normAr(c).split(" ")) if (BR_HEX[x]) return BR_HEX[x]; return "#888888"; };
+const brKey = (t) => normAr(t).replace(/ (?!\d)|(?<!\d) /g, ""), brSame = (a, b) => a === b || brKey(a) === brKey(b); // «14 oz» = «14oz»، بس «7.5» مو «75»
+const brIsSize = (t) => /\d/.test(t) || /^(x{0,4}s|m|x{0,5}l|free ?size|كبير|صغير|وسط)$/i.test(String(t).trim());
+const brParts = (o) => { const j = o.indexOf(" / "); return j >= 0 ? [o.slice(0, j).trim(), o.slice(j + 3).trim()] : brIsSize(o) ? ["", o] : [o, ""]; }; // «بني / 14oz» ← [لون، قياس]
+// أنواع جديدة ← المنتج بالجملة (الألوان لحالها والقياسات لحالها)
+function brWsAdd(x, add) {
+  let ch = false; x.colors = Array.isArray(x.colors) ? x.colors : []; x.sizes = Array.isArray(x.sizes) ? x.sizes : [];
+  for (const [c, z] of add.map(brParts)) { if (c && !x.colors.some((q) => q && brSame(q.name, c))) { x.colors.push({ name: c.slice(0, 30), hex: brHex(c), box: null }); ch = true; } if (z && !x.sizes.some((q) => brSame(q, z))) { x.sizes.push(z.slice(0, 20)); ch = true; } }
+  return ch;
+}
+// تعديل قائمة الجملة مع تأكّد إنو انكتب (الإضافة والبوت بيكتبو نفس القائمة). fn بيرجّع المنتج يلي تعدّل، أو null = ما في شي ينكتب
+async function brWsEdit(env, fn) {
+  for (let t = 0; t < 4; t++) {
+    if (t) await new Promise((r) => setTimeout(r, 1000)); // (KV: كتابة وحدة بالثانية لنفس المفتاح)
+    const all = (await env.STORE.get("wholesale:items", "json")) || [], x = fn(all); if (!x) return null;
+    await env.STORE.put("wholesale:items", JSON.stringify(all)); await new Promise((r) => setTimeout(r, 250 + Math.random() * 300));
+    const v = ((await env.STORE.get("wholesale:items", "json")) || []).find((o) => o.id === x.id); if (v && JSON.stringify(v) === JSON.stringify(x)) return x;
+  }
+  throw brErr("ما انحفظ المنتج بالجملة، جرّب كمان مرة", 409);
+}
+const brErr = (t, st) => Object.assign(new Error(t), { st: st || 400 });
+async function brCostSet(env, id, v) {
+  if (v == null || v === "") return; const c = Math.round(+v * 1e4) / 1e4; if (!(c >= 0 && c <= 100000)) throw brErr("الكلفة مو صحيحة");
+  const cost = { ...(await env.STORE.get("brcfg:cost", "json")) }; if (cost[id] !== c) { cost[id] = c; await env.STORE.put("brcfg:cost", JSON.stringify(cost)); }
+}
+const brOp = (body) => { const op = String(body.op || ""), ts = Math.round(+body.ts), now = Date.now(); if (!/^[a-z0-9]{12,30}$/.test(op) || !(ts > now - BR_EDIT && ts < now + 5 * 60e3)) throw brErr("ساعة الجهاز مو مظبوطة، صلّحها وجرّب"); return [op, ts]; };
+// أنواع وأعداد لمنتج: تعديل المنتج عالموقع (نوع جديد، متوفر)، باركود لكل نوع، مخزون الفرع، الكلفة، وقائمة الطباعة. نفس العملية (op) مرتين = مرة وحدة
+async function brTag(env, request, ctx, o) {
+  const xid = o.id.startsWith("x:") ? o.id.slice(2) : ""; // o.d = منتج جديد من نفس الطلب: القوائم بالتخزين بتتأخر شوي لتشوفو
+  const p = (o.d ? null : (await brCatalog(env, request, await brList(env, "brb:"))).get(o.id)) || (xid && (o.d || (o.d = await brxGet(env, xid))) ? brxRow(xid, o.d) : null); if (!p) throw brErr("المنتج ما عاد موجود، حدّث الصفحة", 409);
+  const L = new Map(); for (const r of (Array.isArray(o.rows) ? o.rows : []).slice(0, 80)) { let t = clip(r && r.opt, 60).replace(/\|/g, "/").replace(/\s+/g, " "); const q = Math.round(+(r && r.q)); if (!(q >= 1 && q <= 5000)) throw brErr("اكتب العدد (من 1 لـ 5000)"); if (t && !p.opts.includes(t)) t = p.opts.find((x) => brSame(x, t)) || [...L.keys()].find((x) => brSame(x, t)) || t; L.set(t, (L.get(t) || 0) + q); }
+  if (!L.size) throw brErr("اكتب كم قطعة"); if (L.has("") && (p.opts.length || L.size > 1)) throw brErr("اختار اللون أو القياس لكل القطع");
+  const add = [...L.keys()].filter((x) => x && !p.opts.includes(x)); if (p.opts.length + add.length > 200) throw brErr("الأنواع كتار كتير لمنتج واحد"); let site = 0;
+  const toSite = async () => {
+    if (!o.site) return;
+    if (p.p) { const list = await getProducts(env, request), r = list.find((x) => String(x.id) === String(p.p.id)); if (r && (add.length || !r.inStock)) { r.options = [...new Set([...(r.options || []), ...add])]; r.inStock = true; await saveProducts(env, list); site = 1; } }
+    if (p.w && add.length && (await brWsEdit(env, (all) => { const x = all.find((q) => q.id === p.w.id); return x && brWsAdd(x, add) ? x : null; }))) site = 1;
+  };
+  const toDraft = async () => { if (!xid || (!add.length && !o.nw)) return; const d = o.d || (await brxGet(env, xid)); if (d) { d.o = [...new Set([...(d.o || []), ...add])]; await brxPut(env, xid, d); } }; // nw = لسا ما انكتب (كتابة وحدة بس)
+  await Promise.all([toSite(), toDraft(), brCostSet(env, p.id, o.cost)]);
+  p.opts = [...p.opts, ...add];
+  if (p.src === "w" && add.length && (p.w.vars || []).length) { const mk = await wsMarkup(env); for (const t of add) { const z = brParts(t)[1], v = z && p.w.vars.find((q) => q && brSame(q.s, z)); if (v && v.price != null && v.price !== "") p.vp = { ...p.vp, [t]: wsMarkP(v.price, mk) }; } } // قياس إلو سعر لحالو، بلون جديد
+  const E = [...L], rows = []; for (let i = 0; i < E.length; i += 8) rows.push(...(await Promise.all(E.slice(i, i + 8).map(async ([opt, q]) => { const k = p.id + (opt ? "|" + opt : ""), { c, cur } = await brGen(env, k), n = clip(p.name, 90), pr = brPrice(p, opt); if (!cur || cur.nm !== n || cur.pr !== pr) await env.STORE.put("brb:" + c, "1", { metadata: { k, ...o.who, at: (cur && cur.at) || Date.now(), nm: n, pr, g: 1 } }); return { k, c, n, o: opt, p: pr == null ? null : pr, q }; }))));
+  const batch = { id: String(o.ts).padStart(13, "0") + ":" + o.op, b: o.b, rows };
+  await Promise.all([env.STORE.put("brp:" + batch.id, JSON.stringify({ b: o.b, rows })), o.stock ? fxRate(env, ctx, await getSettings(env, request)).catch(() => 0).then((rate) => brWrite(env, o.b, "i", o.ts, o.op, rows.map((r) => [r.k, r.q]), o.who, rate)) : null]);
+  return { ok: true, item: brRow(p, p.price), batch, site, add };
+}
+const brPq = async (env) => (await Promise.all((await brList(env, "brp:")).slice(-200).map(async (k) => { const v = await env.STORE.get(k.name, "json"); return v && Array.isArray(v.rows) && v.rows.length ? { id: k.name.slice(4), b: v.b, rows: v.rows } : null; }))).filter(Boolean);
 async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url);
   const a = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env, "owner") || !!(a && PRED_TESTERS.includes(a.phone));
   if (!a && !own) return bad("سجّل دخول من جديد", 401);
   const mine = own ? "" : ((await brStaff(env, m === "POST"))[a.phone] || {}).b || "";
   if (!own && !BR[mine]) return bad("هالصفحة مو متاحة لحسابك", 403);
+  const act = path.slice("/api/branch/".length);
+  if (act === "photo" && m === "POST") { // صورة منتج جديد (من الموبايل، مصغّرة قبل الرفع)
+    if (!own) return bad("لصاحب المتجر بس", 403); const type = (request.headers.get("content-type") || "").split(";")[0]; if (!/^image\/(jpeg|png|webp)$/.test(type)) return bad("لازم تكون صورة");
+    const buf = await request.arrayBuffer(); if (buf.byteLength < 500) return bad("الصورة فاضية"); if (buf.byteLength > MAX_IMG) return bad("الصورة كبيرة (أكتر من 3 ميغا)");
+    const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type } }); return json({ ok: true, url: `/img/${key}` }, 200, no); // (المقاسات المصغّرة بتتجهّز وقت النشر)
+  }
   const body = m === "POST" ? (await request.json().catch(() => null)) || {} : {};
   const b = String((m === "GET" ? U.searchParams.get("b") : body.b) || "");
-  const act = path.slice("/api/branch/".length), who = { w: (a && a.phone) || "admin", n: clip((a && a.name) || "صاحب المتجر", 30) };
+  const who = { w: (a && a.phone) || "admin", n: clip((a && a.name) || "صاحب المتجر", 30) };
   const needB = () => (BR[b] && (own || b === mine) ? "" : "اختار الفرع");
 
   if (act === "state" && m === "GET") { // الكاشير: المنتجات والأسعار والباركودات والمخزون
     if (needB()) return bad(needB(), 403);
     const [st, codes, S] = await Promise.all([brStock(env, ctx, b), brList(env, "brb:"), getSettings(env, request)]), cat = await brCatalog(env, request, codes);
-    const auto = (S.discounts || []).filter((d) => d && d.type !== "code"), rate = await fxRate(env, ctx, S).catch(() => 0);
-    const net = (p) => { const it = { id: p.id, name: p.name, qty: 1, price: +p.price || 0, category: p.category, also: p.also || [] }; let d = null; try { d = auto.length ? pickDiscount(auto, [it], it.price, "", {}).best : null; } catch {} return brRound(Math.max(0, it.price - (d ? +d.amount || 0 : 0))); };
-    const today = brDay(Date.now());
+    const net = brNet(S), rate = await fxRate(env, ctx, S).catch(() => 0), today = brDay(Date.now());
     return json({ now: Date.now(), b, name: BR[b], own, rate, items: [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)),
       codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), stock: st.stock,
       today: st.ops.filter((o) => o.day === today && (own || o.w === who.w)).slice(-60).reverse() }, 200, no);
+  }
+  if (act === "code" && m === "GET") { // باركود مو معروف بهالجهاز (انربط أو انعمل من جهاز تاني بعد ما انفتح الكاشير): مين هوي؟
+    const c = brCode(U.searchParams.get("c")), md = c && (await env.STORE.getWithMetadata("brb:" + c)).metadata; if (!md || !md.k) return json({ ok: true, k: "" }, 200, no);
+    const id = md.k.split("|")[0], [cat, S] = await Promise.all([brCatalog(env, request, [{ metadata: md }]), getSettings(env, request)]); let x = cat.get(id);
+    if (x && x.src === "g" && id.startsWith("x:")) { const d = await brxGet(env, id.slice(2)); if (d) x = { ...brxRow(id.slice(2), d), opts: [...new Set([...(d.o || []), ...x.opts])] }; } // منتج جديد من ثواني: القوائم بالتخزين لسا ما طلّعتو
+    return json({ ok: true, k: md.k, item: x ? brRow(x, x.p ? brNet(S)(x.p) : x.price) : null }, 200, no);
   }
   if (act === "op" && m === "POST") {
     if (needB()) return bad(needB(), 403);
@@ -3321,7 +3402,8 @@ async function branchApi(request, env, path, m, ctx) {
     const codes = await brList(env, "brb:"), [cat, cost, S] = await Promise.all([brCatalog(env, request, codes), sale ? env.STORE.get("brcfg:cost", "json").catch(() => null) : null, getSettings(env, request)]);
     const rows = [];
     for (const it of L) {
-      const p = cat.get(String((it && it.id) || "")), opt = clip(it && it.opt, 60), q = Math.round(+(it && it.q));
+      const iid = String((it && it.id) || ""), opt = clip(it && it.opt, 60), q = Math.round(+(it && it.q)); let p = cat.get(iid);
+      if ((!p || (opt && !p.opts.includes(opt))) && /^x:[a-z0-9]{6,30}$/.test(iid)) { const d = await brxGet(env, iid.slice(2)); if (d) cat.set(iid, (p = p ? { ...p, opts: [...new Set([...p.opts, ...(d.o || [])])] } : brxRow(iid.slice(2), d))); } // منتج جديد من ثواني: القوائم بالتخزين لسا ما طلّعتو
       if (!p) return bad("في صنف ما عاد موجود بالمتجر، شيلو وجرّب", 409);
       if (opt && !p.opts.includes(opt)) return bad(`الخيار مو صحيح لـ «${p.name}»`);
       if (!Number.isFinite(q) || q > 100000 || q < (mode === "c" ? 0 : 1)) return bad(`العدد مو صحيح لـ «${p.name}»`);
@@ -3331,13 +3413,7 @@ async function branchApi(request, env, path, m, ctx) {
       if (Number.isFinite(site) && Math.abs(site - pr) > 0.02) row.push(site);
       rows.push(row);
     }
-    const rate = await fxRate(env, ctx, S).catch(() => 0), day = brDay(ts), key = `bre:${b}:${day}:${String(ts).padStart(13, "0")}:${op}:`;
-    // حد الـ metadata 1024 بايت: العملية الكبيرة بتنقسم على كم جزء
-    const parts = [[]], size = (i) => new TextEncoder().encode(JSON.stringify({ m: mode, i, ...who, r: rate, f: "q" })).length;
-    for (const r of rows) { const c = parts[parts.length - 1]; if (c.length && size([...c, r]) > 980) parts.push([r]); else c.push(r); }
-    if (other) await Promise.all(parts.map((i, n) => env.STORE.put(key.replace(`bre:${b}:`, `bre:${other}:`) + n, "1", { metadata: { m: "i", i, ...who, r: rate, f: b } })));
-    await Promise.all(parts.map((i, n) => env.STORE.put(key + n, "1", { metadata: { m: mode, i, ...who, r: rate, ...(other ? { f: other } : {}) } })));
-    return json({ ok: true, rec: { op, day, ts, m: mode, i: rows, ...who, r: rate, ...(other ? { f: other } : {}) } }, 200, no);
+    return json({ ok: true, rec: await brWrite(env, b, mode, ts, op, rows, who, await fxRate(env, ctx, S).catch(() => 0), other) }, 200, no);
   }
   if (act === "void" && m === "POST") { // إلغاء عملية: صاحب المتجر أي وحدة، والموظف يلي سجّلها هوي، خلال 48 ساعة
     if (needB()) return bad(needB(), 403);
@@ -3362,6 +3438,7 @@ async function branchApi(request, env, path, m, ctx) {
   // من هون وتحت: صاحب المتجر بس
   if (!own) return bad("لصاحب المتجر بس", 403);
   if (act === "unlink" && m === "POST") { const code = brCode(body.code); if (!code) return bad("الباركود مو صحيح"); await env.STORE.delete("brb:" + code); return json({ ok: true }, 200, no); }
+  // label و item: تبويب «اللصاقات» القديم (v828–v832)، للصفحات المفتوحة من قبل بس. الجديد: tag و new تحت
   if (act === "label" && m === "POST") { // باركود لكل صنف (إذا إلو من قبل بيرجع هوي نفسو)
     const L = (Array.isArray(body.items) ? body.items : []).slice(0, 60); if (!L.length) return bad("اختار المنتج");
     const cat = await brCatalog(env, request, await brList(env, "brb:")), out = [];
@@ -3379,12 +3456,73 @@ async function branchApi(request, env, path, m, ctx) {
     const id = newKey().slice(0, 10); await env.STORE.put("brx:" + id, "1", { metadata: { n, p: pr, o, at: Date.now() } });
     return json({ ok: true, item: brRow({ id: "x:" + id, name: n, price: pr, img: "", opts: o, src: "x" }, pr) }, 200, no);
   }
+  if (act === "tags" && m === "GET") { // قسم «باركودات»: كلشي بطلب واحد
+    const [codes, cost, mk, xs, pq, list] = await Promise.all([brList(env, "brb:"), env.STORE.get("brcfg:cost", "json"), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request)]), cat = await brCatalog(env, request, codes), n = {}, ex = {};
+    for (const p of list) if (p.category) n[p.category] = (n[p.category] || 0) + 1;
+    for (const x of cat.values()) if (x.p || x.w) ex[x.id] = [x.p ? x.p.category || "" : "جملة", (x.p ? x.p.inStock : !x.w.oos) ? 1 : 0, x.w ? x.w.id : "", x.w && x.w.oos ? 1 : 0];
+    return json({ now: Date.now(), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: cost || {}, mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
+      drafts: xs.filter((k) => k.metadata && k.metadata.n && !ex["x:" + k.name.slice(4)]).map((k) => ["x:" + k.name.slice(4), k.metadata.at || 0]).sort((x, y) => y[1] - x[1]) }, 200, no);
+  }
+  if (act === "read" && m === "POST") { const r = await wsReadPhoto(env, body.img); return r.error ? bad(r.error, r.status || 503) : json({ ok: true, name: clip(r.x.name, 80), model: clip(r.x.model, 40) }, 200, no); } // اسم المنتج من صورتو (نفس قراءة صور الجملة)
+  if (act === "pq" && m === "GET") return json({ pq: await brPq(env) }, 200, no);
+  if (act === "pq" && m === "POST") { // قائمة الطباعة: تعديل عدد (0 = شيلو)، شيل دفعات، أو إضافة (لصاقات كانت محفوظة بالمتصفح قبل v833)
+    const okId = (i) => /^\d{13}:[a-z0-9]{10,30}$/.test(i);
+    const set = {}; for (const [i, k, q] of (Array.isArray(body.set) ? body.set : []).slice(0, 200)) if (okId(i) && +q >= 0 && +q <= 5000) (set[i] = set[i] || {})[k] = Math.round(+q);
+    for (const [i, S] of Object.entries(set)) { const v = await env.STORE.get("brp:" + i, "json"); if (!v) continue; const rows = v.rows.map((r) => (S[r.k] != null ? { ...r, q: S[r.k] } : r)).filter((r) => r.q > 0); if (rows.length) await env.STORE.put("brp:" + i, JSON.stringify({ ...v, rows })); else await env.STORE.delete("brp:" + i); }
+    await Promise.all((Array.isArray(body.del) ? body.del : []).slice(0, 200).map(String).filter(okId).map((i) => env.STORE.delete("brp:" + i)));
+    const add = (Array.isArray(body.add) ? body.add : []).slice(0, 200).map((r) => ({ k: clip(r && r.k, 200), c: clip(r && r.c, 13), n: clip(r && r.n, 90), o: clip(r && r.o, 60), p: r && r.p != null && isFinite(+r.p) ? +r.p : null, q: Math.round(+(r && r.q)) })).filter((r) => r.k && /^\d{13}$/.test(r.c) && r.q >= 1 && r.q <= 5000);
+    if (add.length) await env.STORE.put(`brp:${Date.now()}:${newKey()}`, JSON.stringify({ b: "", rows: add })); return json({ ok: true }, 200, no);
+  }
+  const xid = String((m === "GET" ? U.searchParams.get("id") : body.id) || "").replace(/^x:/, ""), draft = async () => { const d = /^[a-z0-9]{6,30}$/.test(xid) ? await brxGet(env, xid) : null; if (!d) throw brErr("المنتج مو موجود، حدّث الصفحة", 404); return d; };
+  const imgsOf = (L) => (Array.isArray(L) ? L : []).filter((u) => /^\/img\/[a-z0-9]{10,40}$/.test(u)).slice(0, 12);
+  try {
+    if (act === "tag" && m === "POST") { const [op, ts] = brOp(body); if (!BR[b]) throw brErr("اختار الفرع"); return json(await brTag(env, request, ctx, { id: String(body.id || ""), b, rows: body.rows, site: !!body.site, stock: !!body.stock, cost: body.cost, op, ts, who }), 200, no); }
+    if (act === "new" && m === "POST") { // منتج جديد: رقمو من رقم العملية، فلو انبعت مرتين (نت ضعيف) ما بيصير منتجين
+      const [op, ts] = brOp(body); if (!BR[b]) throw brErr("اختار الفرع"); const id = op.slice(0, 12), im = imgsOf(body.im), n = clip(body.name, 80).replace(/\s+/g, " "); if (!im.length && n.length < 2) throw brErr("صوّر المنتج أو اكتب اسمو");
+      let d = await brxGet(env, id); const nw = !d; if (nw) d = { n: n.length > 1 ? n : "منتج جديد " + ((await brList(env, "brx:")).length + 1), im, o: [], p: null, at: ts, ...(clip(body.model, 40) ? { mod: clip(body.model, 40) } : {}) };
+      return json(await brTag(env, request, ctx, { id: "x:" + id, d, nw, b, rows: body.rows, stock: !!body.stock, cost: body.cost, op, ts, who }), 200, no);
+    }
+    if (act === "draft" && m === "GET") { // تكملة منتج جديد. إذا صار عالموقع: المعلومات من الموقع (ممكن تعدّل من اللوحة)
+      const d = await draft(), [list, all, mk] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), wsMarkup(env)]), r = list.find((x) => x.bx === xid), w = (all || []).find((x) => x.bx === xid);
+      delete d.r; delete d.w; if (r) Object.assign(d, { r: r.id, n: r.name, p: r.price, cat: r.category || "", d: r.details || "", im: imgsOf([...new Set([r.image, ...(r.images || [])])]) });
+      if (w) Object.assign(d, { w: w.id, wp: wsMarkP(w.price, mk), mod: w.model || "" }, r ? {} : { n: w.name, im: imgsOf([w.img, w.img2, w.img3, w.img4]) }); return json({ ok: true, d }, 200, no);
+    }
+    if (act === "undraft" && m === "POST") { // حذف منتج جديد انضاف بالغلط، مع باركوداتو ومخزونو
+      const d = await draft(), mineK = (k) => k === "x:" + xid || String(k).startsWith("x:" + xid + "|"), today = brDay(Date.now()), [list, all] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json")]);
+      if (list.some((x) => x.bx === xid) || (all || []).some((x) => x.bx === xid)) throw brErr("هالمنتج صار عالموقع. احذفو من الموقع أول", 409);
+      const ops = (await Promise.all(Object.keys(BR).map((x) => brOps(env, x, brDay(+d.at || Date.now()), brAdd(today, 1))))).flat(); if (ops.some((o) => !o.void && !["i", "c"].includes(o.m) && o.i.some((r) => mineK(r[0])))) throw brErr("هالمنتج انباع منو أو انتقل بين الفروع، فما بينحذف لحتى ما تخرب الحسابات", 409);
+      for (const x of Object.keys(BR)) { const ks = Object.entries((await brStock(env, ctx, x)).stock).filter(([k, q]) => mineK(k) && q).map(([k]) => [k, 0]); if (ks.length) await brWrite(env, x, "c", Date.now(), newKey().slice(0, 16), ks, who, 0); }
+      const own2 = (await Promise.all(["", ...(d.o || [])].map(async (o) => { const { c, cur } = await brGen(env, "x:" + xid + (o ? "|" + o : "")); return cur ? c : ""; }))).filter(Boolean), codes = (await brList(env, "brb:")).filter((c) => c.metadata && mineK(c.metadata.k || "")).map((c) => c.name.slice(4));
+      await Promise.all([...new Set([...own2, ...codes])].map((c) => env.STORE.delete("brb:" + c)));
+      for (const t of await brPq(env)) { const rows = t.rows.filter((r) => !mineK(r.k)); if (rows.length === t.rows.length) continue; if (rows.length) await env.STORE.put("brp:" + t.id, JSON.stringify({ b: t.b, rows })); else await env.STORE.delete("brp:" + t.id); }
+      await env.STORE.delete("brx:" + xid); return json({ ok: true }, 200, no); // (الصور بتضل: ممكن منتج تاني عم يستعملها)
+    }
+    if (act === "publish" && m === "POST") { // حفظ بس (save)، أو نشر مفرق / جملة / التنين. نفس المنتج مرة تانية = تعديل
+      const d = await draft(), num = (v) => { if (v === "" || v == null) return null; const n = Math.round(+v * 100) / 100; if (!(n >= 0 && n <= 100000)) throw brErr("السعر مو صحيح"); return n; }, n = clip(body.name, 120).replace(/\s+/g, " "); if (n.length < 2) throw brErr("اكتب اسم المنتج");
+      Object.assign(d, { n, d: clip(body.details, 3000), cat: clip(body.cat, 60), mod: clip(body.model, 40), p: num(body.price), wp: num(body.wprice), im: imgsOf(body.im) });
+      if (!body.save) { if (!body.r && !body.w) throw brErr("اختار: مفرق أو جملة أو التنين"); if (!d.im.length) throw brErr("ضيف صورة وحدة عالأقل"); if (body.r && !(d.p > 0)) throw brErr("اكتب سعر المفرق"); if (body.r && !d.cat) throw brErr("اختار القسم"); if (body.w && !(d.wp > 0)) throw brErr("اكتب سعر الجملة"); }
+      await brCostSet(env, "x:" + xid, body.cost);
+      if (!body.save && body.r) {
+        const list = await getProducts(env, request); let p = list.find((x) => x.bx === xid); const isNew = !p; if (isNew) { const ids = new Set(list.map((x) => x.id)); let sid = slugAr(n); for (let i = 2; ids.has(sid); i++) sid = slugAr(n) + "-" + i; p = { also: [], sports: [], id: sid, bx: xid }; }
+        Object.assign(p, { name: n, category: d.cat, inStock: true, price: d.p, image: d.im[0], images: d.im, options: [...new Set([...(p.options || []), ...(d.o || [])])] }); if (d.d) p.details = d.d; else delete p.details; delete p.thumb; delete p.thumbs;
+        if (isNew) list.unshift(p); await saveProducts(env, list); d.r = p.id;
+      }
+      if (!body.save && body.w) {
+        const mk = await wsMarkup(env), nid = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at = new Date().toISOString(), edAt = Date.now();
+        const x = await brWsEdit(env, (all) => { let q = all.find((o) => o.bx === xid); if (!q) all.unshift((q = { id: nid, colors: [], sizes: [], vars: [], at, bx: xid }));
+          Object.assign(q, { img: d.im[0], name: n, model: d.mod, price: mk > 0 ? Math.round((d.wp * 1e6) / (100 + mk)) / 1e4 : d.wp, ed: 1, edAt }); // السعر المحفوظ بالجملة هوي قبل زيادة صاحب المتجر (wholesale:markup). ed: صورو هوي، فإضافة الصور ما بتبدّلها ولا بتزيد عليها (nox)
+          ["img2", "img3", "img4"].forEach((k, i) => { if (d.im[i + 1]) q[k] = d.im[i + 1]; else delete q[k]; }); q.nox = ["img2", "img3", "img4"].filter((k) => !q[k]); if (!q.nox.length) delete q.nox; brWsAdd(q, d.o || []); return q; });
+        d.w = x.id; if (!body.r) imgWarmKeys(ctx, U.origin, d.im.slice(0, 4).map((u) => [u.slice(5), [...new Set([...IMG_WARM_MAIN, ...IMG_WARM_GAL])]]), env);
+      }
+      await brxPut(env, xid, d); return json({ ok: true, d }, 200, no);
+    }
+  } catch (e) { if (e.st) return bad(e.message, e.st); throw e; }
   if (act === "report" && m === "GET") {
     const today = brDay(Date.now()), re = /^20\d{6}$/, from = re.test(U.searchParams.get("from") || "") ? U.searchParams.get("from") : today, to = re.test(U.searchParams.get("to") || "") ? U.searchParams.get("to") : today;
     if (from > to || brAdd(from, 370) < to) return bad("المدة مو صحيحة");
     const codes = await brList(env, "brb:"), [nm, cost0, ...ops] = await Promise.all([brCatalog(env, request, codes), env.STORE.get("brcfg:cost", "json").catch(() => null), ...Object.keys(BR).map((x) => brOps(env, x, from, to))]);
     const cost = cost0 || {}, out = {};
-    const nameOf = (k) => { const j = k.indexOf("|"), id = j < 0 ? k : k.slice(0, j), p = nm.get(id); return { id, name: p ? p.name : id, img: p ? p.img : "", opt: j < 0 ? "" : k.slice(j + 1) }; };
+    const nameOf = (k) => { const j = k.indexOf("|"), id = j < 0 ? k : k.slice(0, j), p = nm.get(id); return { id, name: p ? p.name : id.startsWith("x:") ? "منتج محذوف" : id, img: p ? p.img : "", opt: j < 0 ? "" : k.slice(j + 1) }; };
     Object.keys(BR).forEach((x, n) => {
       const R = { name: BR[x], n: 0, usd: 0, syp: 0, profit: 0, noCost: 0, sales: 0, back: 0 }, top = new Map();
       for (const o of ops[n]) { if (o.void || (o.m !== "s" && o.m !== "r")) continue; const g = o.m === "s" ? 1 : -1; if (g > 0) R.sales++;
@@ -3415,7 +3553,7 @@ async function branchApi(request, env, path, m, ctx) {
     return json({ ok: true, staff }, 200, no);
   }
   if (act === "cost" && m === "POST") {
-    const cost = { ...((await env.STORE.get("brcfg:cost", "json").catch(() => null)) || {}) }, L = Object.entries(body.set || {}).slice(0, 2000); if (!L.length) return bad("ما في شي ينحفظ");
+    const cost = { ...(await env.STORE.get("brcfg:cost", "json")) }, L = Object.entries(body.set || {}).slice(0, 2000); if (!L.length) return bad("ما في شي ينحفظ");
     for (const [id, v] of L) { if (v === "" || v == null) delete cost[id]; else { const c = Math.round(+v * 1e4) / 1e4; if (!(c >= 0 && c <= 100000)) return bad("الكلفة مو صحيحة"); cost[id] = c; } }
     await env.STORE.put("brcfg:cost", JSON.stringify(cost));
     return json({ ok: true, cost }, 200, no);
@@ -3936,7 +4074,7 @@ async function wholesaleApi(request, env, path, m) {
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); if (!sv || !sv.ed || !(+sv.edAt > (+x.edAt || 0))) return x; const y = { ...x }; for (const k of EDF) { if (sv[k] != null) y[k] = sv[k]; else delete y[k]; } return y; });
     const clean = b.items.slice(0, 2000).map((x) => ({
       id: String(x.id || "").slice(0, 40) || newKey(), img: String(x.img || "").slice(0, 200), name: String(x.name || "").slice(0, 120), model: String(x.model || "").slice(0, 60),
-      price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 100) / 100,
+      price: x.price === "" || x.price == null || !isFinite(+x.price) ? null : Math.round(+x.price * 1e4) / 1e4,
       sizes: (Array.isArray(x.sizes) ? x.sizes : []).map((z) => String(z).trim().slice(0, 20)).filter(Boolean).slice(0, 30),
       vars: (Array.isArray(x.vars) ? x.vars : []).slice(0, 30).map((v) => ({ s: String(v.s || "").trim().slice(0, 20), price: v.price === "" || v.price == null || !isFinite(+v.price) ? null : Math.round(+v.price * 100) / 100, model: String(v.model || "").trim().slice(0, 60) })).filter((v) => v.s && (v.price != null || v.model)),
       colors: (Array.isArray(x.colors) ? x.colors : []).slice(0, 20).map((c) => ({ name: String(c.name || "").slice(0, 30), hex: /^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : "#888888", box: Array.isArray(c.box) && c.box.length === 4 ? c.box.map((v) => Math.max(0, Math.min(1000, Math.round(+v || 0)))) : null, ...(/^\/img\/[\w-]{4,80}$/.test(c.img || "") ? { img: c.img } : {}) })), // img = صورة معدّلة لهاللون لحالو (v484)
@@ -3949,7 +4087,7 @@ async function wholesaleApi(request, env, path, m) {
         return [k, /^\/img\/[\w-]{4,80}$/.test(v || "") ? v : ""];
       }).filter((e) => e[1])),
       // (14/12/2026) «تم التأكيد» وترتيب الصور بيتغيّرو بس من الموقع (/api/wholesale/own)، فحفظ اللوحة ما بيمسحهن
-      ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}),
+      ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}), ...((srv.get(x.id) || {}).bx ? { bx: srv.get(x.id).bx } : {}), // (v833) bx = المنتج الجديد بالكاشير
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت

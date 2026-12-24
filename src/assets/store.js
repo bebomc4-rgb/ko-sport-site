@@ -1859,7 +1859,7 @@
     const nm = String(p.name || ""), low = nm.toLowerCase();
     const brand = (BRANDS.find(([, re]) => re.test(low)) || [""])[0];
     const sz = new Set();
-    for (const o of p.options || []) { const v = String(o).trim(); if (SIZE_RE.test(v)) sz.add(/oz/i.test(v) ? v.replace(/\s/g, "").toLowerCase() : v.toUpperCase()); }
+    for (const o of (p.options || []).flatMap((q) => String(q).split(" / "))) { const v = o.trim(); if (SIZE_RE.test(v)) sz.add(/oz/i.test(v) ? v.replace(/\s/g, "").toLowerCase() : v.toUpperCase()); }
     for (const m of nm.matchAll(OZ_RE)) sz.add(m[1] + "oz");
     const col = new Set();
     const words = norm(nm + " " + (p.options || []).join(" ")).split(/[\s\-–_]+/);
@@ -6329,9 +6329,9 @@ ${trustH()}
   const brOk = (b) => koOwn() || (!!brMine() && b === brMine());
   function branchPage(b) {
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
-    const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP }, app, b); };
+    const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=832"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=833"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
