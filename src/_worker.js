@@ -3302,7 +3302,7 @@ async function brCatalog(env, request, codes) { // codes: لائحة، أو وع
   return M;
 }
 const brPrice = (x, opt) => (x.vp && x.vp[opt] != null ? x.vp[opt] : x.price);
-const brCost = (x, opt, cost) => (cost && cost[x.id] != null ? +cost[x.id] : x.vc && x.vc[opt] != null ? x.vc[opt] : x.rc != null ? x.rc : null);
+const brCost = (x, opt, cost) => { const C = cost || {}, v = C[x.id + "|" + opt] ?? C[x.id]; return v != null ? +v : x.vc && x.vc[opt] != null ? x.vc[opt] : x.rc != null ? x.rc : null; };
 // سعر المفرق بعد الخصومات يلي بتنطبق لحالها (متل الموقع)
 const brNet = (S) => { const auto = (S.discounts || []).filter((d) => d && d.type !== "code"); return (p) => { const it = { id: p.id, name: p.name, qty: 1, price: +p.price || 0, category: p.category, also: p.also || [] }; let d = null; try { d = auto.length ? pickDiscount(auto, [it], it.price, "", {}).best : null; } catch {} return brRound(Math.max(0, it.price - (d ? +d.amount || 0 : 0))); }; };
 const brRow = (x, price) => [x.id, x.name, price, x.img, x.opts, x.vp && Object.keys(x.vp).length ? x.vp : 0, x.src];
@@ -3352,9 +3352,69 @@ async function brWsEdit(env, fn) {
   throw brErr("ما انحفظ المنتج بالجملة، جرّب كمان مرة", 409);
 }
 const brErr = (t, st) => Object.assign(new Error(t), { st: st || 400 });
-async function brCostSet(env, id, v) {
-  if (v == null || v === "") return; const c = Math.round(+v * 1e4) / 1e4; if (!(c >= 0 && c <= 100000)) throw brErr("الكلفة مو صحيحة");
-  const cost = { ...(await env.STORE.get("brcfg:cost", "json")) }; if (cost[id] !== c) { cost[id] = c; await env.STORE.put("brcfg:cost", JSON.stringify(cost)); }
+// ---------- الكلفة ومتوسطها (v840، صاحب المتجر 24/12/2026: «إذا ضفت كمية جديدة وحصّلتها بسعر أقل، اجمع كل الكمية وقسّمها على عدد الموجود، واكتب كلفتها الجديدة عليي») ----------
+// brcfg:cost = {منتج: كلفة$، "منتج|نوع": كلفة نوع لحالو (بس إذا كلفة أنواعو مختلفة، متل الأوزان)، "~": سجل آخر يومين}. وإذا ما في كلفة مكتوبة: سعر صاحب المتجر بالجملة
+// «~» = [[عملية، وقت، {مفتاح: [الكلفة قبل، بعد، كم قطعة كان، كم قطعة انضاف، 1 إذا القديمة محسوبة من سعر الجملة]}، [[صنف، كمية]]، 1 إذا انلغت، جرد القطع القديمة، الفرع]]، و"=" بدل العملية يعني كتبها بإيدو. هي والكلفة بنفس المفتاح، فالعملية يلي بتنبعت مرتين (نت ضعيف) ما بتنحسب مرتين
+const brCostOut = (C) => { const { "~": x, ...o } = C || {}; return o; };
+// KV ممكن يرد نسخة عمرها دقيقة: آخر نسخة كتبناها بتضل بذاكرة السيرفر دقيقتين، والأجدد (حسب وقت أول سطر بالسجل) هي الصح، لحتى وصلتين ورا بعض ما تضيّع وحدة التانية
+let brCM = null; const brTop = (C) => ((C && C["~"] && C["~"][0]) || [0, 0])[1];
+const brCostGet = async (env) => { const K = await env.STORE.get("brcfg:cost", "json"); return brCM && Date.now() - brCM.at < 120e3 && brTop(brCM.C) >= brTop(K) ? brCM.C : K || {}; };
+async function brCostEdit(env, fn) { // fn بتعدّل الخريطة، وبترجّع false إذا ما في شي ينكتب
+  for (let t = 0; ; t++) {
+    const C = { ...(await brCostGet(env)) }; if (fn(C) === false) return C;
+    try { await env.STORE.put("brcfg:cost", JSON.stringify(C)); brCM = { at: Date.now(), C }; return C; } catch (e) { if (t > 3) throw e; await new Promise((r) => setTimeout(r, 1100)); } // (KV: كتابة وحدة بالثانية لنفس المفتاح)
+  }
+}
+const brCostLog = (C) => (C["~"] || []).filter((e) => e[1] > Date.now() - BR_EDIT - 36e5).map((e) => (e[1] > Date.now() - 300e3 ? [...e] : [e[0], e[1], e[2], 0, e[4] || 0, ...(e[5] ? [e[5]] : [])]));
+// عمليات وصل من ثواني، ولوائح التخزين لسا ما طلّعتها: have بتنزاد، و got = أصنافها بهالفرع (يعني صارت مجرودة)
+function brSoon(M, H, have, b) { const got = new Set(); for (const e of M) if (e[3] && !H.seen.has(e[0]) && e[1] > Date.now() - 180e3) for (const [k, q] of e[3]) { have[k] = (have[k] || 0) + q; if (e[6] === b) got.add(k); } return got; }
+function brCostPut(C, set) { // كلفة مكتوبة بالإيد: {منتج: كلفة أو ""}. بتمحي كلفة الأنواع لحالها
+  const log = {}; for (const [id, v] of Object.entries(set)) { const sub = Object.keys(C).filter((k) => k.startsWith(id + "|")), old = C[id] ?? null, c = v === "" || v == null ? null : v; if (old === c && !sub.length) continue; for (const k of sub) { log[k] = [C[k], null]; delete C[k]; } log[id] = [old, c]; if (c == null) delete C[id]; else C[id] = c; }
+  if (!Object.keys(log).length) return false; C["~"] = [["=", Date.now(), log, 0, 0], ...brCostLog(C)];
+}
+const brCostNum = (v, t) => { if (v == null || v === "") return null; const c = Math.round(+v * 1e4) / 1e4; if (!(c >= 0 && c <= 100000)) throw brErr(t || "الكلفة مو صحيحة"); return c; };
+async function brCostSet(env, id, v) { const c = brCostNum(v); if (c != null) await brCostEdit(env, (C) => brCostPut(C, { [id]: c })); }
+// مخزون الفرعين. have = {صنف: كمية الفرعين سوا}. op = عملية ما لازم تنحسب معو (هي نفسها، إذا انبعتت مرة تانية)
+async function brHave(env, ctx, op) {
+  const B = Object.keys(BR), R = await Promise.all(B.map((b) => brStock(env, ctx, b))), have = {}, seen = new Set(), st = {};
+  R.forEach(({ stock, ops }, n) => { for (const o of ops) { seen.add(o.op); if (op && o.op === op && !o.void) for (const [k, q] of o.i) stock[k] = (stock[k] || 0) - q; } st[B[n]] = stock; for (const [k, q] of Object.entries(stock)) if (q > 0) have[k] = (have[k] || 0) + q; });
+  return { have, seen, st };
+}
+// المتوسط: (القديم × كلفتو + الجديد × كلفتو) ÷ كل القطع. كل الأنواع إلها نفس الكلفة ← متوسط واحد للمنتج كلو. كلفة كل نوع لحال ← متوسط لكل نوع. نفس الحساب بـ branch.js (avgOf)
+// got = [[صنف، كمية، كلفة أو null = متل ما كانت، كلفة القطع القديمة (كتبها هلق لأنها ما كانت مكتوبة أبداً)]]
+const brOne = (x, C) => new Set((x.opts.length ? x.opts : [""]).map((o) => brCost(x, o, C))).size < 2;
+function brAvg(x, C, have, got) {
+  const one = brOne(x, C), G = {}, out = {};
+  for (const [k, q, c, oc] of got) { const key = one ? x.id : k, g = (G[key] = G[key] || { q: 0, v: 0, b: 0, oc: null }); if (c == null) g.b += q; else { g.q += q; g.v += q * c; g.oc = g.oc ?? oc ?? null; } }
+  for (const [key, g] of Object.entries(G)) { if (!g.q) continue;
+    const cs = brCost(x, one ? x.opts[0] || "" : key.slice(x.id.length + 1), C), c0 = cs ?? g.oc; let n = g.b; for (const [k, q] of Object.entries(have)) if (one ? k === x.id || k.startsWith(x.id + "|") : k === key) n += q;
+    if (c0 == null) n = 0; out[key] = [c0, Math.round(((n * (c0 || 0) + g.v) / (n + g.q)) * 1e4) / 1e4, n, g.q, ...(cs != null && C[key] == null && C[x.id] == null ? [1] : [])]; } // 1 = القديمة ما كانت مكتوبة، محسوبة من سعر الجملة
+  return out;
+}
+// بضاعة وصلت على فرع b وكلفتها مكتوبة. L = [{p المنتج، k، q، c الكلفة أو null، oc كلفة القديمة، h كم قطعة قديمة قال إنو عندو}] ← {res: المتوسطات، cnt: جرد القطع القديمة (بس يلي مخزونها ما كان مجرود)}
+async function brReceive(env, ctx, b, op, L) {
+  const H = await brHave(env, ctx, op); let res = {}, cnt = [];
+  await brCostEdit(env, (C) => {
+    const M = brCostLog(C), was = M.find((e) => e[0] === op); if (was) { res = was[2]; cnt = was[5] || []; return false; } // انحسبت من قبل
+    const have = { ...H.have }, soon = brSoon(M, H, have, b); cnt = L.filter((r) => r.h > 0 && r.c != null && H.st[b][r.k] == null && !soon.has(r.k)).map((r) => [r.k, r.h]); for (const [k, q] of cnt) have[k] = (have[k] || 0) + q;
+    res = {}; for (const p of new Set(L.map((r) => r.p))) for (const [key, a] of Object.entries(brAvg(p, C, have, L.filter((r) => r.p === p).map((r) => [r.k, r.q, r.c, r.oc])))) { res[key] = a; if (key === p.id) for (const k of Object.keys(C)) if (k.startsWith(key + "|")) delete C[k]; C[key] = a[1]; }
+    C["~"] = [[op, Date.now(), res, [...cnt, ...L.map((r) => [r.k, r.q])], 0, cnt.length ? cnt : 0, b], ...M];
+  });
+  return { res, cnt };
+}
+const brGot = (r, res) => { const a = r.c == null ? null : res[r.k] || res[r.p.id]; return a ? [r.k, r.q, 0, r.c, a[0], a[1]] : [r.k, r.q]; }; // سطر العملية: [صنف، كمية، 0، كلفة الجديد، الكلفة قبل، بعد]
+// انلغت عملية وصل: الكلفة بترجع متل ما كانت. وإذا تغيّرت بعدها بوصل تاني: منشيل حصتها من المتوسط. وإذا كتبها بإيدو بعدها: ما منلمسها
+async function brUnreceive(env, ctx, op, rows) {
+  const H = await brHave(env, ctx, "");
+  await brCostEdit(env, (C) => {
+    const M = brCostLog(C), e = M.find((x) => x[0] === op); if (!e || e[4]) return false;
+    for (const [key, [old, now, , qn, calc]] of Object.entries(e[2])) {
+      const cur = C[key]; if (cur == null || M.some((x) => x[0] === "=" && x[1] > e[1] && key in x[2])) continue; if (cur === now) { if (old == null || calc) delete C[key]; else C[key] = old; continue; }
+      const mine = (k) => k === key || (!key.includes("|") && k.startsWith(key + "|")); let n = H.seen.has(op) ? -qn : 0, v = 0; for (const [k, q] of Object.entries(H.have)) if (mine(k)) n += q; for (const [k, q, , c] of rows) if (c != null && mine(k)) v += q * c;
+      const back = ((n + qn) * cur - v) / n; if (n > 0 && back > 0) C[key] = Math.round(back * 1e4) / 1e4;
+    }
+    e[3] = 0; e[4] = 1; C["~"] = M;
+  });
 }
 const brOp = (body) => { const op = String(body.op || ""), ts = Math.round(+body.ts), now = Date.now(); if (!/^[a-z0-9]{12,30}$/.test(op) || !(ts > now - BR_EDIT && ts < now + 5 * 60e3)) throw brErr("ساعة الجهاز مو مظبوطة، صلّحها وجرّب"); return [op, ts]; };
 // أنواع وأعداد لمنتج: تعديل المنتج عالموقع (نوع جديد، متوفر)، باركود لكل نوع، مخزون الفرع، الكلفة، وقائمة الطباعة. نفس العملية (op) مرتين = مرة وحدة
@@ -3370,13 +3430,14 @@ async function brTag(env, request, ctx, o) {
     if (p.w && add.length && (await brWsEdit(env, (all) => { const x = all.find((q) => q.id === p.w.id); return x && brWsAdd(x, add) ? x : null; }))) site = 1;
   };
   const toDraft = async () => { if (!xid || (!add.length && !o.nw)) return; const d = o.d || (await brxGet(env, xid)); if (d) { d.o = [...new Set([...(d.o || []), ...add])]; await brxPut(env, xid, d); } }; // nw = لسا ما انكتب (كتابة وحدة بس)
-  await Promise.all([toSite(), toDraft(), brCostSet(env, p.id, o.cost)]);
+  const cost = brCostNum(o.cost), got = [...L].map(([opt, q]) => ({ p: { ...p }, k: p.id + (opt ? "|" + opt : ""), q, c: cost })); got.forEach((x) => (x.p = got[0].p)); // got[0].p: المنتج بأنواعو قبل ما ينضاف الجديد
+  const [, , av] = await Promise.all([toSite(), toDraft(), cost == null ? null : o.stock ? brReceive(env, ctx, o.b, o.op, o.nw ? got.map((x) => ({ ...x, oc: cost })) : got) : brCostSet(env, p.id, cost)]); // بضاعة على مخزون فرع = متوسط (وبمنتج جديد: الكلفة متل ما كتبها، وبتضل حتى لو انلغى الوصل). لصاقات بس = الكلفة متل ما كتبها
   p.opts = [...p.opts, ...add];
   if (p.src === "w" && add.length && (p.w.vars || []).length) { const mk = await wsMarkup(env); for (const t of add) { const z = brParts(t)[1], v = z && p.w.vars.find((q) => q && brSame(q.s, z)); if (v && v.price != null && v.price !== "") p.vp = { ...p.vp, [t]: wsMarkP(v.price, mk) }; } } // قياس إلو سعر لحالو، بلون جديد
   const E = [...L], rows = []; for (let i = 0; i < E.length; i += 8) rows.push(...(await Promise.all(E.slice(i, i + 8).map(async ([opt, q]) => { const k = p.id + (opt ? "|" + opt : ""), { c, cur } = await brGen(env, k), n = clip(p.name, 90), pr = brPrice(p, opt); if (!cur || cur.nm !== n || cur.pr !== pr) await env.STORE.put("brb:" + c, "1", { metadata: { k, ...o.who, at: (cur && cur.at) || Date.now(), nm: n, pr, g: 1 } }); return { k, c, n, o: opt, p: pr == null ? null : pr, q }; }))));
   const batch = { id: String(o.ts).padStart(13, "0") + ":" + o.op, b: o.b, rows };
-  await Promise.all([env.STORE.put("brp:" + batch.id, JSON.stringify({ b: o.b, rows })), o.stock ? fxRate(env, ctx, await getSettings(env, request)).catch(() => 0).then((rate) => brWrite(env, o.b, "i", o.ts, o.op, rows.map((r) => [r.k, r.q]), o.who, rate)) : null]);
-  return { ok: true, item: brRow(p, p.price), batch, site, add };
+  await Promise.all([env.STORE.put("brp:" + batch.id, JSON.stringify({ b: o.b, rows })), o.stock ? fxRate(env, ctx, await getSettings(env, request)).catch(() => 0).then((rate) => brWrite(env, o.b, "i", o.ts, o.op, got.map((x) => brGot(x, (av && av.res) || {})), o.who, rate)) : null]);
+  return { ok: true, item: brRow(p, p.price), batch, site, add, ...(av ? { av: brAvOut(av.res, new Map([[p.id, p]])) } : {}) };
 }
 const pjRows = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((r) => ({ k: clip(r && r.k, 200), c: clip(r && r.c, 13), n: clip(r && r.n, 90), o: clip(r && r.o, 60), p: r && r.p != null && isFinite(+r.p) ? +r.p : null, q: Math.round(+(r && r.q)) })).filter((r) => r.k && /^\d{13}$/.test(r.c) && r.q >= 1 && r.q <= 5000);
 // (v837) الطباعة من الهاتف: الهاتف بيبعت طلب (brj:<وقت>:<op>)، وصفحة الطباعة المفتوحة عالكمبيوتر بتسحبو، بتحجزو (brk1:<op>) وبتطبعو. الحجز قبل الطباعة: ولا طلب بينطبع مرتين.
@@ -3392,8 +3453,10 @@ async function brState(env, request, ctx, b, own, w, h) {
   const codesP = brList(env, "brb:"), setP = getSettings(env, request), rateP = setP.then((S) => fxRate(env, ctx, S)).catch(() => 0);
   const [st, codes, S, cat, rate] = await Promise.all([brStock(env, ctx, b), codesP, setP, brCatalog(env, request, codesP), rateP]);
   const net = brNet(S), today = brDay(Date.now()), items = [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)), L = codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), sig = (await sha(JSON.stringify([items, L]))).slice(0, 16);
-  return { now: Date.now(), b, name: BR[b], own, rate, h: sig, ...(h === sig ? { same: 1 } : { items, codes: L }), stock: st.stock, today: st.ops.filter((o) => o.day === today && (own || o.w === w)).slice(-60).reverse() };
+  return { now: Date.now(), b, name: BR[b], own, rate, h: sig, ...(h === sig ? { same: 1 } : { items, codes: L }), stock: st.stock, today: st.ops.filter((o) => o.day === today && (own || o.w === w)).slice(-60).reverse().map((o) => brHide(o, own)) };
 }
+const brAvOut = (res, cat) => Object.entries(res).map(([key, a]) => { const x = cat.get(key.split("|")[0]); return { key, n: x ? x.name : "", o: key.includes("|") ? key.slice(key.indexOf("|") + 1) : "", a }; });
+const brHide = (o, own) => (own ? o : { ...o, i: o.i.map(([k, q, p, , sp]) => (p == null || !(o.m === "s" || o.m === "r") ? [k, q] : sp == null ? [k, q, p] : [k, q, p, null, sp])) }); // الموظف ما بتوصلو الكلفة أبداً
 async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url);
   const a = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env, "owner") || !!(a && PRED_TESTERS.includes(a.phone));
@@ -3432,21 +3495,26 @@ async function branchApi(request, env, path, m, ctx) {
     const L = Array.isArray(body.items) ? body.items : []; if (!L.length || L.length > 60) return bad(L.length ? "الأصناف كتار، قسّمهن على عمليتين" : "ما في ولا صنف");
     const sale = mode === "s" || mode === "r";
     const other = mode === "o" ? Object.keys(BR).find((x) => x !== b) : "";
-    const codes = await brList(env, "brb:"), [cat, cost, S] = await Promise.all([brCatalog(env, request, codes), sale ? env.STORE.get("brcfg:cost", "json").catch(() => null) : null, getSettings(env, request)]);
-    const rows = [];
+    const codes = await brList(env, "brb:"), [cat, cost, S] = await Promise.all([brCatalog(env, request, codes), sale ? brCostGet(env).catch(() => null) : null, getSettings(env, request)]);
+    const rows = [], got = []; // got: بضاعة وصلت (وكلفتها، من صاحب المتجر بس)
     for (const it of L) {
       const iid = String((it && it.id) || ""), opt = clip(it && it.opt, 60), q = Math.round(+(it && it.q)); let p = cat.get(iid);
       if ((!p || (opt && !p.opts.includes(opt))) && /^x:[a-z0-9]{6,30}$/.test(iid)) { const d = await brxGet(env, iid.slice(2)); if (d) cat.set(iid, (p = p ? { ...p, opts: [...new Set([...p.opts, ...(d.o || [])])] } : brxRow(iid.slice(2), d))); } // منتج جديد من ثواني: القوائم بالتخزين لسا ما طلّعتو
       if (!p) return bad("في صنف ما عاد موجود بالمتجر، شيلو وجرّب", 409);
       if (opt && !p.opts.includes(opt)) return bad(`الخيار مو صحيح لـ «${p.name}»`);
       if (!Number.isFinite(q) || q > 100000 || q < (mode === "c" ? 0 : 1)) return bad(`العدد مو صحيح لـ «${p.name}»`);
-      const k = String(p.id) + (opt ? "|" + opt : ""); if (!sale) { rows.push([k, q]); continue; }
+      const k = String(p.id) + (opt ? "|" + opt : ""); if (!sale) { let c = null, oc = null; if (own && mode === "i") try { c = brCostNum(it.c); oc = brCostNum(it.oc); } catch { return bad(`الكلفة مو صحيحة لـ «${p.name}»`); } rows.push([k, q]); got.push({ p, k, q, c, oc, h: Math.min(100000, Math.max(0, Math.round(+it.h) || 0)) }); continue; }
       const pr = Math.round(+it.p * 1e4) / 1e4; if (!(pr >= 0 && pr <= 100000) || it.p === "" || it.p == null) return bad(`السعر مو صحيح لـ «${p.name}»`);
       const c = brCost(p, opt, cost), site = Math.round(+it.sp * 100) / 100, row = [k, q, pr, c];
       if (Number.isFinite(site) && Math.abs(site - pr) > 0.02) row.push(site);
       rows.push(row);
     }
-    return json({ ok: true, rec: await brWrite(env, b, mode, ts, op, rows, who, await fxRate(env, ctx, S).catch(() => 0), other) }, 200, no);
+    const rate = await fxRate(env, ctx, S).catch(() => 0);
+    if (got.some((x) => x.c != null)) { // (v840) وصلت بكلفة: متوسط الكلفة، وجرد القطع القديمة إذا ما كانت مجرودة (عملية قبلها بلحظة)
+      const { res, cnt } = await brReceive(env, ctx, b, op, got), recs = await Promise.all([...(cnt.length ? [brWrite(env, b, "c", ts - 1, op + "h", cnt, who, rate)] : []), brWrite(env, b, mode, ts, op, got.map((x) => brGot(x, res)), who, rate)]);
+      return json({ ok: true, rec: recs.pop(), rec0: recs[0], av: brAvOut(res, cat) }, 200, no);
+    }
+    return json({ ok: true, rec: brHide(await brWrite(env, b, mode, ts, op, rows, who, rate, other), own) }, 200, no);
   }
   if (act === "void" && m === "POST") { // إلغاء عملية: صاحب المتجر أي وحدة، والموظف يلي سجّلها هوي، خلال 48 ساعة
     if (needB()) return bad(needB(), 403);
@@ -3456,6 +3524,7 @@ async function branchApi(request, env, path, m, ctx) {
     if (!md) return bad("ما لقيت العملية، استنّى دقيقة وجرّب", 404);
     if (!own && md.w !== who.w) return bad("هالعملية سجّلها غيرك", 403);
     if (md.f) await env.STORE.put(key.replace(`bre:${b}:`, `bre:${md.f}:`) + "~", "1", { metadata: who }); // نقل بين الفرعين: بينلغى من الطرفين
+    if (md.m === "i") { const all = (await brList(env, key)).flatMap((k) => (k.metadata && k.metadata.i) || []), rows = all.length ? all : md.i; if (rows.some((x) => x[3] != null)) await brUnreceive(env, ctx, op, rows); } // (v840) وصل بكلفة: الكلفة بترجع
     await env.STORE.put(key + "~", "1", { metadata: who });
     return json({ ok: true }, 200, no);
   }
@@ -3490,11 +3559,19 @@ async function branchApi(request, env, path, m, ctx) {
     return json({ ok: true, item: brRow({ id: "x:" + id, name: n, price: pr, img: "", opts: o, src: "x" }, pr) }, 200, no);
   }
   if (act === "tags" && m === "GET") { // قسم «باركودات»: كلشي بطلب واحد
-    const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat] = await Promise.all([codesP, env.STORE.get("brcfg:cost", "json"), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP)]), n = {}, ex = {};
+    const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat] = await Promise.all([codesP, brCostGet(env), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP)]), n = {}, ex = {};
     for (const p of list) if (p.category) n[p.category] = (n[p.category] || 0) + 1;
     for (const x of cat.values()) if (x.p || x.w) ex[x.id] = [x.p ? x.p.category || "" : "جملة", (x.p ? x.p.inStock : !x.w.oos) ? 1 : 0, x.w ? x.w.id : "", x.w && x.w.oos ? 1 : 0];
-    return json({ now: Date.now(), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: cost || {}, mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
+    return json({ now: Date.now(), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: brCostOut(cost), mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
       drafts: xs.filter((k) => k.metadata && k.metadata.n && !ex["x:" + k.name.slice(4)]).map((k) => ["x:" + k.name.slice(4), k.metadata.at || 0]).sort((x, y) => y[1] - x[1]) }, 200, no);
+  }
+  if (act === "avg" && m === "GET") { // (v840) avg?b=&id=&id=…: كلفة كل منتج هلق وكم قطعة منو بالفرعين، لحتى يشوف المتوسط وهوي عم يكتب
+    const ids = [...new Set(U.searchParams.getAll("id"))].slice(0, 40), codesP = brList(env, "brb:"), [cat, cost, H] = await Promise.all([brCatalog(env, request, codesP), brCostGet(env), brHave(env, ctx, "")]), C = cost || {}, have = { ...H.have }, soon = brSoon(brCostLog(C), H, have, b);
+    return json({ L: await Promise.all(ids.map(async (id) => {
+      let x = cat.get(id); if (!x && /^x:[a-z0-9]{6,30}$/.test(id)) { const d = await brxGet(env, id.slice(2)); if (d) x = brxRow(id.slice(2), d); } if (!x) return { id, no: 1 };
+      const O = x.opts.length ? x.opts : [""], one = brOne(x, C), kk = (o) => id + (o ? "|" + o : ""); let q = 0; for (const [k, n] of Object.entries(have)) if (k === id || k.startsWith(id + "|")) q += n;
+      return { id, one: one ? 1 : 0, c: one ? brCost(x, O[0], C) : null, q, ...(one ? {} : { v: Object.fromEntries(O.map((o) => [o, [brCost(x, o, C), have[kk(o)] || 0]])) }), m: BR[b] ? O.filter((o) => H.st[b][kk(o)] != null || soon.has(kk(o))) : [] };
+    })) }, 200, no);
   }
   if (act === "read" && m === "POST") { const r = await wsReadPhoto(env, body.img); return r.error ? bad(r.error, r.status || 503) : json({ ok: true, name: clip(r.x.name, 80), model: clip(r.x.model, 40) }, 200, no); } // اسم المنتج من صورتو (نفس قراءة صور الجملة)
   if (act === "pq" && m === "GET") return json({ pq: await brPq(env) }, 200, no);
@@ -3572,7 +3649,7 @@ async function branchApi(request, env, path, m, ctx) {
   if (act === "report" && m === "GET") {
     const today = brDay(Date.now()), re = /^20\d{6}$/, from = re.test(U.searchParams.get("from") || "") ? U.searchParams.get("from") : today, to = re.test(U.searchParams.get("to") || "") ? U.searchParams.get("to") : today;
     if (from > to || brAdd(from, 370) < to) return bad("المدة مو صحيحة");
-    const codes = await brList(env, "brb:"), [nm, cost0, ...ops] = await Promise.all([brCatalog(env, request, codes), env.STORE.get("brcfg:cost", "json").catch(() => null), ...Object.keys(BR).map((x) => brOps(env, x, from, to))]);
+    const codes = await brList(env, "brb:"), [nm, cost0, ...ops] = await Promise.all([brCatalog(env, request, codes), brCostGet(env).catch(() => null), ...Object.keys(BR).map((x) => brOps(env, x, from, to))]);
     const cost = cost0 || {}, out = {};
     const nameOf = (k) => { const j = k.indexOf("|"), id = j < 0 ? k : k.slice(0, j), p = nm.get(id); return { id, name: p ? p.name : id.startsWith("x:") ? "منتج محذوف" : id, img: p ? p.img : "", opt: j < 0 ? "" : k.slice(j + 1) }; };
     Object.keys(BR).forEach((x, n) => {
@@ -3582,14 +3659,14 @@ async function branchApi(request, env, path, m, ctx) {
           const t = top.get(k) || { ...nameOf(k), q: 0, usd: 0 }; t.q += q * g; t.usd += v; top.set(k, t); } }
       R.usd = brRound(R.usd); R.syp = Math.round(R.syp); R.profit = brRound(R.profit);
       R.items = [...top.values()].map((t) => ({ ...t, usd: brRound(t.usd) })).sort((p, q) => q.q - p.q || q.usd - p.usd);
-      R.log = ops[n].slice(-150).reverse().map((o) => ({ op: o.op, ts: o.ts, m: o.m, n: o.n, w: o.w, f: o.f, void: o.void ? 1 : 0, i: o.i.map(([k, q, pr, , sp]) => ({ ...nameOf(k), img: undefined, q, p: pr, sp })) }));
+      R.log = ops[n].slice(-150).reverse().map((o) => ({ op: o.op, ts: o.ts, m: o.m, n: o.n, w: o.w, f: o.f, void: o.void ? 1 : 0, i: o.i.map(([k, q, pr, c, sp, now]) => ({ ...nameOf(k), img: undefined, q, ...(o.m === "i" ? (c != null ? { c, a: [sp, now] } : {}) : { p: pr, sp }) })) }));
       out[x] = R;
     });
     return json({ from, to, today, b: out }, 200, no);
   }
   if (act === "setup" && m === "GET") { // الموظفين والكلفة ومخزون الفرعين والباركودات
-    const [staff, cost, q, mm, codes] = await Promise.all([brStaff(env, true), env.STORE.get("brcfg:cost", "json").catch(() => null), brStock(env, ctx, "q"), brStock(env, ctx, "m"), brList(env, "brb:")]), cat = [...(await brCatalog(env, request, codes)).values()];
-    return json({ staff, cost: cost || {}, stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
+    const [staff, cost, q, mm, codes] = await Promise.all([brStaff(env, true), brCostGet(env).catch(() => null), brStock(env, ctx, "q"), brStock(env, ctx, "m"), brList(env, "brb:")]), cat = [...(await brCatalog(env, request, codes)).values()];
+    return json({ staff, cost: brCostOut(cost), stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
   }
   if (act === "staff" && m === "POST") {
     const ph = ordPhone(body.phone); if (!ACCT_PH.test(ph)) return bad("رقم الموبايل مو صحيح");
@@ -3605,10 +3682,9 @@ async function branchApi(request, env, path, m, ctx) {
     return json({ ok: true, staff }, 200, no);
   }
   if (act === "cost" && m === "POST") {
-    const cost = { ...(await env.STORE.get("brcfg:cost", "json")) }, L = Object.entries(body.set || {}).slice(0, 2000); if (!L.length) return bad("ما في شي ينحفظ");
-    for (const [id, v] of L) { if (v === "" || v == null) delete cost[id]; else { const c = Math.round(+v * 1e4) / 1e4; if (!(c >= 0 && c <= 100000)) return bad("الكلفة مو صحيحة"); cost[id] = c; } }
-    await env.STORE.put("brcfg:cost", JSON.stringify(cost));
-    return json({ ok: true, cost }, 200, no);
+    const L = Object.entries(body.set || {}).filter(([id]) => id !== "~").slice(0, 2000); if (!L.length) return bad("ما في شي ينحفظ");
+    let set; try { set = Object.fromEntries(L.map(([id, v]) => [id, brCostNum(v)])); } catch (e) { return bad(e.message); }
+    return json({ ok: true, cost: brCostOut(await brCostEdit(env, (C) => brCostPut(C, set))) }, 200, no);
   }
   return bad("Method not allowed", 405);
 }

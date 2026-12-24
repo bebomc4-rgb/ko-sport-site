@@ -6,11 +6,16 @@
   let H, app, root, S, cam = null, ac = null, T = null;
   const BR = { q: "فرع قدسيا", m: "فرع المرجة" };
   const MODE = { s: { t: "بيع", go: "أكّد البيع", ok: "انسجّل البيع" }, r: { t: "مرتجع", go: "أكّد المرتجع", ok: "انسجّل المرتجع" }, i: { t: "وصل بضاعة", go: "ضيف عالمخزون", ok: "انضافت البضاعة" }, c: { t: "جرد", go: "أكّد الجرد", ok: "انسجّل الجرد" }, o: { t: "نقل", go: "انقل البضاعة", ok: "انتقلت البضاعة" } };
+  const HELPI = "بضاعة جديدة وصلت عالفرع: بتنزاد عالمخزون. إذا سعرها عليك غير القديم، اكتب كلفة القطعة، والمتوسط بينحسب لحالو."; // لصاحب المتجر (الموظف ما بيشوف الكلفة)
   const HELP = { s: "اقرا باركود كل قطعة انباعت، وبعدين أكّد.", r: "زبون رجّع بضاعة: بتنقص من المبيعات وبترجع عالمخزون.", i: "بضاعة جديدة وصلت عالفرع: بتنزاد عالمخزون.", c: "اكتب العدد الموجود فعلاً بالفرع، والرقم القديم بيتصحّح.", o: "بضاعة رايحة عالفرع التاني: بتنقص من هون وبتنزاد هونيك." };
   const oth = (b) => (b === "q" ? "m" : "q"), SRC = { w: "جملة", x: "مو بالموقع", g: "انحذف من الموقع" };
   const $ = (q, r) => (r || root).querySelector(q), $$ = (q, r) => [...(r || root).querySelectorAll(q)];
   const esc = (s) => H.esc(s), sale = (m) => m === "s" || m === "r";
   const lat = (s) => String(s == null ? "" : s).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g, ".").replace(/[٬,](?=\d{3})/g, "");
+  const costIn = (v) => { const n = parseFloat(lat(v).replace(/,/g, ".").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.min(100000, Math.round(n * 1e4) / 1e4) : null; }; // «8,5» و«8.5$» = 8.5، وفاضية = null
+  // قارئ باركود موصول كتب بخانة رقم: هاد باركود مو عدد. bu = الأرقام يلي انكتبت بسرعة ما بيقدر عليها إنسان (الخانة ممكن يكون فيها رقم من قبل، فمنفصلو عنها)
+  let bu = "", buT = 0; const burst = (e) => { const n = performance.now(); if (/^[0-9A-Za-z]$/.test(e.key)) { bu = n - buT < 60 ? bu + e.key : e.key; buT = n; } else if (e.key !== "Enter" && e.key !== "Shift") bu = ""; };
+  const gunOf = (v) => { const c = codeOf(bu.length > 6 && performance.now() - buT < 400 ? bu : v); return /[A-Za-z]/.test(c) || (!/\./.test(c) && c.replace(/\D/g, "").length >= 7) ? c : ""; };
   const norm = (t) => lat(t).toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const codeOf = (s) => { const t = lat(s).trim(); return !/^[0-9A-Za-z._\/+$% -]{3,40}$/.test(t) ? "" : /^0\d{12}$/.test(t) ? t.slice(1) : t; };
   const usd = (n) => n == null ? "بلا سعر" : `<bdi dir="ltr">${n < 0 ? "−" : ""}$${Math.abs(Math.round(n * 100) / 100).toLocaleString("en-US")}</bdi>`;
@@ -49,6 +54,8 @@
 .brx-cam [data-cnt]{position:absolute;inset:0;margin:auto;width:fit-content;height:fit-content;min-width:92px;padding:4px 20px;box-sizing:border-box;border-radius:22px;background:rgba(18,129,63,.92);color:#fff;font:800 60px/1.25 var(--head);text-align:center;direction:ltr;pointer-events:none;opacity:0}.brx-cam [data-cnt].on{animation:brxcnt 1.1s ease-out}@keyframes brxcnt{0%{opacity:1;transform:scale(1.18)}14%,70%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 .brx-now{border:2px solid var(--green);border-radius:var(--radius);background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));padding:11px 12px;margin:0 0 10px}.brx-now[hidden]{display:none}.brx-now,.brx [data-try]{user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.brx-now b{display:block;line-height:1.35;word-break:break-word}.brx-now small{margin:2px 0 9px;line-height:1.45}
 .brx-now .q{display:flex;gap:8px}.brx-now .q button{flex:none;width:62px;min-height:58px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}.brx .brx-now .q input{flex:1;min-width:0;min-height:58px;padding:4px 8px;text-align:center;font-size:28px;font-weight:800;border-width:2px}
+.brx-now .c{display:flex;gap:8px;align-items:center;margin-top:9px;font-weight:600}.brx-now .c span{flex:none}.brx .brx-now .c input{flex:1;min-width:0;text-align:center;font-size:20px;font-weight:700}
+.brx-av{grid-column:1/-1}.brx-av label{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;line-height:1.4;font-size:15px}.brx-av label[hidden]{display:none}.brx .brx-av label input{width:92px;flex:none;text-align:center}.brx .brx-av small{margin:8px 0 0;line-height:1.5;color:inherit;opacity:.85}.brx-av small b{display:inline!important}
 .brx .btn{min-height:50px}.brx-wide{width:100%}
 .brx-cr{display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:1}.brx-cr:empty{display:none}.brx-cr a{padding:7px 0;font-size:15px}.brx-cr a+a{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:600;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
 .brx input,.brx select{font:inherit;font-size:16px;width:100%;box-sizing:border-box;min-height:48px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
@@ -85,7 +92,7 @@
   const nameOf = (k) => { const j = k.indexOf("|"), id = j < 0 ? k : k.slice(0, j), p = S.by.get(id); const opt = j < 0 ? "" : k.slice(j + 1); return { id, opt, name: p ? p[1] : /^x:/.test(id) ? "منتج محذوف" : id, price: p ? (p[5] && p[5][opt] != null ? p[5][opt] : p[2]) : 0, img: p ? p[3] : "", src: p ? p[6] : "" }; };
   const QK = "ko_brq", queue = () => ls.get(QK, []);
   const cartKey = () => "ko_brc_" + S.b;
-  const keep = () => { if (S.ok) ls.set(cartKey(), { mode: S.mode, cart: [...S.cart, ...S.lost], at: Date.now() }); }; // قبل ما توصل المنتجات: السلة المحفوظة ما بتنلمس
+  const keep = () => { if (S.ok) ls.set(cartKey(), { mode: S.mode, cart: [...S.cart, ...S.lost], at: Date.now(), held: S.held }); }; // قبل ما توصل المنتجات: السلة المحفوظة ما بتنلمس
 
   // (v838، صاحب المتجر: «فتح الكاشير جداً بطيء، بدي سرعة البرق»): آخر المنتجات والباركودات والمخزون محفوظين بالجهاز، فالكاشير والكاميرا بيفتحو فوراً بلا ما يستنّو النت.
   // وبنفس الوقت بيجي الجديد من السيرفر (sync) وبيتبدّل بمكانو (load): السلة بتضل، والسعر يلي تغيّر بيتصلّح. بلا نت: بيشتغل على آخر نسخة، والبيعات بتنبعت لما يرجع.
@@ -104,21 +111,23 @@
   const crumb = (s) => (s.own ? `<a href="#/branch">‹ مبيعات الفرعين</a><a data-tagl href="#/branch/${s.b}/tags">باركودات ولصاقات</a>` : H.lite ? "" : `<a href="#/account">‹ حسابي</a>`); // (الصفحة السريعة فيها «حسابي» فوق)
 
   function cashier(b) {
-    T = null; document.title = "كاشير " + BR[b]; const old = ls.get("ko_brc_" + b, null), fr = old && Date.now() - old.at < 12 * 3600e3, sn = snapGet(b);
+    T = null; document.title = "كاشير " + BR[b]; const old = ls.get("ko_brc_" + b, null), fr12 = (o) => o && o.cart.length && Date.now() - o.at < 12 * 3600e3, sn = snapGet(b);
+    // (صاحب المتجر 24/12/2026: «بدي دايماً أول ما يفتح الباركود يكون عالبيع، وإذا غير هيك الموظف بغيّرو»). قائمة وصل أو جرد أو نقل ما تأكّدت من قبل ما بتصير بيعة بالغلط: بتنتظر بمربع لحالها (held)
+    const held = [...((old && old.held) || []), ...(old && old.mode !== "s" ? [{ mode: old.mode, cart: old.cart, at: old.at }] : [])].filter(fr12);
     // ok: وصلت المنتجات (محفوظة أو جديدة). wait: باركودات انقرت قبلها. lost: أصناف بالسلة لسا ما عرفناها. did/learn: شو صار بهالجلسة، لحتى ما يضيع لما يوصل الجديد
-    const s = (S = { b, own: sn ? sn.own : !!H.own, ok: 0, at: 0, rate: 0, off: 0, items: [], by: new Map(), code: new Map(), stock: {}, nost: 1, today: [], mode: fr ? old.mode : "s", cart: [], lost: fr ? old.cart : [], cur: "syp", wait: [], did: [], learn: [] });
+    const s = (S = { b, own: sn ? sn.own : !!H.own, ok: 0, at: 0, rate: 0, off: 0, items: [], by: new Map(), code: new Map(), stock: {}, nost: 1, today: [], mode: "s", held, cart: [], lost: old && old.mode === "s" && fr12(old) ? old.cart : [], cur: "syp", wait: [], did: [], learn: [], av: {}, act: Date.now() });
     shell(`<div class="crumbs brx-cr" data-cr>${crumb(s)}</div><h1 class="page-title">كاشير ${BR[b]}</h1>
       <div class="brx-tabs" data-modes>${Object.keys(MODE).map((m) => `<button type="button" data-mode="${m}">${MODE[m].t}</button>`).join("")}</div><p class="brx-note" data-help></p>
       <div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا واقرا الباركود</button></div><div class="brx-now" data-now hidden></div><div data-cammsg></div>
       <form class="row" data-find style="margin:10px 0 0;flex-wrap:nowrap"><input data-q autocomplete="off" enterkeyhint="search" inputmode="numeric" placeholder="أو اكتب رقم الباركود" aria-label="رقم الباركود"></form>
-      <p class="brx-note" data-net hidden style="margin:12px 0 0"></p><div data-msg style="margin-top:12px"></div><div class="brx-box" data-cart></div><div class="brx-box" data-today></div>`);
-    root.addEventListener("click", onCash); taps(); reader(); // القارئ بينزل بالخلفية من أول لحظة
+      <p class="brx-note" data-net hidden style="margin:12px 0 0"></p><div data-msg style="margin-top:12px"></div><div data-held></div><div class="brx-box" data-cart></div><div class="brx-box" data-today></div>`);
+    root.addEventListener("click", onCash); for (const t of ["pointerdown", "keydown"]) root.addEventListener(t, () => { s.act = Date.now(); }); taps(); reader(); // القارئ بينزل بالخلفية من أول لحظة
     // ما في إضافة بالاسم: ولا قطعة بتفوت أو بتطلع إلا بباركود (صاحب المتجر 24/12/2026). قارئ الباركود الموصول بالجهاز بيكتب الرقم وبيكبس Enter
     $("[data-find]").addEventListener("submit", (e) => { e.preventDefault(); const q = $("[data-q]"), c = codeOf(q.value); if (!q.value.trim()) return; q.value = ""; if (c) hit(c); else H.toast("هاد مو رقم باركود"); });
     root.addEventListener("change", (e) => { const l = S.cart[+(e.target.closest("[data-i]") || { dataset: { i: -1 } }).dataset.i]; if (!l) return; const v = parseFloat(lat(e.target.value));
-      if (e.target.matches("[data-qty]")) { l.q = Number.isFinite(v) && v >= (S.mode === "c" ? 0 : 1) ? Math.min(100000, Math.round(v)) : l.q; }
+      if (e.target.matches("[data-qty]") && gunOf(e.target.value)) { const g = gunOf(e.target.value); cart(); return void scan(g); } if (e.target.matches("[data-qty]")) { l.q = Number.isFinite(v) && v >= (S.mode === "c" ? 0 : 1) ? Math.min(100000, Math.round(v)) : l.q; }
       if (e.target.matches("[data-pr]") && Number.isFinite(v) && v >= 0) { const shown = l.p == null ? "" : priceVal(l.p); if (String(shown) !== String(v)) l.p = S.cur === "syp" ? v / S.rate : v; }
-      clearTimeout(chT); chT = setTimeout(() => { if (live() && S && S.cart) cart(); }, 250); }); // الرسم بيتأخر شوي: إذا كتب السعر وكبس «أكّد» فوراً، الزر لازم يضل مكانو لحتى توصل الكبسة (قبل كانت أول كبسة تضيع)
+      const re = () => { if (!live() || !S || !S.cart) return; if (typing()) { const [a, b] = sums(), h = $("[data-cart] h2"), z = $("[data-cart] .brx-sum"); if (h && z) h.innerHTML = a; if (z) z.innerHTML = b; chT = setTimeout(re, 300); return; } cart(); }; avUp(); clearTimeout(chT); chT = setTimeout(re, 250); }); // الرسم بيتأخر شوي: إذا كتب السعر وكبس «أكّد» فوراً، الزر لازم يضل مكانو لحتى توصل الكبسة (قبل كانت أول كبسة تضيع). وإذا انتقل لخانة تانية: بيستنّى ليخلص، لحتى ما يتسكّر الكيبورد
     if (sn) load(s, sn, 0); else { mode(s.mode); today(); }
     if (AUTO()) startCam(); // (صاحب المتجر: «فورا خليه يفتح كاميرا»)
     sync(s); flush();
@@ -130,8 +139,8 @@
     if (s.own) for (const r of rec()) { merge(s.items, s.by, r); const nw = r.st === b && isNew(r) && (fresh || r.at > s.at) && !J.some((o) => o.op === r.batch.id.split(":")[1]); for (const [k, q, c] of r.k || []) { s.code.set(c, k); if (nw) s.stock[k] = (s.stock[k] || 0) + q; } } // باركودات انعملت من هالجهاز من شوي، ولوائح السيرفر لسا ما طلّعتها
     for (const [c, k, it] of s.learn) { if (it) merge(s.items, s.by, { item: it }); if (!s.code.has(c)) s.code.set(c, k); }
     if (fresh) { // لوائح السيرفر بتتأخر لحد دقيقة: العمليات يلي انعملت من هالموبايل من شوي (أو لسا ناطرة النت) ومو طالعة فيها منحسبها هون، والملغية منشيلها
-      const N = Date.now(), Q = new Set(queue().map((x) => x.op)), D = new Map(), X = new Map(); for (const o of R) if (o.void) { if (N - (o.vt || 0) < 120e3) X.set(o.op, o); } else if (N - o.ts < 120e3) D.set(o.op, o); for (const o of s.did) if (Q.has(o.op) || N - o.at < 120e3) D.set(o.op, o);
-      for (const o of J) { if (X.has(o.op) && !o.void) shift(s.stock, o.m, o.i, -1); D.delete(o.op); } for (const o of D.values()) if (!R.some((x) => x.op === o.op && x.void)) shift(s.stock, o.m, o.i, 1);
+      const N = Date.now(), Q = new Set(queue().map((x) => x.op)), D = new Map(), X = new Map(); for (const o of R) if (o.void) { if (N - (o.vt || 0) < 120e3) X.set(o.op, o); } else if (N - o.ts < 120e3) D.set(o.op, o); for (const o of s.did) if (Q.has(o.q || o.op) || N - o.at < 120e3) D.set(o.op, o);
+      for (const o of J) { if (X.has(o.op) && !o.void) shift(s.stock, o.m, o.i, -1); D.delete(o.op); } for (const o of [...D.values()].sort((x, y) => x.ts - y.ts)) if (!R.some((x) => x.op === o.op && x.void)) shift(s.stock, o.m, o.i, 1); s.av = {};
     }
     if (H.mark) { H.mark("prod"); if (fresh) H.mark("fresh"); } // (قياس السرعة، cash.js)
     if (!s.ok) { s.ok = 1; s.cur = s.rate > 0 ? "syp" : "usd"; } else if (!(s.rate > 0)) s.cur = "usd";
@@ -140,7 +149,7 @@
     paint(s); const w = s.wait; s.wait = []; w.forEach(hit); if (fresh) snapPut(s);
   }
   let pT = 0;
-  function paint(s) { clearTimeout(pT); if (S !== s || !live()) return; if (typing()) { pT = setTimeout(paint, 400, s); return; } const c = $("[data-cr]"); if (c && s.hd !== !!s.own) { s.hd = !!s.own; c.innerHTML = crumb(s); } const g = JSON.stringify([s.rate, s.nost, s.cart.map((l) => [l.k, l.q, l.p, s.stock[l.k], nameOf(l.k).name]), s.today]); if (s.sig === g) return; s.sig = g; mode(s.mode); today(); } // عم يكتب عدد أو سعر: الرسم بيستنّى ليخلص
+  function paint(s) { clearTimeout(pT); if (S !== s || !live()) return; if (typing()) { pT = setTimeout(paint, 400, s); return; } const c = $("[data-cr]"); if (c && s.hd !== !!s.own) { s.hd = !!s.own; c.innerHTML = crumb(s); } const g = JSON.stringify([s.rate, s.nost, s.own ? 1 : 0, s.cart.map((l) => [l.k, l.q, l.p, s.stock[l.k], nameOf(l.k).name]), s.today]); if (s.sig === g) return; s.sig = g; mode(s.mode); today(); } // عم يكتب عدد أو سعر: الرسم بيستنّى ليخلص
   const net = (s, off) => { const p = $("[data-net]"); if (!p) return; p.hidden = !off; if (off) p.textContent = off === 2 ? "ما قدرنا نتأكّد من حسابك، عم نجرّب من جديد." : `ما في نت. الأسعار والمخزون من آخر مرة (${dt(s.at)})، والبيعات بتنحفظ وبتنبعت لحالها لما يرجع.`; };
   async function sync(s) {
     if (s.syn) return; s.syn = 1; clearTimeout(s.sT); let j;
@@ -156,7 +165,10 @@
     if (S !== s || !live()) return; net(s, 0); load(s, j, 1);
   }
   const priceVal = (p) => (S.cur === "syp" ? Math.round(p * S.rate) : Math.round(p * 100) / 100);
-  function mode(m) { S.mode = m; $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = HELP[m]; cart(); }
+  function mode(m) { S.mode = m; S.act = Date.now(); $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = inC() ? HELPI : HELP[m]; cart(); }
+  // نسيو عالوصل أو الجرد، والقائمة فاضية، وما حدا لمسو من 5 دقايق: بيرجع عالبيع لحالو، لحتى أول زبون بعدها ما تنسجّل بيعتو «وصل بضاعة»
+  const idle = () => { if (onCashPage() && S.mode !== "s" && !S.cart.length && Date.now() - S.act > 300e3) { mode("s"); msg("<small>رجع الكاشير عالبيع لحالو.</small>"); } };
+  function heldBox() { const b = $("[data-held]"); if (!b) return; b.innerHTML = S.ok ? S.held.map((h, i) => `<div class="brx-box"><b>${MODE[h.mode].t} ما تأكّد: ${pcs(h.cart.reduce((a, l) => a + l.q, 0))}</b><small>${h.cart.slice(0, 4).map((l) => esc(full(l.k)) + (l.q !== 1 ? " ×" + l.q : "")).join("، ")}${h.cart.length > 4 ? "…" : ""}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-hk="${i}" style="flex:1">كمّلو</button><button type="button" class="brx-lk" data-hx="${i}">شيلو</button></div></div>`).join("") : ""; }
   const find = (q) => { const w = norm(q).split(" ").filter(Boolean); return w.length ? S.items.filter((x) => { x[7] = x[7] || norm(x[1]); return w.every((t) => x[7].includes(t)); }).slice(0, 8) : []; };
   const nmH = (t) => esc(t).replace(/#(\S+)$/, '<bdi dir="ltr" style="white-space:nowrap">#$1</bdi>'); // رقم الموديل بيضل على سطر واحد
   const pickRow = (x, at) => `<button type="button" class="brx-pick" ${at}="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}${usd(x[2])}</small></span></button>`;
@@ -171,7 +183,7 @@
     S.k = k; msg(""); cart(); beep(1, "✓ " + full(k) + (l.q > 1 ? " ×" + l.q : "")); pop(l.q);
   }
   function hit(c) {
-    if (!S.ok) { if (S.wait.length < 60) S.wait.push(c); beep(1, "انقرا ✓ لحظة، عم توصل المنتجات"); return; } // أول فتحة بهالجهاز: بينضاف لحالو أول ما توصل
+    S.act = Date.now(); if (!S.ok) { if (S.wait.length < 60) S.wait.push(c); beep(1, "انقرا ✓ لحظة، عم توصل المنتجات"); return; } // أول فتحة بهالجهاز: بينضاف لحالو أول ما توصل
     const k = S.code.get(c); if (k && S.by.has(nameOf(k).id)) return add(k);
     S.k = ""; now(); if (asking === c) return; // S.k فاضي: كبسة عالصورة ما بتزيد المنتج يلي قبلو بالغلط
     // ممكن انربط أو انعمل من جهاز تاني بعد ما انفتح الكاشير هون: منسأل السيرفر قبل ما نقول «باركود جديد»
@@ -181,26 +193,53 @@
   let asking = "";
 
   // ---------- العدد (صاحب المتجر 24/12/2026): «إذا كبست على الشاشة 5 مرات يرن 5 مرات نفس الباركود، وإذا كمية كبيرة حطلي مستطيل اكتب العدد»، نفسها بالبيع والمرتجع والوصل والجرد والنقل ----------
-  let tyAt = 0, chT = 0;
-  const typing = () => { const a = document.activeElement; return !!a && live() && root.contains(a) && a.matches("[data-nq],[data-qty],[data-pr]"); };
+  let tyAt = 0, chT = 0; const COST = "[data-nc],[data-co],[data-oc],[data-ho]", cfld = (e) => (e.matches("[data-ho]") ? "h" : e.matches("[data-oc]") ? "oc" : "c"); // خانات الكلفة (وصل بضاعة)
+  const typing = () => { const a = document.activeElement; return !!a && live() && root.contains(a) && a.matches("[data-nq],[data-qty],[data-pr]," + COST); };
   const busy = () => !!((!T && document.querySelector("[data-sheet]")) || typing()); // نافذة مفتوحة أو عم يكتب رقم: الكاميرا ما بتضيف شي
   function pop(q) { const c = $("[data-cam] .brx-cam"); if (!c) return; // (بلا كاميرا: العدد باين بالمستطيل)
     let o = c.querySelector("[data-cnt]"); if (!o) { o = document.createElement("output"); o.setAttribute("data-cnt", ""); c.appendChild(o); } o.textContent = q; o.classList.remove("on"); void o.offsetWidth; o.classList.add("on"); }
+  // ---------- الكلفة لما توصل بضاعة (v840، صاحب المتجر 24/12/2026: «إذا ضفت كمية جديدة وحصّلتها بسعر أقل، اجمع كل الكمية وقسّمها على عدد الموجود، واكتب كلفتها الجديدة عليي») ----------
+  // بـ«وصل بضاعة» ولصاحب المتجر بس. l.c = كلفة القطعة الجديدة (فاضية = متل القديمة، فالمتوسط ما بيتغيّر)، و l.oc = كلفة القديمة إذا ما كانت مكتوبة أبداً، و l.h = كم قطعة كان عندو إذا المخزون مو مجرود (منسألو عنهن بس وقت اللزوم).
+  // السيرفر هوي يلي بيحسب وبيحفظ (brAvg). هون بس منفرجيه شو رح يصير، بنفس الحساب. S.av = رد avg لكل منتج: {one، c الكلفة، q كم قطعة بالفرعين، v لكل نوع لحال، m الأنواع المجرودة بهالفرع}
+  const inC = () => !!(!T && S && S.cart && S.own && S.mode === "i"), optOf = (k) => k.slice(idOf(k).length + 1), unk = (a, x) => !a.m.includes(optOf(x.k)) && S.stock[x.k] == null;
+  const AVB = `<div class="brx-av" data-av data-nt><label data-ob hidden><span>والقديمة، بكم كانت القطعة عليك؟</span><input data-oc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="$"></label><label data-hb hidden><span>كم قطعة كان عندك منو قبل هالوصلة؟</span><input data-ho inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0"></label><small data-at></small></div>`;
+  function avgOf(l) {
+    const id = idOf(l.k), a = S.av[id]; if (!a || !a.id) return null; const [cs, q0] = a.one ? [a.c, a.q] : a.v[optOf(l.k)] || [null, 0], L = S.cart.filter((x) => (a.one ? idOf(x.k) === id : x.k === l.k)), c0 = cs ?? (L.find((x) => x.c != null && x.oc != null) || {}).oc ?? null; let n = q0, q = 0, v = 0;
+    for (const x of L) if (x.c == null) n += x.q; else { q += x.q; v += x.q * x.c; if (x.h > 0 && unk(a, x)) n += x.h; }
+    if (c0 == null) n = 0; return { c0, q0, n, c1: q ? (n * (c0 || 0) + v) / (n + q) : c0, askC: cs == null && l.c != null && (q0 > 0 || unk(a, l)), ask: c0 != null && l.c != null && l.c !== c0 && unk(a, l) };
+  }
+  function avT(l, r) {
+    const a = S.av[idOf(l.k)]; if (!r) return a && a.er ? "المتوسط بينحسب لحالو أول ما تنبعت." : a && a.no ? "" : "عم شوف كلفتو القديمة…";
+    if (l.c == null) return r.c0 == null ? "لسا ما كتبت كلفتو ولا مرة." : `كلفتو هلق ${usd(r.c0)}${r.q0 > 0 ? "، وعندك منو " + pcs(r.q0) : ""}. إذا الجديدة نفس الكلفة، اترك الخانة فاضية.`;
+    return r.c0 == null ? `بتصير كلفتو <b>${usd(r.c1)}</b>.${r.askC ? " إذا ما عندك قطع قديمة منو، اترك الخانة يلي فوق فاضية." : ""}` : r.n > 0 ? `كانت ${usd(r.c0)} على ${pcs(r.n)}، بتصير <b>${usd(r.c1)}</b> عالكل.` : `كانت ${usd(r.c0)}، بتصير <b>${usd(r.c1)}</b>${r.ask ? "" : " لأن ما بقي عندك منو شي"}.`;
+  }
+  function avNeed() { // منتجات بالقائمة لسا ما منعرف كلفتها: طلب واحد للكل
+    const t = Date.now(), L = [...new Set(S.cart.map((l) => idOf(l.k)))].filter((id) => { const a = S.av[id]; return !a || (!a.id && t - a.t > 10e3); }).slice(0, 40), s = S, av = s.av; if (!L.length) return;
+    for (const id of L) av[id] = { t }; api("avg?b=" + s.b + L.map((id) => "&id=" + encodeURIComponent(id)).join(""), null, 9000).then((j) => { for (const a of j.L) av[a.id] = a.no ? { t: Infinity, no: 1 } : a; }, () => { for (const id of L) av[id] = { t: Date.now(), er: 1 }; }).then(() => { if (S === s && s.av === av && live()) avUp(); });
+  }
+  function avUp() { // بس الكلام والخانات يلي مو عم يكتب فيها: بلا رسم جديد، لحتى ما يتسكّر الكيبورد
+    if (!inC()) return; avNeed(); const put = (el, v) => { if (el && el !== document.activeElement) el.value = v ?? ""; };
+    const up = (box, l) => { if (!box || !l) return; const r = avgOf(l), h = box.querySelector("[data-ho]"), o = box.querySelector("[data-oc]"); h.parentNode.hidden = !(r && r.ask) && h !== document.activeElement; o.parentNode.hidden = !(r && r.askC) && o !== document.activeElement; put(h, l.h); put(o, l.oc); box.querySelector("[data-at]").innerHTML = avT(l, r); };
+    const l = curL(); put($("[data-nc]"), l && l.c); up($("[data-now] [data-av]"), l); $$("[data-cart] [data-i]").forEach((x) => { const q = S.cart[+x.dataset.i]; put(x.querySelector("[data-co]"), q && q.c); up(x.querySelector("[data-av]"), q); });
+  }
+  const lineOf = (el) => { const x = el.closest("[data-i]"); return x ? S.cart[+x.dataset.i] : curL(); };
+  const avMsg = (L) => (L || []).slice(0, 10).map(({ n, o, a: [c0, c1, q0] }) => `كلفة ${esc(n + (o ? " (" + o + ")" : ""))}: ${c0 == null ? `صارت <b style="display:inline">${usd(c1)}</b>` : c0 === c1 ? `ضلّت ${usd(c1)}` : `كانت ${usd(c0)}${q0 > 0 ? " على " + pcs(q0) : ""}، صارت <b style="display:inline">${usd(c1)}</b>`}`).join("<br>") + ((L || []).length > 10 ? "<br>والباقي بقسم «الكلفة»." : "");
+
   function now() { // المستطيل: آخر منتج انقرا وعددو
-    const b = $("[data-now]"), l = curL(); if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; return; }
-    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l)) { b.dataset.k = key(l); b.dataset.n = nm(l); b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${esc(nm(l))}</b><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>`; }
-    b.hidden = false; const q = b.querySelector("[data-nq]"); if (document.activeElement !== q) q.value = l.q;
+    const b = $("[data-now]"), l = curL(), co = inC() ? "1" : ""; if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; avUp(); return; }
+    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${esc(nm(l))}</b><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
+    b.hidden = false; const q = b.querySelector("[data-nq]"); if (document.activeElement !== q) q.value = l.q; avUp();
   }
   function plus(d) { const l = curL(); if (!l) return false; const q = Math.min(100000, Math.max(minQ(), l.q + d)); if (cam) cam.lr = cam.seen[cam.lc] = Date.now(); if (q === l.q) return true; l.q = q; draw(); if (d > 0) beep(1, "✓ " + nm(l) + " ×" + q, 1); pop(q); return true; }
   function taps() { // pointer بدل click: كبسات سريعة ورا بعض ما بتضيع حتى لو الإصبع زاح شوي. السحب (سكرول) ما بينحسب
     const P = new Map();
-    root.addEventListener("pointerdown", (e) => { if (e.target.closest(".brx-cam,[data-now],[data-try]") && !e.target.closest("button,input,a,label")) P.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), ty: typing() }); });
+    root.addEventListener("pointerdown", (e) => { if (e.target.closest(".brx-cam,[data-now],[data-try]") && !e.target.closest("button,input,a,label,[data-nt]")) P.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), ty: typing() }); });
     root.addEventListener("pointercancel", (e) => P.delete(e.pointerId));
     root.addEventListener("pointerup", (e) => { const p = P.get(e.pointerId); P.delete(e.pointerId); if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 20 || Date.now() - p.t > 900) return; if (p.ty) { if (typing()) document.activeElement.blur(); return; } sound(); if (plus(1) || !cam) return; const n = Date.now(); if (!T && cam.lc && n - cam.lr < 1500) { cam.seen[cam.lc] = n; hit(cam.lc); } else { focus(cam, e); beep(0, "لسا ما انقرا باركود، حطو بالمربع"); } }); // p.ty: كان عم يكتب، فالكبسة بس بتسكّر الكيبورد. والقائمة فضيت (بيعة جديدة) والباركود لسا قدّام الكاميرا: الكبسة بتضيفو
-    root.addEventListener("focusin", (e) => { tyAt = Date.now(); if (!e.target.matches("[data-nq]")) return; const l = curL(), q = e.target; q.dataset.q0 = l ? l.q : ""; q.placeholder = l ? l.q : ""; q.value = ""; }); // الخانة بتفضى لحالها، فالرقم الجديد بيحل محل القديم (التحديد ما بيضل ثابت بكل الموبايلات)
-    root.addEventListener("input", (e) => { tyAt = Date.now(); if (!e.target.matches("[data-nq]")) return; const l = curL(), t = lat(e.target.value).replace(/\D/g, ""), v = parseInt(t); if (!l || t.length > 6) return; if (!t || v >= minQ()) { l.q = t ? Math.min(100000, v) : +e.target.dataset.q0; draw(); } });
-    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-nq]")) { e.preventDefault(); e.target.blur(); } });
-    root.addEventListener("focusout", (e) => { if (!e.target.matches("[data-nq]")) return; const q = e.target, l = curL(), q0 = +q.dataset.q0, c = codeOf(q.value); if (l && (/[A-Za-z]/.test(c) || c.replace(/\D/g, "").length >= 7)) { l.q = q0; draw(); setTimeout(() => { now(); scan(c); }, 0); return; } // قارئ باركود موصول كتب الرقم بخانة العدد: هاد باركود مو عدد
+    root.addEventListener("focusin", (e) => { tyAt = Date.now(); bu = ""; if (e.target.matches(COST)) { const l = lineOf(e.target); e.target.dataset.q0 = (l && l[cfld(e.target)]) ?? ""; return; } if (!e.target.matches("[data-nq]")) return; const l = curL(), q = e.target; q.dataset.q0 = l ? l.q : ""; q.placeholder = l ? l.q : ""; q.value = ""; }); // الخانة بتفضى لحالها، فالرقم الجديد بيحل محل القديم (التحديد ما بيضل ثابت بكل الموبايلات)
+    root.addEventListener("input", (e) => { tyAt = Date.now(); if (e.target.matches(COST)) { const l = lineOf(e.target), f = cfld(e.target), v = gunOf(e.target.value) ? costIn(e.target.dataset.q0) : costIn(e.target.value); if (l) { l[f] = f === "h" && v != null ? Math.round(v) : v; keep(); avUp(); } return; } if (!e.target.matches("[data-nq]")) return; const l = curL(), t = lat(e.target.value).replace(/\D/g, ""), v = parseInt(t); if (!l || t.length > 6) return; if (!t || v >= minQ()) { l.q = t ? Math.min(100000, v) : +e.target.dataset.q0; draw(); } });
+    root.addEventListener("keydown", (e) => { burst(e); if (e.key === "Enter" && e.target.matches("[data-nq],[data-qty],[data-pr]," + COST)) { e.preventDefault(); e.target.blur(); } });
+    root.addEventListener("focusout", (e) => { if (e.target.matches(COST)) { const g = gunOf(e.target.value); setTimeout(() => { if (!live() || !S || !S.cart) return; avUp(); if (g) scan(g); }, 0); return; } if (!e.target.matches("[data-nq]")) return; const q = e.target, l = curL(), q0 = +q.dataset.q0, c = codeOf(q.value); if (l && (/[A-Za-z]/.test(c) || c.replace(/\D/g, "").length >= 7)) { l.q = q0; draw(); setTimeout(() => { now(); scan(c); }, 0); return; } // قارئ باركود موصول كتب الرقم بخانة العدد: هاد باركود مو عدد
       setTimeout(now, 0); if (l && l.q !== q0) { beep(1, "✓ " + nm(l) + " ×" + l.q, 1); pop(l.q); } });
   }
   if (window.visualViewport) { let h = visualViewport.height; visualViewport.addEventListener("resize", () => { const n = visualViewport.height; if (n > h + 100 && H && typing()) document.activeElement.blur(); h = n; }); } // الكيبورد تسكّر بزر الرجوع: الكاميرا بترجع تقرا
@@ -212,24 +251,26 @@
       box.addEventListener("click", (e) => { const t = e.target.closest("[data-lp]"); if (!t) return; const x = S.by.get(t.dataset.lp); if (!x[4].length) return save(x[0], ""); ls2.innerHTML = `<p style="margin:4px 0">${esc(x[1])}: أي نوع؟</p><div class="brx-tabs" style="flex-wrap:wrap">${x[4].map((o, i) => `<button type="button" data-lo="${i}">${esc(o)}</button>`).join("")}</div>`; ls2.onclick = (ev) => { const o = ev.target.closest("[data-lo]"); if (o) { ev.stopPropagation(); save(x[0], x[4][+o.dataset.lo]); } }; });
     });
   }
+  const sums = () => { const L = S.cart, tot = L.reduce((a, l) => a + l.p * l.q, 0), c = S.cur === "syp"; return [`${MODE[S.mode].t}: ${pcs(L.reduce((a, l) => a + l.q, 0))}`, `<span>المجموع</span><span>${c ? syp(tot * S.rate) : usd(tot)}<small style="text-align:end">${c ? usd(tot) : S.rate > 0 ? syp(tot * S.rate) : ""}</small></span>`]; };
   function cart() {
-    keep(); const box = $("[data-cart]"), m = S.mode, L = S.cart, sl = sale(m); if (!box) return;
+    keep(); heldBox(); const box = $("[data-cart]"), m = S.mode, L = S.cart, sl = sale(m), co = inC(); if (!box) return;
     if (!L.length) { box.innerHTML = `<h2>${MODE[m].t}</h2><p class="brx-note" style="margin:0">${S.ok ? "لسا ما في أصناف." : "عم توصل المنتجات…"}</p>`; now(); return; }
-    const tot = L.reduce((a, l) => a + l.p * l.q, 0), cnt = L.reduce((a, l) => a + l.q, 0);
-    box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${MODE[m].t}: ${pcs(cnt)}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
+    const [hd, sum] = sums();
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${hd}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
       <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${esc(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small><small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small></div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
-        <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : ""}</div></div>`; }).join("")}</div>
-      ${sl ? `<div class="brx-sum"><span>المجموع</span><span>${S.cur === "syp" ? syp(tot * S.rate) : usd(tot)}<small style="text-align:end">${S.cur === "syp" ? usd(tot) : S.rate > 0 ? syp(tot * S.rate) : ""}</small></span></div>` : ""}
+        <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : co ? `<label class="pr"><input data-co inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" value="${l.c ?? ""}" placeholder="الكلفة" aria-label="كلفة القطعة عليك بالدولار"><span>$</span></label>` : ""}</div>${co ? AVB : ""}</div>`; }).join("")}</div>
+      ${sl ? `<div class="brx-sum">${sum}</div>` : ""}
       <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
   }
   function go() {
     if (!S.cart.length) return; if (sale(S.mode) && S.cart.some((l) => l.p == null)) { H.toast("في صنف بلا سعر، اكتب سعرو أول"); return; } // القائمة بتفضى فوراً، فكبستين ورا بعض ما بيسجّلو مرتين
-    const m = S.mode, ts = Math.max(Date.now() + S.off, (S.ts || 0) + 1); S.ts = ts;
-    const items = S.cart.map((l) => { const n = nameOf(l.k); return { id: n.id, opt: n.opt, q: l.q, ...(sale(m) ? { p: Math.round(l.p * 1e4) / 1e4, sp: n.price } : {}) }; });
+    const m = S.mode, co = inC(), ts = Math.max(Date.now() + S.off, (S.ts || 0) + 2); S.ts = ts; const old = co ? S.cart.filter((l) => l.h > 0 && l.c != null && S.stock[l.k] == null).map((l) => [l.k, l.h]) : []; // old: القطع القديمة يلي ما كانت مجرودة (السيرفر بيسجّلها جرد قبل الوصل بلحظة)
+    const items = S.cart.map((l) => { const n = nameOf(l.k); return { id: n.id, opt: n.opt, q: l.q, ...(sale(m) ? { p: Math.round(l.p * 1e4) / 1e4, sp: n.price } : {}), ...(co && l.c != null ? { c: l.c, ...(l.oc != null ? { oc: l.oc } : {}), ...(old.some((o) => o[0] === l.k) ? { h: l.h } : {}) } : {}) }; });
     const job = { b: S.b, mode: m, op: newOp(), ts, items }; ls.set(QK, [...queue(), job]); // بتنحفظ بالموبايل أول شي، وبعدين بتنبعت: ما بتضيع إذا قطع النت
-    const did = { op: job.op, m, i: S.cart.map((l) => [l.k, l.q]), at: Date.now() }; S.did.push(did); shift(S.stock, m, did.i, 1); snapPut(S);
+    if (old.length) { S.did.push({ op: job.op + "h", q: job.op, m: "c", i: old, ts: ts - 1, at: Date.now() }); shift(S.stock, "c", old, 1); }
+    const did = { op: job.op, m, i: S.cart.map((l) => [l.k, l.q]), ts, at: Date.now() }; S.did.push(did); shift(S.stock, m, did.i, 1); snapPut(S); S.av = {};
     const tot = S.cart.reduce((a, l) => a + l.p * l.q, 0), cnt = S.cart.reduce((a, l) => a + l.q, 0);
-    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>`, 1);
+    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>${items.some((x) => x.c != null) ? `<div data-avm="${job.op}" style="margin-top:6px;line-height:1.7"></div>` : ""}`, 1);
     const mm = $("[data-msg]"); if (mm) mm.scrollIntoView({ block: "nearest" }); today(); flush();
   }
   // الطابور: نفس العملية بنفس الرقم والوقت، فلو انبعتت مرتين بتنكتب فوق حالها (ما بتنحسب مرتين)
@@ -237,18 +278,19 @@
   async function flush() {
     if (flushing) return; flushing = true; let net = false;
     try { for (const job of queue()) { if (job.err) continue; try {
-      const j = await api("op", job); remember(job.b, j.rec); ls.set(QK, queue().filter((x) => x.op !== job.op)); if (S && S.b === job.b && S.today) { S.today = [j.rec, ...S.today.filter((x) => x.op !== job.op)]; const d = S.did.find((x) => x.op === job.op); if (d) d.at = Date.now(); snapPut(S); }
-    } catch (e) { if (e.net) { net = true; break; } ls.set(QK, queue().map((x) => (x.op === job.op ? { ...x, err: e.message } : x))); if (S && S.did) S.did = S.did.filter((x) => x.op !== job.op); } } } finally { flushing = false; }
+      const j = await api("op", job), N = [j.rec, ...(j.rec0 ? [j.rec0] : [])]; for (const x of [...N].reverse()) remember(job.b, x); ls.set(QK, queue().filter((x) => x.op !== job.op)); if (S && S.b === job.b && S.today) { S.today = [...N, ...S.today.filter((x) => !N.some((y) => y.op === x.op))]; for (const d of S.did) if (d.op === job.op || d.q === job.op) d.at = Date.now(); snapPut(S); }
+      if (S && S.cart) S.av = {}; if (j.av && j.av.length && live()) { const x = $(`[data-avm="${job.op}"]`); if (x) x.innerHTML = avMsg(j.av); else { const a = j.av[0]; H.toast(`كلفة ${esc(a.n)} صارت ${usd(a.a[1])}`); } }
+    } catch (e) { if (e.net) { net = true; break; } ls.set(QK, queue().map((x) => (x.op === job.op ? { ...x, err: e.message } : x))); if (S && S.did) S.did = S.did.filter((x) => x.op !== job.op && x.q !== job.op); } } } finally { flushing = false; }
     if (!live()) return; const s = $("[data-sent]"), L = queue(); if (s) s.textContent = L.some((x) => x.err) ? "" : net ? "النت مقطوع. محفوظة بالموبايل وبتنبعت لحالها، لا تسجّلها مرة تانية." : "وصلت ✓"; today();
   }
   const onCashPage = () => H && live() && S && S.cart && S.ok, aged = (ms) => onCashPage() && !document.hidden && Date.now() - S.at > ms;
-  setInterval(() => { if (H && queue().some((x) => !x.err)) flush(); if (aged(10 * 60e3)) sync(S); }, 20000); addEventListener("online", () => { if (!H) return; flush(); if (onCashPage()) sync(S); }); // مفتوح من زمان: بيجيب آخر الأسعار والمخزون لحالو
-  const opLine = (o) => { const n = o.i.reduce((a, x) => a + x[1], 0), v = o.i.reduce((a, x) => a + (x[2] || 0) * x[1], 0); return `<b>${MODE[o.m].t}${o.f ? (o.m === "o" ? " ل" : " من ") + BR[o.f] : ""}: ${pcs(n)}${sale(o.m) ? " · " + (o.r > 0 ? syp(v * o.r) : usd(v)) : ""}</b><small>${o.i.map((x) => { const q = nameOf(x[0]); return esc(q.name + (q.opt ? " (" + q.opt + ")" : "")) + (x[1] !== 1 ? " ×" + x[1] : ""); }).join("، ")}</small>`; };
+  setInterval(() => { idle(); if (H && queue().some((x) => !x.err)) flush(); if (aged(10 * 60e3)) sync(S); }, 20000); addEventListener("online", () => { if (!H) return; flush(); if (onCashPage()) sync(S); }); // مفتوح من زمان: بيجيب آخر الأسعار والمخزون لحالو
+  const opLine = (o) => { const n = o.i.reduce((a, x) => a + x[1], 0), v = o.i.reduce((a, x) => a + (x[2] || 0) * x[1], 0); return `<b>${MODE[o.m].t}${o.f ? (o.m === "o" ? " ل" : " من ") + BR[o.f] : ""}: ${pcs(n)}${sale(o.m) ? " · " + (o.r > 0 ? syp(v * o.r) : usd(v)) : ""}</b><small>${o.i.map((x) => { const q = nameOf(x[0]); return esc(q.name + (q.opt ? " (" + q.opt + ")" : "")) + (x[1] !== 1 ? " ×" + x[1] : "") + (o.m === "i" && x[3] != null ? ` بكلفة ${usd(x[3])}` : ""); }).join("، ")}</small>`; };
   function today() {
     const box = $("[data-today]"); if (!box || !S || !S.today) return;
     const W = queue().filter((x) => x.b === S.b).reverse();
     if (!S.ok) { box.innerHTML = `<h2>${S.own ? "حركة اليوم" : "يلي سجّلتو اليوم"}</h2><p class="brx-note" style="margin:0">لحظة…</p>`; return; }
-    box.innerHTML = `<h2>${S.own ? "حركة اليوم" : "يلي سجّلتو اليوم"}</h2>` + (W.map((j) => `<div class="brx-li"><div>${opLine({ m: j.mode, r: S.rate, i: j.items.map((x) => [x.id + (x.opt ? "|" + x.opt : ""), x.q, x.p]) })}<small class="${j.err ? "brx-bad" : ""}">${j.err ? "ما انقبلت: " + esc(j.err) : "ناطرة النت"}</small></div>${j.err ? `<button type="button" class="brx-lk" data-qx="${esc(j.op)}">شيلها</button>` : ""}</div>`).join("") + S.today.map((o) => `<div class="brx-li${o.void ? " brx-void" : ""}"><div>${opLine(o)}<small>${tm(o.ts)}${S.own ? " · " + esc(o.n) : ""}${o.void ? " · ملغية" : ""}</small></div>${o.void ? "" : `<button type="button" class="brx-lk" data-void="${esc(o.op)}">إلغاء</button>`}</div>`).join("") || `<p class="brx-note" style="margin:0">لسا ما في شي اليوم.</p>`);
+    box.innerHTML = `<h2>${S.own ? "حركة اليوم" : "يلي سجّلتو اليوم"}</h2>` + (W.map((j) => `<div class="brx-li"><div>${opLine({ m: j.mode, r: S.rate, i: j.items.map((x) => [x.id + (x.opt ? "|" + x.opt : ""), x.q, x.p, x.c]) })}<small class="${j.err ? "brx-bad" : ""}">${j.err ? "ما انقبلت: " + esc(j.err) : "ناطرة النت"}</small></div>${j.err ? `<button type="button" class="brx-lk" data-qx="${esc(j.op)}">شيلها</button>` : ""}</div>`).join("") + S.today.map((o) => `<div class="brx-li${o.void ? " brx-void" : ""}"><div>${opLine(o)}<small>${tm(o.ts)}${S.own ? " · " + esc(o.n) : ""}${o.void ? " · ملغية" : ""}</small></div>${o.void ? "" : `<button type="button" class="brx-lk" data-void="${esc(o.op)}">إلغاء</button>`}</div>`).join("") || `<p class="brx-note" style="margin:0">لسا ما في شي اليوم.</p>`);
   }
   async function onCash(e) {
     const t = e.target, at = (q) => t.closest(q); let x;
@@ -258,9 +300,11 @@
     if ((x = at("[data-cur]"))) { S.cur = x.dataset.cur; return cart(); }
     if (at("[data-go]")) return go();
     if (at("[data-clear]")) { S.cart = []; return cart(); }
+    if ((x = at("[data-hk]"))) { const h = S.held.splice(+x.dataset.hk, 1)[0]; if (!h) return; if (S.cart.length) S.held.push({ mode: S.mode, cart: S.cart, at: Date.now() }); S.cart = h.cart.filter((l) => S.by.has(idOf(l.k))); if (S.cart.length < h.cart.length) H.toast("انشال صنف ما عاد موجود بالمتجر"); S.k = ""; msg(""); mode(h.mode); $("[data-cart]").scrollIntoView({ block: "nearest" }); return; }
+    if ((x = at("[data-hx]"))) { if (!x.dataset.sure) { x.dataset.sure = "1"; x.textContent = "أكيد؟ شيلو"; setTimeout(() => { if (x.isConnected) { delete x.dataset.sure; x.textContent = "شيلو"; } }, 4000); return; } S.held.splice(+x.dataset.hx, 1); return cart(); }
     if ((x = at("[data-qx]"))) { ls.set(QK, queue().filter((q) => q.op !== x.dataset.qx)); return today(); }
     if ((x = at("[data-void]"))) { if (!x.dataset.sure) { x.dataset.sure = "1"; x.textContent = "أكيد؟ ألغيها"; setTimeout(() => { if (x.isConnected && !x.disabled) { delete x.dataset.sure; x.textContent = "إلغاء"; } }, 4000); return; }
-      const o = S.today.find((q) => q.op === x.dataset.void); x.disabled = true; x.textContent = "…"; try { await api("void", { b: S.b, op: o.op, ts: o.ts }); o.void = 1; o.vt = Date.now(); remember(S.b, o); H.toast("انلغت العملية"); shift(S.stock, o.m, o.i, -1); snapPut(S); } catch (er) { H.toast(esc(er.message)); } if (live()) { today(); cart(); } return; }
+      const o = S.today.find((q) => q.op === x.dataset.void); x.disabled = true; x.textContent = "…"; try { await api("void", { b: S.b, op: o.op, ts: o.ts }); o.void = 1; o.vt = Date.now(); remember(S.b, o); H.toast("انلغت العملية" + (o.i.some((q) => o.m === "i" && q[3] != null) ? "، وانشالت من متوسط الكلفة" : "")); shift(S.stock, o.m, o.i, -1); snapPut(S); S.av = {}; } catch (er) { H.toast(esc(er.message)); } if (live()) { today(); cart(); } return; }
     const li = at("[data-i]"); if (li) { const i = +li.dataset.i, l = S.cart[i]; if (!l) return; if (at("[data-del]")) { S.cart.splice(i, 1); return cart(); } if ((x = at("[data-d]"))) { l.q = Math.max(S.mode === "c" ? 0 : 1, l.q + +x.dataset.d); return cart(); } }
   }
 
@@ -364,7 +408,7 @@
   function loop(me) {
     const tick = () => {
       if (cam !== me) return; if (!me.v.isConnected) return stopCam();
-      const sheet = busy(); if (sheet && typing()) { if (Date.now() - tyAt > 9000) document.activeElement.blur(); else { me.till = 0; say(me, "عم تكتب العدد… الكاميرا ناطرة"); } } if (sheet) { const n = Date.now(); if (n - (me.hold || 0) > 1000) me.hs = n; me.hold = n; } // نافذة «باركود جديد» مفتوحة
+      const sheet = busy(); if (sheet && typing()) { if (Date.now() - tyAt > (document.activeElement.matches(COST) ? 25000 : 9000)) document.activeElement.blur(); else { me.till = 0; say(me, "عم تكتب… الكاميرا ناطرة"); } } if (sheet) { const n = Date.now(); if (n - (me.hold || 0) > 1000) me.hs = n; me.hold = n; } // نافذة «باركود جديد» مفتوحة
       if (me.v.videoWidth && !sheet && !document.hidden) { try { feed(me); } catch (e) {} }
       let go = 0; const nx = () => { if (!go) { go = 1; clearTimeout(me.tm); tick(); } }; me.tm = setTimeout(nx, me.v.requestVideoFrameCallback ? 220 : 45); if (me.v.requestVideoFrameCallback) me.v.requestVideoFrameCallback(nx);
     };
@@ -431,6 +475,7 @@
   let reCam = null, reLast = ""; // الشاشة انطفت أو راح على تطبيق تاني: الكاميرا بتسكّر، وبترجع تفتح لحالها أول ما يرجع. (يلي سكّرها بإيدو بتضل مسكّرة)
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (cam) { reCam = root; reLast = cam.lc && Date.now() - cam.lr < 10000 ? cam.lc : ""; stopCam(true); } return; }
+    idle();
     if (reCam && reCam === root && live()) startCam(reLast); reCam = null; if (aged(120e3)) sync(S);
   });
   function fail(e, again) { shell(`<div class="empty"><b>${esc(e.message)}</b><button type="button" class="btn btn-dark" data-again>جرّب كمان مرة</button>${e.st === 401 ? ' <a class="btn btn-ghost" href="#/account">سجّل دخول</a>' : ""}</div>`); $("[data-again]").onclick = again; }
@@ -460,7 +505,7 @@
   function det1() {
     $$("[data-br]").forEach((x) => x.classList.toggle("on", x.dataset.br === O.b)); const R = O.rep.b[O.b];
     $("[data-det]").innerHTML = `<div class="brx-box"><h2>شو انباع</h2>${R.items.length ? R.items.map((x) => `<div class="brx-li">${img(x.img)}<div><b>${esc(x.name)}</b>${x.opt ? `<small>${esc(x.opt)}</small>` : ""}<small>${usd(x.usd)}</small></div><span class="brx-n"><bdi dir="ltr">${x.q}</bdi></span></div>`).join("") : `<p class="brx-note" style="margin:0">ما في مبيعات بهالمدة.</p>`}</div>
-      <div class="brx-box"><h2>كل الحركة</h2>${R.log.length ? R.log.map((o) => { const v = o.i.reduce((a, x) => a + (x.p || 0) * x.q, 0), n = o.i.reduce((a, x) => a + x.q, 0), old = Date.now() - o.ts > 48 * 3600e3; return `<div class="brx-li${o.void ? " brx-void" : ""}"><div><b>${MODE[o.m].t}${o.f ? (o.m === "o" ? " ل" : " من ") + BR[o.f] : ""}: ${pcs(n)}${sale(o.m) ? " · " + usd(v) : ""}</b><small>${o.i.map((x) => esc(x.name + (x.opt ? " (" + x.opt + ")" : "")) + (x.q !== 1 ? " ×" + x.q : "") + (x.sp != null ? ` <span class="brx-bad">السعر ${usd(x.p)} بدل ${usd(x.sp)}</span>` : "")).join("، ")}</small><small>${dt(o.ts)} · ${esc(o.n)}${o.void ? " · ملغية" : ""}</small></div>${o.void || old ? "" : `<button type="button" class="brx-lk" data-ov="${esc(o.op)}">إلغاء</button>`}</div>`; }).join("") : `<p class="brx-note" style="margin:0">ما في حركة بهالمدة.</p>`}</div>`;
+      <div class="brx-box"><h2>كل الحركة</h2>${R.log.length ? R.log.map((o) => { const v = o.i.reduce((a, x) => a + (x.p || 0) * x.q, 0), n = o.i.reduce((a, x) => a + x.q, 0), old = Date.now() - o.ts > 48 * 3600e3; return `<div class="brx-li${o.void ? " brx-void" : ""}"><div><b>${MODE[o.m].t}${o.f ? (o.m === "o" ? " ل" : " من ") + BR[o.f] : ""}: ${pcs(n)}${sale(o.m) ? " · " + usd(v) : ""}</b><small>${o.i.map((x) => esc(x.name + (x.opt ? " (" + x.opt + ")" : "")) + (x.q !== 1 ? " ×" + x.q : "") + (x.sp != null ? ` <span class="brx-bad">السعر ${usd(x.p)} بدل ${usd(x.sp)}</span>` : "") + (x.c != null ? ` بكلفة ${usd(x.c)}${x.a[1] == null ? "" : x.a[0] == null ? "" : ` (الكلفة كانت ${usd(x.a[0])}، صارت ${usd(x.a[1])})`}` : "")).join("، ")}</small><small>${dt(o.ts)} · ${esc(o.n)}${o.void ? " · ملغية" : ""}</small></div>${o.void || old ? "" : `<button type="button" class="brx-lk" data-ov="${esc(o.op)}">إلغاء</button>`}</div>`; }).join("") : `<p class="brx-note" style="margin:0">ما في حركة بهالمدة.</p>`}</div>`;
   }
   async function setup() {
     const me = root, box = $("[data-body]"); O.f = ""; O.lim = 60; O.ch = {};
@@ -474,17 +519,17 @@
       return;
     }
     box.innerHTML = O.tab === "stock" ? `<p class="brx-note">بيطلع هون كل صنف انجرد أو وصل عالفرع. طلبات الموقع ما بتنقص من هالمخزون.</p><div class="brx-two">${Object.keys(BR).map(worth).join("")}</div>${srch("دوّر على منتج")}<div class="brx-box" data-list></div>`
-      : O.tab === "cost" ? `<p class="brx-note">اكتب كم كلّفك كل منتج بالدولار، لحتى ينحسب الربح. منتجات الجملة كلفتها محسوبة لحالها من سعرك. إنت بس بتشوفها.</p>${srch("دوّر على منتج")}<div class="brx-box brx-cost" data-list></div><button type="button" class="btn btn-red brx-wide" data-savecost disabled style="position:sticky;bottom:calc(var(--bn-h,64px) + 14px + env(safe-area-inset-bottom))">احفظ</button>`
+      : O.tab === "cost" ? `<p class="brx-note">اكتب كم كلّفك كل منتج بالدولار، لحتى ينحسب الربح. منتجات الجملة كلفتها محسوبة لحالها من سعرك. إنت بس بتشوفها.</p><p class="brx-note">وصلتك بضاعة بسعر غير؟ لا تغيّرها من هون: اكتب كلفتها بـ«وصل بضاعة» بالكاشير، والمتوسط بينحسب لحالو.</p>${srch("دوّر على منتج")}<div class="brx-box brx-cost" data-list></div><button type="button" class="btn btn-red brx-wide" data-savecost disabled style="position:sticky;bottom:calc(var(--bn-h,64px) + 14px + env(safe-area-inset-bottom))">احفظ</button>`
       : `<p class="brx-note">الباركودات المربوطة بالمنتجات. إذا في وحدة غلط، فكّها وبينسأل عنها مرة تانية.</p>${srch("دوّر على منتج أو رقم")}<div class="brx-box" data-list></div>`;
     list();
   }
   // الكلفة: يلي كتبها صاحب المتجر، وإذا ما كتب ومنتج جملة: سعرو يلي بالجملة
-  const costOf = (id, opt) => { const c = O.d.cost[id], x = S.by.get(id), w = x && x[8]; return c != null ? +c : w ? (w[1] && w[1][opt] != null ? w[1][opt] : w[0]) : null; };
+  const costOf = (id, opt) => { const c = O.d.cost[id + "|" + opt] ?? O.d.cost[id], x = S.by.get(id), w = x && x[8]; return c != null ? +c : w ? (w[1] && w[1][opt] != null ? w[1][opt] : w[0]) : null; };
   function worth(b) { let n = 0, c = 0, p = 0, nc = 0; for (const [k, q] of Object.entries(O.d.stock[b])) { if (q <= 0) continue; const x = nameOf(k), v = costOf(x.id, x.opt); n += q; p += (x.price || 0) * q; if (v == null) nc += q; else c += v * q; } return `<div class="brx-box"><h2>${BR[b]}</h2><div class="brx-k">${pcs(n)}</div><div class="brx-kv" style="margin-top:8px"><span>كلفتها عليك</span><b>${usd(c)}</b></div><div class="brx-kv"><span>سعر بيعها</span><b>${usd(p)}</b></div>${nc ? `<small class="brx-bad">${pcs(nc)} بلا كلفة، مو محسوبة</small>` : ""}</div>`; }
   function list() {
     const box = $("[data-list]"), j = O.d; if (!box) return; const w = norm(O.f).split(" ").filter(Boolean), ok = (t) => w.every((q) => t.includes(q)); let L, h;
     if (O.tab === "stock") { L = [...new Set([...Object.keys(j.stock.q), ...Object.keys(j.stock.m)])].map((k) => ({ k, n: nameOf(k), a: j.stock.q[k], b: j.stock.m[k] })).filter((x) => (S.by.has(x.n.id) || x.a || x.b) && ok(norm(x.n.name + " " + x.n.opt))).sort((x, y) => Math.min(x.a ?? 1e9, x.b ?? 1e9) - Math.min(y.a ?? 1e9, y.b ?? 1e9)); const c = (v, t) => `<span class="brx-n${v != null && v <= 0 ? " brx-bad" : ""}"><bdi dir="ltr">${v == null ? "—" : v}</bdi><small>${t}</small></span>`; h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}</div>${c(x.a, "قدسيا")}${c(x.b, "المرجة")}</div>`; }
-    else if (O.tab === "cost") { L = j.items.filter((x) => ok(x[7])).sort((x, y) => (costOf(x[0], "") != null) - (costOf(y[0], "") != null)); h = (x) => { const w = x[8] && x[8][0], v = O.ch[x[0]] != null ? O.ch[x[0]] : j.cost[x[0]] != null ? j.cost[x[0]] : ""; return `<div class="brx-li">${img(x[3])}<div><b>${esc(x[1])}</b><small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}السعر ${usd(x[2])}</small></div><input data-cost="${esc(x[0])}" inputmode="decimal" dir="ltr" placeholder="${w != null ? w + "$" : "$"}" value="${esc(v)}" aria-label="كلفة ${esc(x[1])}"></div>`; }; }
+    else if (O.tab === "cost") { L = j.items.filter((x) => ok(x[7])).sort((x, y) => (costOf(x[0], "") != null) - (costOf(y[0], "") != null)); h = (x) => { const w = x[8] && x[8][0], v = O.ch[x[0]] != null ? O.ch[x[0]] : j.cost[x[0]] != null ? j.cost[x[0]] : "", V = Object.keys(j.cost).filter((k) => k.startsWith(x[0] + "|")).map((k) => esc(k.slice(x[0].length + 1)) + " " + usd(j.cost[k])); return `<div class="brx-li">${img(x[3])}<div><b>${esc(x[1])}</b><small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}السعر ${usd(x[2])}</small>${V.length ? `<small>كلفة كل نوع: ${V.join("، ")}. إذا كتبت رقم هون، بيصير للكل.</small>` : ""}</div><input data-cost="${esc(x[0])}" inputmode="decimal" dir="ltr" placeholder="${w != null ? w + "$" : "$"}" value="${esc(v)}" aria-label="كلفة ${esc(x[1])}"></div>`; }; }
     else { L = j.codes.map(([c, k]) => ({ c, n: nameOf(k) })).filter((x) => ok(norm(x.n.name + " " + x.n.opt + " " + x.c))); h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}<small><bdi dir="ltr">${esc(x.c)}</bdi></small></div><button type="button" class="brx-lk" data-un="${esc(x.c)}">فكّ</button></div>`; }
     box.innerHTML = L.length ? L.slice(0, O.lim).map(h).join("") + (L.length > O.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-more>شوف كمان (${L.length - O.lim})</button>` : "") : `<p class="brx-note" style="margin:0">${w.length ? "ما في نتايج." : O.tab === "stock" ? "لسا ما انجرد شي. افتح الكاشير واختار «جرد»." : "لسا ما في باركودات. بتنضاف لحالها أول ما ينقرا باركود بالكاشير."}</p>`;
   }
@@ -603,20 +648,29 @@
   function lock() { $$("[data-tx] input,[data-tx] [data-wh],[data-tx] [data-rx],[data-tx] [data-pd],[data-say] button").forEach((q) => (q.disabled = true)); $("[data-terr]").innerHTML = `ما وصل الرد من الموقع. اكبس «ابعت كمان مرة»، وما بينعملو مرتين.<br><button type="button" class="brx-lk" data-fresh>لأ، ابدا من جديد</button>`; tot(); }
   function tform(x) { // x = منتج، أو null = منتج جديد
     const o = x ? null : ls.get(NF, null), old = o && Date.now() - o.at < 24 * 3600e3 ? o : null, e = (x && G.ex[x[0]]) || null;
-    const F = (G.F = x ? { x, e, site: 1, c: G.cost[x[0]] != null ? String(G.cost[x[0]]) : "", rows: (x[4].length ? x[4] : [""]).map((t) => ({ o: t, q: "" })), im: [] } : { nw: 1, n: "", c: "", m: "", ...(old || {}), rows: (old && old.rows) || [{ o: "", q: "" }], im: ((old && old.im) || []).map((u) => ({ u: H.imgW(u, 240), url: u })) }); F.w = G.b;
+    const F = (G.F = x ? { x, e, site: 1, c: "", rows: (x[4].length ? x[4] : [""]).map((t) => ({ o: t, q: "" })), im: [] } : { nw: 1, n: "", c: "", m: "", ...(old || {}), rows: (old && old.rows) || [{ o: "", q: "" }], im: ((old && old.im) || []).map((u) => ({ u: H.imgW(u, 240), url: u })) }); F.w = G.b;
     const ps = pend(keyF(F)); if (ps) { F.sent = ps; F.w = ps.stock ? ps.b : ""; F.c = String(ps.cost || ""); F.rows = ps.rows.map((r) => ({ o: r.opt, q: r.q })); if (F.nw) { F.n = ps.name; F.im = ps.im.map((u) => ({ u: H.imgW(u, 240), url: u })); } }
     formOpen(`${x ? `<div class="brx-li" style="border:0;padding:0 0 12px">${img(x[3])}<div><b>${nmH(x[1])}</b><small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2])].filter(Boolean).join(" · ")}</small></div></div>` : `<h2 style="margin:0 0 10px">منتج جديد</h2><div class="brx-box"><div class="brx-phs" data-ph></div><input data-nn maxlength="80" placeholder="اسم المنتج" aria-label="اسم المنتج" value="${esc(F.n)}" style="margin-top:12px"><small data-nnote>${F.n ? "" : "فيك تترك الاسم فاضي: بنقراه من الصورة، وبتغيّرو وقت ما بدك."}</small></div>`}
       <div class="brx-box"><h2>كم قطعة، وشو اللون والقياس؟</h2><form class="row" data-say style="flex-wrap:nowrap"><input data-sayt autocomplete="off" placeholder="بني قياس 10 و12 و14 عدد 5" aria-label="اللون والقياس والعدد"><button class="btn btn-dark" style="flex:none">زيد</button></form><p class="brx-note" data-saye style="margin:8px 0 4px">اكتبها متل ما بتحكيها: اللون، القياسات، وكم قطعة من كل واحد.</p><div data-rows></div></div>
-      <div class="brx-box"><label class="brx-li" style="border:0;padding:0 0 12px"><div>كلفة القطعة عليك بالدولار<small>لحساب الربح. إنت بس بتشوفها</small></div><input data-tcst inputmode="decimal" dir="ltr" placeholder="$" value="${esc(F.c)}" style="width:104px;flex:none;text-align:center"></label>
+      <div class="brx-box"><label class="brx-li" style="border:0;padding:0 0 12px"><div>كلفة القطعة عليك بالدولار<small data-tav>لحساب الربح. إنت بس بتشوفها</small></div><input data-tcst inputmode="decimal" dir="ltr" placeholder="$" value="${esc(F.c)}" style="width:104px;flex:none;text-align:center"></label>
         <div>ضيف العدد على مخزون:</div><div data-whb>${WH(F)}</div>${e ? `<label class="brx-ck" style="margin-top:12px"><input type="checkbox" data-tsite checked><span>عدّل المنتج عالموقع كمان<small>${e[1] ? "اللون أو القياس الجديد بيطلع للزباين." : "بيرجع «متوفر»، ويلي طلبو «خبّرني لما يرجع» بتوصلهن رسالة."}</small></span></label>` : ""}</div>
       <button type="button" class="btn btn-red brx-wide" data-tgo></button><p class="brx-bad" data-terr style="margin:8px 0 0"></p>${x && x[0].startsWith("x:") ? `<button type="button" class="brx-lk" data-td="${esc(x[0])}">السعر والصور والنشر</button>` : ""}`);
-    if (!x) photos(); rows(); if (F.sent) lock();
+    if (!x) photos(); rows(); if (F.sent) lock(); if (x) tavGet(F);
+  }
+  // (v840) وصلت بضاعة لمنتج موجود: الكلفة يلي بيكتبها هي كلفة هالوصلة، والسيرفر بيحسب المتوسط مع يلي عندو (brReceive). هون منفرجيه شو رح تصير. فاضية = ما بتتغيّر. «لصاقات بس» = الكلفة متل ما كتبها
+  function tavGet(F) { api("avg?b=" + G.b + "&id=" + encodeURIComponent(F.x[0]), null, 9000).then((j) => { F.av = j.L[0]; if (live() && G.F === F) tav(); }, () => {}); }
+  function tav() {
+    const F = G.F, e = $("[data-tav]"), a = F && F.av; if (!e || !F.x || F.sent || !a || !a.id || a.no) return; const c = costIn(F.c), L = F.rows.map((r) => [r.o, int(r.q)]).filter((r) => r[1]), q = L.reduce((t, r) => t + r[1], 0), hid = "إنت بس بتشوفها.";
+    if (!a.one) { e.innerHTML = `كلفة كل نوع لحال: ${Object.entries(a.v).slice(0, 6).map(([o, [v]]) => esc(o) + " " + (v == null ? "بلا" : usd(v))).join("، ")}. ${c == null ? "إذا ما تغيّرت، اترك الخانة فاضية." : F.w ? "المتوسط بينحسب لكل نوع لحالو." : "بتصير وحدة للكل."}`; return; }
+    if (c == null) e.innerHTML = a.c == null ? "لحساب الربح. " + hid : `كلفتو هلق ${usd(a.c)}${a.q > 0 ? " على " + pcs(a.q) : ""}. إذا ما تغيّرت، اترك الخانة فاضية.`;
+    else if (!F.w || a.c == null || !(a.q > 0)) e.innerHTML = a.c != null && a.c !== c ? `كانت ${usd(a.c)}، بتصير ${usd(c)}.` : hid;
+    else e.innerHTML = q ? `كانت ${usd(a.c)} على ${pcs(a.q)}، بتصير <b style="display:inline">${usd((a.q * a.c + q * c) / (a.q + q))}</b> عالكل.` : "اكتب العدد فوق، والمتوسط بينحسب لحالو.";
   }
   function rows() {
     const F = G.F, box = $("[data-rows]"); if (!box) return;
     box.innerHTML = F.rows.map((r, i) => `<div class="brx-li" style="padding:7px 0"><div>${r.o ? esc(r.o) : "كم قطعة؟"}${r.n && F.e ? "<small>جديد عالموقع</small>" : ""}</div><input data-rq="${i}" inputmode="numeric" placeholder="0" value="${esc(r.q)}" style="width:92px;flex:none;text-align:center" aria-label="${esc("العدد " + r.o)}">${r.n ? `<button type="button" class="brx-x" data-rx="${i}" aria-label="${esc("شيل " + r.o)}">✕</button>` : ""}</div>`).join(""); tot();
   }
-  function tot() { const n = G.F.rows.reduce((a, r) => a + int(r.q), 0), b = $("[data-tgo]"); if (b && !G.F.busy) b.textContent = G.F.sent ? "ابعت كمان مرة" : n ? "طالع " + lbl(n) : "طالع اللصاقات"; keepNf(); }
+  function tot() { tav(); const n = G.F.rows.reduce((a, r) => a + int(r.q), 0), b = $("[data-tgo]"); if (b && !G.F.busy) b.textContent = G.F.sent ? "ابعت كمان مرة" : n ? "طالع " + lbl(n) : "طالع اللصاقات"; keepNf(); }
   function say1() { // الكتابة ← الجدول
     const F = G.F, i = $("[data-sayt]"), er = $("[data-saye]"), t = i.value.trim(); if (!t) return; const R = F.rows, base = R.length === 1 && !R[0].o ? R[0] : null, P = parse(t, { name: F.x ? F.x[1] : F.n, cat: (F.e || [""])[0], opts: R.map((r) => r.o).filter(Boolean) });
     if (!P.rows.length) { er.textContent = "ما فهمت. اكتبها متلاً: أسود قياس L و XL عدد 3"; return; } const hot = new Set();
@@ -638,19 +692,20 @@
   }
   async function phReady(F) { await Promise.all(F.im.map((p) => p.on)); if (F.im.some((p) => !p.url)) throw new Error("في صورة ما وصلت. اكبس عليها لتنبعت من جديد، أو شيلها."); return F.im.map((p) => p.url); }
 
+  const costPut = (id, c, av) => { if (av && av.length) { for (const a of av) G.cost[a.key] = a.a[1]; } else { for (const k of Object.keys(G.cost)) if (k.startsWith(id + "|")) delete G.cost[k]; G.cost[id] = c; } };
   async function tagGo() {
     const F = G.F, er = $("[data-terr]"), bt = $("[data-tgo]"); if (F.busy) return; er.textContent = "";
     if (!F.sent && $("[data-sayt]").value.trim()) { say1(); if (!$("[data-sayt]").value) er.textContent = "راجع الأنواع والأعداد فوق، وإذا كلشي صح اكبس كمان مرة."; $("[data-say]").scrollIntoView({ block: "center" }); return; } // كتب وما كبس «زيد»: بيراجع أول، لأنو بينزل عالموقع
-    const L = F.rows.map((r) => ({ opt: r.o, q: int(r.q) })).filter((r) => r.q), cv = lat(F.c).trim(), no = (t) => { er.textContent = t; };
-    if (!F.sent) { if (!L.length) return no("اكتب كم قطعة"); if (cv && !(parseFloat(cv) >= 0)) return no("الكلفة لازم تكون رقم"); if (F.nw && !F.im.length && F.n.trim().length < 2) return no("صوّر المنتج أو اكتب اسمو"); }
+    const L = F.rows.map((r) => ({ opt: r.o, q: int(r.q) })).filter((r) => r.q), cn = costIn(F.c), cv = cn == null ? "" : String(cn), no = (t) => { er.textContent = t; };
+    if (!F.sent) { if (!L.length) return no("اكتب كم قطعة"); if (!cv && String(F.c).trim()) return no("الكلفة لازم تكون رقم"); if (F.nw && !F.im.length && F.n.trim().length < 2) return no("صوّر المنتج أو اكتب اسمو"); }
     F.busy = 1; bt.disabled = true; bt.textContent = "لحظة…";
     try {
       if (!F.sent) { let im = []; if (F.nw) { im = await phReady(F); if (!F.n.trim() && F.rd && !F.rdone) { bt.textContent = "عم اقرا اسم المنتج…"; await Promise.race([F.rd, nap(12000)]); } }
         F.sent = { op: newOp(), ts: Date.now() + G.off, b: F.w || G.b, stock: F.w ? 1 : 0, rows: L, cost: cv, ...(F.nw ? { name: F.n.trim(), model: F.m, im } : { id: F.x[0], site: F.e && F.site ? 1 : 0 }) }; }
-      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) G.cost[j.item[0]] = +cv; fold(r);
+      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) costPut(j.item[0], +cv, j.av); fold(r);
       const back = !F.nw && F.site && F.e && F.e[3] ? await api("../wholesale/own", { act: "oos", id: F.e[2], on: false }, 90000).then(() => 1).catch(() => 0) : 1; if (F.e && F.site) { F.e[1] = back ? 1 : F.e[1]; F.e[3] = back ? 0 : F.e[3]; } // جملة «خلصان» ← رجع
       if (F.nw) ls.set(NF, null); const n = sumQ(j.batch.rows); G.last = j.batch.id;
-      G.f = ""; G.msg = `<b>${lbl(n)}: ${nmH(j.item[1])}</b><small>${[j.batch.rows.map((q) => (q.o ? esc(q.o) + " ×" : "×") + q.q).join("، "), F.w ? "انضافو على مخزون " + BR[F.w] + "، ما في داعي تقراهن بـ«وصل بضاعة»" : "", j.site ? "تعدّل المنتج عالموقع" : "", F.nw ? "المنتج محفوظ بـ«منتجات جديدة»، كمّلو وانشرو وقت ما بدك" : "", back ? "" : "ما قدرت رجّعو «متوفر» بالجملة، رجّعو من صفحة الجملة"].filter(Boolean).join("<br>")}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-red" data-pnow style="flex:1">اطبعهن هلق</button><button type="button" class="btn btn-ghost" data-topr style="flex:1">قائمة الطباعة</button></div>`;
+      G.f = ""; G.msg = `<b>${lbl(n)}: ${nmH(j.item[1])}</b><small>${[j.batch.rows.map((q) => (q.o ? esc(q.o) + " ×" : "×") + q.q).join("، "), F.w ? "انضافو على مخزون " + BR[F.w] + "، ما في داعي تقراهن بـ«وصل بضاعة»" : "", !F.nw && j.av ? avMsg(j.av) : "", j.site ? "تعدّل المنتج عالموقع" : "", F.nw ? "المنتج محفوظ بـ«منتجات جديدة»، كمّلو وانشرو وقت ما بدك" : "", back ? "" : "ما قدرت رجّعو «متوفر» بالجملة، رجّعو من صفحة الجملة"].filter(Boolean).join("<br>")}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-red" data-pnow style="flex:1">اطبعهن هلق</button><button type="button" class="btn btn-ghost" data-topr style="flex:1">قائمة الطباعة</button></div>`;
       if (live() && G.F === F) formEnd();
     } catch (e) {
       if (!e.net && F.sent) { F.sent = null; pend(keyF(F), null); } if (!live() || G.F !== F) return; F.busy = 0; bt.disabled = false; if (F.sent && e.st !== 401) return lock(); no(e.message); tot(); }
@@ -665,7 +720,7 @@
   };
   async function pub(id) {
     formOpen('<div class="loading">جاري التحميل…</div>'); let d; try { d = (await api("draft?id=" + encodeURIComponent(id))).d; } catch (e) { if (live()) { H.toast(esc(e.message)); formEnd(); } return; } if (!live() || $("[data-tx]").hidden) return;
-    const F = (G.F = { p: id, d, r: d.r || !d.w ? 1 : 0, w: d.w ? 1 : 0, im: (d.im || []).map((u) => ({ u: H.imgW(u, 240), url: u })) }), c = G.cost[id], cat = d.cat || guess(d.n), fld = (n, v, t, ph, sm) => `<label class="brx-li" style="border:0;padding:0"><div>${t}${sm ? `<small>${sm}</small>` : ""}</div><input name="${n}" placeholder="${ph}" value="${esc(v == null ? "" : v)}" ${ph === "$" ? 'inputmode="decimal"' : 'maxlength="40"'} dir="ltr" style="width:112px;flex:none;text-align:center"></label>`, on = d.r || d.w;
+    const F = (G.F = { p: id, d, r: d.r || !d.w ? 1 : 0, w: d.w ? 1 : 0, im: (d.im || []).map((u) => ({ u: H.imgW(u, 240), url: u })) }), c = (F.c0 = G.cost[id]), cat = d.cat || guess(d.n), fld = (n, v, t, ph, sm) => `<label class="brx-li" style="border:0;padding:0"><div>${t}${sm ? `<small>${sm}</small>` : ""}</div><input name="${n}" placeholder="${ph}" value="${esc(v == null ? "" : v)}" ${ph === "$" ? 'inputmode="decimal"' : 'maxlength="40"'} dir="ltr" style="width:112px;flex:none;text-align:center"></label>`, on = d.r || d.w;
     formOpen(`<h2 style="margin:0 0 10px">${on ? "تعديل المنتج" : "كمّل المنتج وانشرو"}</h2><div class="brx-box"><div class="brx-phs" data-ph></div><small style="margin-top:8px">أول صورة هي الأساسية. اكبس على أي صورة لتصير هي الأساسية.</small></div>
       <div class="brx-box brx-f"><input name="n" maxlength="120" placeholder="اسم المنتج" aria-label="اسم المنتج" value="${esc(d.n)}"><textarea name="d" rows="3" maxlength="3000" placeholder="الوصف (إذا بدك)" aria-label="الوصف">${esc(d.d || "")}</textarea>${fld("c", c, "كلفة القطعة عليك", "$")}${(d.o || []).length ? `<small>الأنواع: ${d.o.map(esc).join("، ")}</small>` : ""}</div>
       <div class="brx-box brx-f"><h2 style="margin:0">وين بدك ينزل؟</h2><label class="brx-ck"><input type="checkbox" data-pr1${F.r ? " checked" : ""}${d.r ? " disabled" : ""}><span>مفرق${d.r ? "<small>نازل عالموقع</small>" : ""}</span></label><div class="brx-f" data-r1>${fld("p", d.p, "سعر المفرق", "$")}<select name="cat" aria-label="القسم"><option value="">بأي قسم؟ اختار</option>${[...new Set([...(cat ? [cat] : []), ...G.cats])].map((t) => `<option${t === cat ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
@@ -678,8 +733,8 @@
     const F = G.F, er = $("[data-terr]"), v = (n) => $(`[data-tx] [name=${n}]`).value.trim(), nv = (n) => lat(v(n)); if (F.busy) return; er.textContent = ""; if (["p", "wp", "c"].some((n) => nv(n) && !(parseFloat(nv(n)) >= 0))) { er.textContent = "السعر والكلفة لازم يكونو أرقام"; return; }
     F.busy = 1; const t0 = bt.textContent; bt.disabled = true; bt.textContent = "لحظة…"; const num = (n) => (nv(n) ? parseFloat(nv(n)) : "");
     try {
-      const im = await phReady(F), b = { id: F.p, name: v("n"), details: v("d"), price: num("p"), wprice: num("wp"), cat: v("cat"), model: v("mod"), cost: num("c"), im, ...(save ? { save: 1 } : { r: F.r ? 1 : 0, w: F.w ? 1 : 0 }) }, d = (await api("publish", b, 45000)).d, x = S.by.get(F.p);
-      if (x) { x[1] = d.n; x[7] = norm(d.n); x[3] = im[0] || ""; x[2] = d.r || !d.w ? d.p : d.wp; if (d.r || d.w) x[6] = d.r ? "r" : "w"; } if (b.cost !== "") G.cost[F.p] = b.cost;
+      const im = await phReady(F), b = { id: F.p, name: v("n"), details: v("d"), price: num("p"), wprice: num("wp"), cat: v("cat"), model: v("mod"), cost: num("c") === (F.c0 ?? "") ? "" : num("c"), im, ...(save ? { save: 1 } : { r: F.r ? 1 : 0, w: F.w ? 1 : 0 }) }, d = (await api("publish", b, 45000)).d, x = S.by.get(F.p);
+      if (x) { x[1] = d.n; x[7] = norm(d.n); x[3] = im[0] || ""; x[2] = d.r || !d.w ? d.p : d.wp; if (d.r || d.w) x[6] = d.r ? "r" : "w"; } if (b.cost !== "") costPut(F.p, b.cost);
       if (save) { H.toast("انحفظ ✓"); G.msg = ""; } else { G.drafts = G.drafts.filter((q) => q[0] !== F.p); G.ex[F.p] = [d.r ? d.cat : "جملة", 1, d.w || "", 0]; ls.set("ko_brt", ls.get("ko_brt", []).map((r) => (r.item[0] === F.p ? { ...r, nw: 0 } : r))); G.msg = `<b>صار عالموقع ✓ ${esc(d.n)}</b><small>الباركود نفسو ما تغيّر.</small><div class="row" style="margin-top:10px">${d.r ? `<a class="btn btn-ghost" style="flex:1" target="_self" href="/ar/p/${encodeURIComponent(d.r)}">شوفو بالمفرق</a>` : ""}${d.w ? `<a class="btn btn-ghost" style="flex:1" target="_self" href="/ar/wholesale/${esc(d.w)}">شوفو بالجملة</a>` : ""}</div>`; }
       if (live() && G.F === F) formEnd();
     } catch (e) { if (!live() || G.F !== F) return; F.busy = 0; bt.disabled = false; bt.textContent = t0; er.textContent = e.message; }
@@ -706,14 +761,14 @@
   const dim = (sz) => ({ a24: [70, 37], a40: [52.5, 29.7] }[sz] || sz.split("x").map(Number));
 
   const onTagIn = (e) => { const t = e.target, F = G.F; if (t.matches("[data-tf]")) { G.f = t.value; G.lim = 40; return tagList(); } if (t.matches("[data-pn]")) { const li = t.closest("[data-pi]"), v = int(t.value); if (v) { pqSet(li.dataset.pi, li.dataset.k, v); const b = $("[data-pcnt]"); if (b) b.textContent = "اطبع " + lbl(sumQ(pqL())); } return; } if (!F) return;
-    if (t.matches("[data-rq]")) { F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
+    if (t.matches("[data-rq]")) { F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); tav(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
   async function onTag(e) {
     const at = (q) => e.target.closest(q), F = G.F; let x;
     if (at("[data-topr]")) { G.tab = "pr"; G.msg = ""; return tagBody(); }
     if ((x = at("[data-tt]"))) { G.tab = x.dataset.tt; if (G.tab !== "no") G.msg = ""; return tagBody(); }
     if (at("[data-tback]")) return formEnd(); if (at("[data-tnew]")) { G.msg = ""; return tform(null); } if ((x = at("[data-tp]"))) { const y = S.by.get(x.dataset.tp); if (!y) return; G.msg = ""; return tform(y); } if ((x = at("[data-td]"))) { G.msg = ""; return pub(x.dataset.td); }
     if (at("[data-tmore]")) { G.lim += 80; return tagList(); }
-    if ((x = at("[data-wh]"))) { F.w = x.dataset.wh; $("[data-whb]").innerHTML = WH(F); const c = $("[data-tsite]"); if (c) { F.site = F.w ? 1 : 0; c.checked = !!F.w; } return; } // لصاقات بس = ما وصلت بضاعة: المنتج عالموقع ما بيتغيّر (ولا بتوصل رسايل «رجع متوفر»)
+    if ((x = at("[data-wh]"))) { F.w = x.dataset.wh; $("[data-whb]").innerHTML = WH(F); const c = $("[data-tsite]"); if (c) { F.site = F.w ? 1 : 0; c.checked = !!F.w; } tav(); return; } // لصاقات بس = ما وصلت بضاعة: المنتج عالموقع ما بيتغيّر (ولا بتوصل رسايل «رجع متوفر»)
     if ((x = at("[data-rx]"))) { F.rows.splice(+x.dataset.rx, 1); if (!F.rows.length) F.rows.push({ o: "", q: "" }); return rows(); }
     if (at("[data-fresh]")) { pend(keyF(F), null); return tform(F.x || null); }
     if (at("[data-tgo]")) return tagGo(); if ((x = at("[data-pubgo]"))) return pubGo(0, x); if ((x = at("[data-pubsv]"))) return pubGo(1, x);
@@ -808,7 +863,7 @@
     if (at("[data-more]")) { O.lim += 120; return list(); }
     const sure = (t) => { if (x.dataset.sure) return true; const o = x.textContent; x.dataset.sure = "1"; x.textContent = t; setTimeout(() => { if (x.isConnected && !x.disabled) { delete x.dataset.sure; x.textContent = o; } }, 4000); return false; };
     const run = async (f) => { x.disabled = true; try { await f(); } catch (er) { x.disabled = false; H.toast(esc(er.message)); } };
-    if ((x = at("[data-ov]")) && sure("أكيد؟")) { const o = O.rep.b[O.b].log.find((q) => q.op === x.dataset.ov), b = O.b; return run(async () => { await api("void", { b, op: o.op, ts: o.ts }); H.toast("انلغت العملية. الأرقام بتتحدّث خلال دقيقة."); o.void = 1; if (live()) det1(); }); }
+    if ((x = at("[data-ov]")) && sure("أكيد؟")) { const o = O.rep.b[O.b].log.find((q) => q.op === x.dataset.ov), b = O.b; return run(async () => { await api("void", { b, op: o.op, ts: o.ts }); H.toast(o.i.some((q) => q.c != null) ? "انلغت العملية، وانشالت من متوسط الكلفة." : "انلغت العملية. الأرقام بتتحدّث خلال دقيقة."); o.void = 1; if (live()) det1(); }); }
     if ((x = at("[data-sx]")) && sure("أكيد؟")) return run(async () => { await api("staff", { phone: x.dataset.sx, off: 1 }); H.toast("انشال الموظف"); if (live()) setup(); });
     if ((x = at("[data-un]")) && sure("أكيد؟")) return run(async () => { await api("unlink", { code: x.dataset.un }); O.d.codes = O.d.codes.filter((c) => c[0] !== x.dataset.un); if (live()) list(); });
     if ((x = at("[data-savecost]"))) { const set = {}; for (const [k, v] of Object.entries(O.ch)) { const n = lat(v).trim(); if (n && !(parseFloat(n) >= 0)) return H.toast("في كلفة مو رقم، صلّحها"); set[k] = n === "" ? "" : parseFloat(n); } return run(async () => { const j = await api("cost", { set }); O.d.cost = j.cost; O.ch = {}; H.toast("انحفظت الكلفة ✓"); if (live()) { x.textContent = "احفظ"; list(); } }); }
