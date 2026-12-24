@@ -2332,7 +2332,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
   addEventListener("pageshow", () => setTimeout(waResume, 600));
   setTimeout(waResume, 1500);
-  const acctOut = () => { try { localStorage.removeItem(ACK); } catch {} ckSet(null); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
+  const acctOut = () => { try { localStorage.removeItem(ACK); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
   const acctRestore = async () => {
@@ -6330,21 +6330,26 @@ ${trustH()}
   const brOk = (b) => koOwn() || (!!brMine() && b === brMine());
   // (v835) صاحب المتجر من تطبيق الأندرويد: «انت لحالك افتح صفحة متصفح جوّا التطبيق… أول ما ينكبس على الباركود انقلني أنا أو الموظف». الكاميرا المباشرة والطباعة ما بيشتغلو
   // جوّا التطبيق (WebView)، فالكاشير والباركودات والاختبار بينفتحو فوراً بتبويب المتصفح يلي جوّا التطبيق (التطبيق بيفتح الدومين التاني هيك، متل loc.html)، ومعهن تذكرة
-  // دخول 5 دقايق (go.html) لحتى ما يطلب تسجيل دخول. ko_brin = «كمّل جوّا التطبيق» إذا المتصفح ما فتح. تقارير الفرعين (#/branch) بتضل بالتطبيق
-  const BRW = { t: "", at: 0, p: null }, brOut = () => { try { return IN_APP && !sessionStorage.getItem("ko_brin"); } catch { return IN_APP; } };
-  const brTicket = () => { const A = acct(); if (!A) return Promise.resolve(""); if (BRW.t && Date.now() - BRW.at < 140e3) return Promise.resolve(BRW.t);
-    return (BRW.p = BRW.p || fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).then((r) => r.json()).then((j) => { BRW.t = (j && j.t) || ""; BRW.at = Date.now(); return BRW.t; }).catch(() => "").then((t) => { BRW.p = null; return t; })); };
-  const brUrl = (path, t) => (location.hostname === "ko-sport.online" ? "ko-sport.pages.dev" : "ko-sport.online") + `/go.html?to=${encodeURIComponent(path)}${t ? "&t=" + t : ""}`;
+  // دخول 15 دقيقة لحتى ما يطلب تسجيل دخول. ko_brin = «كمّل جوّا التطبيق» إذا المتصفح ما فتح. تقارير الفرعين (#/branch) بتضل بالتطبيق
+  // (v838، «فتح الكاشير جداً بطيء، بدي سرعة البرق»): التذكرة بتجهز من أول ما يفتح التطبيق وبتتجدّد لحالها، والكبسة بتفتح المتصفح فوراً. والمتصفح يلي دخل مرة ما بيستنّى تذكرة أبداً (ko_brweb).
+  // التطبيق على ko-sport.online ← pages.dev/go.html (بتحوّل من الجهاز، go-sw.js). التطبيق على pages.dev ← صفحة الكاشير دغري
+  const BRW = { t: "", at: 0, p: null, ph: "" }, brPh = () => String(((acct() || {}).account || {}).phone || ""), brHas = (ms) => !!BRW.t && BRW.ph === brPh() && Date.now() - BRW.at < ms, brOut = () => { try { return IN_APP && !sessionStorage.getItem("ko_brin"); } catch { return IN_APP; } };
+  const brTicket = () => { const A = acct(); if (!A) return Promise.resolve(""); if (brHas(5 * 60e3)) return Promise.resolve(BRW.t); const ph = brPh();
+    return (BRW.p = BRW.p || fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).then((r) => r.json()).then((j) => { BRW.t = (j && j.t) || ""; BRW.at = Date.now(); BRW.ph = ph; return BRW.t; }).catch(() => "").then((t) => { BRW.p = null; return t; })); };
+  const brUrl = (path, t) => (location.hostname === "ko-sport.online" ? `ko-sport.pages.dev/go.html?to=${encodeURIComponent(path)}&t=${t}` : `ko-sport.online/ar${path}?t=${t}`);
+  const brKeep = () => { if (IN_APP && !document.hidden && acct() && (koOwn() || brMine())) brTicket(); };
+  if (IN_APP) { setTimeout(brKeep, 1500); setInterval(brKeep, 60e3); document.addEventListener("visibilitychange", brKeep); }
   function brWeb(path) {
-    const go = (t) => { let gone = false; const seen = () => { if (document.hidden) gone = true; }, u = "https://" + brUrl(path, t); document.addEventListener("visibilitychange", seen);
+    const go = (t) => { let gone = false; const seen = () => { if (document.hidden) { gone = true; if (t) try { localStorage.setItem("ko_brweb", "1"); } catch {} } }, u = "https://" + brUrl(path, t); document.addEventListener("visibilitychange", seen);
       try { window.top.location.href = u; } catch { location.href = u; }
       setTimeout(() => { document.removeEventListener("visibilitychange", seen); if (!gone && !document.hidden) brStuck(path, t); }, 4500); };
-    if (BRW.t && Date.now() - BRW.at < 140e3) return go(BRW.t); // جاهزة من قبل (brTicket): بينفتح بنفس الكبسة
+    if (brHas(12 * 60e3)) return go(BRW.t); // جاهزة من قبل (brTicket): بينفتح بنفس الكبسة
+    let was = false; try { was = localStorage.getItem("ko_brweb") === "1"; } catch {} if (was) { brTicket(); return go(""); } // المتصفح داخل من قبل: ما في داعي نستنّى
     toast("عم نفتح الكاشير…"); Promise.race([brTicket(), new Promise((r) => setTimeout(r, 6000, ""))]).then(go);
   }
   function brStuck(path, t) { // التطبيق ما فتح المتصفح
     const it = (pkg) => esc(`intent://${brUrl(path, t)}#Intent;scheme=https;${pkg ? "package=" + pkg + ";" : "action=android.intent.action.VIEW;"}end`);
-    openSheet("ما فتح المتصفح؟", `<div style="display:grid;gap:10px"><button type="button" class="btn btn-dark" data-bw>جرّب كمان مرة</button><a class="btn btn-ghost" href="${it("com.android.chrome")}">افتحو بكروم</a><button type="button" class="btn btn-ghost" data-bin>كمّل جوّا التطبيق، بلا كاميرا مباشرة ولا طباعة</button></div>`, (x) => {
+    openSheet("ما فتح المتصفح؟", `<div style="display:grid;gap:10px"><button type="button" class="btn btn-dark" data-bw>جرّب كمان مرة</button><a class="btn btn-ghost" href="${it("com.android.chrome")}">افتحو بكروم</a><button type="button" class="btn btn-ghost" data-bin>كمّل جوّا التطبيق (بلا كاميرا، بس كتابة رقم الباركود)</button></div>`, (x) => {
       x.querySelector("[data-bw]").onclick = () => { closeSheet(); brWeb(path); }; x.querySelector("[data-bin]").onclick = () => { try { sessionStorage.setItem("ko_brin", "1"); } catch {} closeSheet(); setTimeout(() => (curRoute() === path ? route(null, false) : navTo(path)), 60); }; });
   }
   if (IN_APP) document.addEventListener("click", (e) => { // كبسة على أي رابط كاشير: المتصفح بينفتح، والصفحة يلي بالتطبيق بتضل مكانها
@@ -6359,7 +6364,7 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=837"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=838"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

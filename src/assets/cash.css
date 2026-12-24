@@ -1,0 +1,42 @@
+/* (v838) غلاف الكاشير السريع (cash.html). الهوية من predict.html بالحرف، وتحتها أسماء متغيّرات المتجر يلي بيستعملها branch.js */
+:root{--bg:#ffffff;--hdr:#fdfbf7;--ink:#100f14;--mut:#5f5c56;--line:#e4e0d8;--card:#ffffff;--card2:#f7f5f0;--gold:#c9a45c;--gold2:#a8843f;--goldbg:#fbf6ea;--btn:#100f14;--btnfg:#ffffff;--ok:#1f8f4e;--bad:#c62828;--r:14px;--shadow:0 1px 0 rgba(201,164,92,.3) inset,0 14px 34px -18px rgba(0,0,0,.35);color-scheme:light}
+html[data-theme=dark]{--bg:#0f0f12;--hdr:#141418;--ink:#f2f2f5;--mut:#a4a4af;--line:#2c2c34;--card:#1a1a20;--card2:#22222a;--goldbg:#2a2416;--btn:#f2f2f5;--btnfg:#100f14;--shadow:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.4);color-scheme:dark}
+:root{--muted:var(--mut);--green:var(--ok);--red:var(--bad);--radius:var(--r);--c-card-bg:var(--card);--c-card-fg:var(--ink);--bn-h:0px;--body:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Sans Arabic","Geeza Pro",Arial,sans-serif;--head:var(--body)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2{font-weight:800}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ch{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:54px;padding:0 12px;background:var(--hdr);border-bottom:1px solid var(--line)}
+.ch a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;color:var(--mut);justify-self:start}
+.ch a:last-child{justify-self:end}
+.ch img{width:40px;height:40px;border-radius:50%}
+#app{max-width:924px;margin:0 auto;padding:8px 12px calc(32px + env(safe-area-inset-bottom));outline:0}
+.loading{padding:80px 0;text-align:center;color:var(--muted)}
+.empty{text-align:center;padding:60px 16px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:21px;line-height:1.45;margin-bottom:8px}
+.empty .btn{margin-top:14px}
+.crumbs{font-size:14px;margin-bottom:6px;color:var(--mut)}
+.page-title{font-size:28px;line-height:1.25;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 22px;font-weight:600;font-size:16px;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn-red,.btn-dark{background:var(--btn);color:var(--btnfg)}
+.btn-ghost{background:transparent;color:inherit;border:2px solid var(--line)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.icon-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:inherit;flex:none}
+.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,24px);background:#22222a;color:#fff;padding:11px 18px;border-radius:12px;z-index:90;font-size:15px;max-width:calc(100vw - 32px);width:max-content;opacity:0;visibility:hidden;pointer-events:none;transition:transform .25s,opacity .2s,visibility 0s linear .25s}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform .25s,opacity .2s}
+html.sheet-lock,html.sheet-lock body{overflow:hidden;overscroll-behavior:none}
+.sheet-wrap{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0);transition:background .2s;overscroll-behavior:contain}
+.sheet-wrap.open{background:rgba(0,0,0,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:86vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:6px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain}
+.sheet-wrap.open .sheet{transform:none}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;padding:6px 0 8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.sheet-head b{font-size:18px}
+@media (min-width:700px){.sheet{left:50%;right:auto;width:520px;margin-left:-260px;bottom:auto;top:50%;border-radius:18px;transform:translateY(-40%);opacity:0;transition:transform .2s,opacity .2s}.sheet-wrap.open .sheet{transform:translateY(-50%);opacity:1}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}

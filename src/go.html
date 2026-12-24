@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fdfbf7">
 <title>KO SPORT</title>
-<link rel="icon" href="/brand/icon-192.png?v=5" type="image/png">
 <style>
-/* (v835) جسر بين تطبيق الأندرويد وتبويب المتصفح: التطبيق بيفتح هالصفحة ومعها تذكرة 5 دقايق، بتبدّلها بدخول على نفس الحساب، وبتروح فوراً على الكاشير */
+/* (v838) ممر من تطبيق الأندرويد لتبويب المتصفح: التطبيق ما بيفتح المتصفح إلا على عنوان غير عنوانو (pages.dev)، فهالصفحة بتحوّل فوراً على الكاشير بالموقع.
+   أول مرة بس من النت: بتسجّل go-sw.js، ومن بعدها التحويل بيصير من الجهاز بلا ولا طلب. التذكرة (t) بتبدّلها صفحة الكاشير نفسها (cash.js) */
 html,body{margin:0;background:#fdfbf7;color:#100f14;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
 main{max-width:420px;margin:0 auto;padding:30vh 20px 40px;text-align:center}
 i{display:block;width:38px;height:38px;margin:0 auto 18px;border:4px solid #e4e0d8;border-top-color:#c9a45c;border-radius:50%;animation:r .8s linear infinite}
@@ -19,22 +20,15 @@ a{display:block;margin-top:18px;padding:15px;border-radius:14px;background:#100f
 @media(prefers-color-scheme:dark){html,body{background:#0f0f12;color:#f2f2f5}i{border-color:#2c2c34;border-top-color:#c9a45c}a{background:#f2f2f5;color:#100f14}}
 </style>
 </head>
-<body><main><i id="sp"></i><b id="t">عم نفتح الكاشير…</b><a id="go" hidden href="/ar/account">افتح الكاشير</a></main>
+<body><main><i></i><b>عم نفتح الكاشير…</b><a id="go" hidden href="/ar/account">افتح الكاشير</a></main>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), t = q.get("t") || "", to = q.get("to") || "", $ = function (i) { return document.getElementById(i); };
-  to = "/ar" + (/^\/branch(\/([qm](\/tags)?|test))?$/.test(to) ? to : "/account"); $("go").href = to; // صفحات الفروع بس
-  var out = function () { location.replace(to); }, has = function () { try { return !!JSON.parse(localStorage.getItem("ko_acct")).token; } catch (e) { return false; } };
-  try { localStorage.setItem("ko_pwa_x", String(Date.now())); localStorage.setItem("ko_push_x", String(Date.now())); } catch (e) {} // جاي من التطبيق: ما منطلّعلو «ثبّت التطبيق» ولا «فعّل الإشعارات» فوق الكاشير
-  if (!t) return out();
-  var stop = function (m, again) { if (has()) return out(); $("sp").hidden = true; $("t").textContent = m; $("go").hidden = false; if (again) { $("go").href = location.href; $("go").textContent = "جرّب كمان مرة"; } }; // في دخول محفوظ بهالمتصفح؟ منكمّل فيه
-  var ask = function (n) {
-    fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: t }) }).then(function (r) { return r.json().then(function (j) {
-      if (!r.ok || !j.token) { if (r.status >= 500 && n < 3) return setTimeout(ask, 900, n + 1); return stop(j.error || "ما قدرنا نفتح الكاشير"); }
-      try { localStorage.setItem("ko_acct", JSON.stringify({ token: j.token, account: j.account })); document.cookie = "ko_acct=; max-age=0; path=/"; } catch (e) {}
-      out();
-    }); }).catch(function () { if (n < 3) setTimeout(ask, 900, n + 1); else stop("النت ضعيف", 1); });
-  };
-  ask(0);
+  var q = new URLSearchParams(location.search), to = q.get("to") || "", far = location.hostname === "ko-sport.pages.dev";
+  to = /^\/branch(\/([qm](\/(tags|print))?|test))?$/.test(to) ? to + "?t=" + encodeURIComponent(q.get("t") || "") : "/account"; // صفحات الفروع بس. (نفسها بـ go-sw.js)
+  var u = (far ? "https://ko-sport.online" : location.origin) + "/ar" + to, a = document.getElementById("go"), gone = 0; a.href = u;
+  var out = function () { if (!gone) { gone = 1; location.replace(u); } };
+  setTimeout(function () { a.hidden = false; }, 6000);
+  if (!far || !("serviceWorker" in navigator)) return out();
+  setTimeout(out, 1200); navigator.serviceWorker.register("/go-sw.js", { scope: "/go.html" }).then(out, out);
 })();
 </script></body></html>

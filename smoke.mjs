@@ -29,6 +29,7 @@ const ver = (sw.match(/ko-v(\d+)/) || [])[1];
 const checks = [
   ["/", /^$/, 301], ["/ar/", /<html/i], ["/ar/all", /<html/i], ["/ar/cart", /<html/i],
   ["/sw.js", /ko-v\d+/], [`/assets/store.js?v=${ver}`, /renderBnav|function/], [`/assets/store.css?v=${ver}`, /\{/], [`/assets/admin.js?v=${ver}`, /function/], [`/assets/fx.js?v=${ver}`, /./],
+  ["/ar/branch/m", /x-ko|KOBranch[\s\S]*serviceWorker/], ["/ar/branch/q/tags", /KOBranch/], ["/go.html", /go-sw\.js/], ["/go-sw.js", /Response\.redirect/],
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/admin.html", /<html/i], ["/api/catalog", /./], ["/catalog.txt", /./],
 ];
@@ -41,11 +42,18 @@ for (const [path, re, want = 200] of checks) {
     let ok = r.status === want && (want !== 200 || body.length > 0) && re.test(body);
     // ملفات الجافاسكربت لازم تنقرا بلا أخطاء كتابة (syntax)
     if (ok && /\.js(\?|$)/.test(path)) { try { new vm.Script(body, { filename: path }); } catch (e) { ok = false; console.log("   ↳ syntax:", e.message); } }
+    if (ok && path.startsWith("/ar/branch")) { // صفحة الكاشير الخفيفة: كلشي جوّاها، والسكربتات بتنقرا بلا أخطاء
+      if (/@inline|<!--/.test(body) || r.headers.get("x-ko-cash") !== "1") { ok = false; console.log("   ↳ cash.html ناقصة"); }
+      for (const m of body.matchAll(/<script>([\s\S]*?)<\/script>/g)) try { new vm.Script(m[1]); } catch (e) { ok = false; console.log("   ↳ syntax:", e.message); }
+    }
     if (!ok) bad++;
     line = `${ok ? "✅" : "❌"} ${r.status} ${path} (${body.length} bytes)`;
   } catch (e) { bad++; line = `❌ ERR ${path}: ${e.message}`; }
   console.log(line);
 }
+// تطبيق الأندرويد (WebView) لازم ياخد المتجر العادي مو صفحة الكاشير، وpages.dev/go.html ما لازم يتحوّل من السيرفر
+{ const U = (u, ua) => w.fetch(new Request(u, { headers: { "user-agent": ua }, redirect: "manual" }), env, ctx), A = await U("https://ko-sport.online/ar/branch/m", "Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Version/4.0 Chrome/131 Mobile Safari/537.36"), B = await U("https://ko-sport.pages.dev/go.html?to=%2Fbranch%2Fm&t=x", "Mozilla/5.0 (Linux; Android 13) Chrome/131"), C = await U("https://ko-sport.pages.dev/ar", "Mozilla/5.0 (Linux; Android 13) Chrome/131");
+  for (const [ok, t] of [[A.status === 200 && !A.headers.get("x-ko-cash"), "الكاشير جوّا التطبيق: المتجر العادي"], [B.status === 200, "pages.dev/go.html"], [C.status === 301, "pages.dev ← ko-sport.online"]]) { if (!ok) bad++; console.log(`${ok ? "✅" : "❌"} ${t}`); } }
 await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3000))]);
 console.log(bad ? `❌ ${bad} فحص فشل — لا ترفع` : `✅ كل الفحوص مرقت (ko-v${ver})`);
 process.exit(bad ? 1 : 0);

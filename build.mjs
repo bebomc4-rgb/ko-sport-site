@@ -13,7 +13,7 @@ try {
   if (crit.length > 2000) fs.writeFileSync(path.join(tmp, "assets", "store.critical.css"), crit);
 } catch (e) { console.log("⚠️ critical CSS skipped:", e.message); }
 // 1) minify js/css
-const min = [...fs.readdirSync(path.join(tmp, "assets")).filter((f) => /\.(js|css)$/.test(f)).map((f) => path.join(tmp, "assets", f)), path.join(tmp, "sw.js")];
+const min = [...fs.readdirSync(path.join(tmp, "assets")).filter((f) => /\.(js|css)$/.test(f)).map((f) => path.join(tmp, "assets", f)), path.join(tmp, "sw.js"), path.join(tmp, "go-sw.js")];
 const ESB = process.env.ESBUILD || "npx --yes esbuild@0.24.0";
 let minOk = true;
 // كل الملفات بأمر esbuild واحد لكل نوع (بدل أمر لكل ملف): البناء على Cloudflare صار أسرع بكتير
@@ -23,6 +23,12 @@ for (const g of groups) {
   const dir = path.dirname(g[0]), js = g[0].endsWith(".js");
   try { execSync(`${ESB} ${g.map((f) => `"${f}"`).join(" ")} --minify --charset=utf8 ${js ? "--target=es2020" : ""} --allow-overwrite --outdir="${dir}" --log-level=error`, { stdio: "inherit" }); }
   catch { minOk = false; console.warn("⚠️ ما قدرت صغّر الملفات (esbuild)، كمّلت بدون تصغير"); fs.rmSync(tmp, { recursive: true, force: true }); fs.cpSync(src, tmp, { recursive: true }); }
+}
+// 1.5) صفحات مكتوب فيها /*@inline assets/x*/: الملف (مصغّر) بينحط جوّا الصفحة نفسها، فبتوصل بطلب واحد (cash.html تبع الكاشير)
+const KOV = (fs.readFileSync(path.join(src, "sw.js"), "utf8").match(/ko-v(\d+)/) || [])[1] || "";
+for (const f of ["cash.html"]) {
+  const p = path.join(tmp, f), h = fs.readFileSync(p, "utf8").replace(/\/\*@inline ([\w./-]+)\*\//g, (m, n) => { const c = fs.readFileSync(path.join(tmp, n), "utf8").trim().replace(/<\/(script|style)/gi, "<\\/$1"); if (/<!--/.test(c)) throw new Error(n + ": <!-- جوّا سكربت"); return c; }).replace(/__KOV__/g, KOV);
+  if (h.includes("@inline ")) throw new Error(f + ": في ملف ما انحط جوّا الصفحة"); fs.writeFileSync(p, h);
 }
 // 2) embed every static file into _worker.js
 const CT = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".webmanifest": "application/manifest+json; charset=utf-8", ".txt": "text/plain; charset=utf-8" };

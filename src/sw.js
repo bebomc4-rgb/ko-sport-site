@@ -1,13 +1,28 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v837";
+const V = "ko-v838";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
-const KEEP = [SHELL, ASSET, IMG, DATA];
+// (v838) كاشير الفروع: صفحتو الخفيفة (cash.html) وقارئ الباركود محفوظين لحالهن، فبيفتح فوراً بلا نت. ما بينوجد هالمخزن إلا بجهاز فتح الكاشير (الزباين ما بيتأثّرو)
+const CASH = "ko-cash", CASHP = "/cash.html", inApp = /; wv\)|appcreator/i.test((self.navigator && self.navigator.userAgent) || "");
+const KEEP = [SHELL, ASSET, IMG, DATA, CASH];
+const offline = () => new Response("<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;text-align:center;padding:3rem;background:#121212;color:#fff'><h2>لا يوجد اتصال بالإنترنت</h2><p>تحقق من الشبكة وحاول مرة أخرى.</p>", { status: 503, headers: { "content-type": "text/html;charset=utf-8" } });
+async function cashGet() { const r = await fetch("/ar/branch", { cache: "no-cache", credentials: "same-origin" }); if (r.ok && r.headers.get("x-ko-cash")) await (await caches.open(CASH)).put(CASHP, r); }
+async function cashNav(e, req) { // من الجهاز فوراً، والنسخة الجديدة بتنزل بالخلفية للمرة الجاي
+  const hit = await (await caches.open(CASH)).match(CASHP);
+  if (hit) { e.waitUntil(new Promise((r) => setTimeout(r, 3000)).then(cashGet).catch(() => {})); return hit; }
+  let r; try { r = await fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" })); } catch (x) { return offline(); }
+  if (r.ok && r.headers.get("x-ko-cash")) { const c = r.clone(); e.waitUntil(caches.open(CASH).then((x) => x.put(CASHP, c)).catch(() => {})); }
+  return r;
+}
+async function cashTool(req) { // قارئ الباركود (ميغا تقريباً): كان بينمحى من ko-assets لما يمتلي، وبيرجع ينزل من النت
+  const c = await caches.open(CASH), hit = (await c.match(req)) || (await (await caches.open(ASSET)).match(req)); if (hit) { if (!(await c.match(req))) c.put(req, hit.clone()).catch(() => {}); return hit; }
+  const r = await fetch(req); if (r && r.ok) { const p = new URL(req.url).pathname, k = r.clone(); (async () => { for (const o of await c.keys()) if (new URL(o.url).pathname === p) await c.delete(o); await c.put(req, k); })().catch(() => {}); } return r;
+}
 
 // No pre-caching of the home page: a stored copy of "/" is what used to keep showing an old
 // shop after the owner saved. The home page is only kept as an offline fallback, after a real visit.
-self.addEventListener("install", (e) => { self.skipWaiting(); });
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil((async () => { try { if (!inApp && (await caches.has(CASH))) await cashGet(); } catch (x) {} })()); }); // نسخة جديدة من الموقع: صفحة الكاشير المحفوظة بتتحدّث معها
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     let upgraded = false;
@@ -79,10 +94,11 @@ self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   const p = url.pathname;
-  if (p.startsWith("/admin") || p.startsWith("/id/") || p.startsWith("/media/") || p.startsWith("/exlib") || p.startsWith("/api/exlib") || p === "/sw.js" || p === "/reset" || p === "/review" || p === "/map" || p === "/loc.html" || p === "/go.html" || p === "/labels.html" || p === "/locdiag.txt" || p === "/wsdiag.txt" || p === "/wadiag.txt" || p.startsWith("/api/diag") || req.headers.has("range") || p.endsWith(".mp4")) return;
+  if (p.startsWith("/admin") || p.startsWith("/id/") || p.startsWith("/media/") || p.startsWith("/exlib") || p.startsWith("/api/exlib") || p === "/sw.js" || p === "/reset" || p === "/review" || p === "/map" || p === "/loc.html" || p === "/go.html" || p === "/go-sw.js" || p === "/labels.html" || p === "/locdiag.txt" || p === "/brdiag.txt" || p === "/wsdiag.txt" || p === "/wadiag.txt" || p.startsWith("/api/diag") || req.headers.has("range") || p.endsWith(".mp4")) return;
 
   // pages: network first, fall back to the last cached home page
   if (req.mode === "navigate") {
+    if (!inApp && /^\/ar\/branch(\/|$)/.test(p)) { e.respondWith(cashNav(e, req)); return; }
     e.respondWith((async () => {
       try {
         // On a slow connection (no answer in 3.5 s) the last saved copy of this page opens at once,
@@ -93,8 +109,7 @@ self.addEventListener("fetch", (e) => {
       } catch {
         const c = await caches.open(SHELL);
         return (await c.match(req)) || (await c.match("/")) ||
-          new Response("<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;text-align:center;padding:3rem;background:#121212;color:#fff'><h2>لا يوجد اتصال بالإنترنت</h2><p>تحقق من الشبكة وحاول مرة أخرى.</p>",
-            { status: 503, headers: { "content-type": "text/html;charset=utf-8" } });
+          offline();
       }
     })());
     return;
@@ -109,6 +124,7 @@ self.addEventListener("fetch", (e) => {
       e.respondWith(networkFirst(new Request(url.origin + p, { credentials: "same-origin", cache: "no-store" }), DATA, 4000, e.clientId));
     return;
   }
+  if (p === "/assets/scan-worker.js" || p === "/assets/zxing_reader.wasm") { e.respondWith(cashTool(req)); return; }
   if (p.startsWith("/assets/")) { e.respondWith(url.searchParams.has("v") ? cacheFirst(req, ASSET, 120) : swr(req, ASSET, 120)); return; }
   if (p.startsWith("/img/") || p.startsWith("/imgs/") || p.startsWith("/cdn-cgi/image/")) { e.respondWith(swr(req, IMG, 200)); return; }
   if (/\.(png|svg|webmanifest|woff2?)$/.test(p)) e.respondWith(swr(req, ASSET, 120));

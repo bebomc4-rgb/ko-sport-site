@@ -14,6 +14,7 @@
   - `src/index.html` + `src/assets/store.js` + `src/assets/store.css` — المتجر (SPA بروابط `#/...`).
   - `src/admin.html` + `src/assets/admin.js` + `src/assets/admin.css` — لوحة التحكم.
   - `src/assets/fx.js` (المؤثرات والوضع الداكن)، `promo.js`، `pwa.js`، `games.js`، `imgstudio.js`، `themes.js`، `packs.js`.
+  - `src/cash.html` + `src/assets/cash.js` + `cash.css` — صفحة كاشير الفروع السريعة (`/ar/branch…`)، و`branch.js` جوّاها. اقرا «سرعة فتح الكاشير» بـ `HANDOFF.md` قبل ما تعدّل عليها.
   - `src/sw.js` — service worker (رقم النسخة `ko-vNN`).
 - `build.mjs` — `node build.mjs` بيبني `dist/_worker.js` (كل الملفات مضمّنة جوّاه، لأن رفع ملفات كتير من لوحة Cloudflare بيفشل عند صاحب المتجر).
 - `ko-catalog.js` — ربط مجيب الواتساب (K FAST AI) بـ `/api/catalog/search`.

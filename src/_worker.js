@@ -2701,10 +2701,11 @@ async function acctFull(env, a) {
   return { ...acctOut(a), predOpen: (!OWNER_ONLY_EXTRAS && pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(pc.testers) ? pc.testers : [])].includes(a.phone), ws: ws.includes(a.phone), br };
 }
 // (v835) صاحب المتجر من تطبيق الأندرويد: «أول ما ينكبس على الباركود انقلني أنا أو الموظف لصفحة المتصفح جوّا التطبيق». الكاميرا والطباعة ما بيشتغلو جوّا التطبيق (WebView)،
-// فالكاشير بينفتح بتبويب المتصفح، والتذكرة هي يلي بتفوّتو على حسابو هونيك بلا تسجيل دخول: مشفّرة (الرقم مو مبيّن بالرابط)، 5 دقايق، ولصاحب المتجر وموظفي الفروع بس
+// فالكاشير بينفتح بتبويب المتصفح، والتذكرة هي يلي بتفوّتو على حسابو هونيك بلا تسجيل دخول: مشفّرة (الرقم مو مبيّن بالرابط)، 15 دقيقة، ولصاحب المتجر وموظفي الفروع بس
 const goKey = async (env) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ko-go|" + (await acctSecret(env)))), "AES-GCM", false, ["encrypt", "decrypt"]);
-async function goMake(env, a) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await goKey(env), new TextEncoder().encode(JSON.stringify({ p: a.phone, v: String(a.hash || "").slice(0, 8), e: Date.now() + 300e3 })))), u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return b64u(u); }
-async function goRead(env, t) { if (!/^[A-Za-z0-9_-]{60,400}$/.test(t)) return null; const k = await goKey(env); try { const u = unb64u(t), j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, k, u.slice(12)))); return j && j.e > Date.now() ? j : null; } catch { return null; } }
+async function goMake(env, a) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await goKey(env), new TextEncoder().encode(JSON.stringify({ p: a.phone, v: String(a.hash || "").slice(0, 8), e: Date.now() + 900e3 })))), u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return b64u(u) + "." + (PRED_TESTERS.includes(a.phone) ? "o" : "s") + goMark(a.phone); }
+const goMark = (p) => { let h = 2166136261; for (const c of String(p)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) & 0xffff).toString(16).padStart(4, "0"); }; // (v838) بعد التذكرة: «.» + o/s + بصمة 16 بت للرقم. صفحة الكاشير بتعرف فيها إنو نفس الحساب محفوظ عندها فبتفتح بلا ما تسأل. نفسها mark() بـ cash.js
+async function goRead(env, t) { t = t.split(".")[0]; if (!/^[A-Za-z0-9_-]{60,400}$/.test(t)) return null; const k = await goKey(env); try { const u = unb64u(t), j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, k, u.slice(12)))); return j && j.e > Date.now() ? j : null; } catch { return null; } }
 async function acctApi(request, env, path, m, ctx) {
   if (!env.STORE) return json({ error: "الحسابات مو متاحة هلق" }, 503);
   if (path === "/api/acct/orders" && m === "GET") return acctOrders(request, env);
@@ -2841,7 +2842,9 @@ async function acctApi(request, env, path, m, ctx) {
     if (await throttle(request, "go", 200, 3600)) return json({ error: "جرّبت كتير، استنى شوي" }, 429);
     if (!b.t) { const a = await acctFromReq(request, env); if (!a) return json({ error: "سجّل دخول من جديد" }, 401); if (!PRED_TESTERS.includes(a.phone) && !(await brOf(env, a.phone))) return json({ error: "هالصفحة مو متاحة لحسابك" }, 403); return json({ ok: true, t: await goMake(env, a) }, 200, { "cache-control": "no-store" }); }
     const g = await goRead(env, String(b.t)), a = g && (await env.STORE.get("acct:" + g.p, "json")); if (!a || a.blocked || idLocked(a) || String(a.hash || "").slice(0, 8) !== g.v) return json({ error: "الرابط خلص وقتو. ارجع للتطبيق واكبس مرة تانية." }, 410);
-    return json({ ok: true, token: await acctToken(env, a), account: await acctFull(env, a) }, 200, { "cache-control": "no-store" });
+    const bb = String(b.b || ""), own = PRED_TESTERS.includes(a.phone), [token, account, br] = await Promise.all([acctToken(env, a), acctFull(env, a), BR[bb] && !own ? brOf(env, a.phone) : ""]);
+    const state = BR[bb] && (own || br === bb) ? await brState(env, request, ctx, bb, own, a.phone, "").catch(() => null) : null; // (v838) أول فتحة بهالمتصفح: بيانات الكاشير مع الدخول بنفس الطلب
+    return json({ ok: true, token, account, ...(state ? { state } : {}) }, 200, { "cache-control": "no-store" });
   }
   // (v552) «📍 موقعي الحالي» جوّا تطبيق الأندرويد (ما بيعطي الموقع): التطبيق بيفتح المتصفح على /loc.html?c=<رمز>، المتصفح بيبعت الموقع هون (loc-put)،
   // والصفحة بالتطبيق بتسأل كل 3 ثواني (loc-wait). الرمز لمرة وحدة، 15 دقيقة، ومربوط بحساب الزبون. الموقع بينحفظ بحسابو كمان
@@ -3243,7 +3246,7 @@ const brCode = (s) => { const t = String(s || "").replace(/[٠-٩]/g, (d) => "٠
 let BR_STAFF = null, BR_STAFF_T = 0;
 async function brStaff(env, fresh) {
   if (!fresh && BR_STAFF && Date.now() - BR_STAFF_T < 60e3) return BR_STAFF;
-  const o = await env.STORE.get("brcfg:staff", "json").catch(() => null);
+  let o; try { o = await env.STORE.get("brcfg:staff", "json"); } catch { return BR_STAFF || {}; } // التخزين علّق لحظة: منضل على آخر لائحة، وما منطلّع الموظفين
   BR_STAFF = o && typeof o === "object" ? o : {}; BR_STAFF_T = Date.now(); return BR_STAFF;
 }
 async function brOf(env, phone) { const s = (await brStaff(env))[phone]; return (s && BR[s.b] && s.b) || ""; }
@@ -3283,8 +3286,8 @@ async function brStock(env, ctx, b) {
   return { stock: brApply(cut > base.to ? { ...s } : s, cut > base.to ? ops.filter((o) => o.day > cut) : ops), ops };
 }
 // كل يلي ممكن ينباع: مفرق + جملة + يلي مو بالموقع + يلي انحذف من الموقع وإلو باركود. rc = الكلفة المعروفة من الجملة (سعر صاحب المتجر)
-async function brCatalog(env, request, codes) {
-  const [list, ws, mk, xs] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:")]), M = new Map(), uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+async function brCatalog(env, request, codes) { // codes: لائحة، أو وعد فيها (بتنقرا مع الباقي سوا)
+  const [list, ws, mk, xs, codeL] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:"), codes]), M = new Map(), uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
   for (const p of list) { const id = p.bx ? "x:" + p.bx : String(p.id); M.set(id, { id, name: p.name, price: +p.price || 0, img: p.image || (p.images || [])[0] || "", opts: [...new Set(p.options || [])], src: "r", p }); }
   for (const x of Array.isArray(ws) ? ws : []) { if (!x || !x.id || x.inbox) continue;
     const ser = wsSerieW(x), sz = ser ? ser.sizes : (x.sizes || []).map((z) => String(z).trim()).filter(Boolean), cs = [...new Set((x.colors || []).map((c) => String((c && c.name) || "").trim()).filter(Boolean))], opts = [], vp = {}, vc = {}, num = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
@@ -3294,7 +3297,7 @@ async function brCatalog(env, request, codes) {
     M.set(id, { id, name: clip((x.name || "منتج جملة") + (x.model ? " #" + x.model : ""), 120), price: raw == null ? null : wsMarkP(raw, mk), img: x.img || "", opts, vp, vc, rc: raw, src: "w", w: x }); }
   const big = new Map(await Promise.all(xs.filter((k) => k.metadata && k.metadata.big).map(async (k) => [k.name, ((await env.STORE.get(k.name, "json").catch(() => null)) || {}).o || []])));
   for (const k of xs) { const d = k.metadata, id = "x:" + k.name.slice(4), o = big.get(k.name) || (d && d.o) || []; if (!d || !d.n) continue; const had = M.get(id); if (had) { had.opts = uni(had.opts, o); continue; } M.set(id, { id, name: d.n, price: d.p == null ? null : +d.p, img: d.im || "", opts: o, src: "x" }); }
-  for (const c of codes || []) { const d = c.metadata; if (!d || !d.k) continue; const j = d.k.indexOf("|"), id = j < 0 ? d.k : d.k.slice(0, j), o = j < 0 ? "" : d.k.slice(j + 1); let g = M.get(id);
+  for (const c of codeL || []) { const d = c.metadata; if (!d || !d.k) continue; const j = d.k.indexOf("|"), id = j < 0 ? d.k : d.k.slice(0, j), o = j < 0 ? "" : d.k.slice(j + 1); let g = M.get(id);
     if (!g) M.set(id, (g = { id, name: d.nm || id, price: d.pr == null ? null : +d.pr, img: "", opts: [], src: "g" })); if (o && !g.opts.includes(o)) g.opts = [...g.opts, o]; }
   return M;
 }
@@ -3384,6 +3387,13 @@ const pjPut = async (n, v) => { try { const c = pjC(); if (c) await c.put(edgeKe
 const pjState = async (env, op) => (await pjGet("s:" + op)) || (await env.STORE.get("brk1:" + op, "json"));
 const pjSet = async (env, op, v) => { await env.STORE.put("brk1:" + op, JSON.stringify(v), { expirationTtl: 7200 }); await pjPut("s:" + op, v); };
 const brPq = async (env) => (await Promise.all((await brList(env, "brp:")).slice(-200).map(async (k) => { const v = await env.STORE.get(k.name, "json"); return v && Array.isArray(v.rows) && v.rows.length ? { id: k.name.slice(4), b: v.b, rows: v.rows } : null; }))).filter(Boolean);
+// (v838) كل بيانات الكاشير، والقراءات كلها سوا (قبل كانت 3 دفعات ورا بعض). h = بصمة المنتجات والباركودات يلي محفوظة بالجهاز: إذا نفسها ما منبعتهن (same)، فالرد بيصير كم مية بايت بدل 50 كيلو
+async function brState(env, request, ctx, b, own, w, h) {
+  const codesP = brList(env, "brb:"), setP = getSettings(env, request), rateP = setP.then((S) => fxRate(env, ctx, S)).catch(() => 0);
+  const [st, codes, S, cat, rate] = await Promise.all([brStock(env, ctx, b), codesP, setP, brCatalog(env, request, codesP), rateP]);
+  const net = brNet(S), today = brDay(Date.now()), items = [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)), L = codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), sig = (await sha(JSON.stringify([items, L]))).slice(0, 16);
+  return { now: Date.now(), b, name: BR[b], own, rate, h: sig, ...(h === sig ? { same: 1 } : { items, codes: L }), stock: st.stock, today: st.ops.filter((o) => o.day === today && (own || o.w === w)).slice(-60).reverse() };
+}
 async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url);
   const a = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env, "owner") || !!(a && PRED_TESTERS.includes(a.phone));
@@ -3403,11 +3413,10 @@ async function branchApi(request, env, path, m, ctx) {
 
   if (act === "state" && m === "GET") { // الكاشير: المنتجات والأسعار والباركودات والمخزون
     if (needB()) return bad(needB(), 403);
-    const [st, codes, S] = await Promise.all([brStock(env, ctx, b), brList(env, "brb:"), getSettings(env, request)]), cat = await brCatalog(env, request, codes);
-    const net = brNet(S), rate = await fxRate(env, ctx, S).catch(() => 0), today = brDay(Date.now());
-    return json({ now: Date.now(), b, name: BR[b], own, rate, items: [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)),
-      codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), stock: st.stock,
-      today: st.ops.filter((o) => o.day === today && (own || o.w === who.w)).slice(-60).reverse() }, 200, no);
+    return json(await brState(env, request, ctx, b, own, who.w, U.searchParams.get("h")), 200, no);
+  }
+  if (act === "perf" && m === "POST") { // (v838) قياس سرعة فتح الكاشير من الموبايل (ms). بلا اسم ولا رقم. بينقرا بـ /brdiag.txt
+    const n = (x) => (Number.isFinite(+x) && x != null ? Math.max(0, Math.min(120000, Math.round(+x))) : null); await env.STORE.put(`brperf:${Date.now()}`, "1", { expirationTtl: 7 * 86400, metadata: { ui: n(body.ui), prod: n(body.prod), cam: n(body.cam), fresh: n(body.fresh), html: n(body.html), sw: body.sw ? 1 : 0, app: body.app ? 1 : 0, mem: n(body.mem), g: clip(body.g, 5), v: clip(body.v, 6), who: own ? "o" : "s" } }); return json({ ok: true }, 200, no);
   }
   if (act === "code" && m === "GET") { // باركود مو معروف بهالجهاز (انربط أو انعمل من جهاز تاني بعد ما انفتح الكاشير): مين هوي؟
     const c = brCode(U.searchParams.get("c")), md = c && (await env.STORE.getWithMetadata("brb:" + c)).metadata; if (!md || !md.k) return json({ ok: true, k: "" }, 200, no);
@@ -3481,7 +3490,7 @@ async function branchApi(request, env, path, m, ctx) {
     return json({ ok: true, item: brRow({ id: "x:" + id, name: n, price: pr, img: "", opts: o, src: "x" }, pr) }, 200, no);
   }
   if (act === "tags" && m === "GET") { // قسم «باركودات»: كلشي بطلب واحد
-    const [codes, cost, mk, xs, pq, list] = await Promise.all([brList(env, "brb:"), env.STORE.get("brcfg:cost", "json"), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request)]), cat = await brCatalog(env, request, codes), n = {}, ex = {};
+    const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat] = await Promise.all([codesP, env.STORE.get("brcfg:cost", "json"), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP)]), n = {}, ex = {};
     for (const p of list) if (p.category) n[p.category] = (n[p.category] || 0) + 1;
     for (const x of cat.values()) if (x.p || x.w) ex[x.id] = [x.p ? x.p.category || "" : "جملة", (x.p ? x.p.inStock : !x.w.oos) ? 1 : 0, x.w ? x.w.id : "", x.w && x.w.oos ? 1 : 0];
     return json({ now: Date.now(), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: cost || {}, mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
@@ -5273,6 +5282,7 @@ async function staticAsset(request, env) {
   else if (url.pathname.endsWith(".json")) out.headers.set("cache-control", "public, max-age=60");
   else out.headers.set("cache-control", "public, max-age=0, must-revalidate");
   if (url.pathname === "/manifest.webmanifest") out.headers.set("content-type", "application/manifest+json; charset=utf-8");
+  if (url.pathname === "/go-sw.js") { out.headers.set("content-type", "application/javascript; charset=utf-8"); out.headers.set("cache-control", "no-cache"); }
   if (url.pathname === "/sw.js") { out.headers.set("content-type", "application/javascript; charset=utf-8"); out.headers.set("service-worker-allowed", "/"); out.headers.set("cache-control", "no-cache"); }
   if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/index") return homePage(request, env, out);
   return out;
@@ -8032,7 +8042,7 @@ const koMain = {
     // تطبيق الأندرويد (WebView) لازم يضل جوّا التطبيق: منتعرّف عليه من أكتر من إشارة (مو بس "; wv)" بالـ user-agent)
     const inAppReq = (rq) => { const h = rq.headers, ua = h.get("user-agent") || "";
       return /; wv\)|appcreator|Version\/4\.0 Chrome/i.test(ua) || /WebView/i.test(h.get("sec-ch-ua") || "") || /kosport|appcreator/i.test(h.get("x-requested-with") || ""); };
-    if (url.hostname === "ko-sport.pages.dev" && m === "GET" && !path.startsWith("/api/") && !path.startsWith("/media/") && !inAppReq(request)) { // the Android app (WebView) stays on its own address so it never jumps to the browser
+    if (url.hostname === "ko-sport.pages.dev" && m === "GET" && !path.startsWith("/api/") && !path.startsWith("/media/") && path !== "/go.html" && path !== "/go-sw.js" && !inAppReq(request)) { // the Android app (WebView) stays on its own address so it never jumps to the browser
       return Response.redirect("https://ko-sport.online" + path + url.search, 301);
     }
     try {
@@ -8078,6 +8088,10 @@ const koMain = {
         const ls = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) ls.push(Object.entries(v).map(([a, x]) => a + "=" + x).join(" | ")); }
         return new Response(ls.join("\n") || "empty", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
       }
+      if (path === "/brdiag.txt" && m === "GET" && env.STORE) { // (v838) سرعة فتح الكاشير على الموبايلات: آخر 40 فتحة، أرقام بس
+        const ks = (await env.STORE.list({ prefix: "brperf:", limit: 1000 })).keys.sort((a, b) => (a.name < b.name ? 1 : -1)).slice(0, 40);
+        return new Response(ks.map((k) => new Date(+k.name.split(":")[1]).toISOString().slice(5, 19) + " " + Object.entries(k.metadata || {}).map(([a, x]) => a + "=" + x).join(" ")).join("\n") || "empty", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      }
       if (path === "/locdiag.txt" && m === "GET" && env.STORE) { // (v561) نفس /api/acct/loc-diag بنص عادي (المساعد بيقراه؛ /api/ ممنوعة عليه بـ robots)
         const ks = (await env.STORE.list({ prefix: "locdiag:", limit: 200 })).keys.map((k) => k.name).sort().slice(-15).reverse();
         const ls = []; for (const k of ks) { const v = await env.STORE.get(k, "json").catch(() => null); if (v) ls.push(Object.entries(v).map(([a, x]) => a + "=" + x).join(" | ")); }
@@ -8120,6 +8134,12 @@ const koMain = {
       if ((path === "/review" || path === "/map") && m === "GET") {
         let S = {}; try { S = (await getSettings(env, request)).store || {}; } catch {}
         return Response.redirect(path === "/review" ? reviewUrl(S) : mapUrl(S), 302);
+      }
+      // (v838) كاشير الفروع: صفحة خفيفة لحالها (cash.html، ~40 كيلو) بدل المتجر كامل. تطبيق الأندرويد (WebView) بياخد المتجر العادي، وهوي بيفتح المتصفح (brWeb بـ store.js)
+      if (m === "GET" && /^\/ar\/branch(\/([qm](\/(tags|print))?|test))?\/?$/.test(path) && !inAppReq(request)) {
+        const r = await env.ASSETS.fetch(new URL("/cash.html", request.url)), h = new Headers(r.headers), et = h.get("etag") || "";
+        for (const [k, v] of [["content-type", "text/html; charset=utf-8"], ["cache-control", "public, max-age=0, must-revalidate"], ["vary", "user-agent"], ["x-robots-tag", "noindex"], ["x-ko-cash", "1"]]) h.set(k, v);
+        if (r.status === 200) return et && (request.headers.get("if-none-match") || "").replace(/^W\//, "") === et ? new Response(null, { status: 304, headers: h }) : new Response(r.body, { status: 200, headers: h });
       }
       // The shop lives under /ar/… : /ar/, /ar/cart, /ar/p/<id> … every address is a real page now.
       if (m === "GET" && /^\/ar\/product(\/|$)/.test(path)) return oldWuiltLink(request, env, url);
