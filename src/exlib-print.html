@@ -15,6 +15,7 @@ h2{font-size:18px;margin:18px 0 7px;border-bottom:2px solid #a8843f;padding-bott
 .rest{font-size:15px;font-weight:700;margin:0 0 8px}
 .row{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:6px;border:1px solid #ddd;border-radius:8px;break-inside:avoid}
 .row img{width:150px;height:150px;object-fit:contain;background:#fff;border-radius:6px;flex:none}
+.np{width:150px;min-height:60px;flex:none}
 .row div{display:flex;flex-direction:column;gap:5px}
 .row b{font-size:16px}.row span{font-size:18px;color:#a8843f;font-weight:700}.row em{font-size:13px;color:#555;font-style:normal}
 .bar{position:sticky;top:0;z-index:2;text-align:center;padding:10px;background:#fff;border-bottom:1px solid #ddd}
@@ -33,16 +34,18 @@ h2{font-size:18px;margin:18px 0 7px;border-bottom:2px solid #a8843f;padding-bott
 <main class="wrap" id="box"><div class="empty">جاري تجهيز البرنامج…</div></main>
 <script>
 (function(){
-  const $=(q)=>document.querySelector(q), esc=(v)=>String(v==null?"":v).replace(/[&<>"']/g,(s)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
+  const $=(q)=>document.getElementById(q), esc=(v)=>String(v==null?"":v).replace(/[&<>"']/g,(s)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
   let d={days:[]};
   try{d=JSON.parse(localStorage.getItem("ko_exmy")||"null")||d}catch(e){}
   if(!Array.isArray(d.days))d.days=[];
   if(!d.days.length){$("box").innerHTML='<div class="empty"><b>برنامجك فاضي</b><br>رجع للمكتبة وأضف تمارين</div>';return}
+  // (v858) أسماء التمارين من نسخة المكتبة المحفوظة بالجهاز (L). تمرين صورتو لمرا (sw): صورة البديل، أو بلا صورة إذا ما في بديل
   let ar=[];
-  try{const c=JSON.parse(localStorage.getItem("ko_exl_cache")||"null");if(c&&Array.isArray(c.index))ar=c.index}catch(e){}
-  const name=(id)=>{const x=ar.find((y)=>y&&y.i===id);return x?(x.a||x.n||""):id};
+  try{const c=JSON.parse(localStorage.getItem("ko_exl_cache")||"null");if(c&&Array.isArray(c.L))ar=c.L}catch(e){}
+  const it=(id)=>ar.find((y)=>y&&y.i===id), name=(id)=>{const x=it(id);return x?(x.a||x.n||""):""};
+  const pic=(id)=>{const x=it(id), i=x&&x.sw?(x.sw==="-"?"":x.sw):id;return i?'<img src="/exlib/m/'+encodeURIComponent(i)+'.jpg" alt="">':'<i class="np"></i>'};
   const wd=["السبت","الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة"];
-  const html=(d.rs?'<p class="rest">⏱ راحة بين المجموعات: '+esc(d.rs)+' ث</p>':"")+d.days.map((dy)=>'<section><h2>'+esc(dy.t||"")+'</h2>'+((dy.ex||[]).map((e)=>'<div class="row"><img src="/exlib/m/'+encodeURIComponent(e.i)+'.jpg" alt=""><div><b>'+esc(name(e.i))+'</b><span>'+esc(e.s||1)+' × '+esc(e.r||1)+'</span>'+((e.rx)>0?'<em>راحة بعد التمرين '+esc(e.rx)+' ث</em>':'')+'</div></div>').join(""))+'</section>').join("");
+  const html=(d.rs?'<p class="rest">⏱ راحة بين المجموعات: '+esc(d.rs)+' ث</p>':"")+d.days.map((dy)=>'<section><h2>'+esc(dy.t||"")+'</h2>'+((dy.ex||[]).map((e)=>'<div class="row">'+pic(e.i)+'<div><b>'+esc(name(e.i))+'</b><span>'+esc(e.s||1)+' × '+esc(e.r||1)+'</span>'+((e.rx)>0?'<em>راحة بعد التمرين '+esc(e.rx)+' ث</em>':'')+'</div></div>').join(""))+'</section>').join("");
   $("box").innerHTML="<h1>برنامجي — KO SPORT</h1>"+html;
   $("print").addEventListener("click",()=>window.print());
   const imgs=[...document.images];let left=imgs.length,done=false;

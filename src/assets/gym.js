@@ -4,8 +4,8 @@
   "use strict";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
-  // تنبيه صحي ثابت (25/12/2026): سطر عادي تحت عنوان الدراسات والتغذية، مو نافذة. نفسو بـ exlib.js لصفحات التمارين. الألوان من الثيم (نهاري وليلي)
-  var NOTE = '<p class="kg-note" role="note" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-inline-start:3px solid #c9a45c;border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font-size:14px;line-height:1.8"><span aria-hidden="true">🩺</span><span>المعلومات للتوعية بس، ومو بديل عن الطبيب أو المختص. إذا عندك إصابة أو مرض أو عم تاخد دوا، اسأل طبيبك قبل ما تطبّق.</span></p>';
+  // تنبيه صحي ثابت (25/12/2026): سطر واحد تحت عنوان الدراسات والتغذية، وبيتوسّع بكبسة. نفسو بـ exlib.js لصفحات التمارين. الشكل بـ store.css (.kg-note)
+  var NOTE = '<details class="kg-note"><summary><span aria-hidden="true">🩺</span><b>للتوعية بس، ومو بديل عن الطبيب</b><i aria-hidden="true"></i></summary><p>إذا عندك إصابة أو مرض أو عم تاخد دوا، اسأل طبيبك أو مختص قبل ما تطبّق.</p></details>';
 
   // ---------- مجسّم العضلات (قدّام وورا) ----------
   // كل عضلة إلها مسار للجهة اليسار، والجهة اليمين نفس المسار بالمراية. data-mk = القسم يلي بينفتح بالمكتبة

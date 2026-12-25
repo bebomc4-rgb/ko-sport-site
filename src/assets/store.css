@@ -2187,6 +2187,7 @@ html[data-logo-round=on] header.top .logo>img{animation:koGlow 4.8s ease-in-out 
 html[data-theme=dark] .exl-t-gold{--xc-bg:#2a2416;--xc-fg:#f4efe2;--xc-mut:#d8c68e;--exl-hi:#f4d98b}
 .exl-bar{display:grid;gap:10px;margin-bottom:12px}
 .exl-q{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--c-card-bg);color:var(--c-card-fg)}
+input.exl-q{margin-bottom:12px}
 .exl-q:focus{outline:none;border-color:#c9a45c}
 .exl-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;align-items:center}.exl-row::-webkit-scrollbar{display:none}
 .exl-row .chip{white-space:nowrap;flex:none;color:var(--c-card-fg);display:inline-flex;align-items:center;gap:6px}
@@ -2281,12 +2282,15 @@ body:has(#exl-selbar) .exl{padding-bottom:230px}
 .exl-pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--exl-gap,12px);margin-top:8px}
 @media(min-width:720px){.exl-pg-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .exl-pg-card{display:flex;flex-direction:column;gap:5px;padding:0 0 10px;border-radius:var(--exl-r,var(--radius));overflow:hidden;border:1px solid color-mix(in srgb,#c9a45c 45%,transparent);background:var(--c-card-bg);color:var(--c-card-fg);text-decoration:none}
-.exl-pg-card b{padding:0 10px;font-size:14px;line-height:1.35;text-align:left}.exl-pg-card small{padding:0 10px;font-size:12px;color:var(--muted)}
+.exl-pg-card b{padding:0 10px;font-size:14px;line-height:1.35;text-align:start}.exl-pg-card small{padding:0 10px;font-size:12px;color:var(--muted)}
 .exl-pg-cv{display:block;aspect-ratio:1;overflow:hidden;background:#100f14}
 .exl-pg-cv img{width:100%;height:100%;object-fit:cover;display:block}
-.exl-pgmix{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;width:100%;height:100%;background:var(--line)}.exl-pgmix.one{display:block}.exl-pgmix img{width:100%;height:100%;min-height:0;object-fit:cover;display:block;background:var(--card)}.exl-pgmix i{position:absolute;inset-inline-start:6px;bottom:6px;font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--red);color:var(--c-btn-fg,#fff)}
-.exl-pgph{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;background:linear-gradient(135deg,#100f14,#2a2416);color:#c9a45c}.exl-pgph b{font-size:44px;line-height:1}.exl-pgph small{font-size:13px}
-.exl-pg-t{text-align:left;margin-top:6px}
+/* (v858) غلاف KO SPORT واحد لكل البرامج: صور تمارينو، وتحتهن شريط الـKO وعدد الأيام */
+.exl-pgmix{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto;gap:2px;width:100%;height:100%;background:var(--line)}.exl-pgmix.one{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.exl-pgmix>img{width:100%;height:100%;min-height:0;object-fit:cover;display:block;background:#fff}
+.exl-pgmix>i{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;background:#100f14;font-style:normal;direction:rtl}.exl-pgmix>i img{width:44px;height:auto;flex:none;object-fit:contain;order:2}.exl-pgmix>i b{padding:0;font-size:12.5px;line-height:1.3;font-weight:700;color:#f3c75f}
+.exl-pg-hd .exl-pgmix>i{padding:5px 7px}.exl-pg-hd .exl-pgmix>i img{width:32px}.exl-pg-hd .exl-pgmix>i b{font-size:11.5px}
+.exl-pgno{display:grid;place-items:center;width:100%;height:100%;min-height:70px;background:#17161c;color:#c9a45c}.exl-pgno .exl-ic,.exl-pg-no .exl-ic{width:auto;height:auto}.exl-pgno svg,.exl-pg-no svg{width:56px;height:72px}.exl-pgno .exl-ic,.exl-pg-no .exl-ic,.exl-pgno .exl-ic img,.exl-pg-no .exl-ic img{width:100%;height:100%;object-fit:cover;display:block}.exl-pg-bad{color:#b3261e;font-weight:700}html[data-theme=dark] .exl-pg-bad{color:#ff8a80}
+.exl-pg-t{text-align:start;margin-top:6px}
 .exl-pg-hd{display:flex;gap:14px;align-items:center;margin:8px 0 12px}.exl-pg-hd .exl-pg-cv{width:110px;flex:none;border-radius:12px}
 .exl-pg-m{margin:2px 0;font-size:13px;color:var(--muted)}
 .exl-pg-d{margin:6px 0 12px;font-size:13px}.exl-pg-d summary{cursor:pointer;font-weight:700}.exl-pg-d p{white-space:pre-wrap;line-height:1.7;color:var(--muted);text-align:left}
@@ -2297,7 +2301,7 @@ body:has(#exl-selbar) .exl{padding-bottom:230px}
 .exl-pg-no{display:grid;place-items:center;min-height:70px;background:#f0ece3;color:#a8843f}
 .exl-pg-set{color:#a8843f!important;font-weight:700}
 .exl-pg-row .exl-tx{padding:0 4px}.exl-pg-set .exl-nw{white-space:nowrap}.exl-pg-set .exl-rs{display:block;font-weight:500;opacity:.85}
-.exl-pg-row[disabled]{opacity:.7}
+.exl-pg-row[disabled]{opacity:1;cursor:default}
 .exl-pgl{flex:none;font-size:13px;font-weight:700;color:#a8843f;margin-inline-end:4px}
 .exl-spn{margin-inline-start:6px;font-size:11px;font-weight:700;opacity:.65}
 .exl-sent{height:44px;text-align:center;color:var(--muted);font-size:22px;letter-spacing:4px;line-height:44px}
@@ -2378,6 +2382,10 @@ video{pointer-events:none}
 /* ---- قسم التمرين (gym.js، 24/11/2026): المجسّم، التنين، الدراسات، التغذية ---- */
 .exl-duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:520px){.exl-duo{grid-template-columns:1fr}}
+/* سطر واحد، وبيتوسّع بكبسة (رقم 36) */
+.kg-note{margin:0 0 12px;border:1px solid var(--line);border-inline-start:3px solid #c9a45c;border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font-size:14px}
+.kg-note summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}.kg-note summary::-webkit-details-marker{display:none}.kg-note summary b{flex:1;min-width:0;font-weight:600}
+.kg-note summary i{width:8px;height:8px;margin-top:-4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);opacity:.6;transition:transform .2s}.kg-note[open] summary i{margin-top:4px;transform:rotate(-135deg)}.kg-note p{margin:0;padding:0 12px 12px;line-height:1.8}
 .kg-map{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px;padding:12px;border-radius:var(--radius);background:var(--c-card-bg,var(--card));border:1px solid var(--line)}
 .kg-fig{margin:0;text-align:center}
 .kg-fig svg{width:100%;max-height:380px}
@@ -2387,6 +2395,8 @@ video{pointer-events:none}
 .kg-fig .mm{fill:color-mix(in srgb,var(--red) 22%,color-mix(in srgb,var(--ink) 28%,var(--card)));stroke:var(--c-card-bg,var(--card));stroke-width:1.2;cursor:pointer;transition:fill .15s,transform .15s;transform-box:fill-box;transform-origin:center}
 .kg-fig .mm:hover,.kg-fig .mm:focus{fill:var(--red);transform:scale(1.04)}
 .kg-fig .mm:active{fill:var(--red-dark)}
+/* (v858، رقم 34) بالليلي --ink غامق كمان، فالجسم كان ما بيبيّن: رمادي واضح للجسم وأحمر أفتح للعضلات */
+html[data-theme=dark] .kg-fig .mb{fill:#4a4a56}html[data-theme=dark] .kg-fig .mm{fill:color-mix(in srgb,var(--red) 60%,#9a9aa6);stroke:#1c1b20}html[data-theme=dark] .kg-fig .mm:hover,html[data-theme=dark] .kg-fig .mm:focus{fill:#ff5a52}
 .kg-drg{position:fixed;z-index:58;bottom:calc(14px + env(safe-area-inset-bottom));inset-inline-end:10px;width:128px;cursor:pointer;filter:drop-shadow(0 6px 14px color-mix(in srgb,var(--ink) 35%,transparent));animation:drgBob 4s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 .kg-drg[hidden]{display:none}
 .kg-drg.hide{width:46px;opacity:.75}

@@ -3202,12 +3202,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=480"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=859"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=480"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=859"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3269,26 +3269,29 @@
     A.forEach((x) => { x.s = exlArq(x.n + " " + (x.a || "") + " " + (EXL_M[x.m] || "") + " " + (EXL_E[x.e] || "")); });
     exl.cfg = c; exl.L = A;
   }
+  const exlCnt = (n) => cntAr(n, "تمرين واحد", "تمرينين", "تمارين", "تمرين");
   async function exlLoadData() {
-    let cached = null; try { cached = JSON.parse(localStorage.getItem(EXLC) || "null"); } catch (e) {}
+    const me = (acct() || {}).phone || ""; // صور البنات بتختلف حسب الحساب (v858)، فنسخة حساب تاني ما بتنفع
+    let cached = null; try { cached = JSON.parse(localStorage.getItem(EXLC) || "null"); if (cached && cached.u !== me) cached = null; } catch (e) {}
+    const list = curRoute() === "/exlib/programs"; // لائحة البرامج ما بتستنّى قياس الصور
     const net = (async () => {
       const [r, rc] = await Promise.all([fetch("/api/exlib/list", { headers: socAuth(), credentials: "same-origin" }), fetch("/api/exlib/cfg", { headers: socAuth(), credentials: "same-origin", cache: "no-store" })]);
       if (!r.ok) throw 0;
       const L = await r.json(), cfg = rc.ok ? await rc.json() : {};
-      try { localStorage.setItem(EXLC, JSON.stringify({ L, cfg })); } catch (e) {}
+      try { localStorage.setItem(EXLC, JSON.stringify({ L, cfg, u: me })); } catch (e) {}
       return { L, cfg };
     })();
     net.catch(() => {});
     if (cached && Array.isArray(cached.L) && cached.L.length) {
       exlApply(cached.L, cached.cfg || {});
-      await Promise.all([exlLoad(), exlRatio()]);
+      await Promise.all([exlLoad(), list ? 0 : exlRatio()]);
       // بيعيد الرسم إذا تغيّر العدد أو أي اسم عربي أو تصنيف (كان يعيد بس إذا تغيّر العدد، فالترجمة الجديدة ما كانت تبين لحد الفتحة الجاية)
-      const sig = (L) => (L || []).length + "|" + (L || []).map((x) => x.i + (x.a || "") + x.m + x.e + (x.n || "")).join("");
+      const sig = (L) => (L || []).length + "|" + (L || []).map((x) => x.i + (x.a || "") + x.m + x.e + (x.n || "") + (x.sw || "")).join("");
       net.then((f) => { const old = sig(cached.L) + JSON.stringify(cached.cfg || {}); exlApply(f.L, f.cfg); if (old !== sig(f.L) + JSON.stringify(f.cfg || {}) && curRoute().indexOf("/exlib") === 0 && !curRoute().startsWith("/exlib/programs")) exlibPage(); }).catch(() => {});
       return;
     }
-    const f = await net; exlApply(f.L, f.cfg);
-    await Promise.all([exlLoad(), exlRatio()]);
+    const [f] = await Promise.all([net, exlLoad()]); exlApply(f.L, f.cfg);
+    if (!list) await exlRatio();
   }
   let exlWarmed = 0;
   function exlWarm() { // بيتحمّل مسبقاً لحساب المالك بس، بعد ما تهدى الصفحة
@@ -3299,6 +3302,7 @@
   async function exlibPage() {
     const ry = exlRY();
     document.title = "مكتبة التمارين | " + (C.name || "");
+    if (curRoute().indexOf("/exlib/programs") === 0) exlProgGet().catch(() => {}); // مع المكتبة سوا، مو بعدها
     if (!exl.L) {
       app.innerHTML = '<div class="loading">جاري التحميل…</div>';
       try { await exlLoadData(); } catch (e) { if (curRoute().indexOf("/exlib") === 0) app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح المكتبة</b>جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; return; }
@@ -3536,94 +3540,98 @@
     .replace(/\b(god|goddess|deity)(ly|like)?\b/gi, (m) => (m[0] === m[0].toUpperCase() ? "Beast" : "beast"))
     .replace(/\bdivine\b/gi, (m) => (m[0] === "D" ? "Elite" : "elite"));
   const exlNm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  async function exlProgLoad() {
+  // (v858، رقم 35) البرامج وعناوينها وأوصافها بينزلو سوا (كانو ورا بعض: 4 ثواني على موبايل ضعيف). الأوصاف بتستنّاها صفحة البرنامج بس
+  function exlProgGet() {
+    if (exl.progP) return exl.progP;
+    const g = (u) => fetch(u, { headers: socAuth(), credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null));
+    exl.progD = g("/api/exlib/progar?d=1").catch(() => null);
+    exl.progP = Promise.all([g("/api/exlib/prog"), g("/api/exlib/progar").catch(() => null)]);
+    exl.progP.catch(() => { exl.progP = null; });
+    return exl.progP;
+  }
+  async function exlProgLoad(desc) {
     if (!exl.prog) {
-      const r = await fetch("/api/exlib/prog", { headers: socAuth(), credentials: "same-origin" });
-      exl.prog = r.ok ? await r.json() : null;
-      if (!exl.prog) return null;
-      exl.prog.P.forEach((x) => { x.t = exlNoKufr(x.t); x.d = exlNoKufr(x.d); }); exl.prog.EX.forEach((e) => { e[2] = exlNoKufr(e[2]); e[3] = exlNoKufr(e[3]); });
-      try { const ra = await fetch("/api/exlib/progar", { headers: socAuth(), credentials: "same-origin", cache: "no-store" }); exl.progAr = ra.ok ? await ra.json() : {}; const rd = await fetch("/api/exlib/progar?d=1", { headers: socAuth(), credentials: "same-origin", cache: "no-store" }); exl.progDar = rd.ok ? await rd.json() : {}; for (const M of [exl.progAr, exl.progDar]) for (const k in M) M[k] = exlNoKufr(M[k]); } catch (e) { exl.progAr = exl.progAr || {}; exl.progDar = exl.progDar || {}; }
-      const full = {}, byName = {}; // m|e|اسم ← تمرين، واسم لحالو (للاحتياط)
-      // om/oe: العضلة/الأداة الأصلية (من السيرفر، للتمارين يلي تصحّح تصنيفها) — البرامج مربوطة بالتصنيف الأصلي
-      const oM = (x) => x.om || x.m0 || x.m, oE = (x) => x.oe || x.e;
-      (exl.LA || exl.L).forEach((x) => { const n = exlNm(x.n), k = oM(x) + "|" + oE(x) + "|" + n; full[k] = full[k] || x; (byName[n] = byName[n] || []).push(x); });
-      const byId = {}; exl.L.forEach((x) => { byId[x.i] = x; });
-      const sw = (x) => { if (x && x.mgp) x = (exl.LA || []).find((y) => y.i === x.mgp) || x; return x && x.sw ? byId[x.sw] || null : x; }; // تمرين بصورة مرا ← البديل يلي اختارو صاحب المتجر (لحسابات الرجال)
-      exl.pmap = exl.prog.EX.map((e) => {
-        const n = exlNm(e[2]), n2 = exlNm(e[3]), hit = full[e[0] + "|" + e[1] + "|" + n] || full[e[0] + "|" + e[1] + "|" + n2];
-        if (hit) return sw(hit);
-        const c = (byName[n] || byName[n2] || []).filter((x) => oM(x) === e[0]);
-        return sw(c.length === 1 ? c[0] : (byName[n] || []).length === 1 ? byName[n][0] : null);
-      });
+      const [D, A] = await exlProgGet();
+      if (!D) { exl.progP = null; return null; }
+      D.P.forEach((x) => { x.t = exlNoKufr(x.t); x.d = exlNoKufr(x.d); }); D.EX.forEach((e) => { e[2] = exlNoKufr(e[2]); e[3] = exlNoKufr(e[3]); });
+      exl.progAr = A || {}; for (const k in exl.progAr) exl.progAr[k] = exlNoKufr(exl.progAr[k]);
+      const LA = exl.LA || exl.L, byId = {}; exl.L.forEach((x) => { byId[x.i] = x; });
+      // تمرين بصورة مرا ← البديل يلي اختارو صاحب المتجر، وإذا ما في بديل بلا صورة (لحسابات الرجال)، والاسم بيضل
+      const sw = (x) => { if (x && x.mgp) x = LA.find((y) => y.i === x.mgp) || x; return x && x.sw ? byId[x.sw] || null : x; };
+      const hit = window.KOExl.link(D.EX, LA);
+      exl.pmap = hit.map(sw); exl.pnm = window.KOExl.names(D.EX, hit);
+      exl.pmiss = D.P.map((p) => window.KOExl.miss(p, D.EX)); // البرامج الناقصة مخفية لحد ما تكمل (رقم 32)
+      exl.prog = D;
     }
+    if (desc && !exl.progDar) { const d = (await exl.progD) || {}; for (const k in d) d[k] = exlNoKufr(d[k]); exl.progDar = d; }
     return exl.prog;
   }
-  // البرامج يلي ما إلها غلاف: غلاف من صور تمارين البرنامج نفسو (4 صور، من مكتبتنا المشتراة، مو من النت)
+  // (رقم 31) غلاف KO SPORT واحد لكل البرامج: 4 صور من تمارين البرنامج نفسو (من مكتبتنا المشتراة)، وتحتهن شريط الـKO وعدد الأيام. أغلفة التطبيق التاني (p.c) ما عادت تطلع
   const exlMix = (p) => {
     const ids = [], pm = exl.pmap || [];
     for (const d of p.w || []) for (const r of d[1] || []) { const x = pm[r[0]]; if (x && x.i && !ids.includes(x.i)) ids.push(x.i); if (ids.length >= 4) break; }
-    return ids.length >= 1 ? ids.slice(0, ids.length >= 4 ? 4 : 1) : null;
+    return ids.slice(0, ids.length >= 4 ? 4 : 1);
   };
+  const exlDays = (n) => cntAr(n, "يوم واحد", "يومين", "أيام", "يوم");
   const exlCover = (p) => {
-    if (p.c) return `<img src="/exlib/m/pc${String(p.c).padStart(3, "0")}.webp" alt="" loading="lazy" decoding="async" width="480" height="480">`;
     const ids = exlMix(p);
-    if (ids) return `<span class="exl-pgmix${ids.length > 1 ? "" : " one"}">${ids.map((id) => `<img src="/exlib/m/${esc(id)}.jpg" alt="" loading="lazy" decoding="async">`).join("")}${p.dy ? `<i>${p.dy} أيام</i>` : ""}</span>`;
-    return `<span class="exl-pgph"><b>${p.dy || ""}</b><small>${p.dy ? "أيام" : "برنامج"}</small></span>`;
+    return `<span class="exl-pgmix${ids.length > 1 ? "" : " one"}">${ids.map((id) => `<img src="/exlib/m/${esc(id)}.jpg" alt="" loading="lazy" decoding="async">`).join("") || `<span class="exl-pgno">${exlI("m", "Full Body")}</span>`}<i><img src="/assets/brand/ko-mono.webp" alt="KO SPORT" width="46" height="20" loading="lazy" decoding="async">${p.dy ? `<b>${exlDays(p.dy)}</b>` : ""}</i></span>`;
   };
   // التكرار والمجموعات: «12/12/12» ← «12 تكرار × 3 مجموعات»؛ إذا مختلفين: «3 مجموعات: 12، 10، 8 تكرار»؛ الوقت (1:00) ← دقيقة
   const exlSecAr = (t) => { t = Math.round(t); if (t < 60) return t + " ثانية"; const m = Math.floor(t / 60), r = t % 60, mm = m === 1 ? "دقيقة" : m === 2 ? "دقيقتين" : m <= 10 ? m + " دقايق" : m + " دقيقة"; return r ? mm + " و" + r + " ثانية" : mm; };
   const exlSetN = (n) => (n === 1 ? "مجموعة وحدة" : n === 2 ? "مجموعتين" : n <= 10 ? n + " مجموعات" : n + " مجموعة");
-  function exlSetTxt(sn, reps, rest) {
+  function exlSetTxt(sn, reps, rest, tm) {
     sn = +sn || 1;
     const P = String(reps || "").split(/[\/,،]+/).map((v) => v.trim()).filter((v) => v && !/^0+(:0+)?$/.test(v));
     const isT = P.length && P.every((v) => /^\d+:\d{1,2}$/.test(v)), sec = (v) => { const [a, b] = v.split(":").map(Number); return a * 60 + b; };
-    const val = (v) => (isT ? exlSecAr(sec(v)) : v + " تكرار");
+    const rp = (v) => (/^\d+$/.test(v) ? cntAr(+v, "تكرار واحد", "تكرارين", "تكرارات", "تكرار") : v + " تكرار"), val = (v) => (isT ? exlSecAr(sec(v)) : rp(v));
     let main;
-    if (!P.length) main = exlSetN(sn);
+    if (!P.length) main = (sn > 1 ? exlSetN(sn) + (tm ? "، " : "") : tm ? "" : exlSetN(sn)) + (tm ? "الوقت حسب قدرتك" : ""); // كارديو وإطالة وبلانك بلا وقت بالبرنامج
     else if (P.every((v) => v === P[0])) {
       const n = sn;
-      main = n === 1 ? esc(val(P[0])) : isT ? esc(val(P[0]) + " × " + exlSetN(n)) : esc(P[0] + " تكرار × " + exlSetN(n));
+      main = n === 1 ? esc(val(P[0])) : isT ? esc(val(P[0]) + " × " + exlSetN(n)) : esc(rp(P[0]) + " × " + exlSetN(n));
     } else main = esc(exlSetN(P.length) + ": " + (isT ? P.map((v) => exlSecAr(sec(v))).join("، ") : P.join("، ") + " تكرار"));
     // التكرار والمجموعات بنفس السطر دايماً، والراحة بسطر تحتهن
     const rs = +rest > 0 ? `<span class="exl-nw exl-rs">راحة ${esc(exlSecAr(+rest))}</span>` : "";
     return (main.indexOf(":") < 0 ? `<span class="exl-nw">${main}</span>` : main) + rs;
   }
   const exlPT = (i, p) => (exl.progAr && exl.progAr[i]) || p.t;
-  const exlMeta = (p) => [p.dy ? p.dy + " أيام بالأسبوع" : "", p.wk ? p.wk + " أسابيع" : "", EXL_LV[p.lv] || ""].filter(Boolean).join(" · ");
+  const exlMeta = (p) => [p.dy ? exlDays(p.dy) + " بالأسبوع" : "", p.wk ? cntAr(p.wk, "أسبوع واحد", "أسبوعين", "أسابيع", "أسبوع") : "", EXL_LV[p.lv] || ""].filter(Boolean).join(" · ");
   async function exlProgPage(idx) {
     const ry = exlRY();
     const c = exl.cfg || {};
     app.innerHTML = '<div class="loading">جاري تحميل البرامج…</div>';
-    let D = null; try { D = await exlProgLoad(); } catch (e) { D = null; }
-    try { await exlRatio(); } catch (e) {}
+    let D = null; try { D = await exlProgLoad(idx !== ""); if (idx !== "") await exlRatio(); } catch (e) { D = null; }
     if (curRoute().indexOf("/exlib/programs") !== 0) return;
     if (!D) { app.innerHTML = '<div class="empty"><b>ما في برامج لسا</b>ارفع ملف البرامج من لوحة التحكم ← التمارين<a href="#/exlib">رجوع للمكتبة</a></div>'; return; }
     document.title = "برامج التمرين | " + (C.name || "");
-    exl.pf = exl.pf || { q: "", lv: 0, dy: 0, sort: "dl", n: exlPerN() }; if (exl.pf.sp == null) exl.pf.sp = "";
+    exl.pf = exl.pf || { q: "", lv: 0, dy: 0, sp: "", n: exlPerN() };
     const n = idx === "" ? -1 : +idx, p = n >= 0 ? D.P[n] : null;
     const wrap = (inner) => `<div class="exl exl-t-${esc(c.theme || "site")} exl-sh-${esc(c.shape || "round")}"><div class="crumbs"><a href="#/account">حسابي</a></div>${inner}</div>`;
+    const miss = p ? exl.pmiss[n] : 0;
+    if (p && miss && !koOwn()) { location.replace("#/exlib/programs"); return; } // ناقص = مخفي
     if (p) {
-      let tot = 0, hit = 0;
-      const ws = p.w.map((w) => `<h2 class="exl-h">${esc(w[0] || "اليوم")}</h2><div class="exl-pg-ex">${w[1].map((x) => {
+      let tot = 0, hit = 0; const dn = window.KOExl.days(p.w, D.EX);
+      const ws = p.w.map((w, k) => `<h2 class="exl-h">${esc(dn[k])}</h2><div class="exl-pg-ex">${w[1].map((x) => {
         const e = D.EX[x[0]], it = exl.pmap[x[0]]; tot++; if (it) hit++;
-        const nm = it ? (it.a || it.n) : e[3], en = it && it.a ? it.n : (it ? "" : "");
-        const det = exlSetTxt(x[1], x[2], x[3]);
-        const pic = it ? `<span class="exl-pic exl-pg-pic">${exlMedia(it, "", c.autoplay !== false)}</span>` : '<span class="exl-pic exl-pg-pic exl-pg-no">—</span>';
+        const nm = it ? (it.a || it.n) : exl.pnm[x[0]] || e[3], en = it && it.a ? it.n : "";
+        const det = exlSetTxt(x[1], x[2], x[3], window.KOExl.timed(e));
+        const pic = it ? `<span class="exl-pic exl-pg-pic">${exlMedia(it, "", c.autoplay !== false)}</span>` : `<span class="exl-pic exl-pg-pic exl-pg-no">${exlI("m", String(e[0] || "Full Body").split(":")[0])}</span>`;
         return `<button type="button" class="exl-card exl-pg-row"${it ? ` data-exl-id="${it.i}"` : " disabled"}>${pic}<span class="exl-tx"><b dir="auto">${esc(nm)}</b>${en && c.showEn !== false ? `<small class="exl-en" dir="ltr">${esc(en)}</small>` : ""}<small class="exl-pg-set">${det}</small></span></button>`;
       }).join("")}</div>`).join("");
       app.innerHTML = wrap(`<div class="exl-nav"><a href="#/exlib">المكتبة</a><span class="exl-sep">‹</span><a href="#/exlib/programs">البرامج</a></div>
-        <h1 class="page-title exl-pg-t" dir="auto">${esc(exlPT(n, p))}</h1>${exl.progAr && exl.progAr[n] ? `<p class="exl-en" dir="ltr">${esc(p.t)}</p>` : ""}
-        <div class="exl-pg-hd"><span class="exl-pg-cv">${exlCover(p)}</span><div><p class="exl-pg-m">${esc(exlMeta(p))}</p>${p.r ? `<p class="exl-pg-m">⭐ ${esc(p.r)}</p>` : ""}${hit < tot ? `<p class="exl-pg-m">${hit} من ${tot} تمرين مربوطة بفيديو من المكتبة</p>` : ""}</div></div>
-        ${p.d ? `<div class="exl-pg-d"><b>وصف البرنامج</b>${exl.progDar && exl.progDar[n] ? `<p dir="auto">${esc(exl.progDar[n])}</p><details><summary>النص الأصلي (إنكليزي)</summary><p dir="ltr">${esc(p.d)}</p></details>` : `<p dir="ltr">${esc(p.d)}</p>`}</div>` : ""}${ws}`);
+        <h1 class="page-title exl-pg-t" dir="auto">${esc(exlPT(n, p))}</h1>${exl.progAr[n] && c.showEn !== false ? `<p class="exl-en" dir="ltr">${esc(p.t)}</p>` : ""}
+        <div class="exl-pg-hd"><span class="exl-pg-cv">${exlCover(p)}</span><div><p class="exl-pg-m">${esc(exlMeta(p))}</p><p class="exl-pg-m">${exlCnt(tot)}</p>${koOwn() && hit < tot ? `<p class="exl-pg-m">${hit} من ${tot} إلهن صورة من المكتبة</p>` : ""}${miss ? `<p class="exl-pg-m exl-pg-bad">ناقص: ${exlCnt(miss)} بلا عدد تكرار. مخفي عن الزباين لحد ما يكمل</p>` : ""}</div></div>
+        ${p.d ? `<div class="exl-pg-d"><b>وصف البرنامج</b>${exl.progDar && exl.progDar[n] ? `<p dir="auto">${esc(exl.progDar[n])}</p>${koOwn() ? `<details><summary>النص الأصلي (إنكليزي)</summary><p dir="ltr">${esc(p.d)}</p></details>` : ""}` : `<p dir="ltr">${esc(p.d)}</p>`}</div>` : ""}${ws}`);
       app.onchange = null;
       app.onclick = (ev) => { const t = ev.target.closest("[data-exl-id]"); if (t) exlOpen(t.dataset.exlId); };
       exlVids(app, "io3"); exlRest(ry);
       return;
     }
-    const f = exl.pf, L0 = D.P;
+    const f = exl.pf, L0 = D.P, bad = f.bad && koOwn(), okP = (i) => (bad ? exl.pmiss[i] > 0 : !exl.pmiss[i]), nBad = exl.pmiss.filter(Boolean).length; // bad: صاحب المتجر بيشوف الناقصة
     // تصنيف البرامج حسب الرياضة مرة وحدة (بعد ما توصل الترجمة العربية)
     if (!exl.psp || exl.psp.length !== L0.length) exl.psp = L0.map((x, i) => [exlCatOf(x, i, L0.length)]);
-    const spc = {}; exl.psp.forEach((a) => a.forEach((k) => { spc[k] = (spc[k] || 0) + 1; }));
+    const spc = {}; exl.psp.forEach((a, i) => okP(i) && a.forEach((k) => { spc[k] = (spc[k] || 0) + 1; }));
     const sps = EXL_CATS.filter((s) => spc[s.k]);
     if (f.sp && !spc[f.sp]) f.sp = "";
     const pgCard = ([x, i]) => `<a class="exl-pg-card" href="#/exlib/programs/${i}"><span class="exl-pg-cv">${exlCover(x)}</span><b dir="auto">${esc(exlPT(i, x))}</b><small>${esc(exlMeta(x))}</small></a>`;
@@ -3631,11 +3639,11 @@
     // الصفحة بتنرسم مرة وحدة، والبحث والفلاتر بيحدّثو القائمة بس (إعادة رسم المربع كانت تسكّر الكيبورد مع كل حرف)
     app.innerHTML = wrap(`<div class="exl-nav"><a href="#/exlib">المكتبة</a><span class="exl-sep">‹</span><b>البرامج</b></div>
       <h1 class="page-title">📋 برامج التمرين</h1>
-      <input type="search" class="exl-q" data-pq placeholder="دوّر على برنامج… PPL, split, full body" value="${esc(f.q)}" aria-label="بحث" enterkeyhint="search" autocomplete="off">
+      <input type="search" class="exl-q" data-pq placeholder="دوّر على برنامج" value="${esc(f.q)}" aria-label="بحث" enterkeyhint="search" autocomplete="off">
       ${sps.length ? `<div class="exl-pg-fl exl-sp"><span class="exl-pgl">التصنيف</span>${chip("sp", "", "الكل", f.sp)}${sps.map((s) => chip("sp", s.k, `${s.l}<span class="exl-spn">${spc[s.k]}</span>`, f.sp)).join("")}</div>` : ""}
       <div class="exl-pg-fl"><span class="exl-pgl">المستوى</span>${chip("lv", 0, "الكل", f.lv)}${[1, 2, 3].map((v) => chip("lv", v, EXL_LV[v], f.lv)).join("")}</div>
       <div class="exl-pg-fl"><span class="exl-pgl">الأيام</span>${chip("dy", 0, "الكل", f.dy)}${[2, 3, 4, 5, 6, 7].map((v) => chip("dy", v, v === 7 ? "7+" : v, f.dy)).join("")}</div>
-      <div class="exl-pg-fl"><span class="exl-pgl">رتّب</span>${chip("sort", "dl", "الأكتر تحميلاً", f.sort)}${chip("sort", "r", "الأعلى تقييماً", f.sort)}${chip("sort", "o", "الترتيب الأصلي", f.sort)}</div>
+      ${koOwn() && nBad ? `<div class="exl-pg-fl"><span class="exl-pgl">إلك بس</span>${chip("bad", 0, `كاملة<span class="exl-spn">${L0.length - nBad}</span>`, f.bad || 0)}${chip("bad", 1, `ناقصة ومخفية<span class="exl-spn">${nBad}</span>`, f.bad || 0)}</div>` : ""}
       <div class="exl-count" data-pcnt></div>
       <div class="exl-pg-grid"></div>
       <div class="exl-more" data-pmore></div>`);
@@ -3644,9 +3652,9 @@
     exlLook(pg, c); const pc = exlN(c.pCols, 0, 6, 0); if (pc) pg.style.gridTemplateColumns = `repeat(${pc},minmax(0,1fr))`;
     const paint = () => {
       const q = exlArq(f.q);
-      const L = L0.map((x, i) => [x, i]).filter(([x, i]) => (!f.sp || exl.psp[i].indexOf(f.sp) >= 0) && (!f.lv || x.lv === f.lv) && (!f.dy || (f.dy === 7 ? x.dy >= 7 : x.dy === f.dy)) && (!q || exlArq(x.t + " " + ((exl.progAr && exl.progAr[i]) || "")).includes(q)));
-      L.sort((a, b) => (b[0].c ? 1 : 0) - (a[0].c ? 1 : 0) || (f.sort === "r" ? (b[0].r || 0) - (a[0].r || 0) : f.sort === "dl" ? (b[0].dl || 0) - (a[0].dl || 0) : a[1] - b[1]));
-      cnt.textContent = L.length + " برنامج";
+      const L = L0.map((x, i) => [x, i]).filter(([x, i]) => okP(i) && (!f.sp || exl.psp[i].indexOf(f.sp) >= 0) && (!f.lv || x.lv === f.lv) && (!f.dy || (f.dy === 7 ? x.dy >= 7 : x.dy === f.dy)) && (!q || exlArq(x.t + " " + ((exl.progAr && exl.progAr[i]) || "")).includes(q)));
+      L.sort((a, b) => (b[0].dl || 0) - (a[0].dl || 0)); // النجوم وعدد التحميلات من تطبيق تاني: ما بيطلعو لحدا، بس الترتيب بيستفيد منهن
+      cnt.textContent = cntAr(L.length, "برنامج واحد", "برنامجين", "برامج", "برنامج");
       if (exl.pio) { exl.pio.disconnect(); exl.pio = null; }
       pg.innerHTML = L.slice(0, f.n).map(pgCard).join("") || '<div class="empty"><b>ما في برامج هيك</b>جرّب كلمة تانية أو شيل الفلتر</div>';
       more.innerHTML = L.length > f.n ? '<div class="exl-sent" data-psent>…</div>' : "";
@@ -3666,13 +3674,14 @@
     app.onchange = null;
     app.onclick = (ev) => {
       const b = ev.target.closest("[data-pf]"); if (!b) return;
-      const k = b.dataset.pf; f[k] = k === "sort" || k === "sp" ? b.dataset.v : +b.dataset.v; f.n = exlPerN();
+      const k = b.dataset.pf; f[k] = k === "sp" ? b.dataset.v : +b.dataset.v; f.n = exlPerN();
+      if (k === "bad") { f.sp = ""; exlProgPage(""); return; }
       app.querySelectorAll(`[data-pf="${k}"]`).forEach((x) => x.classList.toggle("on", x.dataset.v === String(f[k])));
       paint();
     };
     exlRest(ry);
   }
-  const exlTile = (href, ic, label, n, c) => `<a class="exl-tile" href="${href}"><span class="exl-ti">${ic}</span><b>${esc(label)}</b>${c.showCount !== false && n != null ? `<small>${n} تمرين</small>` : ""}</a>`;
+  const exlTile = (href, ic, label, n, c) => `<a class="exl-tile" href="${href}"><span class="exl-ti">${ic}</span><b>${esc(label)}</b>${c.showCount !== false && n != null ? `<small>${exlCnt(n)}</small>` : ""}</a>`;
   const exlH = (...p) => "#/exlib" + p.map((x) => "/" + encodeURIComponent(x)).join("");
   function exlBody() {
     const body = app.querySelector("[data-exl-body]"), nav = app.querySelector("[data-exl-nav]"); if (!body) return;
@@ -3792,7 +3801,7 @@
     g.className = "exl-grid" + (list ? " exl-list" : "");
     g.style.gridTemplateColumns = list ? "" : `repeat(${exlN(c.xCols, 1, 4, 2)},minmax(0,1fr))`;
     g.style.setProperty("--exl-pic", sz + "px"); exlLook(g, c);
-    { const ct = app.querySelector("[data-exl-count]"); ct.textContent = L.length + " تمرين"; if (koOwn()) ct.insertAdjacentHTML("beforeend", `${exl.selOn ? "" : ' <button type="button" class="exl-selfab" data-sel-on>☑️ تحديد</button>'}${exl.selOn ? ' <button type="button" class="btn btn-ghost sm" data-sel-all>حدّد الكل هون</button>' : ""}`); }
+    { const ct = app.querySelector("[data-exl-count]"); ct.textContent = exlCnt(L.length); if (koOwn()) ct.insertAdjacentHTML("beforeend", `${exl.selOn ? "" : ' <button type="button" class="exl-selfab" data-sel-on>☑️ تحديد</button>'}${exl.selOn ? ' <button type="button" class="btn btn-ghost sm" data-sel-all>حدّد الكل هون</button>' : ""}`); }
     const auto = c.autoplay !== false, en = c.showEn !== false;
     const from = more && g._n ? g._n : 0, to = Math.min(L.length, exl.n);
     const html = L.slice(from, to).map((x) => exlCardHtml(x, auto, en)).join("");
@@ -3863,7 +3872,7 @@
   // اختيار تمرين لليوم: عضلة ← أداة ← التمارين (متل المكتبة)، أو بحث. القائمة لحالها بحاوية سكرول خاصة وبتنفتح دفعات
   function exlMySearch(day) {
     const st = { m: "", e: "", q: "", n: 30 }, c = exl.cfg || {};
-    const tile = (a, ic, label, n) => `<button type="button" class="exl-tile" ${a}><span class="exl-ti">${ic}</span><b>${esc(label)}</b>${n != null ? `<small>${n} تمرين</small>` : ""}</button>`;
+    const tile = (a, ic, label, n) => `<button type="button" class="exl-tile" ${a}><span class="exl-ti">${ic}</span><b>${esc(label)}</b>${n != null ? `<small>${exlCnt(n)}</small>` : ""}</button>`;
     openSheet("أضف تمرين ليوم " + day, '<div class="exl"><input type="search" class="exl-q" data-pk-q placeholder="دوّر على تمرين بالعربي أو الإنكليزي" aria-label="بحث"><div class="exl-nav" data-pk-nav></div><div class="exl-pk" data-pk></div></div>', (root) => {
       const r = root || document, box = r.querySelector("[data-pk]"), nav = r.querySelector("[data-pk-nav]"), qi = r.querySelector("[data-pk-q]");
       const skip = () => (Array.isArray(c.skipE) ? c.skipE : ["Stretching"]).indexOf(st.m) >= 0;
@@ -3885,7 +3894,7 @@
           const ks = Object.keys(ce).sort((a, b) => ce[b] - ce[a]);
           box.innerHTML = `<div class="exl-tiles" style="grid-template-columns:repeat(${exlN(c.eCols, 1, 6, 3)},1fr)">${tile('data-pk-e="*"', exlI("m", exlMG(st.m)), "كل الأدوات", sub.length)}${ks.map((k) => tile(`data-pk-e="${esc(k)}"`, exlI("e", k), EXL_E[k] || k, ce[k])).join("")}</div>`;
         } else {
-          const L = list(); box.innerHTML = `<div class="exl-count">${L.length} تمرين</div><div class="exl-pk-l">${L.slice(0, st.n).map(row).join("") || '<p class="exl-count">ما في نتيجة</p>'}</div>${L.length > st.n ? '<div class="exl-sent" data-pk-s>…</div>' : ""}`;
+          const L = list(); box.innerHTML = `<div class="exl-count">${exlCnt(L.length)}</div><div class="exl-pk-l">${L.slice(0, st.n).map(row).join("") || '<p class="exl-count">ما في نتيجة</p>'}</div>${L.length > st.n ? '<div class="exl-sent" data-pk-s>…</div>' : ""}`;
           const se = box.querySelector("[data-pk-s]");
           if (se && "IntersectionObserver" in window) { const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect(); const from = st.n; st.n += 30; box.querySelector(".exl-pk-l").insertAdjacentHTML("beforeend", L.slice(from, st.n).map(row).join("")); if (st.n >= L.length) se.remove(); else io.observe(se); }, { root: box, rootMargin: "300px" }); io.observe(se); }
         }
@@ -3906,8 +3915,10 @@
   }
   const exlMyRest = (e) => (e.rx ? "راحة بعد التمرين " + e.rx + " ث" : "");
   // صورة/فيديو التمرين ببرنامجي (الفيديو بيشتغل لحالو متل المكتبة، والصورة إذا ما في فيديو)
-  const exlMyMedia = (id) => { const x = (exl.L || []).find((y) => y.i === id); return x ? exlMedia(x, "exl-vid", true) : `<img class="exl-vid" src="/exlib/m/${esc(id)}.jpg" alt="" loading="lazy">`; };
-  const exlMyName = (id) => { const x = (exl.L || []).find((y) => y.i === id); return x ? (x.a || x.n) : ""; };
+  // تمرين محفوظ صورتو لمرا (لحسابات الرجال): البديل، أو رمز العضلة إذا ما في بديل
+  const exlMyIt = (id) => { const at = (k) => (exl.L || []).find((y) => y.i === k), o = at(id) || (exl.LA || []).find((y) => y.i === id); return [o && o.sw ? at(o.sw) || null : o || null, o || null]; };
+  const exlMyMedia = (id) => { const [x, o] = exlMyIt(id); return x ? exlMedia(x, "exl-vid", true) : o ? `<span class="exl-pgno">${exlI("m", exlMG(o.m))}</span>` : `<img class="exl-vid" src="/exlib/m/${esc(id)}.jpg" alt="" loading="lazy">`; };
+  const exlMyName = (id) => { const x = exlMyIt(id)[1]; return x ? (x.a || x.n) : ""; };
   function exlMyPage() {
     document.title = "برنامجي | " + (C.name || "");
     const d = exlMyGet();
@@ -3964,7 +3975,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=407";
+    const url = "/exlib-print.html?v=859";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -3978,7 +3989,7 @@
   }
   async function exlMyPng() {
     const d = exlMyGet(); toast("عم جهّز الصور…");
-    const load = (id) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = "/exlib/m/" + id + ".jpg"; });
+    const load = (id) => new Promise((res) => { const [a, b] = exlMyIt(id), i = new Image(); if (b && !a) return res(null); i.onload = () => res(i); i.onerror = () => res(null); i.src = "/exlib/m/" + (a ? a.i : id) + ".jpg"; });
     for (let k = 0; k < d.days.length; k++) {
       const dy = d.days[k]; if (!dy.ex.length) continue;
       const imgs = await Promise.all(dy.ex.map((e) => load(e.i))), W = 1080, RH = 260, H = 130 + RH * dy.ex.length;
@@ -6653,14 +6664,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=858"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=859"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=858"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=859"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

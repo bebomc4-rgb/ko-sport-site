@@ -7645,7 +7645,8 @@ async function exlibAll(env) {
   let ar = {}; try { ar = (await env.STORE.get("exlib:ar", "json")) || {}; } catch { ar = {}; }
   let arv = {}; try { arv = (await env.STORE.get("exlib:arv", "json")) || {}; } catch { arv = {}; }
   const arOf = (i) => (EXL_AR_OVR[i] && arv[i] !== 9 ? EXL_AR_OVR[i] : ar[i]); // الأسماء المصحّحة (EXL_AR_OVR)، إلا يلي صاحب المتجر كتبو بإيدو
-  return { L, ed, ar, merged: L.map((x) => { const o = ed[x.i] ? { ...x, ...ed[x.i], x: 1 } : x; if (EXL_EMERGE[o.e]) o.e = EXL_EMERGE[o.e]; const a = arOf(x.i); return a ? { ...o, a: exlArFix(a, o) } : o; }) };
+  return { L, ed, ar, merged: L.map((x) => { const o = ed[x.i] ? { ...x, ...ed[x.i], x: 1, ...(ed[x.i].n && ed[x.i].n !== x.n ? { on: x.n } : {}) } : x; // on = الاسم قبل ما يعدّلو صاحب المتجر (البرامج مربوطة فيه)
+    if (EXL_EMERGE[o.e]) o.e = EXL_EMERGE[o.e]; const a = arOf(x.i); return a ? { ...o, a: exlArFix(a, o) } : o; }) };
 }
 const EXLIB_CFG_DEF = { theme: "site", size: 240, layout: "grid", speed: 1.5, autoplay: true, showEn: true, mCols: 3, eCols: 3, xCols: 2, shape: "round", showCount: true, hideM: ["Other"], skipE: ["Stretching"], per: 24, pCols: 0, gap: 12, radius: 14, ratio: 0 };
 function exlibCfgClean(b, cur) {
@@ -8774,6 +8775,8 @@ async function exlibApi(request, env, path, m) {
     const ac = await acctFromReq(request, env).catch(() => null), fem = !!(ac && ac.g === "f");
     let S = {}; if (!fem) { try { S = exlWswEff((await env.STORE.get("exlib:wsw", "json")) || {}); } catch { S = exlWswEff({}); } }
     { const vis = new Set(merged.filter((x) => !x.h).map((x) => x.i)); for (const k of Object.keys(S)) if (S[k] !== "-" && !vis.has(S[k])) delete S[k]; } // البديل المخفي ما بيتبدّل فيه
+    // (v858، صاحب المتجر اختارها 25/12/2026، رقم 30) كل تمرين صورتو لمرا وما إلو بديل مختار = مخفي عن الرجال، وبيرجع أول ما يختارلو بديل من «👩 صور النساء»
+    if (!fem) for (const k of Object.keys(exlWomen())) if (!S[k]) S[k] = "-";
     let MG = {}; try { MG = (await env.STORE.get("exlib:merge", "json")) || {}; } catch {}
     const MS = {}; for (const [k, v] of Object.entries(MG)) MS[v] = k; // التاني ← الأساسي
     const out = merged.filter((x) => !x.h).map(({ x, h, ...r }) => { if (MG[r.i]) r = { ...r, mg: MG[r.i] }; if (MS[r.i]) r = { ...r, mgp: MS[r.i] }; return S[r.i] ? { ...r, sw: S[r.i] } : r; });
@@ -8783,7 +8786,7 @@ async function exlibApi(request, env, path, m) {
   if (path === "/api/exlib/prog" && m === "GET") {
     if (!(await exlibOwner(request, env)) && !isAdmin(request, env, "owner")) return json({ error: "forbidden" }, 403, nos);
     const t = await env.STORE.get("exlib:prog");
-    return new Response(t || "null", { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=120", "x-robots-tag": "noindex" } });
+    return new Response(t || "null", { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=120, stale-while-revalidate=86400", "x-robots-tag": "noindex" } });
   }
   if (path === "/api/exlib/progar" && m === "GET") {
     if (!(await exlibOwner(request, env)) && !isAdmin(request, env, "owner")) return json({ error: "forbidden" }, 403, nos);
