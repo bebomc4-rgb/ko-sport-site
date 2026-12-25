@@ -33,6 +33,7 @@ const checks = [
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
   ["/admin.html", /<html/i], ["/api/catalog", /./], ["/catalog.txt", /./],
+  ["/api/products", /^(?![\s\S]*"price")[\s\S]*"name"/], ["/products.json", /not found/, 404], ["/ar/login", /<html/i], // (v845) ولا سعر لحدا مو مسجّل
 ];
 let bad = 0;
 for (const [path, re, want = 200] of checks) {

@@ -108,6 +108,13 @@
     }
     return best;
   }
+  // (v845) صاحب المتجر اختار (25/12/2026): «الزائر بيشوف المنتجات بلا أسعار، ومكان السعر زر سجّل لتشوف السعر». السيرفر ما بيبعت السعر أصلاً لحدا مو مسجّل.
+  // NOPR = القائمة يلي عنا بلا أسعار (زائر، أو زبون دخل هاللحظة ولسا عم توصل أسعارو)
+  let NOPR = false;
+  const LOCK_IC = '<svg class="gp-ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3M6.5 11h11v9h-11z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const gpBtn = (id, cls) => `<button type="button" class="${cls}" data-gp="${esc(id)}">${LOCK_IC}<span>سجّل لتشوف السعر</span></button>`;
+  const gpOff = (p) => { const k = p.inStock ? prodPct(p) : 0; return k ? `<span class="off-pill">خصم ${k}%</span>` : ""; }; // الخصم بيبيّن للزائر بلا السعر
+  const PR_WAIT = '<span class="pr-w" role="status" aria-label="عم نجيب السعر">…</span>';
   const netPrice = (p) => { const k = prodPct(p); return k ? Math.round(p.price * (100 - k)) / 100 : p.price; };
   // old price crossed out + the new one
   // the % discount now lives inside the price block (see priceH); offH only shows a plain badge text (e.g. «شحن مجاني»)
@@ -117,6 +124,7 @@
     return { lay: one(z.lay, ["stack", "inline"], "stack"), al: one(z.al, ["center", "start", "end"], "center"), old: one(z.old, ["left", "right", "above", "below"], "left"),
       off: one(z.off, ["above", "beside", "below", "hide"], "above"), txt: one(z.txt, ["pct", "minus", "save"], "pct"), lock: z.lock === "on" ? "on" : "off" }; };
   const priceH = (p, qty = 1) => {
+    if (p.price == null) return PR_WAIT;
     const k = prodPct(p); if (!k) return moneyH(p.price * qty);
     const z = pzOf(), net = netPrice(p);
     const off = z.txt === "minus" ? `<bdi>-${k}%</bdi>` : z.txt === "save" ? `وفّر ${money((p.price - net) * qty)}` : `خصم ${k}%`;
@@ -174,6 +182,7 @@
     } catch (x) {}
   }
   function addToCart(id, opt, qty = 1, silent = false) {
+    { const p1 = byId.get(id); if (p1 && p1.price == null) { if (acct()) { needPr(); toast("لحظة، عم نجيب السعر"); } else loginGo("#/p/" + encodeURIComponent(id)); return false; } } // (v845)
     { const p0 = byId.get(id); if (p0) pixel("AddToCart", { value: p0.price * qty, currency: "USD", content_ids: [id] }); }
     const line = cart.find((l) => cartKey(l.id, l.opt) === cartKey(id, opt));
     if (line) line.qty += qty; else cart.push({ id, opt: opt || "", qty });
@@ -235,7 +244,7 @@
     if (!w.length || !r.length) return all; // نوع واحد بس: منعرضو متل ما هو
     return cartMode === "w" ? w : r;
   }
-  const cartTotal = () => cartLines().reduce((s, l) => s + l.p.price * l.qty, 0);
+  const cartTotal = () => cartLines().reduce((s, l) => s + (+l.p.price || 0) * l.qty, 0);
   function renderCount() {
     const n = cart.reduce((s, l) => s + (isWsL(l) && !wsVis() ? 0 : l.qty), 0);
     document.querySelectorAll("[data-cart-count]").forEach((el) => { el.textContent = n; el.hidden = n === 0; });
@@ -569,7 +578,7 @@
     const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
     an.innerHTML = show ? `<span>${esc(text)}</span>${d.announceClosable ? '<button class="ann-x" data-ann-close aria-label="إغلاق">✕</button>' : ""}` : "";
     an.hidden = !show;
-    { const fn = $("[data-footnote]"); fn.textContent = ""; fn.hidden = true; } // (14/12/2026) صاحب المتجر: «الجملة تحت قيّمنا على جوجل شلها»
+    // (14/12/2026) صاحب المتجر: «الجملة تحت قيّمنا على جوجل شلها» ← (v845) انشالت من index.html كمان؛ شركات الشحن صارت سطر تحت العنوان ([data-ship])
   }
 
 
@@ -581,12 +590,20 @@
     // the page head already started both requests (window.__koF): use them instead of asking twice
     const early = window.__koF; window.__koF = null;
     let [st, data] = await Promise.all(early && early.length === 2 ? early : [getJSON("/api/settings?r=1" + _t), getJSON("/api/products?r=1" + _t)]);
-    if (!st || !st.store) st = await getJSON("/settings.default.json");
-    if (!Array.isArray(data)) data = await getJSON("/products.json");
-    if (!st || !Array.isArray(data)) throw new Error("load");
+    // (v845) إذا النت خانّا: منعيد المحاولة مرتين، وبعدها المحفوظ بهالجهاز. قبل كان يطلع ملف منتجات قديم من تشرين الأول بأسعار قديمة
+    for (let i = 0; i < 2 && (!st || !st.store || !Array.isArray(data)); i++) {
+      await new Promise((r) => setTimeout(r, 900 * (i + 1)));
+      const t = "&_t=" + Date.now(); [st, data] = await Promise.all([st && st.store ? st : getJSON("/api/settings?r=1" + t), Array.isArray(data) ? data : getJSON("/api/products?r=1" + t)]);
+    }
+    if (!st || !st.store) st = window.__koSnap;
+    if (!Array.isArray(data)) { try { data = JSON.parse(localStorage.getItem("ko_snap_products")); } catch {} }
+    if (!st || !st.store || !Array.isArray(data)) throw new Error("load");
     return [st, data];
   }
   function setData(st, data) {
+    if (!acct() && data.some((p) => p.price != null)) data = data.map(({ price, ...o }) => o); // نسخة قديمة محفوظة بالجهاز من وقت ما كان داخل
+    NOPR = data.length > 0 && data.every((p) => p.price == null);
+    if (NOPR && acct()) setTimeout(needPr, 0);
     useSettings(st);
     applyDesign();
     products = data.filter((p) => !p.hidden && !(S.design.hideOutOfStock && !p.inStock));
@@ -619,6 +636,7 @@
     // a plain badge text stays on the photo; a discount sits next to the price; sold-out shows «خالصة» and no discount
     const cb = S.design.cardBadge || "", isDiscText = /[%٪]/.test(cb) || !!discBadge(p);
     const promo = p.inStock && cb && !isDiscText ? `<span class="promo">${ICON.ticket}${esc(cb)}</span>` : "";
+    const np = p.price == null; // (v845) بلا سعر: زائر ما سجّل
     return `<article class="card${p.inStock ? "" : " out"}" data-pid="${esc(p.id)}">
       ${promo}
       ${ownEdit() ? `<button type="button" class="own-st ${p.inStock ? "in" : "out"}" data-ownst="${esc(p.id)}">${p.inStock ? "✅ موجود" : "⛔ خالص"}</button>` : ""}
@@ -626,13 +644,13 @@
       <div class="body">
         <a class="name" href="#/p/${encodeURIComponent(p.id)}">${esc(p.name)}</a>
         ${stars(p.rt)}
-        <div class="foot-row">
-          <span class="price-box">${p.inStock ? offH(p) : ""}<span class="price">${p.inStock ? priceH(p) : money(p.price)}</span></span>
-          ${p.inStock ? (needsOpt
+        <div class="foot-row${np ? " gp-row" : ""}">
+          ${np ? (acct() ? `<span class="price-box"><span class="price">${PR_WAIT}</span></span>` : p.inStock ? `${gpOff(p) ? `<span class="price-box">${gpOff(p)}</span>` : ""}${gpBtn(p.id, "add gp")}` : "") : `<span class="price-box">${p.inStock ? offH(p) : ""}<span class="price">${p.inStock ? priceH(p) : money(p.price)}</span></span>`}
+          ${np ? "" : p.inStock ? (needsOpt
             ? `<a class="add" href="#/p/${encodeURIComponent(p.id)}"><span class="t1">اختار</span><span class="t2">حدد اختيارك</span></a>`
             : `<button class="add" data-add="${esc(p.id)}" aria-label="أضف للسلة">${ICON.cart}<span class="t1">+ للسلة</span><span class="t2">أضف إلى السلّة</span></button>`) : ""}
         </div>
-        ${p.inStock && S.design.buyNow ? (needsOpt
+        ${!np && p.inStock && S.design.buyNow ? (needsOpt
           ? `<a class="buy-now" href="#/p/${encodeURIComponent(p.id)}">اشتري الآن</a>`
           : `<button class="buy-now" data-buynow="${esc(p.id)}">اشتري الآن</button>`) : ""}
       </div>
@@ -776,7 +794,7 @@
       if (CV().kit === false) return "";
       const items = kitPicks(lines, 3);
       if (!items.length) return "";
-      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 240))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
+      return `<section class="conv-up kit"><h3>كمّل عدّتك 👌</h3><p class="kit-sub">أغراض بتمشي مع يلي بسلّتك، بتنضاف بكبسة.</p><div>${items.map((p) => `<div class="cu-i"><a href="#/p/${encodeURIComponent(p.id)}" aria-label="${esc(p.name)}"><img loading="lazy" decoding="async" width="300" height="300" src="${esc(imgW(p.thumb || p.image, 240))}" alt=""></a><b>${esc(p.name)}</b><span class="kit-pr">${money(netPrice(p))}${prodPct(p) ? ` <s>${money(p.price)}</s>` : ""}</span><button type="button" data-up="${esc(p.id)}">+ أضف</button></div>`).join("")}</div></section>`;
     } catch { return ""; } // أي غلط هون ما بيخرّب السلة: القسم بيختفي بس
   }
   // ===== (14/12/2026) التحسينات يلي وافق عليها صاحب المتجر (معاينة لحسابو بس، nui()) =====
@@ -1870,10 +1888,11 @@
   const PRICE_BANDS = [[0, 10, "أقل من $10"], [10, 25, "$10 - $25"], [25, 50, "$25 - $50"], [50, "", "أكتر من $50"]];
 
   function listing({ title, crumbs, items, key, desc, seoTitle, seoDesc, head }) {
-    if (seoTitle) document.title = seoTitle;
+    document.title = seoTitle || `${title} | ${C.name}`; // (v845) قبل كانت كل القوائم بنفس العنوان العام
     const md = document.querySelector('meta[name="description"]'); if (md) md.content = seoDesc || desc || C.seoDescription || "";
     const st = listing.state[key] || (listing.state[key] = { sort: "default", hideOut: false, shown: PAGE, sub: "", min: "", max: "", brands: [], sizes: [], colors: [] });
     const draw = () => {
+      if (NOPR) { st.min = st.max = ""; if (st.sort === "low" || st.sort === "high") st.sort = "default"; }
       let list = items.slice();
       if (st.sub) list = list.filter((p) => inCat(p, st.sub));
       const base = list; // what the brand / size / colour choices are offered from
@@ -1883,7 +1902,7 @@
       if (st.colors.length) list = list.filter((p) => facetsOf(p).colors.some((x) => st.colors.includes(x)));
       if (st.min !== "") list = list.filter((p) => p.price >= +st.min);
       if (st.max !== "") list = list.filter((p) => p.price <= +st.max);
-      if (st.sort === "default") list = takeTurns(dailyShuffle(list, key)); // a new random order every 6 hours (same within those hours), sections take turns
+      if (st.sort === "default" && !key.startsWith("s:")) list = takeTurns(dailyShuffle(list, key)); // a new random order every 6 hours (same within those hours), sections take turns
       if (st.sort === "low") list.sort((a, b) => a.price - b.price);
       else if (st.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ar"));
       else if (st.sort === "high") list.sort((a, b) => b.price - a.price);
@@ -1911,8 +1930,8 @@
           <label class="check"><input type="checkbox" data-hideout ${st.hideOut ? "checked" : ""}> المتوفر بس</label>
           <select data-sort aria-label="ترتيب">
             <option value="default">الترتيب الافتراضي</option>
-            <option value="low" ${st.sort === "low" ? "selected" : ""}>السعر: من الأرخص</option>
-            <option value="high" ${st.sort === "high" ? "selected" : ""}>السعر: من الأغلى</option>
+            ${NOPR ? "" : `<option value="low" ${st.sort === "low" ? "selected" : ""}>السعر: من الأرخص</option>
+            <option value="high" ${st.sort === "high" ? "selected" : ""}>السعر: من الأغلى</option>`}
           </select>
         </div>${activeH}
         ${list.length ? `<div class="grid">${list.slice(0, st.shown).map(card).join("")}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب قسم تاني أو ابحث باسم المنتج.</div>`}
@@ -1935,7 +1954,7 @@
       const drawSoon = () => { let d = false; const go = () => { if (!d) { d = true; draw(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); };
       app.onclick = (e) => {
         if (e.target.closest("[data-open-sort]")) {
-          openSheet("ترتيب", `<div class="sh-opts">${[["default", "الترتيب الافتراضي"], ["low", "السعر: من الأقل للأعلى"], ["high", "السعر: من الأعلى للأقل"], ["name", "الاسم: أ - ي"]].map(([v, t]) => `<label class="sh-opt"><input type="radio" name="sort" value="${v}" ${st.sort === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>`,
+          openSheet("ترتيب", `<div class="sh-opts">${[["default", "الترتيب الافتراضي"], ["low", "السعر: من الأقل للأعلى"], ["high", "السعر: من الأعلى للأقل"], ["name", "الاسم: أ - ي"]].filter(([v]) => !(NOPR && (v === "low" || v === "high"))).map(([v, t]) => `<label class="sh-opt"><input type="radio" name="sort" value="${v}" ${st.sort === v ? "checked" : ""}><span>${t}</span></label>`).join("")}</div>`,
             (box) => { box.addEventListener("change", () => { st.sort = box.querySelector("[name=sort]:checked").value; closeSheet(); drawSoon(); }); });
           return;
         }
@@ -1946,8 +1965,8 @@
             ${brandL.length > 1 ? `<div class="sh-lbl">الماركة</div><div class="chips f-multi">${brandL.map((v) => `<button type="button" class="chip${st.brands.includes(v) ? " on" : ""}" data-f-pick="brands" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>` : ""}
             ${sizeL.length > 1 ? `<div class="sh-lbl">المقاس / الوزن</div><div class="chips f-multi">${sizeL.map((v) => `<button type="button" class="chip${st.sizes.includes(v) ? " on" : ""}" data-f-pick="sizes" data-v="${esc(v)}" dir="ltr">${esc(v)}</button>`).join("")}</div>` : ""}
             ${colorL.length > 1 ? `<div class="sh-lbl">اللون</div><div class="chips f-multi">${colorL.map((v) => `<button type="button" class="chip${st.colors.includes(v) ? " on" : ""}" data-f-pick="colors" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>` : ""}
-            <div class="sh-lbl">السعر</div>${bands.length > 1 ? `<div class="chips f-bands">${bands.map(([lo, hi, t]) => `<button type="button" class="chip${String(st.min) === String(lo || "") && String(st.max) === String(hi) ? " on" : ""}" data-f-band="${lo}|${hi}">${t}</button>`).join("")}</div>` : ""}
-            <div class="sh-price"><input type="number" inputmode="decimal" min="0" placeholder="من" data-f-min value="${esc(st.min)}"><span>—</span><input type="number" inputmode="decimal" min="0" placeholder="لـ" data-f-max value="${esc(st.max)}"></div>
+            ${NOPR ? "<div hidden>" : "<div>"}<div class="sh-lbl">السعر</div>${bands.length > 1 ? `<div class="chips f-bands">${bands.map(([lo, hi, t]) => `<button type="button" class="chip${String(st.min) === String(lo || "") && String(st.max) === String(hi) ? " on" : ""}" data-f-band="${lo}|${hi}">${t}</button>`).join("")}</div>` : ""}
+            <div class="sh-price"><input type="number" inputmode="decimal" min="0" placeholder="من" data-f-min value="${esc(st.min)}"><span>—</span><input type="number" inputmode="decimal" min="0" placeholder="لـ" data-f-max value="${esc(st.max)}"></div></div>
             <div class="sh-btns"><button type="button" class="btn btn-dark" data-f-apply>عرض النتائج</button><button type="button" class="btn btn-ghost" data-f-clear>مسح الكل</button></div>`,
             (box) => {
               let sub = st.sub; const pick = { brands: st.brands.slice(), sizes: st.sizes.slice(), colors: st.colors.slice() };
@@ -1998,8 +2017,9 @@
   function product(id) {
     const p = byId.get(id);
     if (!p) { const t = products.find((x) => (x.aliases || []).includes(id)); if (t) { navTo("#/p/" + encodeURIComponent(t.id), true); return; } }
-    if (!p) { app.innerHTML = `<div class="empty"><b>المنتج مو موجود</b><a href="#/">رجوع للرئيسية</a></div>`; return; }
+    if (!p) { nfView("ما لقينا هالمنتج", String(id || "").replace(/[-_]+/g, " ")); return; }
     document.title = `${p.name} | ${C.name}`;
+    const np = p.price == null, gst = np && !acct(); // (v845) زائر بلا حساب: السعر والشراء بعد التسجيل
     const g = groupOf(p.category);
     let opt = "", qty = 1;
     const related = products.filter((x) => x.id !== p.id && x.inStock && inCat(x, p.category)).slice(0, 10);
@@ -2042,11 +2062,12 @@
         back(esc(j.error || "صار خطأ، جرّب كمان مرة"));
       } catch { back("ما في اتصال، جرّب كمان مرة"); }
     };
+    const gstBuy = `<div class="buy-line gp-line" data-buyline>${gpBtn(p.id, "btn btn-black gp-go")}</div><small class="gp-note">التسجيل مجاني وبياخد ثواني، وبعدو بتشوف كل الأسعار وبتطلب.</small>`;
     const infoStore = `<h1>${esc(p.name)}</h1>
           ${revOn ? `<div class="rate-line">${stars(p.rt)}<span data-rate-txt>${rateTxt(p.rt, p.rc)}</span></div>` : ""}
-          <div class="pprice">${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>
+          <div class="pprice">${gst ? gpOff(p) : `${p.inStock ? offH(p) : ""}<span class="price">${priceH(p)}</span>`}${p.inStock ? "" : '<em class="sold-out">خالص</em>'}</div>
           ${optsH}
-          ${p.inStock ? `<div class="buy-line" data-buyline>${qtyH}<button class="btn btn-black" data-buy>${ICON.cart}<span>أضف إلى السلّة</span></button></div>
+          ${gst && p.inStock ? `${gstBuy}<a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${waText}">💬 عندك سؤال؟ راسلنا على واتساب</a>` : p.inStock ? `<div class="buy-line" data-buyline>${qtyH}<button class="btn btn-black" data-buy>${ICON.cart}<span>أضف إلى السلّة</span></button></div>
             ${S.design.buyNow ? '<button class="btn btn-outline wide" data-buy data-now>اشتري الآن</button>' : ""}
             <a class="wa-link" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${waText}">💬 عندك سؤال؟ راسلنا على واتساب</a>` : soldOut}
           <div class="ptabs" data-ptabs><div class="ptab-heads"><button type="button" class="on" data-ptab-btn="d">وصف المنتج</button><button type="button" data-ptab-btn="s" hidden>المواصفات</button><button type="button" data-ptab-btn="t" hidden>التفاصيل</button></div>
@@ -2082,17 +2103,17 @@
         <div class="pdp-info">${ST2 ? infoStore : `
           <h1>${esc(p.name)}</h1>
           ${revOn && p.rc ? `<div class="rate-line">${stars(p.rt)}<span data-rate-txt>${rateTxt(p.rt, p.rc)}</span></div>` : ""}
-          <div><span class="price">${priceH(p)}</span>
-          ${p.inStock ? `${offH(p)}<span class="stock in">● متوفر</span>` : '<em class="sold-out">خالص</em>'}</div>
+          <div>${gst ? gpOff(p) : `<span class="price">${priceH(p)}</span>`}
+          ${p.inStock ? `${gst ? "" : offH(p)}<span class="stock in">● متوفر</span>` : '<em class="sold-out">خالص</em>'}</div>
           ${(p.options || []).length ? `<div class="opt-label">اختار: <span data-optname style="color:var(--muted);font-weight:400"></span></div>
             <div class="opts">${p.options.map((o) => `<button class="opt" data-opt="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}
-          ${p.inStock ? `<div class="opt-label">الكمية</div>
+          ${gst && p.inStock ? gstBuy : p.inStock ? `<div class="opt-label">الكمية</div>
           <div class="qty"><button data-q="1" aria-label="زيادة">+</button><input data-qty value="1" inputmode="numeric" aria-label="الكمية"><button data-q="-1" aria-label="إنقاص">−</button></div>
           <div class="buy-row"><button class="btn btn-red" data-buy>أضف للسلة</button>${S.design.buyNow ? '<button class="btn btn-dark" data-buy data-now>اشتري الآن</button>' : ""}<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${waText}">اسأل على واتساب</a></div>`
           : soldOut}
           <div class="pdp-desc" data-desc hidden></div>
           <div class="info-list">
-            <div>🚚 داخل دمشق توصيل لباب البيت، وباقي المحافظات شحن عن طريق القدموس</div>
+            <div>🚚 داخل دمشق توصيل لباب البيت، وباقي المحافظات ${(() => { const L = shipNames().filter((x) => !/يلا/.test(x)); return L.length ? "شحن مع " + esc(L.join(" أو ")) : "شحن"; })()}</div>
             <div>💬 أي سؤال؟ راسلنا على واتساب</div>
           </div>
           ${(p.sports || []).length ? `<div class="tags">${p.sports.map((s) => `<span>${esc(s)}</span>`).join("")}</div>` : ""}`}
@@ -2182,7 +2203,7 @@
       if ((p.options || []).length && !opt) { toast("اختار اللون / المقاس أول"); const o = app.querySelector(".opts"); if (o) o.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       const qi = $("[data-qty]");
       qty = Math.max(1, Math.min(99, parseInt(qi && qi.value) || 1));
-      addToCart(p.id, opt, qty, !!now);
+      if (addToCart(p.id, opt, qty, !!now) === false) return;
       if (now) navTo("#/checkout"); else flyToCart(app.querySelector("[data-buyline] button, [data-buy]"));
     };
     // reviews: summary, bars and list
@@ -2197,12 +2218,12 @@
       app.querySelectorAll("[data-rv-bars]>div").forEach((row, k) => { const c = list.filter((r) => r.rating === 5 - k).length; row.querySelector("em").style.width = (c / n) * 100 + "%"; row.lastElementChild.textContent = num(c); });
       app.querySelector("[data-rv-list]").innerHTML = list.map((r) => `<article class="rv-item"><div class="rv-top"><b>${esc(r.name)}</b>${stars(r.rating)}<small>${new Date(r.at).toLocaleDateString("ar-SY")}</small></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}</article>`).join("");
     }).catch(() => {});
-    if (p.inStock) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
+    if (p.inStock && !np) { const an = app.querySelector("[data-buyline]") || app.querySelector(".buy-row"); const extra = shipBarH(cartTotal()) + trustH() + (nui() ? bundleBoxH(p) : ""); if (an && extra) { const last = an.parentNode.querySelector("[data-buy][data-now]") || an; last.insertAdjacentHTML("afterend", extra); } }
     // sticky "add to cart" bar when the main button scrolls away (store product page)
     const sticky = $("[data-sticky]"), bl = app.querySelector("[data-buyline]");
     const kfinSb = document.documentElement.dataset.kth === "final" && document.documentElement.hasAttribute("data-kown"); // (v766) النهائي بحساب صاحب المتجر: شريط السلة الثابت
     if ((ST2 || kfinSb) && sticky && bl && "IntersectionObserver" in window) {
-      sticky.innerHTML = `${kfinSb && (p.image || p.thumb) ? `<img class="sb-img" src="${esc(imgW(p.image || p.thumb, 120))}" alt="" width="48" height="48">` : ""}<div class="sb-info"><b>${esc(p.name)}</b><span class="price">${priceH(p)}</span></div><button type="button" class="btn btn-black" data-sticky-buy>${ICON.cart}<span>أضف</span></button>`;
+      sticky.innerHTML = `${kfinSb && (p.image || p.thumb) ? `<img class="sb-img" src="${esc(imgW(p.image || p.thumb, 120))}" alt="" width="48" height="48">` : ""}<div class="sb-info"><b>${esc(p.name)}</b>${gst ? "" : `<span class="price">${priceH(p)}</span>`}</div>${gst ? gpBtn(p.id, "btn btn-black gp-sb") : `<button type="button" class="btn btn-black" data-sticky-buy>${ICON.cart}<span>أضف</span></button>`}`;
       sticky.onclick = (e) => { if (e.target.closest("[data-sticky-buy]")) doBuy(false); };
       const ob = new IntersectionObserver(([en]) => {
         if (!document.contains(bl)) { ob.disconnect(); sticky.hidden = true; return; }
@@ -2307,7 +2328,34 @@
     else if (!ckGet()) ckSet(a);
     return a && a.token && a.account ? a : null;
   };
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
+  // (v845) بعد الدخول: نفس المنتجات بتنجاب مرة تانية مع أسعارها. أول محاولة بالطريق العادي (لحتى النسخة المحفوظة بالجهاز تتحدّث)، والباقي بتوقيع الحساب مباشرة
+  let prP = null, GATE = false;
+  function pricesGet() {
+    if (prP) return prP;
+    prP = (async () => {
+      for (let i = 0; i < 5; i++) {
+        const t = (acct() || {}).token; if (!t) return false;
+        try {
+          const r = await fetch("/api/products?r=1&_t=" + Date.now(), { cache: "no-store", credentials: "same-origin", headers: i ? { authorization: "Bearer " + t } : {} }), L = r.ok ? await r.json() : null;
+          if (Array.isArray(L) && L.some((p) => p.price != null) && acct()) { try { localStorage.setItem("ko_snap_products", JSON.stringify(L)); } catch {} setData(RAW, L); renderCount(); return true; }
+        } catch {}
+        await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+      }
+      return false;
+    })().finally(() => { prP = null; });
+    return prP;
+  }
+  function needPr() { if (NOPR && acct()) pricesGet().then((ok) => { if (ok && !GATE) route(null, true); }); }
+  // وين كان الزبون قبل ما يدخل (منتج، سلة، منتج جملة…): بيرجعلو بعد الدخول، حتى لو دخل من رابط رسالة الواتساب
+  const AFT = "ko_after", aftSet = (r) => store.set(AFT, { r, at: Date.now() });
+  const aftTake = () => { const x = store.get(AFT, null); try { localStorage.removeItem(AFT); } catch {} return x && typeof x.r === "string" && x.r.indexOf("#/") === 0 && Date.now() - x.at < 3 * 3600e3 ? x.r : ""; };
+  const loginGo = (r) => { if (r) aftSet(r); navTo("#/login"); };
+  // انطفى الحساب بهالجهاز: الأسعار بتنشال من الصفحة ومن النسخة المحفوظة
+  function prStrip() {
+    if (typeof products !== "undefined") for (const p of products) delete p.price;
+    NOPR = true; try { const L = JSON.parse(localStorage.getItem("ko_snap_products") || "null"); if (Array.isArray(L)) localStorage.setItem("ko_snap_products", JSON.stringify(L.map(({ price, ...o }) => o))); } catch {}
+  }
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); needPr(); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2332,7 +2380,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
   addEventListener("pageshow", () => setTimeout(waResume, 600));
   setTimeout(waResume, 1500);
-  const acctOut = () => { try { localStorage.removeItem(ACK); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
+  const acctOut = () => { try { localStorage.removeItem(ACK); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb" || k === "ko_ordl") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); prStrip(); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
   const acctRestore = async () => {
@@ -2359,7 +2407,7 @@
   const waBeacon = (body) => { const s = JSON.stringify(body); try { if (navigator.sendBeacon && navigator.sendBeacon("/api/acct/wa-start", s)) return; } catch {} fetch("/api/acct/wa-start", { method: "POST", headers: { "content-type": "application/json" }, body: s, keepalive: true }).catch(() => {}); };
   const ACCT_GOVS = ["دمشق", "ريف دمشق", "حلب", "حمص", "حماة", "اللاذقية", "طرطوس", "إدلب", "درعا", "السويداء", "القنيطرة", "دير الزور", "الرقة", "الحسكة"];
   // sign up / log in, then carry on with what the customer was doing (checkout, account…)
-  function authView(next, why, startTab) {
+  function authView(next, why, startTab, deco) {
     // (1/12/2026 v488) صاحب المتجر: «شيل تبع تأكيد حسابي وهوي يبعت، خلّيه يتم إرسال كود عالواتس وبس»: التسجيل والدخول بالكود (أو كلمة السر) بس
     // (1/12/2026 v492) صاحب المتجر: «خلّي بس زر أكّد الحساب بالواتس»: الزبون بيبعت رسالة، والبوت بيرد «تأكّد حسابك» مع رابط بيفوّتو على حسابو
     let tab = startTab || "reg", via = "wa";
@@ -2394,7 +2442,7 @@
                  ${vr ? `<small class="auth-note"><button type="button" class="link-btn" data-vreg-off>مو رقمي؟ سجّل برقم تاني</button></small>` : reg ? `<small class="auth-note">بيوصلك كود من 6 أرقام عالواتساب، بتكتبو هون وبينعمل حسابك.</small>`
                        : `<small class="auth-note">اكتب رقم الواتساب يلي سجّلت فيه، وبيوصلك كود من 6 أرقام عالواتساب.</small>`}`}
         </form></div>`;
-      app.onchange = null;
+      app.onchange = null; if (deco) deco(app.querySelector(".auth"), reg);
       const f = app.querySelector("[data-auth]");
       for (const [k, v] of Object.entries(keep)) if (f[k] && v) f[k].value = v;
       f.addEventListener("pointerdown", koAudio, { once: true }); f.addEventListener("keydown", koAudio, { once: true });
@@ -4882,6 +4930,7 @@
     app.innerHTML = `<h1 class="page-title">حسابي</h1>
       <section class="acc-card acc-me"><div><b>${esc(A.account.name)}</b><small dir="ltr">${esc(A.account.phone)}</small><small>${esc(A.account.governorate || "")}</small></div><button type="button" class="btn btn-ghost sm" data-logout>تسجيل خروج</button></section>
 ${numPend() ? `<section class="acc-card"><h2>أكّد رقمك</h2><small>بكود واحد عالواتساب، لحتى ما حدا يستعمل رقمك غيرك.</small><button type="button" class="btn btn-red" data-num-go style="margin-top:10px">أكّد هلق</button></section>` : ""}
+${koOwn() ? "" : myOrdSec()}
       <a class="qd-lux" target="_blank" rel="noopener" href="https://t.me/KadmousTransport_bot">
         <span class="qd-top"><span class="qd-ic"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.6 19.8c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.2-8.3c.4-.4-.1-.6-.6-.2L6 13.4 1.1 11.9c-1.1-.3-1.1-1.1.2-1.6L20.5 2.9c.9-.3 1.7.2 1.4 1.4z"/></svg></span><span class="qd-eye">بوت القدموس على تلغرام</span></span>
         <b class="qd-h">مشان ما تعذّب حالك وتنزل عالفاضي</b>
@@ -4899,10 +4948,11 @@ ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النس�
 
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
-      <section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>
+${koOwn() ? myOrdSec() : ""}
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
-      if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
+      if (e.target.closest("[data-ord-all]")) { myOrdAll = true; const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdersHtml(myOrdCache); return; }
+      if (e.target.closest("[data-relog]")) { acctOut(); route(null, false); return; }
       if (e.target.closest("[data-num-go]")) { numSheet(() => account()); return; }
       const of = e.target.closest("[data-ownfab-set]"); if (of) { try { if (of.dataset.ownfabSet) localStorage.setItem("ko_ownfab", "1"); else { localStorage.removeItem("ko_ownfab"); localStorage.setItem("ko_ownedit", "0"); } } catch {} ownFab(); account(); toast(of.dataset.ownfabSet ? "✏️ زر التعديل ظاهر" : "✏️ زر التعديل مخفي"); return; }
       const st = e.target.closest("[data-st-set]"); if (st) { const k = st.dataset.stSet; kthMode(kthId() === k ? "" : k); return; }
@@ -4912,14 +4962,15 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       const ks = e.target.closest("[data-ksport-set]"); if (ks) { kthSportSet(!!ks.dataset.ksportSet); account(); return; }
       const kv = e.target.closest("[data-kpillv-set]"); if (kv) { kthPillVSet(kv.dataset.kpillvSet); account(); return; }
       const ko = e.target.closest("[data-kopt]"); if (ko) { kOptSet(ko.dataset.kopt, ko.dataset.v); account(); return; }
-      if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); account(); } }); return; }
+      if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); route(null, false); } }); return; }
     };
     app.onchange = null;
     myOrdersLoad().then(() => { const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdCache ? myOrdersHtml(myOrdCache) : myOrdLocal().length ? myOrdersHtml(null) : `<p class="acc-empty">ما قدرنا نحمّل طلباتك، جرّب كمان شوي.</p>`; });
   }
+  const myOrdSec = () => `<section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>`;
   // طلباتي: من الحساب نفسو (بتبيّن من أي جهاز)، وكل طلب بينفتح لحالو
-  let myOrdCache = null, myOrdFor = "";
-  const myOrdOwner = () => { const p = ((acct() || {}).account || {}).phone || ""; if (p !== myOrdFor) { myOrdFor = p; myOrdCache = null; } };
+  let myOrdCache = null, myOrdFor = "", myOrdAll = false;
+  const myOrdOwner = () => { const p = ((acct() || {}).account || {}).phone || ""; if (p !== myOrdFor) { myOrdFor = p; const k = store.get("ko_ordl", null); myOrdCache = p && k && k.p === p && Array.isArray(k.L) ? k.L : null; } }; // (v845) نسخة الجهاز لآخر طلباتو: بتبيّن فوراً، وبتتحدّث من السيرفر
   const ordDate = (t) => { try { return new Date(t).toLocaleDateString("ar-SY", { year: "numeric", month: "long", day: "numeric" }); } catch { return ""; } };
   // بلا حالة الدفع (التحويل): بانتظار التحويل ← استلمنا طلبك، وصلنا الدفع ← تم تأكيد الطلب
   // (v844) الطلبات الجديدة (o.pay) حالتها حقيقية: شام كاش بيبلّش «بانتظار التحويل»؛ القديمة بتضل متل قبل
@@ -4931,7 +4982,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       const mine = [...new Set([...(store.get("ko_orders", []) || []).map((o) => o && o.id), (store.get("ko_last_order", null) || {}).id].filter(Boolean))].slice(0, 40);
       const r = await fetch("/api/acct/orders?ids=" + encodeURIComponent(mine.join(",")), { headers: { authorization: "Bearer " + ((acct() || {}).token || "") }, cache: "no-store" });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && Array.isArray(j.orders)) { myOrdCache = j.orders; myOrdCache.needLogin = !!j.needLogin; }
+      if (r.ok && Array.isArray(j.orders)) { myOrdCache = j.orders; myOrdCache.needLogin = !!j.needLogin; if (myOrdFor && !j.needLogin) store.set("ko_ordl", { p: myOrdFor, L: j.orders.slice(0, 12) }); }
       else if (!myOrdCache) myOrdCache = null;
     } catch {}
     return myOrdCache;
@@ -4940,15 +4991,16 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   const myOrdLocal = () => (store.get("ko_orders", []) || []).filter((o) => o && o.id).map((o) => ({ id: o.id, createdAt: o.at, total: o.total, n: o.n, items: [], local: true }));
   function myOrdersHtml(L, loading) {
     if (!L && loading !== false) L = null;
-    if (!L) { const loc = myOrdLocal(); if (!loc.length) return `<div class="loading" style="padding:14px">جاري تحميل طلباتك…</div>`; L = loc; }
+    if (!L) { const loc = myOrdLocal(); if (!loc.length) return `<div class="ord-list ord-sk" role="status" aria-label="جاري تحميل طلباتك">${'<span class="ord-row"></span>'.repeat(3)}</div>`; L = loc; }
     const relog = L.needLogin ? `<div class="acc-relog">لتشوف كل طلباتك المسجّلة على رقمك <button type="button" class="btn btn-dark sm" data-relog>ادخل على حسابك من جديد</button></div>` : "";
     if (!L.length) return relog + `<p class="acc-empty">ما عندك طلبات لهلق. <a href="#/all">ابدأ التسوق</a></p>`;
+    const more = L.length > 4 && !myOrdAll ? L.length - 3 : 0; if (more) L = L.slice(0, 3); // (v845) آخر 3 طلبات، والباقي بكبسة
     return relog + `<div class="ord-list">${L.map((o) => { const n = o.n || o.items.reduce((a, i) => a + i.qty, 0), th = o.items.slice(0, 3);
       if (o.local) return `<a class="ord-row" href="#/o/${encodeURIComponent(o.id)}"><span class="ord-mid"><b dir="ltr">${esc(o.id)}</b><small>${ordDate(o.createdAt)} · ${n} ${n === 1 ? "قطعة" : "قطع"}</small></span><span class="ord-tot">${money(o.total)}<i aria-hidden="true">‹</i></span></a>`;
     if (!L.length) return `<p class="acc-empty">ما عندك طلبات لهلق. <a href="#/all">ابدأ التسوق</a></p>`;
       return `<a class="ord-row" href="#/account/${encodeURIComponent(o.id)}"><span class="ord-th">${th.map((i) => `<img src="${esc(imgW(img(i.image), 120))}" alt="" loading="lazy">`).join("")}</span>
         <span class="ord-mid"><b dir="ltr">${esc(o.id)}</b><small>${ordDate(o.createdAt)} · ${n} ${n === 1 ? "قطعة" : "قطع"}</small>${ordSt(o)}</span>
-        <span class="ord-tot">${oMoney(o)(o.total)}<i aria-hidden="true">‹</i></span></a>`; }).join("")}</div>`;
+        <span class="ord-tot">${oMoney(o)(o.total)}<i aria-hidden="true">‹</i></span></a>`; }).join("")}</div>${more ? `<button type="button" class="btn btn-ghost ord-more" data-ord-all>شوف كل طلباتك (${more + 3})</button>` : ""}`;
   }
   async function myOrder(id) {
     const A = acct();
@@ -5017,7 +5069,12 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     fnEv("cartv", "", 1);
     if (WSI && cart.some((l) => /^ws:/.test(l.id))) wsCartSync(); // (v771) أسعار الجملة متل الكتالوج هلق (بعد زيادة صاحب المتجر)
     const lines = cartLines();
-    if (!lines.length) { app.innerHTML = `<div class="empty"><b>السلة فاضية</b><a class="btn btn-dark" href="#/" style="margin-top:12px">ابدأ التسوق</a></div>`; return; }
+    if (!lines.length) { // (v845) كانت عنوان وزر بس: هلق آخر شي شافو الزبون والأكثر مبيعاً، مع زر «+ للسلة»
+      const seen = store.get("ko_recent", []).map((id) => byId.get(id)).filter((p) => p && p.inStock).slice(0, 10);
+      app.innerHTML = `<div class="empty cart-e"><b>السلة فاضية</b><a class="btn btn-dark" href="#/all" style="margin-top:12px">ابدأ التسوق</a></div>${secRow("آخر شي شفتو", seen)}${secRow("الأكثر مبيعاً", bestList(12, new Set(seen.map((p) => p.id))))}`;
+      app.onclick = (e) => { if (e.target.closest("[data-add]")) setTimeout(() => { if (/^\/cart/.test(curRoute()) && cartLines().length) cartView(); }, 800); }; // بعد ما تطير الصورة على السلة
+      app.onchange = null; return;
+    }
     const nW = wsVis() ? cart.filter(isWsL).length : 0, nR = cart.filter((l) => !isWsL(l)).length, both = nW > 0 && nR > 0, isW = lines.some(isWsL);
     wsGuard(!!isW); // (v775) سلة الجملة فيها أسعار الجملة: نفس حماية صفحات الجملة
     if (isW && (!WSI || Date.now() - WSI_AT > 60000)) wsFetch().then(() => { if (wsCartSync() && /^\/cart/.test(curRoute())) cartView(); }); // (v771) أسعار الجملة بعد الزيادة
@@ -5897,15 +5954,30 @@ ${trustH()}
   const sxNorm = (x) => norm(x).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   const sxFold = (w) => w.replace(/[ثصذظضطقءـ]/g, (c) => FOLD[c]).replace(/(.)\1+/g, "$1");
   const sxBare = (w) => (w.length > 4 ? w.replace(/^(وال|بال|كال|فال|لل|ال)/, "") : w);
-  // words that mean the same thing (each line is one group)
+  // words that mean the same thing (each line is one group). (v845) زدنا كلمات الناس اليومية (نفس قاموس المجيب وأكتر): جوانتي، خوذة، شنطة، لستك، بوط…
   const SX_SYN = [
-    "قفاز قفازات كف كفوف جلوفز جلفز gloves glove", "ملاكمه بوكس boxing box", "طابه كره كرات طابات ball", "نط قفز", "واقي واقيه حامي حمايه protector guard",
-    "دمبل دامبل دنبل دمبلز dumbbell", "بروتين protein", "شيكر shaker", "مطاط استيك band bands", "حزام احزمه belt", "شورت شورتات short shorts",
-    "كنزه تيشيرت تيشرت بلوزه shirt", "مشد مشدات", "اوزان حديد weights", "سترابس straps strap", "قصبه ساق shin", "اسنان سن mouthguard", "راس رأس head", "ركبه knee", "معصم wrist",
-    "فينوم فنوم venum", "هوتزو hotzo", "ايفرلاست ايفر everlast", "بوكا buka", "فايرتكس فيرتكس fairtex", "توينز twins", "اديداس اديدس adidas", "نايك نايكي nike", "يو اف سي ufc", "ام ام اي mma",
-    "ريبوك reebok", "رايفال ريفال rival", "ليوني leone", "تايبان taipan", "يوكاو yokkao", "هايابوسا hayabusa", "كوبو kobo", "بريداتور predator", "رويش reusch", "دنلوب dunlop", "بابولات babolat", "ماتركس ميتركس metrx", "باندج بنداج bandage wraps",
+    "قفاز قفازات كف كفوف كفه جوانتي جوانتيات غوانتي كوانتي جلوفز جلفز جلافز gloves glove", "ملاكمه بوكس بوكسينغ ملاكم boxing box", "طابه كره كرات طابات ball", "نط نطه قفز jump", "واقي واقيه حامي حمايه protector guard",
+    "دمبل دامبل دنبل دمبلز دنابل دمابل دمبلات دامبلات dumbbell dumbbells", "بروتين protein whey واي", "شيكر shaker", "مطاط استيك لستك لاستيك ربره ريسيستنس resistance band bands", "حزام احزمه بيلت قشاط belt", "شورت شورتات شرت short shorts",
+    "كنزه تيشيرت تيشرت تشيرت بلوزه بلوز قميص shirt tshirt", "مشد مشدات رباط ضاغط support brace", "اوزان حديد وزن اثقال weights weight", "طاره طارات قرص اقراص plate plates", "سترابس ستراب straps strap", "قصبه ساق شنكار shin", "اسنان سن سنان mouthguard", "راس head", "ركبه knee", "معصم رسغ wrist", "ظهر ضهر back",
+    "حقيبه حقايب شنطه شنته شنط شنت شناتي backpack", "مطره مطرات قنينه قناني قنينات زمزميه bottle", "ماء مي ماي مويه water", "حذاء احذيه بوط بوت سبادرين سبادري سكربينه شوز shoes shoe", "فيزون فيزونات ليغينغ ليجن لغنس بنطلون بنطال legging leggings pants", "بدله بدلات كيمونو دوبوك kimono", "ولادي ولاد اطفال صغار للاطفال kids",
+    "نظاره نظارات goggles", "سباحه مسبح swim swimming", "عقله بولاب pullup", "تنس tennis", "مضرب مضارب راكيت racket", "بينغ بينج بنغ بنج ping", "بونغ بونج pong", "ريشه badminton", "جيم جم نادي gym", "هاند hand", "غريب جريب قريب grip", "مغنيزيوم مغنيزوم مغنيسيوم ماغنيسيوم مغنيزيا طباشير chalk", "باتيناج تزلج زحليطه رولر سكيت skate", "مقياس ميزان scale", "صفاره صافره whistle", "لاصق تيب tape",
+    "اسود سودا سوداء black", "ابيض بيضا بيضاء white", "احمر حمرا حمراء red", "ازرق زرقا زرقاء blue", "زهر زهري بينك وردي pink", "اصفر صفرا yellow", "اخضر خضرا green", "ذهبي دهبي gold", "برتقالي اورانج orange", "بنفسجي purple",
+    "فينوم فنوم فينيوم venum venom", "هوتزو hotzo", "ايفرلاست ايفرلست ايفر everlast", "بوكا buka", "فايرتكس فيرتكس fairtex", "توينز twins", "اديداس اديدس adidas", "نايك نايكي nike", "يو اف سي ufc", "ام ام اي mma",
+    "ريبوك reebok", "رايفال ريفال rival", "ليوني leone", "تايبان taipan", "يوكاو yokkao", "هايابوسا hayabusa", "كوبو kobo", "بريداتور predator", "رويش reusch", "دنلوب dunlop", "بابولات babolat", "ماتركس ميتركس metrx", "باندج باندجات بنداج بندج رابر راب رابز لفافه bandage wrap wraps",
   ].map((l) => l.split(" ").map(sxNorm));
-  const sxSyn = new Map(); for (const g of SX_SYN) for (const w of g) sxSyn.set(sxFold(w), g);
+  // كلمة معناها كلمتين بأسماء المنتجات: «خوذة» = واقية راس، «فوتبول» = كرة قدم
+  const SX_PH = { "خوذه": "واقيه راس", "خوذ": "واقيه راس", helmet: "واقيه راس", headgear: "واقيه راس", "فوتبول": "كره قدم", football: "كره قدم", soccer: "كره قدم", "باسكت": "كره سله", "باسكتبول": "كره سله", basketball: "كره سله", "غولر": "حراسه", "كولر": "حراسه", "حارس": "حراسه", goalkeeper: "حراسه", mouthguard: "واقيه اسنان", handgrip: "هاند غريب", "هاندغريب": "هاند غريب" };
+  // كلمات ما بتقول شو بدو الزبون (بتنشال إذا في غيرها)
+  const SX_STOP = new Set("بدي بدنا عندكن عندكم عندك في فيه شو كم سعر اسعار حق قديش بكم اريد من على مع هل يا لو كل ال و او شي منتج نوع انواع موديل غرض للبيع رياضي رياضيه رياضه سبورت sport the a for".split(" ").map(sxNorm));
+  // جذر خفيف: «نظارة/نظارات» و«جوانتي/جوانتيات» كلمة وحدة
+  const sxStem = (w) => { const b = sxBare(w); if (!/[\u0600-\u06FF]/.test(b)) return b; const r = b.replace(/(يات|ات|ين|ون|يه|ه|ي)$/, ""); return r.length >= 3 ? r : b; };
+  const sxSyn = new Map(); for (const g of SX_SYN) for (const w of g) for (const k of [sxFold(w), sxFold(sxStem(w))]) if (!sxSyn.has(k)) sxSyn.set(k, g);
+  // كلمات البحث بعد التنضيف
+  function sxTerms(q) {
+    let T = sxNorm(String(q || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).split(" ").filter(Boolean);
+    const keep = T.filter((t) => !SX_STOP.has(t)); if (keep.length) T = keep;
+    return T.flatMap((t) => (SX_PH[t] || SX_PH[sxBare(t)] || t).split(" ")).slice(0, 6);
+  }
   // small «how many letters differ» check (a swap of two letters counts as one)
   function sxDist(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -5929,56 +6001,80 @@ ${trustH()}
     add([catLabel(p.category), p.category, ...(p.also || []).map((c) => catLabel(c) + " " + c)].join(" "), 0.6); // the collection's words
     add((p.options || []).join(" "), 0.9); // sizes / colours
     add(p.name, 1); // the product's own name counts most
-    x = [...m].map(([w, k]) => ({ w, f: sxFold(w), k })); sxIdx.set(p, x); return x;
+    x = [...m].map(([w, k]) => ({ w, f: sxFold(w), r: sxFold(sxStem(w)), k })); sxIdx.set(p, x); return x;
   }
-  // how well one typed word matches a product word list (0 = not at all)
-  function sxTok(t, words, partial) {
+  // how well one typed word matches a product word list → [score, sure] (0 = not at all).
+  // (v845) sure: 3 = نفس الكلمة أو بدايتها أو مرادفها، 2 = نفس اللفظ أو الجذر، 1 = جوّات كلمة، 0 = غلط إملائي محتمل (بس لما ما يطلع شي غيرو)
+  const sxPrep = (t) => {
     const short = t.length < 3, alts = [t, sxBare(t)];
-    const g = sxSyn.get(sxFold(sxBare(t))) || sxSyn.get(sxFold(t));
+    const g = sxSyn.get(sxFold(sxBare(t))) || sxSyn.get(sxFold(t)) || (short ? null : sxSyn.get(sxFold(sxStem(t))));
     if (g && (!short || g.includes(t))) alts.push(...g); // a 2-letter start only uses a synonym when it IS that word
-    let best = 0;
-    for (const a of alts) {
-      const fa = sxFold(a), syn = a !== t && a !== sxBare(t);
-      for (const { w, f, k } of words) {
-        let s = 0;
-        if (w === a) s = 10; else if (a.length >= 2 && w.startsWith(a)) s = 8.5;
-        else if (short || syn) s = !short && f === fa ? 9 : 0; // short starts and synonyms: no «close enough» guessing
-        else if (f === fa) s = 9; else if (fa.length >= 2 && f.startsWith(fa)) s = 7.5;
-        else if (a.length >= 3 && w.includes(a)) s = 6;
-        else if (fa.length >= 3) {
-          const max = fa.length >= 7 ? 2 : 1, d = sxDist(fa, f, max);
-          if (d <= max) s = 5.5 - d;
-          else if (partial && f.length > fa.length) { const d2 = sxDist(fa, f.slice(0, fa.length), max); if (d2 <= max) s = 4.5 - d2; }
+    return { short, st: sxFold(sxStem(t)), A: [...new Set(alts)].map((a) => ({ a, fa: sxFold(a), syn: a !== t && a !== sxBare(t) })) };
+  };
+  function sxTok(q, words, partial, guess) {
+    const { short, st, A } = q; let best = 0, sure = -1;
+    for (const { a, fa, syn } of A) {
+      for (const { w, f, r, k } of words) {
+        let s = 0, c = 0;
+        if (w === a) { s = 10; c = 3; } else if (a.length >= 2 && w.startsWith(a)) { s = 9; c = 3; }
+        else if (short || syn) { if (!short && f === fa) { s = 9; c = 3; } } // short starts and synonyms: no «close enough» guessing
+        else if (f === fa) { s = 8.4; c = 2; } else if (fa.length >= 2 && f.startsWith(fa)) { s = 7.8; c = 2; }
+        else if (st.length >= 3 && r === st) { s = 7.6; c = 2; }
+        else if (a.length >= 3 && w.includes(a)) { s = 6; c = 1; }
+        else if (guess && fa.length >= 4) {
+          const max = fa.length >= 7 ? 2 : 1, d = fa.length === 4 && f.length === 4 && [...fa].sort().join("") !== [...f].sort().join("") ? 9 : sxDist(fa, f, max); // 4 أحرف: تبديل حرف بيعطي كلمة تانية (جودو/جودة)
+          if (d <= max) s = 4.8 - d;
+          else if (partial && fa.length > 4 && f.length > fa.length) { const d2 = sxDist(fa, f.slice(0, fa.length), max); if (d2 <= max) s = 4 - d2; }
         }
-        if (syn) s *= 0.85;
+        if (!s) continue;
+        if (syn) s = Math.min(s, 9.2);
         s *= k || 1;
         if (s > best) best = s;
-        if (best >= 10) return best;
+        if (c > sure) sure = c;
+        if (best >= 10) return [best, sure];
       }
     }
-    return best;
+    return [best, sure];
+  }
+  // نتيجة كل كلمة على كل المنتجات محفوظة: وهو عم يكتب «قفاز ملاكمة فين…» منحسب الكلمة الأخيرة بس
+  let sxFor = null; const sxV = new Map();
+  function sxRow(t, partial) {
+    if (sxFor !== products) { sxV.clear(); sxFor = products; }
+    const key = t + (partial ? "~" : ""), hit = sxV.get(key); if (hit) return hit;
+    const q = sxPrep(t), run = (guess) => { let top = -1; const V = products.map((p) => { const v = sxTok(q, sxWords(p), partial, guess); if (v[0] && v[1] > top) top = v[1]; return v; }); return { V, top }; };
+    let R = run(false); if (R.top < 0) R = run(true); // إذا الكلمة موجودة عنا ما منخمّن كلمات بتشبهها («حذاء» كانت تطلّع أحزمة، و«دمبل» تطلّع مطاط دبل)
+    if (sxV.size > 80) sxV.clear(); sxV.set(key, R); return R;
   }
   // products for a typed text, best first. partial = the last word may still be half typed
-  function findProducts(q, partial) {
-    const terms = sxNorm(q).split(" ").filter((t) => t.length >= 1).slice(0, 6); if (!terms.length) return [];
-    const out = [];
-    for (const p of products) {
-      const words = sxWords(p); let sum = 0, miss = 0;
-      for (let i = 0; i < terms.length; i++) {
-        const t = terms[i]; if (t.length < 2 && terms.length > 1) continue;
-        const v = sxTok(t, words, partial && i === terms.length - 1);
-        if (!v) miss++; sum += v;
-      }
-      if (miss > (terms.length >= 3 ? 1 : 0) || !sum) continue;
-      out.push([p, sum - miss * 4 + (p.inStock ? 0.5 : -3)]);
+  function findProducts(q, partial, only) {
+    const terms = (only || sxTerms(q)).filter((t, i, a) => t.length > 1 || a.length === 1 || /\d/.test(t)); if (!terms.length) return [];
+    const R = terms.map((t, i) => sxRow(t, !!partial && i === terms.length - 1)), nq = sxNorm(q), out = [];
+    products.forEach((p, n) => {
+      let sum = 0, miss = 0;
+      for (const { V, top } of R) { const [v, c] = V[n]; if (!v || c < top) miss++; else sum += v; }
+      if (miss > (terms.length >= 3 ? 1 : 0) || !sum) return;
+      const nm = nq ? sxNorm(p.name) : "";
+      out.push([p, sum - miss * 4 + (nq && nm.startsWith(nq) ? 3 : nq && nm.includes(nq) ? 1.5 : 0) + (p.inStock ? 0.5 : -3)]);
+    });
+    return out.sort((a, b) => b[1] - a[1] || (b[0].sold || 0) - (a[0].sold || 0) || a[0].name.length - b[0].name.length).map((x) => x[0]);
+  }
+  // (v845) ما طلع شي بالزبط: أقرب منتجات (منشيل كلمة كلمة: «دامبل 10» ← كل الدمبلز)
+  function sxNear(q) {
+    const T = sxTerms(q), seen = new Set(), out = [], add = (L) => { for (const p of L) if (!seen.has(p.id)) { seen.add(p.id); out.push(p); } };
+    if (T.length > 1) {
+      const nums = T.filter((t) => !/\d/.test(t)); if (nums.length && nums.length < T.length) add(findProducts("", false, nums));
+      if (!out.length) for (let i = T.length - 1; i >= 0; i--) add(findProducts("", false, T.filter((_, k) => k !== i)).slice(0, 12));
+      if (!out.length) for (const t of T) add(findProducts("", false, [t]).slice(0, 8));
     }
-    return out.sort((a, b) => b[1] - a[1] || a[0].name.length - b[0].name.length).map((x) => x[0]);
+    if (!out.length) for (const c of findCats(q).slice(0, 2)) add(products.filter((p) => p.inStock && inCat(p, c.name)).slice(0, 8));
+    return out.sort((a, b) => b.inStock - a.inStock).slice(0, 24);
   }
   // collections whose name matches what was typed
   function findCats(q) {
-    const terms = sxNorm(q).split(" ").filter(Boolean); if (!terms.length) return [];
-    return cats.filter((c) => c.count && !c.hidden).map((c) => { const words = sxNorm(catLabel(c.name) + " " + c.name).split(" ").map((w) => ({ w, f: sxFold(w) })); let s = 0; for (const t of terms) { const v = sxTok(t, words, true); if (!v) return null; s += v; } return [c, s]; })
-      .filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]);
+    const terms = sxTerms(q); if (!terms.length) return [];
+    const L = cats.filter((c) => c.count && !c.hidden).map((c) => [c, sxNorm(catLabel(c.name) + " " + c.name).split(" ").map((w) => ({ w, f: sxFold(w), r: sxFold(sxStem(w)) }))]);
+    const Q = terms.map(sxPrep), pass = (ok) => L.map(([c, words]) => { let s = 0; for (const t of Q) { const [v, k] = sxTok(t, words, true, false); if (!ok(v, k)) return null; s += v; } return [c, s]; }).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]);
+    const A = pass((v, k) => k === 3); return A.length ? A : pass((v, k) => k === 2 && (v === 8.4 || v === 7.6)); // نفس اللفظ بإملاء تاني (قفاظ)
   }
   // the little window under a search box: matching collections + a sliding row of products
   function liveSearch(input, form) {
@@ -5990,11 +6086,12 @@ ${trustH()}
     const draw = () => {
       const q = input.value.trim(); if (q === last && !box.hidden) return; last = q;
       if (q.length < 2) { close(); return; }
-      const list = findProducts(q, true).slice(0, 14), cs = findCats(q);
-      box.innerHTML = (cs.length ? `<div class="sx-cats">${cs.map((c) => `<a href="${cHref(c.name)}">${esc(catLabel(c.name))}</a>`).join("")}</div>` : "")
-        + (list.length ? `<div class="sx-row">${list.map((p) => `<a class="sx-p" href="#/p/${encodeURIComponent(p.id)}"><span class="sx-img"><img src="${esc(imgW(p.image || p.thumb, 240))}" width="128" height="128" alt="" loading="lazy" decoding="async"></span><b>${esc(p.name)}</b><span class="sx-pr">${p.inStock ? priceH(p) : "خالص"}</span></a>`).join("")}</div>
+      let list = findProducts(q, true).slice(0, 14), near = false; const cs = findCats(q);
+      if (!list.length && !cs.length && q.length > 2) { list = sxNear(q).slice(0, 14); near = list.length > 0; }
+      box.innerHTML = (near ? `<p class="sx-none">ما لقينا «${esc(q)}» بالزبط، هدول الأقرب:</p>` : "") + (cs.length ? `<div class="sx-cats">${cs.map((c) => `<a href="${cHref(c.name)}">${esc(catLabel(c.name))}</a>`).join("")}</div>` : "")
+        + (list.length ? `<div class="sx-row">${list.map((p) => `<a class="sx-p" href="#/p/${encodeURIComponent(p.id)}"><span class="sx-img"><img src="${esc(imgW(p.image || p.thumb, 240))}" width="128" height="128" alt="" loading="lazy" decoding="async"></span><b>${esc(p.name)}</b>${p.inStock && p.price == null ? "" : `<span class="sx-pr">${p.inStock ? priceH(p) : "خالص"}</span>`}</a>`).join("")}</div>
           <a class="sx-all" href="#/search/${encodeURIComponent(q)}">شوف كل النتائج ←</a>`
-          : `<p class="sx-none">ما لقينا شي بهالاسم. جرّب كلمة تانية، متل «قفاز» أو «Venum».</p>`);
+          : cs.length ? "" : `<p class="sx-none">ما لقينا شي بهالاسم. جرّب كلمة تانية، متل «قفاز» أو «Venum».</p><a class="sx-all" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent("مرحبا، عم دوّر على: " + q)}">💬 اسألنا عنو عالواتساب</a>`);
       fixLinks(box); box.hidden = false; form.classList.add("sx-on");
     };
     input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(draw, 110); });
@@ -6006,13 +6103,44 @@ ${trustH()}
   }
 
   function search(q) {
-    const items = findProducts(q, false);
+    const items = findProducts(q, false), cs = findCats(q);
     $("[data-search] input").value = q;
-    listing({ title: `نتائج البحث: ${q}`, crumbs: `<a href="#/">الرئيسية</a>`, items, key: "s:" + q });
+    const chips = cs.length ? `<div class="chips sx-ch">${cs.map((c) => `<a class="chip" href="${cHref(c.name)}">${esc(catLabel(c.name))}</a>`).join("")}</div>` : "";
+    if (items.length) { listing({ title: `نتائج البحث: ${q}`, crumbs: `<a href="#/">الرئيسية</a>`, items, key: "s:" + q, head: chips }); return; }
+    // (v845) ما طلع شي: أقرب منتجات، وزر واتساب مكتوب فيه يلي عم يدوّر عليه
+    const near = sxNear(q);
+    document.title = `نتائج البحث: ${q} | ${C.name}`;
+    app.innerHTML = `<div class="empty nf"><b>ما لقينا «${esc(q)}»${near.length ? " بالزبط" : ""}</b>${near.length ? "بس هدول أقرب شي عنا تحت. " : "جرّب كلمة تانية، متل «قفاز» أو «Venum». "}وإذا ما لقيت يلي بدك، اسألنا وبنشوفلك.
+      <div class="nf-b"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent("مرحبا، عم دوّر على: " + q)}">اسألنا عن «${esc(q.slice(0, 24))}»</a><a class="btn btn-ghost" href="#/all">كل المنتجات</a></div></div>
+      ${chips}${near.length ? `<div class="sec-head"><h2>الأقرب ليلي بدك</h2></div><div class="grid">${near.map(card).join("")}</div>` : secRow("الأكثر مبيعاً", bestList(10))}`;
+    app.onclick = null; app.onchange = null;
   }
 
   // ---------- router ----------
   route.n = 0;
+  let wsAsked = false;
+  let srvOk = false; // السيرفر جاوب بهالفتحة (يعني منعرف إذا الزائر داخل أو لأ)
+  // (v845) النت مقطوع أو ضعيف كتير: زر «جرّب كمان مرة»، وبيعيد لحالو أول ما يرجع النت
+  function loadFail() {
+    app.innerHTML = `<div class="empty"><b>النت ضعيف</b>ما قدرنا نجيب المنتجات لهلق. تأكّد من النت وجرّب كمان مرة.<button type="button" class="btn btn-dark" data-load-re style="margin-top:14px">جرّب كمان مرة</button></div>`;
+    app.querySelector("[data-load-re]").onclick = () => location.reload();
+    addEventListener("online", () => { if (app.querySelector("[data-load-re]")) location.reload(); }, { once: true });
+  }
+  // (v845) رابط غلط أو منتج ما عاد موجود: بحث ومنتجات قريبة، بدل صفحة بيضا. q = كلمات من الرابط نفسو (اسم المنتج)
+  const secRow = (t, L) => (L.length ? `<div class="sec-head"><h2>${esc(t)}</h2></div><div class="row">${L.map(card).join("")}</div>` : "");
+  const bestList = (n, not) => { const L = products.filter((p) => p.inStock && !(not && not.has(p.id))), hot = (S.home.sections || []).find((x) => x.type === "products" && x.cat && /مبيع/.test(x.cat));
+    return L.filter((p) => p.sold || (hot && inCat(p, hot.cat))).sort((a, b) => (b.sold || 0) - (a.sold || 0)).concat(L.filter((p) => !p.sold && !(hot && inCat(p, hot.cat)))).slice(0, n); };
+  function nfView(t, q) {
+    const near = q ? sxNear(q).slice(0, 8) : [];
+    document.title = (t || "ما لقينا الصفحة") + " | " + (C.name || "KO SPORT");
+    app.innerHTML = `<div class="empty nf"><b>${esc(t || "ما لقينا هالصفحة")}</b>${t ? "يمكن انشال أو الرابط ناقص." : "يمكن الرابط ناقص أو فيه غلط."} دوّر على يلي بدك هون:
+      <form class="nf-s" data-nf-s role="search"><input type="search" name="q" placeholder="قفازات، حبل، Venum…" aria-label="دوّر على منتج" autocomplete="off" enterkeyhint="search"><button class="btn btn-dark">دوّر</button></form>
+      <div class="nf-b"><a class="btn btn-ghost" href="#/all">كل المنتجات</a><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent("مرحبا، فتحت هالرابط وما لقيت شي:\n" + location.href)}">اسألنا عالواتساب</a></div></div>
+      ${near.length ? secRow("منتجات قريبة", near) : ""}${secRow("الأكثر مبيعاً", bestList(10, new Set(near.map((x) => x.id))))}`;
+    const f = app.querySelector("[data-nf-s]"); liveSearch(f.q, f);
+    f.addEventListener("submit", (e) => { e.preventDefault(); const v = f.q.value.trim(); if (v) navTo("#/search/" + encodeURIComponent(v)); });
+    app.onclick = null; app.onchange = null;
+  }
   try { history.scrollRestoration = "manual"; } catch {}
   // instant jump to the top, even when the owner turned on smooth scrolling (that CSS would otherwise animate it)
   const toTop = () => { const de = document.documentElement, st = de.style; st.setProperty("scroll-behavior", "auto", "important"); void getComputedStyle(de).scrollBehavior; window.scrollTo(0, 0); requestAnimationFrame(() => st.removeProperty("scroll-behavior")); };
@@ -6079,6 +6207,9 @@ ${trustH()}
     for (let i = 0, more = true; more; i++) { more = false; for (const a of arrs) if (i < a.length) { out.push(a[i]); more = true; } }
     return out;
   }
+  // (v845) الصفحات المفتوحة للزائر، وكل صفحات الموقع (غيرها = رابط غلط). نفس القائمة بـ pageSeo بالسيرفر
+  const R_OPEN = new Set(["", "all", "browse", "c", "g", "grp", "p", "search", "page"]);
+  const R_KNOWN = new Set([...R_OPEN, "login", "cart", "checkout", "done", "account", "games", "train", "workout", "exercises", "predict", "me", "rank", "u", "exlib", "goods", "wholesale", "build", "branch", "o", "idcard"]);
   function route(e, keepScroll) {
     try { if (RAW) kthSync(); } catch {} // (v678) كاربون الجملة بينطبق/بينشال لما تفوت/تطلع من الجملة
     // تحديث خلفي (أسعار/بيانات) وقت ما الزبون عم يكتب بأي مربع بحث: ما منعيد رسم الصفحة (كان يمسح المربع ويسكّر الكيبورد)
@@ -6107,13 +6238,21 @@ ${trustH()}
     const navKey = !a ? "home" : ["all", "c", "g", "grp", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
     document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === navKey));
     $(".top").classList.remove("so");
-    document.title = C.seoTitle || C.name;
+    { const T = { cart: "السلة", checkout: "إتمام الطلب", done: "تم إرسال طلبك", account: "حسابي", o: "الطلب" }[a]; document.title = T ? T + " | " + (C.name || "KO SPORT") : C.seoTitle || C.name; }
     const hereHref = routeHref(curRoute()); // curRoute() is decoded, the rendered href is encoded — compare decoded
     const sameHref = (v) => { try { return decodeURIComponent(v || "") === hereHref; } catch (e) { return v === hereHref; } };
     document.querySelectorAll("[data-groups] a").forEach((x) => x.classList.toggle("on", sameHref(x.getAttribute("href"))));
-    // صاحب المتجر (6 تشرين التاني 2026): ما حدا بيفوت عالموقع إلا يكون مسجّل. المسجّل بيفوت عادي.
-    // مستثنى: الصفحات القانونية (سياسة الخصوصية لازم تكون مفتوحة لـ Google Play)، ومحركات البحث وفحص السرعة
-    if (!acct() && a !== "page" && !KO_BOT) { gateView(); return finishRoute(hs, keepScroll, keepY, revisit); }
+    GATE = false; document.body.classList.remove("login");
+    if (a && !R_KNOWN.has(a)) { nfView(); return finishRoute(hs, keepScroll, keepY, revisit); } // (v845) رابط غلط
+    if (a === "login" && acct()) { navTo(aftTake() || "#/", true); return; }
+    // (v845) صاحب المتجر اختار (25/12/2026): المنتجات والأقسام مفتوحة للكل بلا أسعار. السلة والطلب وحسابي والجملة وباقي الأقسام بدها تسجيل دخول
+    if (!acct() && !R_OPEN.has(a || "")) { gateView(); return finishRoute(hs, keepScroll, keepY, revisit); }
+    // داخل بس أسعارو لسا ما وصلت: السلة وإتمام الطلب بيستنّوها (لحظة) بدل ما يبيّن مجموع غلط
+    if (NOPR && acct() && (a === "cart" || a === "checkout")) {
+      app.innerHTML = '<div class="loading">لحظة…</div>'; app.onclick = null;
+      pricesGet().then((ok) => { if (!ok && NOPR && /^\/(cart|checkout)/.test(curRoute())) loadFail(); });
+      return finishRoute(hs, keepScroll, keepY, revisit);
+    }
     // (v535) ضمانة: «زر الرجوع من منتج جملة لازم يرجّع لقسم الجملة». إذا الرجوع (مو كبسة رابط) وصّل لبرّا الجملة، منحوّل لقائمة الجملة
     { let wb = null; try { wb = sessionStorage.getItem("ko_wsback"); sessionStorage.removeItem("ko_wsback"); } catch {}
       const pop = NAV_POP; NAV_POP = false; if (wb && a !== "wholesale" && a !== "goods" && pop) { navTo("/wholesale", true); return; } }
@@ -6137,7 +6276,9 @@ ${trustH()}
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
     else if (["predict", "me", "rank", "u", "exlib", "goods"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
-    else if (a === "wholesale") { if (!wsVis()) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
+    else if (a === "wholesale") { if (!wsVis()) {
+      if (!wsAsked && !asCust()) { wsAsked = true; app.innerHTML = '<div class="loading">لحظة…</div>'; acctRestore().then(() => { if (/^\/wholesale/.test(curRoute())) route(null, true); }); return finishRoute(hs, keepScroll, keepY, revisit); } // (v845) يمكن صار تاجر من بعد آخر دخول
+      location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
@@ -6148,7 +6289,7 @@ ${trustH()}
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
-    else home();
+    else nfView();
     if (IN_APP && (a === "account" || a === "branch") && (koOwn() || brMine())) brTicket(); // تذكرة الكاشير جاهزة قبل الكبسة
     if (a !== "exlib") exlWarm(); // خارج سلسلة else-if (v394 حشرها بنصها فصار home() يمسح المكتبة وصفحة الطلب ما تنفتح)
     finishRoute(hs, keepScroll, keepY, revisit);
@@ -6168,34 +6309,44 @@ ${trustH()}
     idCheck(); kfinHide();
   }
 
-  // ---------- بوابة الدخول ----------
-  const KO_BOT = /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|lighthouse|pagespeed|facebookexternalhit|whatsapp|telegram|twitter|preview/i.test(navigator.userAgent || "") || (() => { // رابط فحص السرعة لصاحب المتجر (16 تشرين التاني 2026): ?speed=TOKEN بيفتح الموقع بلا واجهة تسجيل الدخول
-    try { const k = "ixd42oc3"; if (new URLSearchParams(location.search).get("speed") === k) { sessionStorage.setItem("ko_speed", k); return true; } return sessionStorage.getItem("ko_speed") === k; } catch { return false; } })();
+  // ---------- صفحة الدخول ----------
+  const KO_BOT = /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|lighthouse|pagespeed|facebookexternalhit|whatsapp|telegram|twitter|preview/i.test(navigator.userAgent || ""); // للعدّاد بس (v845: الموقع صار مفتوح للكل، فما عاد في داعي لرابط ?speed=)
+  const GATE_WHY = { cart: "ادخل على حسابك لتشوف سلتك وتطلب.", checkout: "ادخل على حسابك لتكمّل طلبك.", wholesale: "قسم الجملة للتجار: ادخل على حسابك وبترجع لنفس المكان.", o: "ادخل على حسابك لتشوف الطلب.", branch: "ادخل على حسابك لتفتح الكاشير." };
   function gateView() {
-    // قبل ما نطلب تسجيل دخول: منجرّب نرجّع الدخول المحفوظ بالسيرفر (مرة وحدة بكل فتحة)
-    // (24/11/2026) النت الضعيف أو ضغط عالسيرفر ما بيطلّعو واجهة الدخول: منجرّب 3 مرات، وإذا طلعت منضل نجرّب بالخلفية (gateRetry)
-    if (!gateView.tried) {
+    const h = curRoute(), a = h.split("/")[1] || "", aft = a === "login" ? (store.get(AFT, null) || {}).r || "" : "";
+    GATE = true; document.body.classList.add("login"); document.title = "تسجيل الدخول | " + (C.name || "KO SPORT");
+    // رابط رسالة الواتساب بيفوّتو من تبويب تاني: منتذكّر وين كان (منتج جملة، سلة، طلب…)
+    if (a !== "login") aftSet(a === "account" && !h.split("/")[2] ? "#/account" : "#" + (CLEAN ? location.pathname.slice(BASE.length) || "/" : h));
+    // ما قدرنا نحكي مع السيرفر لهلق (نت ضعيف): يمكن دخولو محفوظ بالسيرفر، فمنجرّب نرجّعو قبل ما نطلب منو يسجّل
+    if (!gateView.tried && !srvOk) {
       gateView.tried = 1; app.innerHTML = '<div class="loading">لحظة…</div>';
-      (async () => { let s = 0; for (let i = 0; i < 3; i++) { s = await acctRestore(); if (s !== -1) break; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); } if (s === 1 || acct()) return route(null, false); gateView(); if (s === -1) gateRetry(); })();
+      (async () => { let r = 0; for (let i = 0; i < 3; i++) { r = await acctRestore(); if (r !== -1) break; await new Promise((ok) => setTimeout(ok, 1500 * (i + 1))); } if (r === 1 || acct()) return route(null, false); if (GATE) gateView(); if (r === -1) gateRetry(); })();
       return;
     }
-    document.body.classList.add("gated");
-    authView(() => { document.body.classList.remove("gated"); route(null, false); }, "", "reg");
+    fnEv("auth", "", 1);
     const li = document.querySelector("[data-logo] img"), src = li && (li.currentSrc || li.src);
     const logo = src ? `<img src="${esc(src)}" alt="${esc(C.name || "KO SPORT")}" width="76" height="76" decoding="async">` : `<span class="logo" dir="ltr"><span class="logo-ko">KO</span><span class="logo-sport">SPORT</span></span>`;
-    const auth = app.querySelector(".auth"); if (!auth) return;
-    auth.classList.add("gate-card");
-    auth.insertAdjacentHTML("afterbegin", `<div class="gate-hero"><div class="gate-logo${src ? " img" : ""}">${logo}</div><h2>أهلاً فيك بمتجر <span dir="ltr">KO SPORT</span></h2><p>تسجيل الدخول بياخد ثواني بس، وبعدها فيك تتصفّح كل المنتجات وأسعارها وتطلب بسرعة الصاروخ</p></div>`);
-    auth.insertAdjacentHTML("beforeend", `<div class="gate-trust"><span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v10H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>بياناتك محمية</span><span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.6" fill="currentColor"/><circle cx="17" cy="17.5" r="1.6" fill="currentColor"/></svg>توصيل لكل المحافظات</span></div>`);
+    let p = null; try { const m = /^#\/p\/(.+)$/.exec(aft); p = m ? byId.get(decodeURIComponent(m[1])) : null; } catch {}
+    authView(async () => {
+      if (NOPR) await Promise.race([pricesGet(), new Promise((ok) => setTimeout(ok, 6000))]); // الأسعار بتوصل قبل ما نرجّعو
+      GATE = false; document.body.classList.remove("login");
+      const r = aftTake(); if (a === "login") navTo(r || "#/", true); else route(null, false);
+    }, "", "reg", (box) => {
+      if (!box) return; box.classList.add("gate-card");
+      box.insertAdjacentHTML("afterbegin", p
+        ? `<div class="gate-hero gate-pr"><img src="${esc(imgW(p.image || p.thumb, 240))}" alt="" width="76" height="76" decoding="async"><div><h2>لتشوف سعر هالمنتج</h2><p>${esc(p.name)}</p></div></div><p class="gate-sub">سجّل بثواني، وبترجع لنفس المنتج ومعو سعرو. وبعدها كل الأسعار بتبيّن.</p>`
+        : `<div class="gate-hero"><div class="gate-logo${src ? " img" : ""}">${logo}</div><h2>أهلاً فيك بمتجر <span dir="ltr">KO SPORT</span></h2><p>${esc(GATE_WHY[a] || "التسجيل مجاني وبياخد ثواني، وبعدو بتشوف كل الأسعار وبتطلب بسرعة.")}</p></div>`);
+      box.insertAdjacentHTML("beforeend", `<div class="gate-trust"><span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v10H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>بياناتك محمية</span><span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17.5" cy="17.5" r="1.8" fill="currentColor"/></svg>توصيل لكل المحافظات</span></div><p class="gate-back"><a href="#/all">كمّل تصفّح المنتجات ←</a></p>`);
+    });
   }
   // ما قدرنا نتأكّد من الدخول المحفوظ (نت ضعيف): منضل نجرّب بالخلفية، وأول ما يزبط بيرجع الزبون لحسابو لحالو
   function gateRetry() {
     let n = 0, id = 0;
     const stop = () => { clearInterval(id); window.removeEventListener("online", go); };
     const go = async () => {
-      if (acct() || !document.body.classList.contains("gated") || ++n > 20) return stop();
+      if (acct() || ++n > 20) return stop();
       const s = await acctRestore();
-      if (s === 1) { stop(); document.body.classList.remove("gated"); toast("✓ رجعت لحسابك"); route(null, false); } else if (s === 0) stop();
+      if (s === 1) { stop(); toast("✓ رجعت لحسابك"); route(null, !GATE); } else if (s === 0) stop();
     };
     id = setInterval(go, 8000); window.addEventListener("online", go);
   }
@@ -6432,14 +6583,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=844"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=845"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=844"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=845"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
@@ -6611,6 +6762,8 @@ ${trustH()}
   }
 
   // ---------- chrome ----------
+  // (v845) «يلا غو، القدموس، العودة، مسارات» من شركات الشحن الشغّالة بلوحة التحكم (نفس shipNames بالسيرفر)
+  const shipNames = () => (C.carriers || []).map((c) => { const n = String(c.name || "").trim(), m = /\(([^)]+)\)\s*$/.exec(n); return (m ? m[1] : n.replace(/^شركة\s+/, "").replace(/\s+للشحن$/, "")).trim(); }).filter(Boolean);
   function chrome() {
     renderBnav(S.design);
     renderCurSw(); loadRate();
@@ -6641,6 +6794,7 @@ ${trustH()}
     } else if (wf) wf.remove();
     $("[data-tagline]").textContent = C.tagline;
     $("[data-address]").textContent = C.address;
+    { const e = $("[data-ship]"), L = shipNames(); if (e) { e.hidden = !L.length; e.textContent = L.length ? "🚚 منشحن مع: " + L.join("، ") : ""; } }
     $("[data-wa]").href = `https://wa.me/${C.whatsapp}`;
     $("[data-fb]").href = C.facebook;
     $("[data-ig]").href = C.instagram;
@@ -6767,10 +6921,12 @@ ${trustH()}
     if (e.target.closest("[data-action=search]")) { const t = $(".top"); t.classList.toggle("so"); if (t.classList.contains("so")) $("[data-search] input").focus(); }
     if (e.target.closest("[data-action=close-menu]") || e.target.matches("[data-drawer]")) closeMenu();
     const now = e.target.closest("[data-buynow]");
-    if (now) { addToCart(now.dataset.buynow, "", 1, true); navTo("#/checkout"); return; }
+    if (now) { if (addToCart(now.dataset.buynow, "", 1, true) !== false) navTo("#/checkout"); return; }
+    const gp = e.target.closest("[data-gp]"); // (v845) «سجّل لتشوف السعر»: بعد الدخول بيرجع على نفس المنتج
+    if (gp) { e.preventDefault(); fnEv("gp", "", 1); loginGo("#/p/" + encodeURIComponent(gp.dataset.gp)); return; }
     if (e.target.closest("[data-ann-close]")) { try { localStorage.setItem("ko_ann_closed", C.announcement || ""); } catch {} $("[data-announce]").hidden = true; return; }
     const add = e.target.closest("[data-add]");
-    if (add) { addToCart(add.dataset.add, "", 1); flyToCart(add); }
+    if (add) { if (addToCart(add.dataset.add, "", 1) !== false) flyToCart(add); }
   });
   liveSearch($("[data-search] input"), $("[data-search]"));
   $("[data-search]").addEventListener("submit", (e) => {
@@ -6935,11 +7091,11 @@ ${trustH()}
     if (!t) return;
     try { const u = new URL(location.href); u.searchParams.delete("w"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch {}
     if (!/^[A-Za-z0-9]{6}$/.test(t)) return;
-    if (acct()) { if (!acct().account.id) toast("✅ إنت داخل على حسابك"); fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+    if (acct()) { if (!acct().account.id) toast("✅ إنت داخل على حسابك"); fresh.then(() => navTo(aftTake() || "#/account")).catch(() => {}); return; }
     fetch("/api/acct/wa-link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t }) })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (r.ok && j.token) { acctSet(j); try { localStorage.removeItem("ko_wa_pending"); } catch {} if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        if (r.ok && j.token) { acctSet(j); try { localStorage.removeItem("ko_wa_pending"); } catch {} if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo(aftTake() || "#/account")).catch(() => {}); return; }
         toast(esc(j.error || "الرابط انتهى، ارجع للموقع وادخل بالواتساب"));
       })
       .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
@@ -6953,7 +7109,7 @@ ${trustH()}
     fetch("/api/acct/link", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: m[1], code: m[2] }) })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (r.ok && j.token) { acctSet(j); if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo("#/account")).catch(() => {}); return; }
+        if (r.ok && j.token) { acctSet(j); if (!j.account.id) { try { soundOk(); } catch {} toast("✅ تأكّد حسابك ودخلت عليه"); } fresh.then(() => navTo(aftTake() || "#/account")).catch(() => {}); return; }
         toast(esc(j.error || "الرابط انتهى، اطلب كود جديد"));
       })
       .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
@@ -6962,9 +7118,13 @@ ${trustH()}
   if (snapSettings && snapSettings.store && snapStr && !snapStale) {
     try { setData(snapSettings, JSON.parse(snapStr)); chrome(); renderCount(); route(); booted = true; } catch {}
   }
-  fresh.then(([st, data]) => {
+  fresh.then(async ([st, data]) => {
+    srvOk = true;
+    // (v845) السيرفر بعت الأسعار (يعني كوكي الدخول لساتها موجودة) بس الجهاز نسي الحساب (سفاري وإنستغرام بيمسحو التخزين): منرجّع دخولو أول شي، بلا ما يسجّل من جديد
+    const wasOut = !acct();
+    if (wasOut && data.some((p) => p.price != null)) { const r = await acctRestore(); if (r === -1) gateRetry(); }
     const dataStr = JSON.stringify(data), stStr = JSON.stringify(st);
-    const changed = dataStr !== snapStr || stStr !== JSON.stringify(snapSettings);
+    const changed = dataStr !== snapStr || stStr !== JSON.stringify(snapSettings) || (wasOut && !!acct());
     snapStore.set("ko_snap_settings", stStr);
     snapStore.set("ko_snap_products", dataStr);
     if (!booted) { setData(st, data); chrome(); renderCount(); route(); return; }
@@ -6974,7 +7134,7 @@ ${trustH()}
     }
   }).catch((err) => {
     try { console.error("KO boot", err && err.stack || err); } catch {}
-    if (!booted) app.innerHTML = `<div class="empty"><b>ما قدرنا نحمّل المنتجات</b>حدّث الصفحة أو راسلنا على واتساب.</div>`;
+    if (!booted) loadFail();
   });
   });
   // slow connection: the service worker answered from the copy saved on this device, then the real one arrived

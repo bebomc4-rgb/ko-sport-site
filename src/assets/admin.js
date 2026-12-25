@@ -998,7 +998,7 @@
     const box = $("[data-fn-body]"); if (!box) return;
     let j; try { j = await api("/api/funnel?days=" + FN_D); } catch (e) { box.innerHTML = `<p class="hint">ما قدرنا نجيب العدّاد: ${esc(e.message)}</p>`; return; }
     const c = j.c || {}, g = (k) => +c["fn:" + k] || 0;
-    const steps = [["👀", "فتحو الموقع", g("v")], ["🛒", "ضافو شي عالسلة", g("cart")], ["🧺", "فتحو السلة", g("cartv")], ["🔐", "طلبنا منهن يسجّلو أو يدخلو", g("auth")], ["✅", "سجّلو أو دخلو", g("in")], ["📝", "فتحو صفحة إتمام الطلب", g("co")], ["👆", "كبسو «تأكيد الطلب»", g("sub")], ["🎉", "انبعت الطلب", Math.max(g("ok"), g("srv-ok"))]];
+    const steps = [["👀", "فتحو الموقع", g("v")], ["🔒", "كبسو «سجّل لتشوف السعر»", g("gp")], ["🛒", "ضافو شي عالسلة", g("cart")], ["🧺", "فتحو السلة", g("cartv")], ["🔐", "طلبنا منهن يسجّلو أو يدخلو", g("auth")], ["✅", "سجّلو أو دخلو", g("in")], ["📝", "فتحو صفحة إتمام الطلب", g("co")], ["👆", "كبسو «تأكيد الطلب»", g("sub")], ["🎉", "انبعت الطلب", Math.max(g("ok"), g("srv-ok"))]];
     const top = Math.max(1, ...steps.map((x) => x[2]));
     const list = (pre, lab) => Object.entries(c).filter(([k]) => k.startsWith("fn:" + pre)).map(([k, n]) => [lab(k.slice(3 + pre.length)), +n || 0]).sort((a, b) => b[1] - a[1]);
     const bad = list("bad:", (k) => FN_BADL[k] || k), fail = list("fail:", (k) => k), srv = list("srv-err:", (k) => k);

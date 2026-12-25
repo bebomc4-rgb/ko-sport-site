@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* inside the Android app (WebView, "; wv)") the page is fixed-size: no +/- zoom buttons. Normal browsers keep zoom (accessibility). */if(/; wv\)/.test(navigator.userAgent)){document.querySelector('meta[name=viewport]').setAttribute("content","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover")}</script>
 <script>document.documentElement.classList.add("js")</script>
-<script>/* start loading the catalogue and settings at once, while the scripts are still downloading */try{var koF=function(u){return fetch(u,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})};window.__koF=[koF("/api/settings?r=1"),koF("/api/products?r=1")]}catch(e){}</script>
+<script>/* start loading the catalogue and settings at once, while the scripts are still downloading */try{var koH;try{/* (v845) الأسعار للمسجّلين: إذا الكوكي راحت بس الدخول محفوظ بالجهاز، منبعت التوقيع من أول طلب */var koA=JSON.parse(localStorage.getItem("ko_acct")||"null");if(koA&&koA.token&&document.cookie.indexOf("ko_acct=")<0)koH={authorization:"Bearer "+koA.token}}catch(e){}var koF=function(u,h){return fetch(u,{cache:"no-store",headers:h||{}}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})};window.__koF=[koF("/api/settings?r=1"),koF("/api/products?r=1",koH)]}catch(e){}</script>
 <script>/* صاحب المتجر (16 تشرين التاني 2026): الموقع ما بينفتح جوّا إنستغرام، بينفتح بالمتصفح فوراً (منشان تسجيل الدخول يضل واحد) */(function(){try{var ua=navigator.userAgent||"";if(!/Instagram/i.test(ua))return;var u=location.href,ss=window.sessionStorage,tried=ss&&ss.getItem("ko_ig");try{ss&&ss.setItem("ko_ig","1")}catch(e){}
 var and=/Android/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua);
 if(and&&!tried){location.replace("intent://"+u.replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(u)+";end");}
@@ -35,8 +35,8 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-headfont rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/assets/store.css?v=844">
-<link rel="stylesheet" href="/assets/promo.css?v=844" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/assets/store.css?v=845">
+<link rel="stylesheet" href="/assets/promo.css?v=845" media="print" onload="this.media='all'">
 <script>
 /* Runs before first paint: apply last-known design */
 (function () {
@@ -113,6 +113,7 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
       <div class="logo small" data-logo><span class="logo-ko">KO</span><span class="logo-sport">SPORT</span></div>
       <p data-tagline></p>
       <p data-address></p>
+      <p data-ship hidden></p>
     </div>
     <div class="foot-links foot-pages" data-foot-pages hidden></div>
     <div class="foot-links foot-soc">
@@ -124,7 +125,6 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
       <a href="/map" target="_blank" rel="noopener" class="fs-map"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></i><span>موقعنا على الخريطة</span></a>
       <a href="/review" target="_blank" rel="noopener" class="fs-rev"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg></i><span>قيّمنا على جوجل</span></a>
     </div>
-    <div class="foot-note" data-footnote></div>
   </div>
 </footer>
 
@@ -146,10 +146,10 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 
-<script src="/assets/fx.js?v=844" defer></script>
-<script src="/assets/media.js?v=844" defer></script>
-<script src="/assets/promo.js?v=844" defer></script>
-<script src="/assets/store.js?v=844" defer></script>
-<script src="/assets/pwa.js?v=844" defer></script>
+<script src="/assets/fx.js?v=845" defer></script>
+<script src="/assets/media.js?v=845" defer></script>
+<script src="/assets/promo.js?v=845" defer></script>
+<script src="/assets/store.js?v=845" defer></script>
+<script src="/assets/pwa.js?v=845" defer></script>
 </body>
 </html>
