@@ -31,8 +31,9 @@
 .gds-c{position:relative;display:flex;flex-direction:column;min-width:0;padding:0;border:0;border-radius:14px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font:inherit;text-align:start;cursor:pointer;box-shadow:0 0 0 1px var(--line);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .gds-im{position:relative;display:block;padding-top:100%;border-radius:14px 14px 0 0;overflow:hidden;background:#fff}.gds-im img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .gds-c b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:6px 7px 0;font-size:12.5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.gds-c small{display:block;margin:1px 7px 7px;font-size:11.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.gds-c .pr{margin:auto 7px 0;padding-top:3px;font-size:14px;font-weight:800;line-height:1.45;overflow-wrap:anywhere}.gds-c .pr.no,.gds-dl .no{color:var(--red);font-weight:600}.gds-c .pr.no{font-size:12.5px}html[data-theme=dark] .gds-c .pr.no,html[data-theme=dark] .gds-dl .no{color:#ff7b82}.gds-tip{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--muted)}
 .gds-c em{position:absolute;top:5px;right:5px;max-width:calc(100% - 10px);box-sizing:border-box;padding:2px 8px;border-radius:9px;background:rgba(17,17,17,.86);color:#fff;font-size:11.5px;font-style:normal;font-weight:600;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gds-c.mv .gds-im,.gds-c.mv b,.gds-c.mv small{opacity:.38}.gds-c.on{box-shadow:0 0 0 3px var(--green)}.gds-c.on::after{content:"✓";position:absolute;top:6px;left:6px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-size:17px;font-weight:800;line-height:28px;text-align:center}html[data-theme=dark] .gds-c.on{box-shadow:0 0 0 3px #37d67a}
+.gds-c.mv .gds-im,.gds-c.mv b,.gds-c.mv small,.gds-c.mv .pr{opacity:.38}.gds-c.on{box-shadow:0 0 0 3px var(--green)}.gds-c.on::after{content:"✓";position:absolute;top:6px;left:6px;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;font-size:17px;font-weight:800;line-height:28px;text-align:center}html[data-theme=dark] .gds-c.on{box-shadow:0 0 0 3px #37d67a}
 .gds-act{position:sticky;bottom:0;z-index:96;margin:12px -8px 0;padding:10px 12px;border-radius:18px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));box-shadow:0 -4px 26px rgba(0,0,0,.24),0 0 0 1px var(--line)}html.sheet-lock .gds-act{display:none}
 @media(max-width:900px){html[data-l-nav=on] .gds-act{bottom:calc(var(--bn-h,64px) + var(--bn-b,0px) + 6px + env(safe-area-inset-bottom))}}
 .gds-act .h{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;font-size:15px;line-height:1.4}.gds-act .h>span{min-width:0;overflow-wrap:anywhere}.gds-to{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gds-act .gds-to{margin-top:4px}@media(min-width:701px){.gds-act .gds-to{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
@@ -40,7 +41,9 @@
 .gds-to button.no{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px var(--line)}.gds-to button[aria-pressed=true]{box-shadow:0 0 0 3px var(--green)}
 html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(--line)}html[data-theme=dark] .gds-to button[aria-pressed=true]{box-shadow:0 0 0 3px #37d67a}
 .gds-nm{display:grid;gap:12px}.gds-nm label{display:grid;gap:5px;font-size:14px;font-weight:600}.gds-nm small{color:var(--muted);font-weight:400;line-height:1.5}.gds-nm .err{color:var(--red);font-weight:600;margin:0}.gds-ns{display:grid;gap:7px;margin:8px 0 0;padding:0 12px 0 0;border-right:3px solid var(--line)}.gds-ns[hidden]{display:none}.gds-nm .btn{min-height:50px}
-.gds-big img{display:block;width:100%;height:min(36vh,340px);object-fit:contain;background:#fff;border-radius:14px}.gds-big p{margin:10px 0 12px;color:var(--muted);font-size:14px}.gds-big>a{display:block;text-align:center;padding:14px 0 4px;color:inherit;font-weight:600}`;
+.gds-ph{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.gds-ph::-webkit-scrollbar{display:none}.gds-ph button{position:relative;flex:0 0 100%;scroll-snap-align:start;padding:0;border:0;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line) inset;cursor:zoom-in}.gds-ph button:not(:only-child){flex-basis:87%}@media(min-width:701px){.gds-ph button:not(:only-child){flex-basis:calc(50% - 4px)}}
+.gds-ph img{display:block;width:100%;height:min(38vh,360px);object-fit:contain}.gds-ph em{position:absolute;top:8px;right:8px;padding:3px 10px;border-radius:9px;background:rgba(17,17,17,.86);color:#fff;font-size:13px;font-style:normal;font-weight:600;line-height:1.5}
+.gds-dl{display:grid;gap:5px;margin:12px 0}.gds-dl div{display:flex;gap:10px;font-size:15px;line-height:1.5}.gds-dl dt{flex:0 0 62px;color:var(--muted)}.gds-dl dd{margin:0;min-width:0;font-weight:600;overflow-wrap:anywhere}.gds-in{display:grid;gap:8px}.gds-in a{width:100%;min-height:52px;font-size:16px}.gds-big h3{margin:16px 0 9px;font-size:15px}`;
 
   async function api(act, body, bye) {
     const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 25000), txt = body ? JSON.stringify(body) : ""; let r;
@@ -63,8 +66,8 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
   const setCfg = (c) => { S.cfg = c; S.nm = new Map(c.g.map((g) => [g.k, g.n])); S.sb = new Map(c.g.map((g) => [g.k, g.s || []])); };
   function build(j) {
     const s = { off: (+j.now || sec()) - sec(), map: j.map || {} }, col = new Intl.Collator("ar", { numeric: true });
-    s.items = (j.items || []).map(([k, n, im, t, c, mod, wa, fl]) => {
-      const x = { k, n: n || "", im, t, mod, wa, fl, cs: [] }, cn = []; // cs = أقسامو بالموقع (بنفس تقسيم المفرق والجملة)
+    s.items = (j.items || []).map(([k, n, im, t, c, mod, wa, fl, pr, og, at, ln]) => {
+      const x = { k, n: n || "", im, t, mod, wa, fl, pr, og, at, ln: ln || [k.replace(/~\d+$/, "")], cs: [] }, cn = []; // cs = أقسامو بالموقع (بنفس تقسيم المفرق والجملة)
       if (t !== "w") { x.cs.push(["r|" + (c || "بدون قسم"), H.catLabel(c || "بدون قسم"), 0]); cn.push(c); }
       if (t !== "r") { const [m, b] = H.wsCat({ name: n }).split("_"), sc = H.wsSecOf(m), sn = sc && H.wsSubName(sc, b); x.cs.push(["w|" + m, sc ? sc.name : m, 0]); if (sn) x.cs.push(["w|" + m + "_" + b, sn, 1]); }
       x.o = x.cs[x.cs.length - 1][1]; x.h = norm([x.n, mod].concat(x.cs.map((q) => q[1]), cn).join(" ")); return x;
@@ -98,9 +101,12 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
   }
 
   // ---------- الرسم ----------
+  // السعر (v842، صاحب المتجر 25/12/2026: «حط السعر، وإذا مو محطوط حط لا يوجد سعر»): بالدولار، ومتل ما بيبيّن بالموقع
+  const usd = (v) => `<bdi dir="ltr">$${+(+v).toFixed(2)}</bdi>`, NOP = "لا يوجد سعر";
+  const prices = (x) => { const { r, w, f } = x.pr || {}, two = x.t === "b"; return [w != null ? (two ? "جملة " : "") + (f ? "من " : "") + usd(w) : "", r != null ? (two ? "مفرق " : "") + usd(r) : ""].filter(Boolean).join(" · "); };
   const tag = (x) => { const to = toOf(x), mv = V.g !== "*" && !here(x); return [mv, mv || (V.g === "*" ? to !== "-" : sv() === "*" && to.includes("/")) ? nameOf(to) : ""]; }; // [انتقل من هون، الاسم يلي بيبيّن عالبطاقة]
   const card = (x) => { const [mv, lb] = tag(x), on = sel.has(x.k), nt = [TY[x.t], x.mod, x.fl === "h" ? "مخفي" : x.fl === "i" ? "بصندوق الواتساب" : ""].filter(Boolean);
-    return `<button type="button" class="gds-c${on ? " on" : ""}${mv ? " mv" : ""}" data-k="${esc(x.k)}" aria-pressed="${on}"><span class="gds-im">${x.im ? `<img loading="lazy" decoding="async" src="${esc(H.imgW(x.im, 240))}" alt="">` : ""}</span><b>${esc(x.n || "بلا اسم")}</b><small>${nt.map((q) => `<bdi>${esc(q)}</bdi>`).join(" · ")}</small>${lb ? `<em>${esc(lb)}</em>` : ""}</button>`; };
+    return `<button type="button" class="gds-c${on ? " on" : ""}${mv ? " mv" : ""}" data-k="${esc(x.k)}" aria-pressed="${on}"><span class="gds-im">${x.im ? `<img loading="lazy" decoding="async" src="${esc(H.imgW(x.im, 240))}" alt="">` : ""}</span><b>${esc(x.n || "بلا اسم")}</b><span class="pr${prices(x) ? "" : " no"}">${prices(x) || NOP}</span><small>${nt.map((q) => `<bdi>${esc(q)}</bdi>`).join(" · ")}</small>${lb ? `<em>${esc(lb)}</em>` : ""}</button>`; };
   function tune(el) { // بطاقة تغيّر قسمها: بمكانها، بلا ما تنعاد صورتها
     const x = S.by.get(el.dataset.k); if (!x) return; const [mv, lb] = tag(x); let em = el.querySelector("em");
     el.classList.toggle("mv", mv); el.classList.remove("on"); el.setAttribute("aria-pressed", false); if (!lb) { if (em) em.remove(); return; } if (!em) { em = document.createElement("em"); el.appendChild(em); } em.textContent = lb;
@@ -150,7 +156,7 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
     app.innerHTML = `<div class="gds" data-gds>${top}<div class="gds-gs">${g("", "بلا فرز")}${g("*", "كل البضاعة")}${S.cfg.g.map((x) => g(x.k, x.n)).join("")}</div><section class="gds-sb" data-sbs hidden></section>
       <div class="gds-s"><button type="button" class="gds-lk" data-names>${ic("edit")}غيّر الأسماء أو زيد قسم</button><span data-st role="status"></span></div>
       <div class="gds-f"><input type="search" data-q placeholder="دوّر بالاسم أو رقم الموديل" aria-label="دوّر بالاسم أو رقم الموديل" enterkeyhint="search"><div class="gds-seg">${[["", "الكل"], ["w", "جملة"], ["r", "مفرق"]].map(([k, n]) => `<button type="button" data-ty="${k}">${n}</button>`).join("")}</div><select data-c aria-label="قسم الموقع"></select></div>
-      <div class="gds-h"><b data-n></b><button type="button" data-all="1">اختار الكل</button></div><div class="gds-l" data-l></div><div class="empty" data-e hidden></div><div class="loading" data-more hidden>جاري التحميل…</div><div class="gds-act" data-act hidden></div></div>`;
+      <div class="gds-h"><b data-n></b><button type="button" data-all="1">اختار الكل</button></div><p class="gds-tip">اضغط مطوّل على المنتج لتشوف مصدرو وتفوت عليه.</p><div class="gds-l" data-l></div><div class="empty" data-e hidden></div><div class="loading" data-more hidden>جاري التحميل…</div><div class="gds-act" data-act hidden></div></div>`;
     root = app.firstElementChild; bind(); draw(deep, 1);
   }
 
@@ -169,17 +175,27 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
     $("[data-q]").addEventListener("input", (e) => { clearTimeout(qT); const v = e.target.value; qT = setTimeout(() => { if (live()) { const at = e.target.selectionStart; go({ q: v }); try { e.target.setSelectionRange(at, at); } catch (x) {} } }, 220); });
     $("[data-c]").addEventListener("change", (e) => go({ c: e.target.value }));
     // كبسة مطوّلة (أو يمين بالماوس) = الصورة كبيرة وخيارات هالمنتج لحالو
-    const l = $("[data-l]"), off = () => clearTimeout(hT), big = (t) => { const c = t.closest && t.closest("[data-k]"), x = c && S.by.get(c.dataset.k); if (x) detail(x); return !!x; };
+    const l = $("[data-l]"), off = () => clearTimeout(hT); let dn = 0; // dn = الإصبع لسا عالشاشة
     // رفعة الإصبع بعد الكبسة المطوّلة ما لازم تنحسب كبسة (بتسكّر النافذة أو بتحدّد البطاقة)
-    const eat = () => { const x = (e) => { e.stopPropagation(); e.preventDefault(); }, done = () => setTimeout(() => document.removeEventListener("click", x, true), 350); document.addEventListener("click", x, true); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, done, { once: true }); setTimeout(done, 5000); };
-    l.addEventListener("pointerdown", (e) => { off(); if (e.button) return; sx = e.clientX; sy = e.clientY; hT = setTimeout(() => { if (live() && big(e.target)) eat(); }, 520); });
-    l.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9) off(); }); for (const t of ["pointerup", "pointercancel", "pointerleave"]) l.addEventListener(t, off);
-    l.addEventListener("contextmenu", (e) => { if (!e.target.closest("[data-k]")) return; e.preventDefault(); if (e.pointerType === "mouse" || e.button === 2) { off(); if (!document.querySelector("[data-sheet]")) big(e.target); } });
+    const eat = () => { const x = (e) => { if (Math.abs(e.clientX - sx) > 14 || Math.abs(e.clientY - sy) > 14) return; e.stopPropagation(); e.preventDefault(); }, done = () => setTimeout(() => document.removeEventListener("click", x, true), 350); document.addEventListener("click", x, true); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, done, { once: true }); setTimeout(done, 5000); };
+    const press = (t) => { off(); const c = t.closest && t.closest("[data-k]"), x = c && S.by.get(c.dataset.k); if (!x || !live() || document.querySelector("[data-sheet]")) return; if (dn) { eat(); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} } detail(x); };
+    l.addEventListener("pointerdown", (e) => { off(); if (e.button) return; dn = 1; sx = e.clientX; sy = e.clientY; hT = setTimeout(() => press(e.target), 520); });
+    l.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - sx) > 9 || Math.abs(e.clientY - sy) > 9) off(); }); for (const t of ["pointerup", "pointercancel", "pointerleave"]) l.addEventListener(t, () => { dn = 0; off(); });
+    // بعض الموبايلات (ومتصفح التطبيق) بتلغي اللمسة أول ما تنحسب كبسة مطوّلة وبتبعت contextmenu بس: قبل v842 ما كان يصير شي
+    l.addEventListener("contextmenu", (e) => { if (!e.target.closest("[data-k]")) return; e.preventDefault(); press(e.target); });
   }
+  // تفاصيل منتج (v842، صاحب المتجر: «إذا ضغطت مطوّل عليها أقدر فوت لأتأكد من مصدر المنتج»): الصورة الأصلية أول شي، السعر، الموديل، وزر بيفوّت على صفحتو
   function detail(x) {
-    const at = toOf(x), p = x.k.slice(2).replace(/~\d+$/, ""), href = x.t === "w" ? "#/wholesale/" + encodeURIComponent(p) : x.k[0] === "r" ? "#/p/" + encodeURIComponent(p) : "", b = ([k, n, sm]) => `<button type="button" class="${k === "-" ? "no" : ""}" data-to="${k}" aria-pressed="${k === at}">${sm ? `<small>${esc(sm)}</small>` : ""}${esc(n)}</button>`;
-    H.openSheet(x.n || "منتج", `<div class="gds-big">${x.im ? `<img src="${esc(H.imgW(x.im, 720))}" alt="">` : ""}<p>${[TY[x.t], x.mod && "موديل " + x.mod, x.cs[x.cs.length - 1][1]].filter(Boolean).map((q) => `<bdi>${esc(q)}</bdi>`).join(" · ")}</p><div class="gds-to">${[].concat(...S.cfg.g.map(dest)).map(b).join("")}${b(["-", "بلا فرز", ""])}</div>${href ? `<a href="${esc(href)}">افتح صفحة المنتج ›</a>` : ""}</div>`, (el) => {
-      el.addEventListener("click", (e) => { const q = e.target.closest("[data-to]"); if (e.target.closest("a")) back = shown; if (!q) return; H.closeSheet(); if (q.dataset.to !== at) assign([x.k], q.dataset.to); }); });
+    const at = toOf(x), b = ([k, n, sm]) => `<button type="button" class="${k === "-" ? "no" : ""}" data-to="${k}" aria-pressed="${k === at}">${sm ? `<small>${esc(sm)}</small>` : ""}${esc(n)}</button>`;
+    const pics = [x.og && [x.og, "الصورة الأصلية"], x.im && [x.im, x.og ? "صورتو بالموقع" : ""]].filter(Boolean), c = x.pr && x.pr.c, row = (t, v) => (v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : "");
+    const day = (t) => { const d = new Date(t * 1000); return `<bdi dir="ltr">${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}</bdi>`; }, page = (l) => `<a class="btn btn-dark" href="${esc((l[0] === "w" ? "#/wholesale/" : "#/p/") + encodeURIComponent(l.slice(2)))}">${x.ln.length > 1 ? (l[0] === "w" ? "فوت على صفحتو بالجملة ›" : "فوت على صفحتو بالمفرق ›") : "فوت على صفحة المنتج ›"}</a>`;
+    H.openSheet(x.n || "منتج", `<div class="gds-big">${pics.length ? `<div class="gds-ph">${pics.map(([u, t], i) => `<button type="button" data-ph="${i}" aria-label="كبّر الصورة"><img src="${esc(H.imgW(u, 720))}" alt="${esc(t)}">${t ? `<em>${t}</em>` : ""}</button>`).join("")}</div>` : ""}
+      <dl class="gds-dl">${row("السعر", (prices(x) || `<span class="no">${NOP}</span>`) + (c != null ? ` · سعرك ${usd(c)}` : ""))}${row("الموديل", x.mod && `<bdi>${esc(x.mod)}</bdi>`)}${row("القسم", [TY[x.t], x.cs[x.cs.length - 1][1], x.fl === "h" ? "مخفي عن الزباين" : ""].filter(Boolean).map(esc).join(" · "))}${row("وصل", x.wa && "من الواتساب" + (x.at ? " " + day(x.at) : "") + (x.fl === "i" ? "، ولسا بالصندوق" : ""))}</dl>
+      <div class="gds-in">${x.ln.map(page).join("")}</div><h3>لوين بدك تحطو؟</h3><div class="gds-to">${[].concat(...S.cfg.g.map(dest)).map(b).join("")}${b(["-", "بلا فرز", ""])}</div></div>`, (el) => {
+      el.addEventListener("click", (e) => { const q = e.target.closest("[data-to]"), ph = e.target.closest("[data-ph]"); if (ph) return view(pics.map((p) => p[0]), +ph.dataset.ph, x.n); if (e.target.closest("a")) back = shown || 1; if (!q) return; H.closeSheet(); if (q.dataset.to !== at) assign([x.k], q.dataset.to); }); });
+  }
+  function view(L, i, n) { // الصورة على كل الشاشة (بتتكبّر بإصبعين)، وزر الرجوع بيسكّرها هي بس وبيرجع لنافذة المنتج
+    if (!H.openViewer) return; H.openViewer(L, i, n); const v = document.querySelector(".viewer:last-of-type"), x = v && v.querySelector(".v-close"); if (!x || !H.ovOpen) return; H.ovOpen("gdsv", () => x.click()); x.addEventListener("click", () => H.ovShut("gdsv"));
   }
   // أسماء الأقسام + مين بياخد منتجات الواتساب لحالو. بتنحفظ بالسيرفر بس
   function names(el) {
@@ -208,7 +224,7 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
     if (had && had.cfg.g.length && S.cfg.g.length && (sel.size || last || window.scrollY > 200 || document.querySelector("[data-sheet]") || (ae && root.contains(ae) && /INPUT|SELECT/.test(ae.tagName)))) { L = L.map((x) => S.by.get(x.k)).filter(Boolean); if ($("[data-sbs]")) subBar(); counts(); head(); } else paint(); // عم يفرز: ما منعيد الرسم تحت إيدو
   }
   function open(h, el) {
-    H = h; app = el; app.onclick = app.onchange = null; sel = new Set(); last = null; P = rd("localStorage", PK, {}); V = rd("sessionStorage", VK, null); if (!V || !V.f) V = { g: "", f: {} }; if (!V.s) V.s = {}; wide = 0;
+    H = h; app = el; app.onclick = app.onchange = null; if (!back) sel = new Set(); last = null; P = rd("localStorage", PK, {}); V = rd("sessionStorage", VK, null); if (!V || !V.f) V = { g: "", f: {} }; if (!V.s) V.s = {}; wide = 0;
     if (!document.getElementById("gds-css")) { const s = document.createElement("style"); s.id = "gds-css"; s.textContent = CSS; document.head.appendChild(s); }
     const deep = back; back = 0; if (S) paint(deep); else { app.innerHTML = '<div class="gds" data-gds><div class="loading">جاري التحميل…</div></div>'; root = app.firstElementChild; }
     load();

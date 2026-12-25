@@ -3705,13 +3705,17 @@ async function goodsApi(request, env, path, m, ctx) {
   if (!isAdmin(request, env, "owner") && !(a && PRED_TESTERS.includes(a.phone))) return bad(a ? "هالصفحة مو متاحة لحسابك" : "سجّل دخول من جديد", a ? 403 : 401);
   const act = path.slice("/api/goods/".length), now = Math.floor(Date.now() / 1000), body = m === "POST" ? (await request.json().catch(() => null)) || {} : {};
   if (act === "state" && m === "GET") {
-    const [list, ws, cfg, map] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), gdsCfg(env), env.STORE.get("gds:map", "json")]), M = new Map();
+    const [list, ws, cfg, map, mk] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), gdsCfg(env), env.STORE.get("gds:map", "json"), wsMarkup(env).catch(() => 0)]), M = new Map();
     if (!Array.isArray(list) || !Array.isArray(ws)) return bad("ما قدرنا نقرا كل المنتجات، جرّب كمان مرة", 503); // أحسن من عدد ناقص
-    // [المنتج، الاسم، الصورة، النوع (r مفرق، w جملة، b التنين)، قسمو بالمفرق، الموديل، 1 = من الواتساب، ملاحظة (h مخفي عن الزباين، i لسا بصندوق الواتساب)]
-    for (const p of list) { let k = p.bx ? "x:" + p.bx : "r:" + p.id; for (let n = 2; M.has(k); n++) k = "r:" + p.id + "~" + n; M.set(k, [k, clip(p.name, 120), p.image || (p.images || [])[0] || "", "r", p.category || "", "", 0, p.hidden ? "h" : ""]); }
+    // [المنتج، الاسم، الصورة، النوع (r مفرق، w جملة، b التنين)، قسمو بالمفرق، الموديل، 1 = من الواتساب، ملاحظة (h مخفي عن الزباين، i لسا بصندوق الواتساب)،
+    //  الأسعار بالدولار {r مفرق، w جملة متل ما بتبيّن للتجار، f 1 = «من» (سعر غير لكل قياس)، c سعر صاحب المتجر}، الصورة الأصلية قبل التعديل، وقت وصولو من الواتساب بالثواني، صفحاتو (لـ x: بس، لأن المفتاح ما بيقول رقمو)] (v842)
+    const num = (v) => (v != null && v !== "" && +v > 0 ? +v : null), more = (k, id, pr, og, at) => [pr, og || "", at || 0, k[0] === "x" ? [id] : 0];
+    for (const p of list) { let k = p.bx ? "x:" + p.bx : "r:" + p.id; for (let n = 2; M.has(k); n++) k = "r:" + p.id + "~" + n; M.set(k, [k, clip(p.name, 120), p.image || (p.images || [])[0] || "", "r", p.category || "", "", 0, p.hidden ? "h" : "", ...more(k, "r:" + p.id, num(p.price) == null ? {} : { r: num(p.price) })]); }
     for (const x of ws) {
-      if (!x || !x.id) continue; const k = x.bx ? "x:" + x.bx : "w:" + x.id, had = M.get(k); if (had) { had[3] = "b"; had[5] = clip(x.model, 60); continue; }
-      M.set(k, [k, clip(x.name, 120), x.img || "", "w", "", clip(x.model, 60), x.wa ? 1 : 0, x.inbox ? "i" : ""]);
+      if (!x || !x.id) continue; const k = x.bx ? "x:" + x.bx : "w:" + x.id, had = M.get(k), P = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(num).filter((v) => v != null), lo = Math.min(...P);
+      const pr = P.length ? { w: wsMarkP(lo, mk), ...(new Set(P).size > 1 ? { f: 1 } : {}), ...(mk > 0 ? { c: lo } : {}) } : {}, og = x.orig && x.orig !== x.img ? x.orig : "", at = +x.waAt > 0 ? Math.round(+x.waAt / 1000) : 0;
+      if (had) { had[3] = "b"; had[5] = clip(x.model, 60); had[8] = { ...had[8], ...pr }; had[9] = og; had[10] = at; had[11].push("w:" + x.id); continue; }
+      M.set(k, [k, clip(x.name, 120), x.img || "", "w", "", clip(x.model, 60), x.wa ? 1 : 0, x.inbox ? "i" : "", ...more(k, "w:" + x.id, pr, og, at)]);
     }
     return json({ now, cfg, items: [...M.values()], map: map || {} }, 200, no);
   }
