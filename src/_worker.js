@@ -2897,41 +2897,8 @@ const goKey = async (env) => crypto.subtle.importKey("raw", await crypto.subtle.
 async function goMake(env, a) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await goKey(env), new TextEncoder().encode(JSON.stringify({ p: a.phone, v: String(a.hash || "").slice(0, 8), e: Date.now() + 900e3 })))), u = new Uint8Array(12 + ct.length); u.set(iv); u.set(ct, 12); return b64u(u) + "." + (PRED_TESTERS.includes(a.phone) ? "o" : "s") + goMark(a.phone); }
 const goMark = (p) => { let h = 2166136261; for (const c of String(p)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) & 0xffff).toString(16).padStart(4, "0"); }; // (v838) بعد التذكرة: «.» + o/s + بصمة 16 بت للرقم. صفحة الكاشير بتعرف فيها إنو نفس الحساب محفوظ عندها فبتفتح بلا ما تسأل. نفسها mark() بـ cash.js
 async function goRead(env, t) { t = t.split(".")[0]; if (!/^[A-Za-z0-9_-]{60,400}$/.test(t)) return null; const k = await goKey(env); try { const u = unb64u(t), j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, k, u.slice(12)))); return j && j.e > Date.now() ? j : null; } catch { return null; } }
-// (v853) «احذف حسابي» من صفحة «حسابي» (غوغل بلاي بيطلبها من كل تطبيق فيه حسابات، مع صفحة الخصوصية: تقرير الفحص رقم 24).
-// الطلب مفتاح لحالو لكل زبون (delq:<رقم>)، والحساب بينمحي بعد 7 أيام مع نبض الموقع. إذا رجع دخل على حسابو قبلها: الطلب بينلغى لحالو.
-// بينمحي: الحساب والعنوان والصورة والنقاط والتقييمات وقائمة «خبّرني» وبيانات العميل باللوحة. بيضل: الطلبات (لحسابات المتجر).
-// delx:<رقم> = انمحى بطلبو (75 يوم، أطول من النسخ الاحتياطية): ترجيع نسخة قديمة ما بيرجّعو
-const DEL_DAYS = 7, DEL_MS = DEL_DAYS * 864e5;
-async function acctDelAsk(request, env, ctx) {
-  const a = await acctFromReq(request, env); if (!a) return json({ error: "سجّل دخول من جديد" }, 401);
-  if (PRED_TESTERS.includes(a.phone)) return json({ error: "هاد حساب صاحب المتجر، ما بينحذف من هون" }, 403);
-  if (await throttle(request, "acctdel", 6, 3600)) return json({ error: "جرّب بعد شوي" }, 429);
-  const at = Date.now(), had = await env.STORE.get("delq:" + a.phone);
-  await ownPut(env, "delq:" + a.phone, String(at), { metadata: { at } });
-  if (!had) later(ctx, ownerNotify(env, request, `🗑 زبون طلب حذف حسابو\n\nالرقم: ${a.phone}\nالاسم: ${a.name}\n\nبينحذف لحالو بعد ${DEL_DAYS} أيام. إذا رجع دخل على حسابو قبلها، الطلب بينلغى. طلباتو القديمة بتضل عندك.`));
-  return json({ ok: true, days: DEL_DAYS });
-}
-// دخل على حسابو من جديد: طلب الحذف انلغى
-async function acctDelBack(env, phone) {
-  const [q, x] = await Promise.all(["delq:", "delx:"].map((p) => env.STORE.get(p + phone).catch(() => null)));
-  if (x) await env.STORE.delete("delx:" + phone); if (q) await env.STORE.delete("delq:" + phone); return !!q;
-}
-async function acctWipe(env, ph) {
-  const a = await env.STORE.get("acct:" + ph, "json"), del = (k) => env.STORE.delete(k), img = async (u) => { if (/^\/img\/[a-z0-9]+$/.test(u || "")) await del("img:" + u.slice(5)); };
-  if (a) { await img(a.av); if (a.idSub && a.idSub.tok) await del("acctid:" + a.idSub.tok); }
-  const L = (await revMerge(env)).list.filter((r) => r.ph === ph); for (const r of L) await revPut(env, null, { name: "rv:x:" + r.id, metadata: { at: Date.now(), ph, n: "" } }, r.pid);
-  for (const pre of [`pred:my:${ph}:`]) for (const k of await brList(env, pre)) await del(k.name);
-  for (const k of await brList(env, "stkw:")) if (k.name.endsWith(":" + ph)) await del(k.name);
-  for (const k of ["acctord2:", "nutri:", "soc:av:", "pred:me:", "pred:u:"]) await del(k + ph);
-  const cut = async (key, id) => { const o = await env.STORE.get(key, "json"); if (o && !Array.isArray(o) && o[id] !== undefined) { delete o[id]; await ownPut(env, key, JSON.stringify(o)); } };
-  await cut("customers", custKey(ph)); await cut("pred:board", ph); await cut("soc:pts", ph);
-  await env.STORE.put("delx:" + ph, "1", { expirationTtl: 75 * 86400 }); await del("acct:" + ph); await del("delq:" + ph);
-}
-async function acctDelTick(env, now = Date.now()) {
-  for (const k of (await brList(env, "delq:")).filter((k) => k.metadata && now - k.metadata.at > DEL_MS).slice(0, 2)) await acctWipe(env, k.name.slice(5));
-}
 async function acctApi(request, env, path, m, ctx) {
-  if (path === "/api/acct/del" && m === "POST") return acctDelAsk(request, env, ctx);
+  if (path === "/api/acct/del") return json({ error: "انشال هالخيار. إذا بدك شي بخصوص حسابك، احكينا عالواتساب" }, 410); // (صاحب المتجر 25/12/2026: «شيل خيار حذف الحساب») صفحة قديمة مفتوحة من قبل: ولا حساب بينحذف
   if (!env.STORE) return json({ error: "الحسابات مو متاحة هلق" }, 503);
   if (path === "/api/acct/orders" && m === "GET") return acctOrders(request, env);
   // الجهاز يلي انحظر حسابو: بيسأل إذا لسا محظور (لحتى إذا شلت الحظر تروح الشاشة لحالها)
@@ -6572,15 +6539,6 @@ async function bkTick(env, now = Date.now()) {
 async function bkRestore(env, day, g, part, all) {
   const G = BK_G[g], raw = await env.STORE.get(`bk:${day}:${g}:${part}`, "arrayBuffer"); if (!G || !raw) return null;
   const L = await bkUnzip(raw), undo = []; let n = 0; const J = (t) => { try { return JSON.parse(t); } catch { return null; } };
-  if (g === "accounts") { // يلي محى حسابو بطلبو ما بيرجع مع النسخة
-    const X = (await brList(env, "delx:")).map((k) => k.name.slice(5));
-    for (let i = X.length ? L.length - 1 : -1; i >= 0; i--) {
-      const e = L[i], o = ["customers", "pred:board", "soc:pts", "reviews"].includes(e[0]) ? J(e[1]) : null;
-      if (X.some((ph) => e[0].includes(ph))) L.splice(i, 1);
-      else if (Array.isArray(o)) e[1] = JSON.stringify(o.filter((r) => !(r && X.includes(r.ph))));
-      else if (o) { for (const ph of X) { delete o[ph]; delete o[custKey(ph)]; } e[1] = JSON.stringify(o); }
-    }
-  }
   const curOf = new Map(); for (let i = 0; i < L.length; i += 40) await Promise.all(L.slice(i, i + 40).map(async ([k]) => { const r = await env.STORE.getWithMetadata(k, "text"); if (r && r.value != null) curOf.set(k, [r.value, r.metadata || null]); }));
   const W = [];
   for (const [k, v, md] of L) {
@@ -7188,7 +7146,7 @@ const PG_K = "mig:pages1", PG_NEW = [
 
 # بدك تجي لعنا؟
 المحل بقدسيا، ريف دمشق. كل يوم من 11 الصبح لـ8 المسا، والجمعة عطلة.` },
-  { id: "pgpriv", slug: "privacy", title: "الخصوصية وحذف الحساب", on: true, footer: true, body: `معلوماتك إلك. هون مكتوب شو مناخد وليش، ومين بيشوفو، وكيف بتمحيه.
+  { id: "pgpriv", slug: "privacy", title: "الخصوصية", on: true, footer: true, body: `معلوماتك إلك. هون مكتوب شو مناخد وليش، ومين بيشوفو.
 
 # شو مناخد وليش
 - **الاسم ورقم الموبايل وكلمة السر:** لحسابك ولنأكد طلبك. كلمة السر محفوظة مشفّرة، وما حدا فينا بيقدر يقراها.
@@ -7203,11 +7161,8 @@ const PG_K = "mig:pages1", PG_NEW = [
 - الموقع محفوظ عند شركة Cloudflare، ورسائل التأكيد بتنبعت عالواتساب.
 - ما منبيع معلوماتك، وما منعطيها لأي إعلانات.
 
-# كيف بتحذف حسابك
-- افتح [«حسابي»](#/account)، انزل لآخر الصفحة، واكبس **«احذف حسابي»**.
-- بعد 7 أيام بينمحي حسابك وعنوانك ونقاطك وتقييماتك. إذا غيّرت رأيك، فوت على حسابك قبلها وبينلغى الحذف.
-- ما عم تقدر تفوت؟ ابعتلنا [عالواتساب](wa) من نفس رقمك: «احذفو حسابي».
-- بيضل عنا سجل طلباتك القديمة لحسابات المتجر. والنسخ الاحتياطية بتنمحي لحالها خلال 70 يوم.
+# بدك تحذف حسابك؟
+ابعتلنا [عالواتساب](wa) من نفس رقمك. بيضل عنا سجل طلباتك القديمة لحسابات المتجر.
 
 # عندك سؤال؟
 [راسلنا عالواتساب](wa)، ومنجاوبك.` }];
@@ -7224,6 +7179,20 @@ async function pagesOnce(env) {
     await env.STORE.put("settings", JSON.stringify(st)); await purgeEdge("settings");
   }
   await env.STORE.put(PG_K, JSON.stringify({ at: Date.now(), n: add.length })); pgDone = true;
+}
+// صاحب المتجر 25/12/2026: «شيل خيار حذف الحساب»: صفحة الخصوصية المحفوظة بالإعدادات كان فيها شرح الزر. بتتصلّح مرة وحدة، وطلبات الحذف يلي انبعتت قبلها بتنلغى (ولا حساب بينحذف)
+let pdDone = false;
+async function pagesDel(env) {
+  if (pdDone) return; if (await env.STORE.get("mig:pages2")) { pdDone = true; return; }
+  const raw = await env.STORE.get("settings"); if (!raw) return; const st = JSON.parse(raw), p = (Array.isArray(st.pages) ? st.pages : []).find((x) => x && x.slug === "privacy"), nw = PG_NEW.find((x) => x.slug === "privacy");
+  if (p && /احذف حسابي/.test(p.body || "")) {
+    const sec = (t) => t.split(/\n+(?=# )/), body = sec(p.body).map((x) => (/^# كيف بتحذف حسابك/.test(x) ? sec(nw.body).find((y) => /^# بدك تحذف حسابك/.test(y)) : x)).join("\n\n").replace("، وكيف بتمحيه.", ".");
+    await env.STORE.put("bak:pre-pages2:settings", raw, { metadata: { ts: new Date().toISOString() } });
+    p.body = body; if (p.title === "الخصوصية وحذف الحساب") p.title = nw.title; if ((await env.STORE.get("settings")) !== raw) return; // حدا عم يحفظ هلق: بعد دقّتين
+    await env.STORE.put("settings", JSON.stringify(st)); await purgeEdge("settings");
+  }
+  const L = await brList(env, "delq:"); for (const k of L) await env.STORE.delete(k.name);
+  await env.STORE.put("mig:pages2", JSON.stringify({ at: Date.now(), del: L.length })); pdDone = true;
 }
 // لوحة تحكم كانت مفتوحة من قبل ما ينضافو (ما فيها pgv): حفظها ما بيمحيهن. من بعدها إذا حذف وحدة بإيدو بتنحذف عادي
 async function pagesKeep(env, s) {
@@ -7288,7 +7257,7 @@ async function heartbeat(request, env, ctx) {
   await namesOnce(env, request).catch(() => {});
   await pagesOnce(env).catch(() => {});
   await photosOnce(env).catch(() => {});
-  if (new Date(now).getUTCMinutes() < 5) await acctDelTick(env).catch(() => {}); // مرة بالساعة تقريباً
+  await pagesDel(env).catch(() => {});
   if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
   await bkTick(env).catch((e) => env.STORE.put("bk:err", new Date().toISOString() + " " + String((e && e.message) || e).slice(0, 200)).catch(() => {})); // (v853) النسخة اليومية
   if (mig6Done) await qdSync(env).catch(() => {});
@@ -9098,8 +9067,7 @@ const koMain = {
         if (!devId(request)) request.__nd = newKey(); // (v843) رقم عشوائي للجهاز: الحظر على الجهاز، مو على خط النت كلو
         let r = await acctApi(request, env, path, m, ctx);
         if (request.__nd) { r = new Response(r.body, r); r.headers.append("set-cookie", `ko_d=${request.__nd}; Max-Age=34560000; Path=/; HttpOnly; Secure; SameSite=Lax`); }
-        if (r.status === 200 && (r.headers.get("content-type") || "").includes("json")) { try { let j = await r.clone().json(); if (j && j.token) {
-if (path !== "/api/acct/me" && path !== "/api/acct/go" && j.account && (await acctDelBack(env, j.account.phone).catch(() => false))) { j = { ...j, delBack: 1 }; r = new Response(JSON.stringify(j), r); }
+        if (r.status === 200 && (r.headers.get("content-type") || "").includes("json")) { try { const j = await r.clone().json(); if (j && j.token) {
 const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j.token)); r2.headers.set("cache-control", "no-store"); return r2; } } catch {} }
         if (r.status === 401) { try { const j = await r.clone().json(); if (j && j.logout) { const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie("")); return r2; } } catch {} }
         return r;

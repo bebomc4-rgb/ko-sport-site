@@ -2401,7 +2401,7 @@
     if (typeof products !== "undefined") for (const p of products) delete p.price;
     NOPR = true; try { const L = JSON.parse(localStorage.getItem("ko_snap_products") || "null"); if (Array.isArray(L)) localStorage.setItem("ko_snap_products", JSON.stringify(L.map(({ price, ...o }) => o))); } catch {}
   }
-  const acctSet = (j) => { if (j.delBack) setTimeout(() => toast("رجع حسابك، وانلغى طلب الحذف ✓"), 900); const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (window.__koLite) setTimeout(window.__koLite, 1200); /* (v853) طلع صاحب المتجر أو تاجر أو موظف: بينتقل للنسخة الكاملة */ if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (window.__koLite) setTimeout(window.__koLite, 1200); /* (v853) طلع صاحب المتجر أو تاجر أو موظف: بينتقل للنسخة الكاملة */ if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -5009,7 +5009,7 @@ ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النس�
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? myOrdSec() : ""}
-      <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>${koOwnRaw() ? "" : '<button type="button" class="acc-del" data-acc-del>احذف حسابي</button>'}`;
+      <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-ord-all]")) { myOrdAll = true; const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdersHtml(myOrdCache); return; }
       if (e.target.closest("[data-relog]")) { acctOut(); route(null, false); return; }
@@ -5022,7 +5022,6 @@ ${koOwn() ? myOrdSec() : ""}
       const ks = e.target.closest("[data-ksport-set]"); if (ks) { kthSportSet(!!ks.dataset.ksportSet); account(); return; }
       const kv = e.target.closest("[data-kpillv-set]"); if (kv) { kthPillVSet(kv.dataset.kpillvSet); account(); return; }
       const ko = e.target.closest("[data-kopt]"); if (ko) { kOptSet(ko.dataset.kopt, ko.dataset.v); account(); return; }
-      if (e.target.closest("[data-acc-del]")) { acctDel(); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); route(null, false); } }); return; }
     };
     app.onchange = null;
@@ -5093,15 +5092,6 @@ ${koOwn() ? myOrdSec() : ""}
   }
 
   // small confirmation box (instead of the browser's plain confirm)
-  // (v853) «احذف حسابي»: غوغل بلاي بيطلبها من كل تطبيق فيه حسابات. الحذف بعد 7 أيام من السيرفر، والدخول من جديد بيلغيه
-  async function acctDel() {
-    const A = acct(); if (!A || !(await askConfirm("بدك تحذف حسابك؟ بعد 7 أيام بينمحي هو وعنوانك ونقاطك وتقييماتك. إذا غيّرت رأيك، فوت على حسابك قبلها وبينلغى الحذف.", "إي، احذفو"))) return;
-    try {
-      const r = await fetch("/api/acct/del", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }), j = await r.json().catch(() => ({}));
-      if (!r.ok) return toast(esc(j.error || "ما زبط، جرّب كمان مرة"));
-      acctOut(); route(null, false); scrollTo(0, 0); toast("وصلنا طلبك. حسابك بينمحي بعد 7 أيام");
-    } catch { toast("ما في اتصال، جرّب كمان مرة"); }
-  }
   function askConfirm(text, ok) {
     return new Promise((res) => {
       const d = document.createElement("dialog"); d.className = "ko-confirm";
@@ -6653,14 +6643,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=853"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=854"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=853"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=854"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
