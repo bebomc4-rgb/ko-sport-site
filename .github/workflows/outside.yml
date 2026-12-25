@@ -1,0 +1,14 @@
+name: outside-check
+on:
+  push:
+    branches: [tmp-check]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          IP=$(curl -fsS -m 15 https://raw.githubusercontent.com/bebomc4-rgb/raddad/main/deploy/server-only | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1)
+          echo "::add-mask::$IP"
+          c=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$IP:3000/" || true); echo "RESULT direct: $c"
+          d=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://k-fast-ai.pages.dev/api/whoami" || true); echo "RESULT link: $d"
