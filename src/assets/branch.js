@@ -8,6 +8,7 @@
   const MODE = { s: { t: "بيع", go: "أكّد البيع", ok: "انسجّل البيع" }, r: { t: "مرتجع", go: "أكّد المرتجع", ok: "انسجّل المرتجع" }, i: { t: "وصل بضاعة", go: "ضيف عالمخزون", ok: "انضافت البضاعة" }, c: { t: "جرد", go: "أكّد الجرد", ok: "انسجّل الجرد" }, o: { t: "نقل", go: "انقل البضاعة", ok: "انتقلت البضاعة" } };
   const HELPI = "بضاعة جديدة وصلت عالفرع: بتنزاد عالمخزون. إذا سعرها عليك غير القديم، اكتب كلفة القطعة، والمتوسط بينحسب لحالو."; // لصاحب المتجر (الموظف ما بيشوف الكلفة)
   const HELP = { s: "اقرا باركود كل قطعة انباعت، وبعدين أكّد.", r: "زبون رجّع بضاعة: بتنقص من المبيعات وبترجع عالمخزون.", i: "بضاعة جديدة وصلت عالفرع: بتنزاد عالمخزون.", c: "اكتب العدد الموجود فعلاً بالفرع، والرقم القديم بيتصحّح.", o: "بضاعة رايحة عالفرع التاني: بتنقص من هون وبتنزاد هونيك." };
+  const LOW = 0.9; // (صاحب المتجر 25/12/2026: «10% تحت السعر») بيعة أقل من هيك: «متأكد؟»، وإذا موظف: بيوصل خبر لصاحب المتجر (BR_LOW بـ _worker.js)
   const oth = (b) => (b === "q" ? "m" : "q"), SRC = { w: "جملة", x: "مو بالموقع", g: "انحذف من الموقع" };
   const $ = (q, r) => (r || root).querySelector(q), $$ = (q, r) => [...(r || root).querySelectorAll(q)];
   const esc = (s) => H.esc(s), sale = (m) => m === "s" || m === "r";
@@ -42,6 +43,7 @@
   const CSS = `.brx{max-width:900px;margin:0 auto}.brx .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.brx .row>*{min-width:0}
 .brx-tabs{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:4px 0 14px;padding-bottom:2px}.brx-tabs button,.brx-u button{flex:none;font:inherit;font-size:15px;font-weight:600;padding:9px 15px;border-radius:999px;border:1px solid var(--line);background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));cursor:pointer;min-height:42px}
 .brx-tabs button.on,.brx-u button.on{background:var(--c-card-fg,var(--ink));color:var(--c-card-bg,var(--card));border-color:transparent}
+.brx-tabs[data-modes]{overflow:visible;gap:5px}.brx-tabs[data-modes] button{flex:1 1 auto;padding:9px 4px;white-space:nowrap}
 .brx-note{color:var(--muted);font-size:14px;margin:0 0 12px;line-height:1.6}
 .brx-box{background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:0 0 12px}
 .brx-box h2{font-size:18px;margin:0 0 10px}
@@ -56,6 +58,7 @@
 .brx-now .q{display:flex;gap:8px}.brx-now .q button{flex:none;width:62px;min-height:58px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font-size:30px;line-height:1;cursor:pointer;touch-action:manipulation}.brx .brx-now .q input{flex:1;min-width:0;min-height:58px;padding:4px 8px;text-align:center;font-size:28px;font-weight:800;border-width:2px}
 .brx-now .c{display:flex;gap:8px;align-items:center;margin-top:9px;font-weight:600}.brx-now .c span{flex:none}.brx .brx-now .c input{flex:1;min-width:0;text-align:center;font-size:20px;font-weight:700}
 .brx-av{grid-column:1/-1}.brx-av label{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:8px 0 0;line-height:1.4;font-size:15px}.brx-av label[hidden]{display:none}.brx .brx-av label input{width:92px;flex:none;text-align:center}.brx .brx-av small{margin:8px 0 0;line-height:1.5;color:inherit;opacity:.85}.brx-av small b{display:inline!important}
+.brx .brx-now .brx-bad,.brx-line .brx-bad{font-size:14px;line-height:1.45;margin-top:2px}
 .brx .btn{min-height:50px}.brx-wide{width:100%}
 .brx-cr{display:flex;justify-content:space-between;align-items:center;gap:10px;opacity:1}.brx-cr:empty{display:none}.brx-cr a{padding:7px 0;font-size:15px}.brx-cr a+a{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:600;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
 .brx input,.brx select{font:inherit;font-size:16px;width:100%;box-sizing:border-box;min-height:48px;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink))}
@@ -81,7 +84,8 @@
 .brx-phs{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.brx-phs .btn{min-height:48px;padding:10px 18px}.brx-th{position:relative;width:88px;height:88px;flex:none}.brx-th img{width:100%;height:100%;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer}.brx-th i{position:absolute;inset-inline:3px;bottom:3px;padding:2px 4px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1.35;font-style:normal;text-align:center;pointer-events:none}.brx-th i.bad{background:#b3261e}.brx-th button{position:absolute;top:-8px;inset-inline-start:-8px;width:32px;height:32px;border:0;border-radius:50%;background:#111;color:#fff;font-size:14px;cursor:pointer}
 .brx-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:4px 0 14px}.brx-seg button{font:inherit;font-size:15px;font-weight:600;line-height:1.35;padding:8px 4px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));cursor:pointer}.brx .brx-seg small{color:inherit;opacity:.75;font-weight:600}.brx-seg button.on{background:var(--c-card-fg,var(--ink));color:var(--c-card-bg,var(--card));border-color:transparent}
 .brx-pv{direction:ltr;overflow:hidden;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:#fff}.brx-pv iframe{border:0;display:block;transform-origin:top left;pointer-events:none}
-@media(max-width:560px){.brx-two{grid-template-columns:1fr}}`;
+@media(max-width:560px){.brx-two{grid-template-columns:1fr}}
+@media(max-width:379px){.brx-box{padding:12px 11px}.brx-line .q{gap:6px}.brx-line .q button{width:42px}.brx .brx-line .q>input{width:54px}.brx .brx-line .pr input{padding:8px 5px;min-width:0;text-align:center}.brx-tabs[data-modes] button{font-size:14px;padding:9px 2px}}`;
   const img = (u) => `<img class="brx-im" src="${esc(H.imgW(u, 160))}" alt="" loading="lazy" decoding="async">`;
   function shell(html) { stopCam(); app.innerHTML = `<div class="brx" data-brx>${html}</div>`; root = app.firstElementChild; app.onclick = app.onchange = null; }
 
@@ -130,6 +134,7 @@
       const re = () => { if (!live() || !S || !S.cart) return; if (typing()) { const [a, b] = sums(), h = $("[data-cart] h2"), z = $("[data-cart] .brx-sum"); if (h && z) h.innerHTML = a; if (z) z.innerHTML = b; chT = setTimeout(re, 300); return; } cart(); }; avUp(); clearTimeout(chT); chT = setTimeout(re, 250); }); // الرسم بيتأخر شوي: إذا كتب السعر وكبس «أكّد» فوراً، الزر لازم يضل مكانو لحتى توصل الكبسة (قبل كانت أول كبسة تضيع). وإذا انتقل لخانة تانية: بيستنّى ليخلص، لحتى ما يتسكّر الكيبورد
     if (sn) load(s, sn, 0); else { mode(s.mode); today(); }
     if (AUTO()) startCam(); // (صاحب المتجر: «فورا خليه يفتح كاميرا»)
+    if (queue().some((x) => x.err)) ls.set(QK, queue().map(({ err, ...x }) => x)); // ما انقبلت من قبل: منجرّبها مرة مع كل فتحة (الحد صار أسبوع، أو المنتج رجع)
     sync(s); flush();
   }
   function load(s, j, fresh) { // fresh = من السيرفر هلق، 0 = النسخة المحفوظة
@@ -174,6 +179,9 @@
   const pickRow = (x, at) => `<button type="button" class="brx-pick" ${at}="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}${usd(x[2])}</small></span></button>`;
   function msg(html, ok) { const m = $("[data-msg]"); if (m) m.innerHTML = html ? `<div class="brx-box${ok ? " brx-ok" : ""}">${html}</div>` : ""; }
 
+  // سعر أقل من سعر الموقع بأكتر من 10%، وعدد أكتر من الموجود (25/12/2026): تحذير أحمر، وبيقدر يكمّل
+  const lowP = (l) => { const p = nameOf(l.k).price; return S.mode === "s" && l.p != null && p > 0 && l.p < p * LOW - 0.005 ? p : 0; }, both = (p) => (S.rate > 0 ? `${syp(p * S.rate)} (${usd(p)})` : usd(p));
+  const over = (l) => { const st = S.stock[l.k]; return !T && !S.nost && st != null && (S.mode === "s" || S.mode === "o") && l.q > st ? (st > 0 ? `الموجود ${pcs(st)}، وإنت كاتب ${l.q}` : "ما بقي منو شي بالمخزون") : ""; };
   // صنف انضاف: نفس الصنف مرتين بيزيد العدد. S.k = آخر باركود انقرا (عليه بتمشي الكبسات والمستطيل)
   const full = (k) => { const n = nameOf(k); return n.name + (n.opt ? " (" + n.opt + ")" : ""); }, curL = () => (T ? T.log[0] || null : S && S.k && S.cart ? S.cart.find((l) => l.k === S.k) : null), minQ = () => (!T && S.mode === "c" ? 0 : 1);
   const key = (l) => (T ? l.t : l.k), nm = (l) => (T ? l.x || l.t.slice(0, 60) : full(l.k)), draw = () => (T ? tryBox() : cart()), scan = (c) => (T ? showTry({ t: c, f: "" }) : hit(c)); // نفس الكبسات والمستطيل بالكاشير وبصفحة «جرّب باركود» (T)
@@ -227,8 +235,8 @@
 
   function now() { // المستطيل: آخر منتج انقرا وعددو
     const b = $("[data-now]"), l = curL(), co = inC() ? "1" : ""; if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; avUp(); return; }
-    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${esc(nm(l))}</b><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
-    b.hidden = false; const q = b.querySelector("[data-nq]"); if (document.activeElement !== q) q.value = l.q; avUp();
+    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${esc(nm(l))}</b><small class="brx-bad" data-over hidden></small><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
+    b.hidden = false; const q = b.querySelector("[data-nq]"), ov = b.querySelector("[data-over]"), ot = T ? "" : over(l); ov.hidden = !ot; ov.innerHTML = ot; if (document.activeElement !== q) q.value = l.q; avUp();
   }
   function plus(d) { const l = curL(); if (!l) return false; const q = Math.min(100000, Math.max(minQ(), l.q + d)); if (cam) cam.lr = cam.seen[cam.lc] = Date.now(); if (q === l.q) return true; l.q = q; draw(); if (d > 0) beep(1, "✓ " + nm(l) + " ×" + q, 1); pop(q); return true; }
   function taps() { // pointer بدل click: كبسات سريعة ورا بعض ما بتضيع حتى لو الإصبع زاح شوي. السحب (سكرول) ما بينحسب
@@ -257,13 +265,19 @@
     if (!L.length) { box.innerHTML = `<h2>${MODE[m].t}</h2><p class="brx-note" style="margin:0">${S.ok ? "لسا ما في أصناف." : "عم توصل المنتجات…"}</p>`; now(); return; }
     const [hd, sum] = sums();
     box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${hd}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
-      <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${esc(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small><small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small></div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
+      <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${esc(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small><small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : over(l) ? `<span class="brx-bad">${over(l)}</span>` : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small>${lowP(l) ? `<small class="brx-bad">أقل من سعر الموقع: ${both(lowP(l))}</small>` : ""}</div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
         <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : co ? `<label class="pr"><input data-co inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" value="${l.c ?? ""}" placeholder="الكلفة" aria-label="كلفة القطعة عليك بالدولار"><span>$</span></label>` : ""}</div>${co ? AVB : ""}</div>`; }).join("")}</div>
       ${sl ? `<div class="brx-sum">${sum}</div>` : ""}
       <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
   }
-  function go() {
+  function askLow(L) { // «متأكد؟»: 100 بدل 1,178 بتصير بكبسة
+    H.openSheet("السعر أقل من سعر الموقع", `<div class="brx">${L.map((l) => `<div class="brx-li"><div><b>${esc(full(l.k))}</b><small class="brx-bad">كاتب ${both(l.p)}</small><small>سعر الموقع ${both(lowP(l))}</small></div></div>`).join("")}<p style="margin:12px 0"><b>متأكد من السعر؟</b>${S.own ? "" : " صاحب المتجر بيوصلو خبر بهالبيعة."}</p><div class="brx-f"><button type="button" class="btn btn-red brx-wide" data-lwn>لأ، بدي صلّح السعر</button><button type="button" class="btn btn-ghost brx-wide" data-lwy>إي، أكّد البيع بهالسعر</button></div></div>`, (box) => {
+      box.addEventListener("click", (e) => { const y = e.target.closest("[data-lwy]"); if (!y && !e.target.closest("[data-lwn]")) return; H.closeSheet(); if (y) return go(1); const i = S.cart.indexOf(L[0]), f = $(`[data-cart] [data-i="${i}"] [data-pr]`); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); f.select(); } });
+    });
+  }
+  function go(sure) {
     if (!S.cart.length) return; if (sale(S.mode) && S.cart.some((l) => l.p == null)) { H.toast("في صنف بلا سعر، اكتب سعرو أول"); return; } // القائمة بتفضى فوراً، فكبستين ورا بعض ما بيسجّلو مرتين
+    const lw = sure === 1 ? [] : S.cart.filter(lowP); if (lw.length) return askLow(lw);
     const m = S.mode, co = inC(), ts = Math.max(Date.now() + S.off, (S.ts || 0) + 2); S.ts = ts; const old = co ? S.cart.filter((l) => l.h > 0 && l.c != null && S.stock[l.k] == null).map((l) => [l.k, l.h]) : []; // old: القطع القديمة يلي ما كانت مجرودة (السيرفر بيسجّلها جرد قبل الوصل بلحظة)
     const items = S.cart.map((l) => { const n = nameOf(l.k); return { id: n.id, opt: n.opt, q: l.q, ...(sale(m) ? { p: Math.round(l.p * 1e4) / 1e4, sp: n.price } : {}), ...(co && l.c != null ? { c: l.c, ...(l.oc != null ? { oc: l.oc } : {}), ...(old.some((o) => o[0] === l.k) ? { h: l.h } : {}) } : {}) }; });
     const job = { b: S.b, mode: m, op: newOp(), ts, items }; ls.set(QK, [...queue(), job]); // بتنحفظ بالموبايل أول شي، وبعدين بتنبعت: ما بتضيع إذا قطع النت
@@ -302,7 +316,11 @@
     if (at("[data-clear]")) { S.cart = []; return cart(); }
     if ((x = at("[data-hk]"))) { const h = S.held.splice(+x.dataset.hk, 1)[0]; if (!h) return; if (S.cart.length) S.held.push({ mode: S.mode, cart: S.cart, at: Date.now() }); S.cart = h.cart.filter((l) => S.by.has(idOf(l.k))); if (S.cart.length < h.cart.length) H.toast("انشال صنف ما عاد موجود بالمتجر"); S.k = ""; msg(""); mode(h.mode); $("[data-cart]").scrollIntoView({ block: "nearest" }); return; }
     if ((x = at("[data-hx]"))) { if (!x.dataset.sure) { x.dataset.sure = "1"; x.textContent = "أكيد؟ شيلو"; setTimeout(() => { if (x.isConnected) { delete x.dataset.sure; x.textContent = "شيلو"; } }, 4000); return; } S.held.splice(+x.dataset.hx, 1); return cart(); }
-    if ((x = at("[data-qx]"))) { ls.set(QK, queue().filter((q) => q.op !== x.dataset.qx)); return today(); }
+    if ((x = at("[data-qx]"))) { // عملية ما انقبلت: الموظف بيشيلها بس لما يوصل خبرها لصاحب المتجر
+      if (!x.dataset.sure) { x.dataset.sure = "1"; x.textContent = "أكيد؟ شيلها"; setTimeout(() => { if (x.isConnected && !x.disabled) { delete x.dataset.sure; x.textContent = "شيلها"; } }, 4000); return; }
+      const q = queue().find((j) => j.op === x.dataset.qx); if (q && !S.own) { x.disabled = true; x.textContent = "…"; try { await api("drop", q); H.toast("انشالت، ووصل خبر لصاحب المتجر"); } catch (er) { if (live()) { H.toast(er.net ? "بدها نت لتنشال، لأن لازم يوصل خبر لصاحب المتجر" : esc(er.message)); today(); } return; } }
+      ls.set(QK, queue().filter((j) => j.op !== x.dataset.qx)); if (live()) today(); return;
+    }
     if ((x = at("[data-void]"))) { if (!x.dataset.sure) { x.dataset.sure = "1"; x.textContent = "أكيد؟ ألغيها"; setTimeout(() => { if (x.isConnected && !x.disabled) { delete x.dataset.sure; x.textContent = "إلغاء"; } }, 4000); return; }
       const o = S.today.find((q) => q.op === x.dataset.void); x.disabled = true; x.textContent = "…"; try { await api("void", { b: S.b, op: o.op, ts: o.ts }); o.void = 1; o.vt = Date.now(); remember(S.b, o); H.toast("انلغت العملية" + (o.i.some((q) => o.m === "i" && q[3] != null) ? "، وانشالت من متوسط الكلفة" : "")); shift(S.stock, o.m, o.i, -1); snapPut(S); S.av = {}; } catch (er) { H.toast(esc(er.message)); } if (live()) { today(); cart(); } return; }
     const li = at("[data-i]"); if (li) { const i = +li.dataset.i, l = S.cart[i]; if (!l) return; if (at("[data-del]")) { S.cart.splice(i, 1); return cart(); } if ((x = at("[data-d]"))) { l.q = Math.max(S.mode === "c" ? 0 : 1, l.q + +x.dataset.d); return cart(); } }
@@ -491,6 +509,7 @@
       <div class="row" style="margin-bottom:14px">${Object.keys(BR).map((b) => `<a class="btn btn-dark" style="flex:1" href="#/branch/${b}">كاشير ${BR[b].slice(4)}</a>`).join("")}</div><a class="btn btn-ghost brx-wide" href="#/branch/${BR[ls.get("ko_brb", "")] ? ls.get("ko_brb", "") : "m"}/tags" style="margin-bottom:8px">باركودات ولصاقات للمنتجات</a><a class="btn btn-ghost brx-wide" href="#/branch/test" style="margin-bottom:14px">جرّب باركود (اختبار الكاميرا)</a>
       <div class="brx-tabs">${Object.keys(TABS).map((t) => `<button type="button" data-tab="${t}" class="${t === O.tab ? "on" : ""}">${TABS[t]}</button>`).join("")}</div><div data-body><div class="loading">جاري التحميل…</div></div>`);
     root.addEventListener("click", onOwn); root.addEventListener("input", (e) => { if (e.target.matches("[data-f]")) { O.f = e.target.value; O.lim = 60; list(); } const c = e.target.closest("[data-cost]"); if (c) { O.ch[c.dataset.cost] = c.value; const s = $("[data-savecost]"); s.disabled = false; s.textContent = `احفظ (${Object.keys(O.ch).length})`; } });
+    const on = $("[data-tab].on"); if (on) on.parentNode.scrollLeft += on.getBoundingClientRect().left - on.parentNode.getBoundingClientRect().left - 12; // التبويب المختار بيضل باين كامل
     if (O.tab === "sales") sales(); else setup();
   }
   async function sales() {
@@ -520,7 +539,7 @@
     }
     box.innerHTML = O.tab === "stock" ? `<p class="brx-note">بيطلع هون كل صنف انجرد أو وصل عالفرع. طلبات الموقع ما بتنقص من هالمخزون.</p><div class="brx-two">${Object.keys(BR).map(worth).join("")}</div>${srch("دوّر على منتج")}<div class="brx-box" data-list></div>`
       : O.tab === "cost" ? `<p class="brx-note">اكتب كم كلّفك كل منتج بالدولار، لحتى ينحسب الربح. منتجات الجملة كلفتها محسوبة لحالها من سعرك. إنت بس بتشوفها.</p><p class="brx-note">وصلتك بضاعة بسعر غير؟ لا تغيّرها من هون: اكتب كلفتها بـ«وصل بضاعة» بالكاشير، والمتوسط بينحسب لحالو.</p>${srch("دوّر على منتج")}<div class="brx-box brx-cost" data-list></div><button type="button" class="btn btn-red brx-wide" data-savecost disabled style="position:sticky;bottom:calc(var(--bn-h,64px) + 14px + env(safe-area-inset-bottom))">احفظ</button>`
-      : `<p class="brx-note">الباركودات المربوطة بالمنتجات. إذا في وحدة غلط، فكّها وبينسأل عنها مرة تانية.</p>${srch("دوّر على منتج أو رقم")}<div class="brx-box" data-list></div>`;
+      : `<p class="brx-note">يلي ربطوها الموظفين بتطلع أول شي. إذا في وحدة غلط، اكبس «فكّ» وبتنلغى، وبينسأل عنها مرة تانية.</p>${srch("دوّر على منتج أو رقم")}<div class="brx-box" data-list></div>`;
     list();
   }
   // الكلفة: يلي كتبها صاحب المتجر، وإذا ما كتب ومنتج جملة: سعرو يلي بالجملة
@@ -530,7 +549,7 @@
     const box = $("[data-list]"), j = O.d; if (!box) return; const w = norm(O.f).split(" ").filter(Boolean), ok = (t) => w.every((q) => t.includes(q)); let L, h;
     if (O.tab === "stock") { L = [...new Set([...Object.keys(j.stock.q), ...Object.keys(j.stock.m)])].map((k) => ({ k, n: nameOf(k), a: j.stock.q[k], b: j.stock.m[k] })).filter((x) => (S.by.has(x.n.id) || x.a || x.b) && ok(norm(x.n.name + " " + x.n.opt))).sort((x, y) => Math.min(x.a ?? 1e9, x.b ?? 1e9) - Math.min(y.a ?? 1e9, y.b ?? 1e9)); const c = (v, t) => `<span class="brx-n${v != null && v <= 0 ? " brx-bad" : ""}"><bdi dir="ltr">${v == null ? "—" : v}</bdi><small>${t}</small></span>`; h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}</div>${c(x.a, "قدسيا")}${c(x.b, "المرجة")}</div>`; }
     else if (O.tab === "cost") { L = j.items.filter((x) => ok(x[7])).sort((x, y) => (costOf(x[0], "") != null) - (costOf(y[0], "") != null)); h = (x) => { const w = x[8] && x[8][0], v = O.ch[x[0]] != null ? O.ch[x[0]] : j.cost[x[0]] != null ? j.cost[x[0]] : "", V = Object.keys(j.cost).filter((k) => k.startsWith(x[0] + "|")).map((k) => esc(k.slice(x[0].length + 1)) + " " + usd(j.cost[k])); return `<div class="brx-li">${img(x[3])}<div><b>${esc(x[1])}</b><small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}السعر ${usd(x[2])}</small>${V.length ? `<small>كلفة كل نوع: ${V.join("، ")}. إذا كتبت رقم هون، بيصير للكل.</small>` : ""}</div><input data-cost="${esc(x[0])}" inputmode="decimal" dir="ltr" placeholder="${w != null ? w + "$" : "$"}" value="${esc(v)}" aria-label="كلفة ${esc(x[1])}"></div>`; }; }
-    else { L = j.codes.map(([c, k]) => ({ c, n: nameOf(k) })).filter((x) => ok(norm(x.n.name + " " + x.n.opt + " " + x.c))); h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}<small><bdi dir="ltr">${esc(x.c)}</bdi></small></div><button type="button" class="brx-lk" data-un="${esc(x.c)}">فكّ</button></div>`; }
+    else { L = j.codes.map(([c, k, w, at]) => ({ c, w, at: at || 0, n: nameOf(k) })).filter((x) => ok(norm(x.n.name + " " + x.n.opt + " " + x.c + " " + (x.w || "")))).sort((x, y) => (y.w ? y.at || 1 : 0) - (x.w ? x.at || 1 : 0)); h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}<small><bdi dir="ltr">${esc(x.c)}</bdi></small>${x.w ? `<small><b>ربطو الموظف ${esc(x.w)}</b>${x.at ? " · " + dt(x.at) : ""}</small>` : ""}</div><button type="button" class="brx-lk" data-un="${esc(x.c)}">فكّ</button></div>`; }
     box.innerHTML = L.length ? L.slice(0, O.lim).map(h).join("") + (L.length > O.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-more>شوف كمان (${L.length - O.lim})</button>` : "") : `<p class="brx-note" style="margin:0">${w.length ? "ما في نتايج." : O.tab === "stock" ? "لسا ما انجرد شي. افتح الكاشير واختار «جرد»." : "لسا ما في باركودات. بتنضاف لحالها أول ما ينقرا باركود بالكاشير."}</p>`;
   }
   // ---------- باركودات ولصاقات (v833، صاحب المتجر 24/12/2026): #/branch/<فرع>/tags، لصاحب المتجر بس ----------

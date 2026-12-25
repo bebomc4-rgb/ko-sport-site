@@ -3459,7 +3459,10 @@ const MAX_IMG = 3 * 1024 * 1024;
 //   منتج جديد (x:<رقم>) انتشر عالموقع: المنتج بالمفرق والجملة فيه bx = الرقم، وبالكاشير بيضل x:<رقم> لحتى الباركودات والمخزون والكلفة ما تتغيّر
 // رقم المنتج: مفرق = رقمو بالموقع، جملة = ws:<رقم>، مو بالموقع = x:<رقم>. «صنف» = رقم المنتج، وإذا إلو خيار: رقم المنتج|الخيار. المخزون هون لحالو: ما بيغيّر «متوفر/خالص» بالموقع ولا بيلمس كاش الزباين.
 const BR = { q: "فرع قدسيا", m: "فرع المرجة" };
-const BR_D0 = "20261223", BR_LAG = 3, BR_EDIT = 48 * 3600e3; // اللقطة بتضل ورا 3 أيام؛ التأخير والإلغاء مسموحين لـ 48 ساعة، فاللقطة ما بتتغيّر بعد ما تنعمل
+const BR_D0 = "20261223", BR_LAG = 3, BR_EDIT = 48 * 3600e3; // اللقطة بتضل ورا 3 أيام؛ الإلغاء مسموح لـ 48 ساعة، فاللقطة ما بتتغيّر بعد ما تنعمل (إلا ببيعة متأخرة، تحت)
+// (صاحب المتجر 25/12/2026، من صفحة «اختار شو نصلّح») BR_LATE: بيعة ضلّت بموبايل الموظف بلا نت بتنقبل لحد أسبوع. إذا يومها صار جوّا اللقطة: brkg:<فرع> = رقم جديد، واللقطة القديمة (g تبعها غير) ما عاد تنقرا وبتنحسب من أول وجديد.
+// BR_LOW: بيعة موظف بأقل من 90% من سعر الموقع ← خبر لصاحب المتجر (وبالكاشير بيسألو «متأكد؟»، LOW بـ branch.js)
+const BR_LATE = 7 * 864e5, BR_LOW = 0.9;
 const brDay = (t) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10).replace(/-/g, ""); // سوريا UTC+3
 const brAdd = (day, n) => { const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8)) + n * 864e5); return d.toISOString().slice(0, 10).replace(/-/g, ""); };
 const brRound = (n) => Math.round(n * 100) / 100;
@@ -3500,10 +3503,10 @@ function brApply(s, ops) {
   return s;
 }
 async function brStock(env, ctx, b) {
-  const snap = await env.STORE.get("brk:" + b, "json").catch(() => null), today = brDay(Date.now()), cut = brAdd(today, -BR_LAG);
-  const base = snap && snap.to ? snap : { to: BR_D0, s: {} }, ops = await brOps(env, b, brAdd(base.to, 1), brAdd(today, 1));
+  const [snap, gen] = await Promise.all([env.STORE.get("brk:" + b, "json").catch(() => null), env.STORE.get("brkg:" + b).catch(() => null)]), g = gen || "", today = brDay(Date.now()), cut = brAdd(today, -BR_LAG);
+  const base = snap && snap.to && (snap.g || "") === g ? snap : { to: BR_D0, s: {} }, ops = await brOps(env, b, brAdd(base.to, 1), brAdd(today, 1));
   const s = { ...base.s };
-  if (cut > base.to) { brApply(s, ops.filter((o) => o.day <= cut)); later(ctx, env.STORE.put("brk:" + b, JSON.stringify({ to: cut, s }))); }
+  if (cut > base.to) { brApply(s, ops.filter((o) => o.day <= cut)); if (!g || Date.now() - g > 180e3) later(ctx, env.STORE.put("brk:" + b, JSON.stringify({ to: cut, s, ...(g ? { g } : {}) }))); } // (بيعة متأخرة وصلت من ثواني: لوائح التخزين لسا ما طلّعتها، فما منحفظ لقطة ناقصة)
   return { stock: brApply(cut > base.to ? { ...s } : s, cut > base.to ? ops.filter((o) => o.day > cut) : ops), ops };
 }
 // كل يلي ممكن ينباع: مفرق + جملة + يلي مو بالموقع + يلي انحذف من الموقع وإلو باركود. rc = الكلفة المعروفة من الجملة (سعر صاحب المتجر)
@@ -3678,6 +3681,20 @@ async function brState(env, request, ctx, b, own, w, h) {
 }
 const brAvOut = (res, cat) => Object.entries(res).map(([key, a]) => { const x = cat.get(key.split("|")[0]); return { key, n: x ? x.name : "", o: key.includes("|") ? key.slice(key.indexOf("|") + 1) : "", a }; });
 const brHide = (o, own) => (own ? o : { ...o, i: o.i.map(([k, q, p, , sp]) => (p == null || !(o.m === "s" || o.m === "r") ? [k, q] : sp == null ? [k, q, p] : [k, q, p, null, sp])) }); // الموظف ما بتوصلو الكلفة أبداً
+// ---------- أخبار الفرعين لصاحب المتجر (25/12/2026) ----------
+const brWhen = (t) => { const d = new Date(t + 3 * 3600e3), h = d.getUTCHours(); return `${d.getUTCDate()}/${d.getUTCMonth() + 1} الساعة ${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "ص" : "م"}`; };
+const brMoney = (v, rate) => (rate > 0 ? `${Math.round(v * rate).toLocaleString("en-US")} ل.س (${brRound(v)}$)` : `${brRound(v)}$`), brWho = (n, o) => n + (o ? " (" + o + ")" : "");
+// خبر واحد لكل عملية: النت الضعيف بيعيد نفس الطلب
+async function brTell(env, request, key, text, push) { if (await env.STORE.get(key)) return; await env.STORE.put(key, "1", { expirationTtl: 9 * 86400 }); await ownerNotify(env, request, text, push); }
+// باركود جديد ربطو موظف: أول واحد فوراً، ويلي بعدو خلال ربع ساعة بيتجمّعو برسالة وحدة (مع نبض الموقع). brl:<وقت>:<باركود> = ناطر ينبعت، و brl-at = وقت آخر خبر
+async function brLinkTell(env, request, one) { // one = الربط يلي صار هلق (لوائح التخزين لسا ما طلّعتو)
+  if (Date.now() - (+(await env.STORE.get("brl-at")) || 0) < 15 * 60e3) return;
+  const M = new Map((await brList(env, "brl:")).slice(0, 80).map((k) => [k.name, k.metadata])); if (one) M.set(one.key, one.md);
+  const L = [...M.values()].filter((x) => x && x.c); if (!L.length) return;
+  await env.STORE.put("brl-at", String(Date.now()));
+  await ownerNotify(env, request, `🏷️ ${L.length === 1 ? "باركود جديد ربطو موظف" : `موظف ربط ${L.length} باركودات جديدة`}\n\n${L.slice(0, 25).map((x) => `• ${x.c} ← ${brWho(x.nm, x.o)}${x.p != null ? ` بـ ${x.p}$` : ""}\n  ${x.n} · ${BR[x.b] || ""} · ${brWhen(x.at)}`).join("\n")}${L.length > 25 ? "\n…والباقي بالموقع" : ""}\n\nإذا في وحدة غلط: مبيعات الفرعين ← الباركودات ← «فكّ».\n${SITE}/ar/branch`, { title: "🏷️ باركود جديد ربطو موظف", body: brWho(L[0].nm, L[0].o).slice(0, 110), url: "/ar/branch", tag: "brl" });
+  await Promise.all([...M.keys()].map((k) => env.STORE.delete(k)));
+}
 async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url);
   const a = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env, "owner") || !!(a && PRED_TESTERS.includes(a.phone));
@@ -3712,12 +3729,12 @@ async function branchApi(request, env, path, m, ctx) {
     if (needB()) return bad(needB(), 403);
     const mode = String(body.mode || ""), op = String(body.op || ""), ts = Math.round(+body.ts), now = Date.now();
     if (!["s", "r", "i", "c", "o"].includes(mode) || !/^[a-z0-9]{10,30}$/.test(op)) return bad("العملية ناقصة");
-    if (!(ts > now - BR_EDIT && ts < now + 5 * 60e3)) return bad("وقت العملية قديم، سجّلها من جديد", 409);
+    if (!(ts > now - BR_LATE && ts < now + 5 * 60e3)) return bad("مرّ عليها أكتر من أسبوع، سجّلها من جديد", 409);
     const L = Array.isArray(body.items) ? body.items : []; if (!L.length || L.length > 60) return bad(L.length ? "الأصناف كتار، قسّمهن على عمليتين" : "ما في ولا صنف");
     const sale = mode === "s" || mode === "r";
     const other = mode === "o" ? Object.keys(BR).find((x) => x !== b) : "";
     const codes = await brList(env, "brb:"), [cat, cost, S] = await Promise.all([brCatalog(env, request, codes), sale ? brCostGet(env).catch(() => null) : null, getSettings(env, request)]);
-    const rows = [], got = []; // got: بضاعة وصلت (وكلفتها، من صاحب المتجر بس)
+    const rows = [], got = [], low = [], net = mode === "s" && !own ? brNet(S) : null; // got: بضاعة وصلت (وكلفتها، من صاحب المتجر بس). low: موظف باع بأقل من سعر الموقع بكتير
     for (const it of L) {
       const iid = String((it && it.id) || ""), opt = clip(it && it.opt, 60), q = Math.round(+(it && it.q)); let p = cat.get(iid);
       if ((!p || (opt && !p.opts.includes(opt))) && /^x:[a-z0-9]{6,30}$/.test(iid)) { const d = await brxGet(env, iid.slice(2)); if (d) cat.set(iid, (p = p ? { ...p, opts: [...new Set([...p.opts, ...(d.o || [])])] } : brxRow(iid.slice(2), d))); } // منتج جديد من ثواني: القوائم بالتخزين لسا ما طلّعتو
@@ -3728,14 +3745,23 @@ async function branchApi(request, env, path, m, ctx) {
       const pr = Math.round(+it.p * 1e4) / 1e4; if (!(pr >= 0 && pr <= 100000) || it.p === "" || it.p == null) return bad(`السعر مو صحيح لـ «${p.name}»`);
       const c = brCost(p, opt, cost), site = Math.round(+it.sp * 100) / 100, row = [k, q, pr, c];
       if (Number.isFinite(site) && Math.abs(site - pr) > 0.02) row.push(site);
-      rows.push(row);
+      rows.push(row); if (net) { const v = p.p ? net(p.p) : brPrice(p, opt); if (v > 0 && pr < v * BR_LOW - 0.005) low.push(`• ${brWho(p.name, opt)}${q > 1 ? " ×" + q : ""}: ${brMoney(pr, 0)} بدل ${brMoney(v, 0)} (أقل بـ ${Math.round((1 - pr / v) * 100)}%)`); }
     }
     const rate = await fxRate(env, ctx, S).catch(() => 0);
+    const old = async () => { if (brDay(ts) <= brAdd(brDay(now), -BR_LAG)) await Promise.all([b, other].filter(Boolean).map((x) => env.STORE.put("brkg:" + x, String(Date.now())))); }; // عملية متأخرة: المخزون بينحسب من جديد (بعد ما تنكتب)
     if (got.some((x) => x.c != null)) { // (v840) وصلت بكلفة: متوسط الكلفة، وجرد القطع القديمة إذا ما كانت مجرودة (عملية قبلها بلحظة)
-      const { res, cnt } = await brReceive(env, ctx, b, op, got), recs = await Promise.all([...(cnt.length ? [brWrite(env, b, "c", ts - 1, op + "h", cnt, who, rate)] : []), brWrite(env, b, mode, ts, op, got.map((x) => brGot(x, res)), who, rate)]);
+      const { res, cnt } = await brReceive(env, ctx, b, op, got), recs = await Promise.all([...(cnt.length ? [brWrite(env, b, "c", ts - 1, op + "h", cnt, who, rate)] : []), brWrite(env, b, mode, ts, op, got.map((x) => brGot(x, res)), who, rate)]); await old();
       return json({ ok: true, rec: recs.pop(), rec0: recs[0], av: brAvOut(res, cat) }, 200, no);
     }
-    return json({ ok: true, rec: brHide(await brWrite(env, b, mode, ts, op, rows, who, rate, other), own) }, 200, no);
+    const rec = await brWrite(env, b, mode, ts, op, rows, who, rate, other); await old();
+    if (low.length) later(ctx, brTell(env, request, "brlow:" + op, `📉 بيعة بسعر أقل من سعر الموقع\n\n${who.n} · ${BR[b]} · ${brWhen(ts)}\n\n${low.slice(0, 15).join("\n")}\n\nمجموع البيعة: ${brMoney(rows.reduce((a, r) => a + r[1] * r[2], 0), rate)}\nالتفاصيل: ${SITE}/ar/branch`, { title: "📉 بيعة بسعر واطي", body: `${who.n} · ${BR[b]}`, url: "/ar/branch", tag: "brlow" }));
+    return json({ ok: true, rec: brHide(rec, own) }, 200, no);
+  }
+  if (act === "drop" && m === "POST") { // الموظف شال من موبايلو عملية ما انقبلت: ما بتضيع بالسكوت، صاحب المتجر بيوصلو خبر
+    if (needB()) return bad(needB(), 403); const op = String(body.op || ""), ts = Math.round(+body.ts), md = { s: "بيعة", r: "مرتجع", i: "وصل بضاعة", c: "جرد", o: "نقل" }[body.mode]; if (!/^[a-z0-9]{10,30}$/.test(op) || !md) return bad("العملية ناقصة"); if (own) return json({ ok: true }, 200, no);
+    const cat = await brCatalog(env, request, await brList(env, "brb:")), L = (Array.isArray(body.items) ? body.items : []).slice(0, 60), nm = (it) => { const p = cat.get(String((it && it.id) || "")); return brWho(p ? p.name : "صنف مو معروف", clip(it && it.opt, 60)); }, sale = body.mode === "s" || body.mode === "r", tot = L.reduce((a, it) => a + (+it.p || 0) * (+it.q || 0), 0);
+    later(ctx, brTell(env, request, "brdrop:" + op, `🗑️ موظف شال ${md} ما وصلت للسيرفر\n\n${who.n} · ${BR[b]}\nوقتها: ${ts > 0 ? brWhen(ts) : "مو معروف"}\n${L.slice(0, 15).map((it) => `• ${nm(it)} ×${Math.round(+it.q) || 0}`).join("\n")}${sale ? `\nالمجموع: ${brRound(tot)}$` : ""}\nليش ما انقبلت: ${clip(body.err, 120) || "مو معروف"}\n\nما انحسبت بالمبيعات ولا بالمخزون.`, { title: "🗑️ موظف شال " + md, body: `${who.n} · ${BR[b]}`, url: "/ar/branch", tag: "brdrop" }));
+    return json({ ok: true }, 200, no);
   }
   if (act === "void" && m === "POST") { // إلغاء عملية: صاحب المتجر أي وحدة، والموظف يلي سجّلها هوي، خلال 48 ساعة
     if (needB()) return bad(needB(), 403);
@@ -3756,6 +3782,7 @@ async function branchApi(request, env, path, m, ctx) {
     const cur = (await env.STORE.getWithMetadata("brb:" + code)).metadata, k = String(p.id) + (opt ? "|" + opt : "");
     if (cur && cur.k && cur.k !== k && !own) return bad("هالباركود مربوط بمنتج تاني، صاحب المتجر بس بيغيّرو", 409);
     await env.STORE.put("brb:" + code, "1", { metadata: { k, ...who, at: Date.now(), nm: clip(p.name, 90), pr: brPrice(p, opt) } });
+    if (!own && !(cur && cur.k)) { const at = Date.now(), one = { key: `brl:${at}:${code}`, md: { c: code, nm: clip(p.name, 90), o: opt, p: brPrice(p, opt), n: who.n, b: mine, at } }; await env.STORE.put(one.key, "1", { metadata: one.md, expirationTtl: 3 * 86400 }); later(ctx, brLinkTell(env, request, one)); } // خبر لصاحب المتجر
     return json({ ok: true, code, k }, 200, no);
   }
   // من هون وتحت: صاحب المتجر بس
@@ -3887,7 +3914,7 @@ async function branchApi(request, env, path, m, ctx) {
   }
   if (act === "setup" && m === "GET") { // الموظفين والكلفة ومخزون الفرعين والباركودات
     const [staff, cost, q, mm, codes] = await Promise.all([brStaff(env, true), brCostGet(env).catch(() => null), brStock(env, ctx, "q"), brStock(env, ctx, "m"), brList(env, "brb:")]), cat = [...(await brCatalog(env, request, codes)).values()];
-    return json({ staff, cost: brCostOut(cost), stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
+    return json({ staff, cost: brCostOut(cost), stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map(({ name, metadata: d }) => [name.slice(4), d.k, ...(d.w && d.w !== "admin" && !PRED_TESTERS.includes(d.w) ? [d.n || d.w, d.at || 0] : [])]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
   }
   if (act === "staff" && m === "POST") {
     const ph = ordPhone(body.phone); if (!ACCT_PH.test(ph)) return bad("رقم الموبايل مو صحيح");
@@ -7259,6 +7286,7 @@ async function heartbeat(request, env, ctx) {
   await photosOnce(env).catch(() => {});
   await pagesDel(env).catch(() => {});
   if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
+  await brLinkTell(env, request).catch(() => {}); // باركودات ربطوها الموظفين من شوي
   await bkTick(env).catch((e) => env.STORE.put("bk:err", new Date().toISOString() + " " + String((e && e.message) || e).slice(0, 200)).catch(() => {})); // (v853) النسخة اليومية
   if (mig6Done) await qdSync(env).catch(() => {});
   await subsTick(env, false).catch(() => {});
