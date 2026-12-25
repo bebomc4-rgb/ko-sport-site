@@ -908,6 +908,7 @@ async function throttle(request, name, max, secs) {
 // «بروفايل محترم لكل زائر مع نقاط ومستواه، رانك تصنيف عالمي، تعليقات المنتجات متل الفيسبوك، صورة شخصية».
 // كلو مخفي (SOCIAL_LIVE=false) وبيشتغل بس لحساب صاحب المتجر (PRED_TESTERS) لحتى يقول «انشرها».
 // النقاط بنفس لوحة التوقعات (pred:board): p = نقاط التوقعات، rv = نقاط التعليقات، m = مجموع كل شهر. المجموع = p + rv.
+// (25/12/2026) pred:board بيكتب عليه توزيع النتايج بس. نقاط التعليقات والإعجابات بـ soc:pts (بتنعمل من مفاتيح التعليقات، revCollect)، والصور soc:av:<رقم>، والنقاط المصروفة pred:me:<رقم>
 // نقاط التعليق نفسها مهما كان عدد النجوم (مكافأة النجوم العالية بس = تقييمات مدفوعة، ممنوعة بقواعد غوغل وبتضر ثقة الزباين).
 const SOCIAL_LIVE = false;
 const SOC_CMT_PTS = 150, SOC_CMT_DAY = 3; // صاحب المتجر (18/11): 150 لكل تعليق، اشترى أو لأ، بلا شرط عدد أحرف، وتعليق واحد بس على كل منتج
@@ -917,16 +918,17 @@ const socTot = (r) => (r ? (r.p || 0) + (r.rv || 0) : 0);
 const SOC_UIDS = new Map();
 async function socUid(env, phone) { if (SOC_UIDS.has(phone)) return SOC_UIDS.get(phone); const u = (await hmac(env, "uid:" + phone)).replace(/[^A-Za-z0-9]/g, "").slice(0, 12); SOC_UIDS.set(phone, u); return u; }
 const socOk = (a) => SOCIAL_LIVE || (a && PRED_TESTERS.includes(a.phone));
-async function socAward(env, phone, name, pts, when) {
-  const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {};
-  const r = (B[phone] ||= { n: name || "", p: 0, w: 0, t: 0 }); if (name && !r.n) r.n = name;
-  r.rv = (r.rv || 0) + pts; r.m ||= {}; const ym = socYm(when || Date.now()); r.m[ym] = (r.m[ym] || 0) + pts; socPrune(r);
-  r.c = Math.max(0, (r.c || 0) + (pts > 0 ? 1 : -1));
-  await env.STORE.put("pred:board", JSON.stringify(B));
+// لوحة النقاط كاملة: التوقعات + نقاط التعليقات والإعجابات + الصور
+async function socBoard(env) {
+  const [B0, P0, V] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get("soc:pts", "json"), brList(env, "soc:av:")]), B = B0 || {}, P = P0 || {}, of = (ph) => (B[ph] ||= { n: "", p: 0, w: 0, t: 0 });
+  for (const [ph, o] of Object.entries(P)) { if (!B[ph] && !o.c) continue; const r = of(ph); r.n ||= o.n; r.rv = (r.rv || 0) + o.rv; r.c = Math.max(0, (r.c || 0) + o.c); r.m = { ...(r.m || {}) }; for (const ym in o.m) r.m[ym] = (r.m[ym] || 0) + o.m[ym]; }
+  if (P0) for (const ph in B) B[ph].lk = (P[ph] || {}).lk || 0;
+  for (const k of V) { const r = of(k.name.slice(7)), v = k.metadata || {}; r.av = v.av; r.uid = v.uid; r.n ||= v.n; }
+  return B;
 }
 // الترتيب: كل الحسابات حسب المجموع (all) أو حسب هالشهر (month)
 async function socRanked(env, scope) {
-  const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {}, ym = socYm(Date.now());
+  const B = await socBoard(env), ym = socYm(Date.now());
   const L = Object.entries(B).map(([ph, r]) => ({ ph, r, pts: scope === "month" ? ((r.m && r.m[ym]) || 0) : socTot(r) })).filter((x) => x.pts > 0 || scope !== "month");
   L.sort((a, b) => b.pts - a.pts || (b.r.w || 0) - (a.r.w || 0));
   return { L, B };
@@ -940,7 +942,7 @@ async function socialApi(request, env, ctx, path, m) {
   if (path === "/api/social/me" && m === "GET") {
     const { L, B } = await socRanked(env, "all"), i = L.findIndex((x) => x.ph === a.phone), r = B[a.phone] || { n: a.name, p: 0, w: 0, t: 0 };
     const ym = socYm(Date.now()), mi = (await socRanked(env, "month")).L.findIndex((x) => x.ph === a.phone);
-    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, uid: uidMe }, socTot(r), i >= 0 ? i + 1 : L.length + 1)), name: a.name, p: r.p || 0, rv: r.rv || 0, s: r.s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
+    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, uid: uidMe }, socTot(r), i >= 0 ? i + 1 : L.length + 1)), name: a.name, p: r.p || 0, rv: r.rv || 0, s: predMe(r, await env.STORE.get("pred:me:" + a.phone, "json").catch(() => null)).s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
   }
   if (path === "/api/social/rank" && m === "GET") {
     const scope = new URL(request.url).searchParams.get("scope") === "month" ? "month" : "all";
@@ -963,7 +965,7 @@ async function socialApi(request, env, ctx, path, m) {
     if (buf.byteLength < 200 || buf.byteLength > 300 * 1024) return json({ error: "الصورة كبيرة كتير" }, 413);
     const key = newKey(); await env.STORE.put("img:" + key, buf, { metadata: { type } });
     const av = "/img/" + key, old = a.av; a.av = av; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
-    const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {}; const r = (B[a.phone] ||= { n: a.name, p: 0, w: 0, t: 0 }); r.av = av; r.uid = uidMe; await env.STORE.put("pred:board", JSON.stringify(B));
+    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av, uid: uidMe, n: clip(a.name, 60) } });
     if (old && /^\/img\/[a-z0-9]+$/.test(old)) ctx.waitUntil(env.STORE.delete("img:" + old.slice(5)).catch(() => {}));
     return json({ ok: true, av });
   }
@@ -973,35 +975,32 @@ async function socialApi(request, env, ctx, path, m) {
     if (text.length < 1) return json({ error: "اكتب تعليقك" }, 400);
     if (await throttle(request, "cmt:" + a.phone, 10, 3600)) return json({ error: "كتبت تعليقات كتير، جرّب بعد شوي" }, 429);
     const p = (await getProducts(env, request)).find((x) => x.id === pid && !x.hidden); if (!p) return json({ error: "المنتج مو موجود" }, 404);
-    const settings = await getSettings(env, request), auto = settings.design.reviewsAuto === true, list = await getReviews(env);
+    const settings = await getSettings(env, request), auto = settings.design.reviewsAuto === true, list = await revFresh(env);
     const today = socYm(Date.now()) + new Date(Date.now() + 3 * 3600e3).toISOString().slice(7, 10);
     if (list.some((r) => r.ph === a.phone && r.pid === pid)) return json({ error: "علّقت على هالمنتج قبل، كل زبون إلو تعليق واحد على المنتج", dup: true }, 409);
     const paidToday = list.filter((r) => r.ph === a.phone && r.paid && String(r.payDay || "") === today).length;
     const earns = paidToday < SOC_CMT_DAY;
-    const rv = { id: newKey().slice(0, 12), pid, pname: p.name, name: String(a.name || "").split(" ").slice(0, 2).join(" "), rating, text, at: new Date().toISOString(), ok: auto, ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [] };
-    if (auto && earns) { rv.paid = true; rv.payDay = today; await socAward(env, a.phone, a.name, SOC_CMT_PTS); }
-    list.push(rv); if (list.length > 3000) list.splice(0, list.length - 3000);
-    await env.STORE.put("reviews", JSON.stringify(list));
-    if (auto) { await purgeEdge("products"); await purgeEdge("rev:" + encodeURIComponent(pid)); }
+    // رقم التعليق من الزبون والمنتج: كبستين سوا = نفس التعليق (وإذا صاحب المتجر حذف القديم، الجديد إلو رقم تاني)
+    let rid = ""; for (let g = 0; g < 9; g++) { rid = (await sha(`cmt|${a.phone}|${pid}|${g}`)).slice(0, 12); if (!(await env.STORE.getWithMetadata("rv:x:" + rid)).metadata) break; }
+    const rv = { id: rid, pid, pname: p.name, name: String(a.name || "").split(" ").slice(0, 2).join(" "), rating, text, at: new Date().toISOString(), ok: auto, ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [], ...(auto && earns ? { paid: true, payDay: today } : {}) };
+    await revPut(env, ctx, { name: "rv:e:" + rid, v: rv, metadata: { at: Date.now(), ph: a.phone, n: clip(a.name, 60), ...(rv.paid ? { pay: 1, day: today } : {}) } }, auto && pid);
     return json({ ok: true, pending: !auto, pts: earns ? SOC_CMT_PTS : 0, why: earns ? "" : "خلصت تعليقات النقاط لليوم (3)" }, 201);
   }
   if ((path === "/api/social/like" || path === "/api/social/reply") && m === "POST") {
-    const b = await request.json().catch(() => ({})), rid = clip(b.rid, 20), list = await getReviews(env), r = list.find((x) => x.id === rid && x.ok);
+    const b = await request.json().catch(() => ({})), rid = clip(b.rid, 20), list = await revFresh(env), r = list.find((x) => x.id === rid && x.ok);
     if (!r) return json({ error: "التعليق مو موجود" }, 404);
     if (path === "/api/social/like") {
       if (await throttle(request, "like:" + a.phone, 120, 3600)) return json({ error: "جرّب بعد شوي" }, 429);
-      r.likes = Array.isArray(r.likes) ? r.likes : []; const i = r.likes.indexOf(uidMe), on = i < 0;
-      if (on) r.likes.push(uidMe); else r.likes.splice(i, 1); if (r.likes.length > 500) r.likes.length = 500;
-      await env.STORE.put("reviews", JSON.stringify(list));
-      if (r.ph && r.ph !== a.phone) { const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {}; if (B[r.ph]) { B[r.ph].lk = Math.max(0, (B[r.ph].lk || 0) + (on ? 1 : -1)); await env.STORE.put("pred:board", JSON.stringify(B)); } }
-      await purgeEdge("rev:" + encodeURIComponent(r.pid));
-      return json({ ok: true, on, n: r.likes.length });
+      const L = new Set(Array.isArray(r.likes) ? r.likes : []), k = `rv:l:${rid}:${uidMe}`, cur = (await env.STORE.getWithMetadata(k)).metadata, on = !(cur ? cur.on : L.has(uidMe));
+      if (on) L.add(uidMe); else L.delete(uidMe);
+      await revPut(env, ctx, { name: k, metadata: { at: Date.now(), on: on ? 1 : 0 } }, r.pid);
+      return json({ ok: true, on, n: L.size });
     }
     const text = clip(b.text, 400); if (text.length < 1) return json({ error: "اكتب ردّك" }, 400);
     if (await throttle(request, "rep:" + a.phone, 20, 3600)) return json({ error: "جرّب بعد شوي" }, 429);
-    r.rp = Array.isArray(r.rp) ? r.rp : []; if (r.rp.length >= 50) return json({ error: "الردود خلصت على هالتعليق" }, 400);
+    if (Array.isArray(r.rp) && r.rp.length >= 50) return json({ error: "الردود خلصت على هالتعليق" }, 400);
     const one = { id: newKey().slice(0, 8), uid: uidMe, n: String(a.name || "").split(" ").slice(0, 2).join(" "), av: a.av || "", text, at: new Date().toISOString(), own: PRED_TESTERS.includes(a.phone) };
-    r.rp.push(one); await env.STORE.put("reviews", JSON.stringify(list)); await purgeEdge("rev:" + encodeURIComponent(r.pid));
+    await revPut(env, ctx, { name: `rv:r:${rid}:${one.id}`, v: one, metadata: { at: Date.now() } }, r.pid);
     return json({ ok: true, rp: one });
   }
   return json({ error: "مو موجود" }, 404);
@@ -1009,6 +1008,73 @@ async function socialApi(request, env, ctx, path, m) {
 
 // ---------- product reviews: customers write, the owner approves in the dashboard ----------
 const getReviews = async (env) => (await env.STORE.get("reviews", "json")) || [];
+// (25/12/2026) كل كبسة إلها مفتاح لحالها. قبل كانت كلها بملف «reviews» الواحد، فإذا تنين كبسو بنفس اللحظة كان واحد منهن يضيع (KV: آخر كتابة بتغلب، وكتابة وحدة بالثانية).
+//   rv:e:<تقييم> التقييم نفسو (pay/day = انحسبت نقاطو) · rv:o:<تقييم> قرار صاحب المتجر (ok 1/0، pay/day) · rv:x:<تقييم> محذوف (back = شهر النقاط القديمة يلي بترجع)
+//   rv:l:<تقييم>:<uid> إعجاب (on 1/0) · rv:r:<تقييم>:<رد> رد
+// ملف «reviews» ضل متل ما هو وكل الموقع بيقرا منو، بس صار قائمة مجمّعة: القديم يلي فيه + المفاتيح (revMerge). إذا ضاعت كتابة عليه ما بيضيع شي، بيرجع ينعمل منهن.
+// revs:chg = آخر تغيير، revs:at = آخر جمع. المفتاح الجديد بيوصل لكل السيرفرات خلال دقيقة، فمنجمع فوراً وبعدين كمان مرة بعد دقيقتين (revTick مع heartbeat). reviews:old = نسخة القديم قبل أول جمع
+const RV_MAX = 3000;
+async function ownPut(env, k, v, o) { for (let i = 0; ; i++) { try { return await env.STORE.put(k, v, o); } catch (e) { if (i > 2) throw e; await nap(800 * (i + 1) + Math.random() * 400); } } } // التخزين مضغوط: منعيد. وإذا ما زبط منقول «ما انحفظ»، مو «انحفظ» على الفاضي
+const RV_NEW = new Map(); // مفاتيح انكتبت من هالسيرفر بآخر دقيقة ونص (list ممكن تتأخر لتبيّنها)
+async function revMerge(env) {
+  const [raw, keys] = await Promise.all([env.STORE.get("reviews"), brList(env, "rv:")]), base = raw ? JSON.parse(raw) : [], by = new Map(base.map((r) => [r.id, r])), K = new Map(), G = { e: [], o: [], x: [], l: [], r: [] };
+  for (const [n, k] of RV_NEW) if (Date.now() > k.t + 90e3) RV_NEW.delete(n);
+  for (const k of [...keys, ...RV_NEW.values()]) { const o = K.get(k.name); if (!o || !(o.metadata && o.metadata.at > k.metadata.at)) K.set(k.name, k); }
+  for (const k of K.values()) { const [, t, id, x] = k.name.split(":"); if (G[t] && id) G[t].push({ k: k.name, v: k.v, m: k.metadata || {}, id, x }); }
+  const dead = new Set(G.x.map((k) => k.id)), cut = base.length >= RV_MAX ? Date.parse(base[0].at) || 0 : 0;
+  const read = async (L) => { const out = []; for (let i = 0; i < L.length; i += 40) out.push(...(await Promise.all(L.slice(i, i + 40).map((k) => k.v || env.STORE.get(k.k, "json"))))); return out; };
+  for (const r of await read(G.e.filter((k) => !by.has(k.id) && !dead.has(k.id) && !(k.m.at < cut)))) if (r && r.id) by.set(r.id, { ...r, ...(r.likes ? { likes: [...r.likes] } : {}) });
+  for (const k of G.o) { const r = by.get(k.id); if (r) { r.ok = !!k.m.ok; if (k.m.pay) { r.paid = true; r.payDay = k.m.day; } } }
+  for (const k of G.l) { const r = by.get(k.id); if (!r || !k.x) continue; const L = Array.isArray(r.likes) ? r.likes : (r.likes = []), i = L.indexOf(k.x); if (k.m.on && i < 0) L.push(k.x); else if (!k.m.on && i >= 0) L.splice(i, 1); }
+  const R = G.r.filter((k) => by.has(k.id) && !dead.has(k.id) && !(by.get(k.id).rp || []).some((y) => y.id === k.x)), RV = await read(R);
+  R.forEach((k, i) => { if (RV[i]) { const r = by.get(k.id); r.rp = [...(r.rp || []), RV[i]].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)); } });
+  return { raw, G, dead, list: [...by.values()].filter((r) => !dead.has(r.id)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-RV_MAX) };
+}
+// نقاط التعليقات (150 لكل تعليق مقبول) والإعجابات يلي وصلت لكل زبون. القديم (قبل المفاتيح) محسوب بـ pred:board
+async function socPoints(env, { list, G, dead }) {
+  const P = {}, seen = new Set(), day = {}, of = (ph, n) => { const o = (P[ph] ||= { n: "", rv: 0, c: 0, lk: 0, m: {} }); o.n ||= n || ""; return o; };
+  const add = (o, ym, n) => { o.rv += n * SOC_CMT_PTS; o.c += n; o.m[ym] = (o.m[ym] || 0) + n * SOC_CMT_PTS; };
+  for (const k of [...G.e.sort((a, b) => a.m.at - b.m.at), ...G.o]) {
+    if (!k.m.pay || !k.m.ph || dead.has(k.id) || seen.has(k.id)) continue; seen.add(k.id);
+    if (k.k.startsWith("rv:e:")) { const d = k.m.ph + "|" + k.m.day; if ((day[d] = (day[d] || 0) + 1) > SOC_CMT_DAY) continue; } // 3 باليوم حتى لو كبسهن كلهن سوا
+    add(of(k.m.ph, k.m.n), String(k.m.day).slice(0, 7), 1);
+  }
+  for (const k of G.x) if (k.m.back && k.m.ph) add(of(k.m.ph), k.m.back, -1);
+  for (const r of list) if (r.ph && Array.isArray(r.likes) && r.likes.length) { const u = await socUid(env, r.ph), n = r.likes.filter((x) => x !== u).length; if (n) of(r.ph, r.name).lk += n; }
+  return P;
+}
+let RV_RUN = 0, RV_SEQ = 0, RV_DONE = 0, RV_TICK = 0;
+// جمع واحد بنفس اللحظة، وجمعة وحدة بتكفي لكل يلي كبسو قبل ما تبلّش. بيخلص لما كبسة يلي طلبو تصير بالقائمة
+async function revCollect(env) {
+  const want = ++RV_SEQ; let tries = 0;
+  while (RV_DONE < want) {
+    if (Date.now() < RV_RUN) { await nap(150); continue; }
+    RV_RUN = Date.now() + 15e3; const upto = RV_SEQ, at = Date.now(); let wait = 0;
+    try {
+      const M = await revMerge(env), s = JSON.stringify(M.list), P = JSON.stringify(await socPoints(env, M));
+      if (M.raw && !(await env.STORE.get("reviews:old"))) await env.STORE.put("reviews:old", M.raw);
+      if (s !== (M.raw || "[]")) await env.STORE.put("reviews", s);
+      if (P !== ((await env.STORE.get("soc:pts")) || "{}")) await env.STORE.put("soc:pts", P);
+      RV_DONE = Math.max(RV_DONE, upto); await env.STORE.put("revs:at", String(at)).catch(() => {});
+    } catch (e) { wait = 1100; if (++tries > 3) throw e; } // نفس الملف انكتب من سيرفر تاني بنفس الثانية: منعيد بعد شوي
+    finally { RV_RUN = wait ? Date.now() + wait : 0; }
+  }
+}
+const revTimes = async (env) => (await Promise.all(["revs:chg", "revs:at"].map((k) => env.STORE.get(k)))).map((x) => +x || 0);
+// للعرض: القائمة المجمّعة، وإذا في شي جديد لسا ما ثبت فيها منجمع المفاتيح هلق (لحتى يلي كتب يشوف تعليقو فوراً)
+async function revFresh(env) { const [c, a] = await revTimes(env); return a > c + 120e3 ? getReviews(env) : (await revMerge(env)).list; }
+// مع نبض الموقع (heartbeat، كل دقيقتين): منعيد الجمع لحد ما يمرق دقيقتين على آخر تغيير، وكل 6 ساعات للاحتياط
+async function revTick(env) {
+  const now = Date.now(); if (now < RV_TICK) return; RV_TICK = now + 60e3;
+  const [c, a] = await revTimes(env); if ((a < c + 120e3 && now > Math.max(a, c) + 45e3) || now > a + 6 * 3600e3) await revCollect(env);
+}
+// كتابة كبسة وحدة: المفتاح أول شي (لازم ينحفظ)، والقائمة المجمّعة بالخلفية. pid = المنتج يلي لازم تتجدّد صفحتو
+async function revPut(env, ctx, k, pid) {
+  await Promise.all([ownPut(env, k.name, k.v ? JSON.stringify(k.v) : "", { metadata: k.metadata }), env.STORE.put("revs:chg", String(Date.now())).catch(() => {})]); // كذا كبسة بنفس الثانية: علامة وحدة بتكفي
+  k.t = Date.now(); RV_NEW.set(k.name, k);
+  const go = async () => { await revCollect(env).catch(() => {}); if (pid) { await purgeEdge("products"); await purgeEdge("rev:" + encodeURIComponent(pid)); } };
+  if (ctx) later(ctx, go()); else await go();
+}
 async function reviewsPost(request, env, ctx) {
   const b = await request.json().catch(() => null);
   if (!b) return json({ error: "الطلب ناقص" }, 400);
@@ -1021,13 +1087,10 @@ async function reviewsPost(request, env, ctx) {
   if (await throttle(request, "review", 5, 3600)) return json({ error: "كتبت تقييمات كتير، جرّب بعد شوي" }, 429);
   const settings = await getSettings(env, request);
   const auto = settings.design.reviewsAuto === true;
-  const list = await getReviews(env);
   // (v538) صاحب المتجر: «بدي اعرف الاسم الكامل يلي عم يحط تقييم». منربط التقييم بحساب الزبون (الرقم)، وبلوحة التحكم بيطلع حسابو كامل
   const ra = await acctFromReq(request, env).catch(() => null);
-  list.push({ id: newKey().slice(0, 12), pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(ra && ra.phone ? { ph: ra.phone } : {}) });
-  if (list.length > 3000) list.splice(0, list.length - 3000);
-  await env.STORE.put("reviews", JSON.stringify(list));
-  if (auto) { await purgeEdge("products"); await purgeEdge("rev:" + encodeURIComponent(pid)); }
+  const id = newKey().slice(0, 12);
+  await revPut(env, ctx, { name: "rv:e:" + id, v: { id, pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(ra && ra.phone ? { ph: ra.phone } : {}) }, metadata: { at: Date.now() } }, auto && pid);
   if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     ctx.waitUntil(fetch(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },
@@ -1040,7 +1103,7 @@ async function reviewsPost(request, env, ctx) {
 // مرتّبة حسب الأقرب: نفس الاسم بالضبط أول، وبعدين يلي كان فاتح الموقع (آخر ظهور) أقرب لوقت التقييم. «احتمالات» مو جواب أكيد
 async function reviewWho(request, env, rid) {
   if (!isAdmin(request, env)) return denied();
-  const r = (await getReviews(env)).find((x) => x.id === rid); if (!r) return json({ error: "التقييم مو موجود" }, 404);
+  const r = (await revMerge(env)).list.find((x) => x.id === rid); if (!r) return json({ error: "التقييم مو موجود" }, 404);
   const nz = (t) => String(t || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[\u064B-\u0652]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   const want = nz(r.name), wantW = want.split(" ").filter(Boolean), t0 = Date.parse(r.at) || 0, out = []; let cursor, n = 0;
   do {
@@ -1060,9 +1123,9 @@ async function reviewWho(request, env, rid) {
 async function reviewsGet(request, env, ctx) {
   const id = new URL(request.url).searchParams.get("id");
   if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () =>
-    (await getReviews(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100).map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name, rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n, av: v || "", text: t, at: w, own: !!own })) })));
+    (await revFresh(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100).map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name, rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n, av: v || "", text: t, at: w, own: !!own })) })));
   if (!isAdmin(request, env)) return denied();
-  const L = (await getReviews(env)).slice().reverse(), acc = new Map();
+  const L = (await revMerge(env)).list.reverse(), acc = new Map();
   for (const ph of [...new Set(L.map((r) => r.ph).filter(Boolean))].slice(0, 400)) {
     const a = await env.STORE.get("acct:" + ph, "json").catch(() => null);
     if (a) acc.set(ph, { name: a.name || "", phone: a.phone, gov: a.governorate || "", at: a.at || "", seen: a.seen || "", blocked: !!a.blocked, ws: !!a.ws });
@@ -1071,18 +1134,15 @@ async function reviewsGet(request, env, ctx) {
 }
 async function reviewChange(request, env, rid, del) {
   if (!isAdmin(request, env)) return denied();
-  const list = await getReviews(env);
-  const i = list.findIndex((r) => r.id === rid);
-  if (i < 0) return json({ error: "التقييم مو موجود" }, 404);
-  const pid = list[i].pid, rv = list[i];
-  if (del) { list.splice(i, 1); if (rv.paid && rv.ph) await socAward(env, rv.ph, rv.name, -SOC_CMT_PTS); }
+  const M = await revMerge(env), rv = M.list.find((r) => r.id === rid), mt = (t) => (M.G[t].find((k) => k.id === rid) || { m: {} }).m, at = Date.now();
+  if (!rv) return json({ error: "التقييم مو موجود" }, 404);
+  const o = mt("o"), who = rv.ph ? { ph: rv.ph, n: clip(rv.name, 60) } : {};
+  // التعليق من حساب: النقاط بتنزل لما تنقبل (مرة وحدة)، وبترجع لما ينحذف (back: يلي انحسبت بـ pred:board قبل 25/12)
+  if (del) await revPut(env, null, { name: "rv:x:" + rid, metadata: { at, ...who, ...(rv.paid && rv.ph && !o.pay && !mt("e").pay ? { back: String(rv.payDay || rv.at).slice(0, 7) } : {}) } }, rv.pid);
   else {
-    const b = await request.json().catch(() => ({})); rv.ok = !!b.ok;
-    // التعليق من حساب: النقاط بتنزل لما تنقبل (مرة وحدة)، وبترجع لما ينحذف
-    if (rv.ok && rv.ph && rv.earn && !rv.paid) { rv.paid = true; rv.payDay = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); await socAward(env, rv.ph, rv.name, SOC_CMT_PTS); }
+    const ok = !!(await request.json().catch(() => ({}))).ok, pay = o.pay ? { pay: 1, day: o.day } : ok && rv.ph && rv.earn && !rv.paid ? { pay: 1, day: new Date(at + 3 * 3600e3).toISOString().slice(0, 10) } : {};
+    await revPut(env, null, { name: "rv:o:" + rid, metadata: { at, ok: ok ? 1 : 0, ...who, ...pay } }, rv.pid);
   }
-  await env.STORE.put("reviews", JSON.stringify(list));
-  await purgeEdge("products"); await purgeEdge("rev:" + encodeURIComponent(pid));
   return json({ ok: true });
 }
 
@@ -1640,7 +1700,10 @@ async function subsTick(env, force) {
 // المباريات والصور والنتايج بتجي لحالها من ESPN (site.api.espn.com، مجاني وبلا مفتاح) كل 20 دقيقة تقريباً، والنقاط بتنزل لحالها لما تخلص المباراة.
 // الملاكمة مو موجودة عند ESPN: صاحب المتجر بيضيفها بإيدو من الصفحة.
 // هلق تجريبي: ما حدا بيشوف الصفحة غير المالك (كلمة سر لوحة التحكم + حسابو بالمتجر). بعدين منفتحها للكل من «pred:cfg».live
-// المفاتيح: pred:matches (كل المباريات المعروضة)، pred:picks:<id> (توقعات مباراة)، pred:u:<رقم> (توقعات زبون)، pred:cnt (عدّ التوقعات)، pred:board (النقاط)، pred:cfg، pred:sync
+// المفاتيح: pred:matches (كل المباريات المعروضة)، pred:board (النقاط)، pred:cfg، pred:sync
+// (25/12/2026) كل زبون بمفتاح لحالو، لحتى ما يضيع توقّع لما كذا واحد يكبسو سوا (التوقّع نفسو بالـ metadata، فـ list وحدة بتجيب الكل):
+//   pred:pick:<مباراة>:<رقم> و pred:my:<رقم>:<مباراة> = التوقّع · pred:n:<مباراة> = العدد مجمّع منهن · pred:me:<رقم> = نقاطو المصروفة وكوداتو · pred:u:<رقم> = نسخة سريعة لصفحتو
+//   القديم (pred:picks:<مباراة> و pred:cnt) بينقرا وبينجمع مع الجديد، وما عاد حدا يكتب عليه
 const PRED_TESTERS = ["0938986875"]; // رقم صاحب المتجر بحسابو بالمتجر
 // صاحب المتجر (17/11/2026): «اخفي التوقعات والتمارين (4 خانات) وخليها ظاهرة بس لحساب 0938986875، الباقي اخفيه عن أي زبون»
 // التوقعات + التمرين التفاعلي + برامج التدريب + مكتبة التمارين: بس لـ PRED_TESTERS (ولوحة التحكم)، مهما كان pred:cfg.live
@@ -1775,12 +1838,41 @@ async function predCpList(env, code, phone) {
   const c = String(code || "").trim().toUpperCase(); if (!/^KO[A-Z0-9]{6}$/.test(c)) return [];
   const x = await env.STORE.get("pred:cp:" + c, "json").catch(() => null);
   if (!x || Date.now() > x.exp || (phone && x.phone !== phone)) return [];
+  if (x.v === 2) { const me = await env.STORE.get("pred:me:" + x.phone, "json").catch(() => null); if (!me || !(me.cp || []).some((y) => y.c === c)) return []; } // كود ما انحسبت نقاطو (طلبين مختلفين بنفس اللحظة): ما بيمشي
   return [{ id: "pc-" + c, on: true, type: "code", code: c, kind: "percent", value: x.pct, scope: "all", limit: 1, name: "خصم التوقعات " + x.pct + "%" }];
 }
-async function predSettle(env, B, mt, oldR, newR) {
+// كل توقعات مباراة: القديم (ملف واحد) + مفتاح كل زبون. just = توقّع انكتب هلق. إذا التخزين علّق بيطلع خطأ (أحسن من نقاط ناقصة)، والمزامنة الجاية بتعيد
+async function predPicks(env, id, just) {
+  const pre = `pred:pick:${id}:`, [old, keys] = await Promise.all([env.STORE.get("pred:picks:" + id, "json"), brList(env, pre)]), P = { ...(old || {}) };
+  for (const k of keys) { const ph = k.name.slice(pre.length); if (ACCT_PH.test(ph) && k.metadata) P[ph] = k.metadata; }
+  return Object.assign(P, just);
+}
+const predTtl = (mt) => ({ expirationTtl: Math.round(Math.max(864e5, (+mt.at || 0) - Date.now()) / 1000) + 120 * 86400 }); // 4 شهور بعد المباراة (إذا تأجّلت بيضلو محفوظين)
+async function predCount(env, mt, just) {
+  const at = Date.now(), c = { a: 0, b: 0, d: 0 }; let lv = 0;
+  for (const v of Object.values(await predPicks(env, mt.id, just))) { if (predKeyOk(v.k)) c[v.k]++; if (v.at > lv) lv = v.at; }
+  await env.STORE.put("pred:n:" + mt.id, "", { metadata: { ...c, at, lv }, ...predTtl(mt) }).catch(() => {}); // كذا كبسة بنفس الثانية: بيرجع ينعدّ من الصفحة
+  return c;
+}
+// العدد بيرجع ينعدّ (بعد الكبسات بكم ثانية، ومع heartbeat، ومع أي حدا بيفتح الصفحة) لحد ما يمرق دقيقة ونص على آخر توقّع، لأنو المفتاح الجديد بياخد لحد دقيقة ليوصل لكل السيرفرات
+const predStale = (n, mt, now) => (n.at < n.lv + 90e3 && now > n.at + 30e3) || (n.at < mt.at + 120e3 && (now > n.at + 6 * 3600e3 || now > mt.at + 180e3)); // وكمان مرة كل 6 ساعات، ومرة أخيرة بعد ما تنقفل التوقعات
+async function predRecount(env) {
+  const N = await brList(env, "pred:n:"); if (!N.length) return;
+  const by = new Map((await predMatches(env)).map((x) => [x.id, x])), now = Date.now(), L = N.map((k) => [by.get(k.name.slice(7)), k.metadata || {}]).filter(([mt, n]) => mt && predStale(n, mt, now)).slice(0, 40);
+  for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map(([mt]) => predCount(env, mt)));
+}
+const PM_NEW = new Map(); // رقم ← آخر توقعاتو من هالسيرفر: بيبيّنو بصفحتو فوراً حتى لو list تأخرت (لآخر 500 زبون)
+const PN_Q = new Map(); // مباراة ← إيمت العدّ الجاي (واحد لكل الكبسات يلي بنفس الثواني)
+function predLater(env, ctx, mt) {
+  const now = Date.now(); if (PN_Q.get(mt.id) > now) return; const w = 4000 + Math.random() * 3000; PN_Q.set(mt.id, now + w);
+  later(ctx, nap(w).then(() => predCount(env, mt)));
+}
+// نقاط الزبون: من لوحة النقاط + يلي صرفو (pred:me)
+const predMe = (r, me) => ({ ...(r || { p: 0, w: 0, t: 0 }), ...(me ? { s: ((r && r.s) || 0) + (me.s || 0), cp: [...(me.cp || []), ...((r && r.cp) || [])] } : {}) });
+async function predSettle(env, B, mt, oldR, newR, P) {
   oldR = typeof oldR === "string" ? { res: oldR } : oldR || { res: "" }; newR = typeof newR === "string" ? { res: newR } : newR || { res: "" };
   if (predSameR({ ra: undefined, rb: undefined, meth: "", ...oldR }, { ra: undefined, rb: undefined, meth: "", ...newR })) return false;
-  const P = (await env.STORE.get("pred:picks:" + mt.id, "json").catch(() => null)) || {};
+  P ||= await predPicks(env, mt.id);
   if (!Object.keys(P).length) return false;
   for (const [ph, v] of Object.entries(P)) {
     const r = (B[ph] ||= { n: v.n || "", p: 0, w: 0, t: 0 }); if (v.n) r.n = v.n;
@@ -2195,8 +2287,8 @@ async function predSync(env, force) {
   // صور اللاعبين/الفرق يلي لقيناها بـ predPics (pred:pic2): منطبّقها بس هون (بلا تفتيش، المزامنة لازم تخلص بـ 30 ثانية)
   { const P2 = (await env.STORE.get("pred:pic2", "json").catch(() => null)) || {}, kind = (g) => (g.sport === "football" || g.sport === "basketball" ? "team" : g.sport === "ufc" || g.sport === "boxing" ? "fighter" : "");
     for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai) g.ai = (P2[k + "|" + predNk(g.a)] || {}).u || ""; if (!g.bi) g.bi = (P2[k + "|" + predNk(g.b)] || {}).u || ""; } }
-  const L = await predMatches(env), byId = new Map(L.map((x) => [x.id, x])), B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {};
-  let boardDirty = false;
+  const L = await predMatches(env), byId = new Map(L.map((x) => [x.id, x])), B = (await env.STORE.get("pred:board", "json")) || {}; // إذا التخزين علّق منوقف: قبل كانت تكمّل على لوحة فاضية وتكتبها فوق نقاط الكل
+  let boardDirty = false; const done = [];
   const hidden = new Set(cfg.hide || []);
   for (const g of got) {
     if (hidden.has(g.id)) continue;
@@ -2208,7 +2300,11 @@ async function predSync(env, force) {
     const oldR = predR(cur);
     Object.assign(cur, { ...g, pts: cur.pts || g.pts, ...(g.src === "boxing" ? { imp: !!(cur.imp || g.imp) } : {}) });
     const newR = predR(cur);
-    if (!predSameR(oldR, newR)) boardDirty = (await predSettle(env, B, cur, oldR, newR)) || boardDirty;
+    if (!predSameR(oldR, newR)) done.push([cur, oldR, newR]);
+  }
+  for (let i = 0; i < done.length; i += 10) { // توقعات 10 مباريات سوا (المزامنة لازم تخلص بـ 30 ثانية)
+    const D = done.slice(i, i + 10), PK = await Promise.all(D.map(([mt]) => predPicks(env, mt.id)));
+    for (let j = 0; j < D.length; j++) boardDirty = (await predSettle(env, B, ...D[j], PK[j])) || boardDirty;
   }
   // منشيل يلي خلص من أكتر من 3 أيام (النقاط بتضل محفوظة بالترتيب)
   const keep = [...byId.values()].filter((x) => !predFem(x)).filter((x) => !(x.src && predTba(x))).filter((x) => x.dOnly ? !((x.aid && ATH[x.aid] && ATH[x.aid].g === "F") || (x.bid && ATH[x.bid] && ATH[x.bid].g === "F")) : !(x.sport === "ufc" && x.src && x.aid && (ATH[x.aid] ? ATH[x.aid].g !== "M" : true) || x.sport === "ufc" && x.src && x.bid && (ATH[x.bid] ? ATH[x.bid].g !== "M" : true))).filter((x) => !(x.src === "mma-other" && /\bPFL\b/i.test((x.org || "") + " " + (x.league || "") + " " + (x.ev || "")))).filter((x) => !(x.at < now - 3 * 864e5 && (x.res || x.at < now - 7 * 864e5))).sort((x, y) => x.at - y.at).slice(0, 1500); // كان 600 وصار يقصّ نزالات القتال البعيدة
@@ -2217,7 +2313,7 @@ async function predSync(env, force) {
   await env.STORE.put("pred:errs", JSON.stringify(errs.slice(0, 20))).catch(() => {});
   return { ok: true, fetched: got.length, total: keep.length, errs };
 }
-const predMine = (v) => !v ? null : typeof v === "string" ? { k: v } : v;
+const predMine = (v) => { if (!v) return null; if (typeof v === "string") return { k: v }; const { at, n, ...x } = v; return x; };
 const predOut = (mt, cnt, mine) => ({ id: mt.id, sport: mt.sport, org: mt.org || (mt.league || "").split(" · ")[0] || "", league: mt.league || "", ev: mt.ev || "", evn: mt.evn || "", eid: mt.eid || "", seg: mt.seg || "", ord: mt.ord ?? 0, mev: !!mt.mev, ven: mt.ven || "", dOnly: !!mt.dOnly, ns: !!mt.ns, a: mt.a, b: mt.b, ai: mt.ai || "", bi: mt.bi || "", ar: mt.ar || "", br: mt.br || "", af: mt.af || "", bf: mt.bf || "", sc: mt.sc || "", at: mt.at, draw: !!mt.draw, pts: predBase(mt), res: mt.res || "", meth: mt.meth || "", ra: mt.ra, rb: mt.rb, auto: !!mt.src, counts: cnt || { a: 0, b: 0, d: 0 }, mine: predMine(mine), got: mine && predKeyOk(mt.res) ? predPts(mt, predMine(mine), predR(mt)).p : null });
 async function predApi(request, env, path, m, ctx) {
   if ((path === "/api/pred/probe" || path === "/api/pred/status") && !(await ownReq(request, env))) return denied(); // (v843) فحص داخلي
@@ -2235,14 +2331,21 @@ async function predApi(request, env, path, m, ctx) {
   if (path === "/api/pred" && m === "GET") {
     const last = +(await env.STORE.get("pred:sync").catch(() => 0)) || 0;
     if (Date.now() - last > 20 * 60e3) { if (last === 0) await predSync(env, true).catch(() => {}); else if (ctx && ctx.waitUntil) ctx.waitUntil(predSync(env).catch(() => {})); }
-    const [L, B, C, U] = await Promise.all([predMatches(env), env.STORE.get("pred:board", "json").catch(() => null), env.STORE.get("pred:cnt", "json").catch(() => null), acct ? env.STORE.get("pred:u:" + acct.phone, "json").catch(() => null) : null]);
+    const g = (k) => env.STORE.get(k, "json").catch(() => null), pMy = acct ? `pred:my:${acct.phone}:` : "";
+    const [L, B, C, U, MY, N, ME] = await Promise.all([predMatches(env), g("pred:board"), g("pred:cnt"), acct && g("pred:u:" + acct.phone), acct ? brList(env, pMy).catch(() => []) : [], brList(env, "pred:n:").catch(() => []), acct && g("pred:me:" + acct.phone)]);
     const board = Object.entries(B || {}).filter(([, r]) => r.t > 0).map(([ph, r]) => ({ n: r.n || "زبون", p: r.p, w: r.w, t: r.t, me: !!(acct && acct.phone === ph) })).sort((x, y) => y.p - x.p || y.w - x.w).slice(0, 30);
-    const mine = (U && U.k) || {}, hideO = new Set(cfg.hideOrgs || []);
+    const mine = { ...((U && U.k) || {}) }, hideO = new Set(cfg.hideOrgs || []), cnt = new Map(N.map((k) => [k.name.slice(7), k.metadata || {}])), now = Date.now(), need = [], bg = [];
+    for (const [id, v] of [...MY.map((k) => [k.name.slice(pMy.length), k.metadata]), ...Object.entries((acct && PM_NEW.get(acct.phone)) || {})]) if (v && !((mine[id] || {}).at > v.at)) mine[id] = v;
+    // العدد: توقّعي لازم يكون محسوب فيه (إذا انكتب بعد آخر عدّ منعدّ هلق)، وبعد أي توقّع جديد منعيد العدّ بالخلفية لحد ما يثبت بكل السيرفرات
+    for (const mt of L) { const v = mine[mt.id], n = cnt.get(mt.id); if (v && v.at && v.at >= ((n && n.at) || 0)) need.push(mt); else if (n && predStale(n, mt, now)) bg.push(mt); }
+    await Promise.all(need.slice(0, 20).map(async (mt) => { try { cnt.set(mt.id, await predCount(env, mt, { [acct.phone]: mine[mt.id] })); } catch {} }));
+    if (bg.length) later(ctx, Promise.all(bg.slice(0, 20).map((mt) => predCount(env, mt))));
+    const nOf = (id) => { const n = cnt.get(id) || (C && C[id]); return n && { a: n.a, b: n.b, d: n.d }; };
     const boxAll = cfg.impAll !== false || !L.some((mt) => mt.sport === "boxing" && mt.imp), impOk = (mt) => cfg.impAll !== false || !!mine[mt.id] || predImp(mt, boxAll); // بالملاكمة: إذا المصدر ما عطى ولا إشارة لقب، منعرض الكل أحسن ما يفضى القسم
     return json({ owner, live, now: Date.now(), sync: last, tiers: PRED_TIERS, cpDays: PRED_CP_DAYS, sports: PRED_SPORTS, leagues: (() => { const on = predOn(cfg); return PRED_LEAGUES.map((x) => ({ k: x.k, n: x.n || "MMA (منظمات تانية)", sp: x.sp, on: on.has(x.k) })); })(),
-      me: acct ? { name: acct.name, ...((B && B[acct.phone]) || { p: 0, w: 0, t: 0 }) } : null,
+      me: acct ? { name: acct.name, ...predMe(B && B[acct.phone], ME) } : null,
       orgsAll: owner ? [...new Map(L.filter((mt) => !predFem(mt)).map((mt) => { const o = predOut(mt); return [o.sport + "|" + o.org, { k: o.sport + "|" + o.org, sp: o.sport, n: o.org, hid: hideO.has(o.sport + "|" + o.org) }]; })).values()] : undefined,
-      matches: L.filter((mt) => !predFem(mt) && !(mt.src && predTba(mt))).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, C && C[mt.id], mine[mt.id]))), board });
+      matches: L.filter((mt) => !predFem(mt) && !(mt.src && predTba(mt))).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, nOf(mt.id), mine[mt.id]))), board });
   }
   if (path === "/api/pred/info" && m === "GET") {
     const id = clip(new URL(request.url).searchParams.get("id"), 80);
@@ -2264,16 +2367,17 @@ async function predApi(request, env, path, m, ctx) {
     if (await throttle(request, "predlock:" + acct.phone, 1, 12)) return json({ error: "استنى شوي وجرّب" }, 429);
     const b = await request.json().catch(() => ({})), tier = PRED_TIERS.find((t) => t[0] === +b.pts);
     if (!tier) return json({ error: "الجايزة مو موجودة" }, 400);
-    const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {}, r = B[acct.phone];
-    const now = Date.now(), bal = r ? (r.p || 0) - (r.s || 0) : 0;
-    if (!r || bal < tier[0]) return json({ error: "نقاطك لسا ما بتكفي لهالخصم" }, 400);
-    if ((r.cp || []).some((x) => x.exp > now && !x.u && now - (x.at || 0) < 60e3)) return json({ error: "استنى شوي وجرّب" }, 429);
-    const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", rnd = crypto.getRandomValues(new Uint8Array(6)), code = "KO" + [...rnd].map((x) => AB[x % AB.length]).join("");
-    const exp = now + PRED_CP_DAYS * 864e5;
-    await env.STORE.put("pred:cp:" + code, JSON.stringify({ pct: tier[1], phone: acct.phone, exp, at: now }), { expirationTtl: (PRED_CP_DAYS + 3) * 86400 });
-    r.s = (r.s || 0) + tier[0]; r.cp = [{ c: code, pct: tier[1], exp, at: now }, ...(r.cp || [])].slice(0, 5);
-    await env.STORE.put("pred:board", JSON.stringify(B));
-    return json({ ok: true, code, pct: tier[1], exp, me: { name: acct.name, ...r } });
+    // (25/12/2026) المصروف بمفتاح الزبون (pred:me)، مو بلوحة النقاط يلي الكل فيها: توزيع نتيجة بنفس اللحظة ما بيمحيه، وهوي ما بيمحي نقاط حدا
+    const kMe = "pred:me:" + acct.phone, [B, me] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get(kMe, "json")]), base = (B || {})[acct.phone], r = predMe(base, me || { s: 0, cp: [] });
+    const now = Date.now(), bal = (r.p || 0) - (r.s || 0);
+    if (!base || bal < tier[0]) return json({ error: "نقاطك لسا ما بتكفي لهالخصم" }, 400);
+    if (r.cp.some((x) => x.exp > now && !x.u && now - (x.at || 0) < 60e3)) return json({ error: "استنى شوي وجرّب" }, 429);
+    // الكود محسوب من (الرقم، المصروف قبلو، الدرجة): نفس الكبسة من جهازين بنفس اللحظة = نفس الكود، مو كودين
+    const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code = "KO" + [...unb64u(await hmac(env, `cp|${acct.phone}|${r.s || 0}|${tier[0]}`)).slice(0, 6)].map((x) => AB[x % AB.length]).join("");
+    const exp = now + PRED_CP_DAYS * 864e5, me2 = { s: ((me && me.s) || 0) + tier[0], cp: [{ c: code, pct: tier[1], exp, at: now }, ...((me && me.cp) || []).filter((x) => x.exp > now && x.c !== code)] };
+    await ownPut(env, "pred:cp:" + code, JSON.stringify({ pct: tier[1], phone: acct.phone, exp, at: now, v: 2 }), { expirationTtl: (PRED_CP_DAYS + 3) * 86400 });
+    await ownPut(env, kMe, JSON.stringify(me2));
+    return json({ ok: true, code, pct: tier[1], exp, me: { name: acct.name, ...predMe(base, me2) } });
   }
   if (path === "/api/pred/pick" && m === "POST") {
     if (!acct) return json({ error: "لازم تفوت على حسابك بالمتجر أول" }, 401);
@@ -2296,14 +2400,11 @@ async function predApi(request, env, path, m, ctx) {
       const k = String(b.k || ""); if (!["a", "b"].includes(k) && !(k === "d" && mt.draw)) return json({ error: "اختيار غلط" }, 400);
       pick = { k };
     }
-    const k = pick.k;
-    const [P, U, C] = await Promise.all([env.STORE.get("pred:picks:" + mt.id, "json").catch(() => null), env.STORE.get("pred:u:" + acct.phone, "json").catch(() => null), env.STORE.get("pred:cnt", "json").catch(() => null)]);
-    const picks = P || {}, user = U && U.k ? U : { k: {} }, cnt = C || {}, old = picks[acct.phone] && picks[acct.phone].k;
-    picks[acct.phone] = { ...pick, n: clip(acct.name, 60), at: Date.now() }; user.k[mt.id] = pick;
-    const c = (cnt[mt.id] ||= { a: 0, b: 0, d: 0 }); if (old && c[old] > 0) c[old]--; c[k]++;
-    // التوقعات القديمة كتير: منخلّي آخر 300 بحساب الزبون
-    const ks = Object.keys(user.k); if (ks.length > 300) for (const x of ks.slice(0, ks.length - 300)) delete user.k[x];
-    await Promise.all([env.STORE.put("pred:picks:" + mt.id, JSON.stringify(picks)), env.STORE.put("pred:u:" + acct.phone, JSON.stringify(user)), env.STORE.put("pred:cnt", JSON.stringify(cnt)).catch(() => {})]);
+    const v = { ...pick, at: Date.now() }, t = predTtl(mt), kU = "pred:u:" + acct.phone, U = await env.STORE.get(kU, "json").catch(() => null), user = U && U.k ? U : { k: {} };
+    user.k[mt.id] = v; const ks = Object.keys(user.k); if (ks.length > 300) for (const x of ks.slice(0, ks.length - 300)) delete user.k[x]; // النسخة السريعة: آخر 300
+    await Promise.all([ownPut(env, `pred:pick:${mt.id}:${acct.phone}`, "", { metadata: { ...v, n: clip(acct.name, 60) }, ...t }), ownPut(env, `pred:my:${acct.phone}:${mt.id}`, "", { metadata: v, ...t }), env.STORE.put(kU, JSON.stringify(user)).catch(() => {})]);
+    const nw = { ...(PM_NEW.get(acct.phone) || {}), [mt.id]: v }; PM_NEW.delete(acct.phone); PM_NEW.set(acct.phone, nw); if (PM_NEW.size > 500) PM_NEW.delete(PM_NEW.keys().next().value);
+    const c = await predCount(env, mt, { [acct.phone]: v }).catch(() => ({ a: 0, b: 0, d: 0, [v.k]: 1 })); predLater(env, ctx, mt);
     return json({ ok: true, match: predOut(mt, c, pick) });
   }
   if (path === "/api/pred/admin" && m === "POST") {
@@ -2324,7 +2425,7 @@ async function predApi(request, env, path, m, ctx) {
       L.sort((x, y) => x.at - y.at);
     } else if (b.action === "result" || b.action === "pts") {
       const mt = L.find((x) => x.id === b.id); if (!mt) return json({ error: "المباراة مو موجودة" }, 404);
-      const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {};
+      const B = (await env.STORE.get("pred:board", "json")) || {};
       if (b.action === "pts") {
         const np = Math.min(10000, Math.max(1, Math.round(+b.pts || 100))), r = mt.res;
         const R = predR(mt); await predSettle(env, B, mt, R, { res: "" }); mt.pts = np; mt.ptsO = true; await predSettle(env, B, mt, { res: "" }, R);
@@ -2337,8 +2438,8 @@ async function predApi(request, env, path, m, ctx) {
       await env.STORE.put("pred:board", JSON.stringify(B));
     } else if (b.action === "del") {
       const mt = L.find((x) => x.id === b.id);
-      if (mt && mt.res) { const B = (await env.STORE.get("pred:board", "json").catch(() => null)) || {}; if (await predSettle(env, B, mt, predR(mt), { res: "" })) await env.STORE.put("pred:board", JSON.stringify(B)); }
-      L = L.filter((x) => x.id !== b.id); await env.STORE.delete("pred:picks:" + b.id).catch(() => {});
+      if (mt && mt.res) { const B = (await env.STORE.get("pred:board", "json")) || {}; if (await predSettle(env, B, mt, predR(mt), { res: "" })) await env.STORE.put("pred:board", JSON.stringify(B)); }
+      L = L.filter((x) => x.id !== b.id); await Promise.all(["pred:picks:", "pred:n:"].map((k) => env.STORE.delete(k + b.id).catch(() => {})));
       if (mt && mt.src) await env.STORE.put("pred:cfg", JSON.stringify({ ...cfg, hide: [...(cfg.hide || []), mt.id].slice(-500) })); // ما ترجع مع المزامنة الجاية
     } else return json({ error: "؟" }, 400);
     await env.STORE.put("pred:matches", JSON.stringify(L));
@@ -6822,6 +6923,7 @@ async function heartbeat(request, env, ctx) {
   if (mig6Done) await qdSync(env).catch(() => {});
   await subsTick(env, false).catch(() => {});
   await indexNowAll(request, env, ctx, false).catch(() => {});
+  await revTick(env).catch(() => {}); await predRecount(env).catch(() => {}); // قوائم التقييمات وعدد التوقعات بتنجمع من مفاتيح الزباين
   await predTick(env).catch(() => {}); // آخر شي لأنها الأطول
 }
 async function qdSync(env) {
