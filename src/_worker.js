@@ -4004,8 +4004,10 @@ async function wholesaleApi(request, env, path, m) {
     // (v546) «ما بدي نهائياً يستهلك حصتي على تعديل صور مكررة من الواتساب»: صور الواتساب ما بتتعدّل لحالها. بتضل بصندوق الواتساب بصورتها الأصلية،
     // وإنت بتقرّر: «📦 انقل وعدّل» = هلق بس بتوصل للإضافة وبتتعدّل وبتطلع للزباين؛ «🗑 احذف» للمكرر = ولا صورة انصرفت عليها
     const isExt = env.__role === "wsext";
-    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
+    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
+    // (v846) الإضافة كانت تنزّل القائمة كلها (400 ك.ب) كل ربع دقيقة على نت بطيء. ?work=1 = بس المنتجات يلي بدها شغل
+    if (staff && new URL(request.url).searchParams.get("work") === "1") return json({ items: items.filter((x) => !x.ed || wsMissing(x).length), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     // (15/12/2026) عروض الجملة، وآخر طلب جملة لهالتاجر (لعدّاد خصم التاجر الدائم)، وكم مرة انطلب كل منتج بآخر 60 يوم
     const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
@@ -4032,6 +4034,7 @@ async function wholesaleApi(request, env, path, m) {
       x.job = 1; delete x.jobAt; delete x.jt; delete x.err2; delete x.jw; if (needEd) { x.jobE = 1; delete x.edw; if (redo) delete x.ed; n++; } if (needRead) r++;
     }
     await env.STORE.put("wholesale:items", JSON.stringify(all)); await wsPendSet(env, all);
+    if (redo && n) await env.STORE.put("wholesale:redoAt", String(Date.now())).catch(() => {}); // (v846) إعادة تعديل: قفل «خلص» القديم ما عاد محسوب
     return json({ ok: true, edits: n, reads: r });
   }
   // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
@@ -4071,18 +4074,30 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale/claim" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now(), id = String(b.id || "").slice(0, 40);
+    // (v545) القفل لكل نسخة إضافة لحالها (nonce)، مو لرقم البروفايل
+    const nonce = String(b.nonce || by).slice(0, 60), ck = "wholesale:claim:" + id + (b.extra ? ":x" : ""), c = await env.STORE.get(ck, "json").catch(() => null);
+    const mine = !!c && !c.done && (c.nonce || c.by) === nonce, taken = !!c && !c.done && !mine && now - (+c.at || 0) < 600000;
+    // (v846) «عم ترفع المنتج كذا مرة»: منتج فيه ألوان كتير بياخد أكتر من 10 دقايق، فكان الحجز يخلص ومتصفح تاني ياخدو كمان.
+    // الإضافة بتجدّد الحجز وهي عم تشتغل (renew)، وبتفكّو إذا ما قدرت تكمّل (release)
+    if (b.release) { if (mine) await env.STORE.delete(ck).catch(() => {}); return json({ ok: true }); }
+    if (b.renew) { if (taken || (c && c.done)) return json({ ok: false, taken: true }); await env.STORE.put(ck, JSON.stringify({ by, nonce, at: now }), { expirationTtl: 900 }).catch(() => {}); return json({ ok: true }); }
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const x = all.find((o) => o.id === id); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
     // (v646) صاحب المتجر: «وقّف إضافة Gemini». إضافة Flow بروفايلها بيبلّش بـ «flow-»؛ أي إضافة تانية (Gemini) ما بتاخد ولا منتج (إلا إذا cfg.editBy = "gemini")
     // (v652) صاحب المتجر 15/12: «رجّع Gemini لكلشي». إضافة Gemini رجعت تاخد المنتجات؛ الحصر على Flow بس إذا cfg.editBy = "flow"
     if (!/^flow-/.test(by) && ((await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {}).editBy === "flow") return json({ ok: false, taken: true, off: "gemini" });
     if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
-    // (v545) «لسا في صور عم تتكرر»: بروفايلين بنفس الرقم (by) كانو ياخدو نفس المنتج سوا، وبعد ما يخلص واحد، التاني كان يشوف نسخة قديمة (KV لسا ما تحدّث)
-    // فيعيدو. هلق القفل لكل نسخة إضافة لحالها (nonce)، والمنتج يلي خلص تعديلو بينقفل يوم كامل (done) حتى لو القائمة لسا قديمة
-    const nonce = String(b.nonce || by).slice(0, 60), ck = "wholesale:claim:" + id + (b.extra ? ":x" : ""), c = await env.STORE.get(ck, "json").catch(() => null);
-    if (c && c.done) return json({ ok: false, taken: true, done: true });
-    if (c && (c.nonce || c.by) !== nonce && now - (+c.at || 0) < 600000) return json({ ok: false, taken: true });
+    // المنتج يلي خلص تعديلو بيضل مقفول (done) حتى لو القائمة لسا قديمة (KV بيتأخر لدقيقة)، إلا إذا صاحب المتجر طلب «أعد التصميم» بعدها
+    const redoAt = Math.max(+((x.cmp || {}).at) || 0, +((await env.STORE.get("wholesale:redoAt").catch(() => null)) || 0)), sav = await env.STORE.get("wholesale:sav:" + id, "json").catch(() => null);
+    if (taken) return json({ ok: false, taken: true });
+    // (v846) كتابة تانية (صورة واتساب جديدة مثلاً) محت صور معدّلة من القائمة: منرجّعهن من نسختهن المحفوظة، بلا ما ينصرف رصيد مرة تانية
+    if (sav && redoAt <= (+sav.at || 0) && (x.ed ? wsSaved(x, sav).length : sav.img)) { await wsHeal(env, id, sav); return json({ ok: false, taken: true, done: true }); }
+    if (c && c.done && redoAt <= (+c.at || 0)) return json({ ok: false, taken: true, done: true });
     await env.STORE.put(ck, JSON.stringify({ by, nonce, at: now }), { expirationTtl: 900 });
+    // متصفحين حجزو بنفس اللحظة: منستنى شوي ومنشوف كتابة مين ضلّت، والتاني بيترك المنتج
+    await new Promise((r) => setTimeout(r, 700 + Math.random() * 300));
+    const c2 = await env.STORE.get(ck, "json").catch(() => null);
+    if (c2 && (c2.done || (c2.nonce || c2.by) !== nonce)) return json({ ok: false, taken: true });
     return json({ ok: true });
   }
   // (v523) صاحب المتجر: «صور أحدث المنتجات بتنبعت بمجموعة واتساب، بدي البوت يرفعها فوراً: إذا مكررة ما يضيفها، وإذا جديدة يضيفها ويعدّلها ويكتب الموديل والسعر والاسم».
@@ -4113,25 +4128,20 @@ async function wholesaleApi(request, env, path, m) {
     if (valid && seen.some((h) => /^[0-9a-f]{16}$/.test(h) && ham(h, ph) <= 6)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
     if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen", JSON.stringify(seen.slice(-8000))); }
     const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
-    // (v690) صورة تانية لنفس المنتج (قدّام/ورا): إذا آخر صورة واتساب وصلت من أقل من 4 دقايق وGemini قال نفس المنتج ← بتنضاف لصورو بدل منتج جديد
-    const cand = all0.filter((o) => o.wa && o.waAt && Date.now() - o.waAt < 4 * 60e3 && (o.sides || []).length < 3).sort((p, q) => q.waAt - p.waAt)[0];
+    // (v690) صورة تانية لنفس المنتج (قدّام/ورا): إذا Gemini قال نفس المنتج ← بتنضاف لصورو بدل منتج جديد
+    // (v846) منقارنها بآخر 4 منتجات وصلو بآخر 6 دقايق، مو بس الأخير: أحياناً بينبعتو كل الصور من قدّام وبعدين كلهن من ورا
+    const near = all0.filter((o) => o.wa && o.waAt && Date.now() - o.waAt < 6 * 60e3 && (o.sides || []).length < 3).sort((p, q) => q.waAt - p.waAt).slice(0, 4);
+    const cand = near.length ? await wsWhichSame(env, near, buf).catch(() => null) : null;
     if (cand) {
-      const ck = String(cand.orig || cand.img || "").replace(/^\/img\//, ""), cb = ck ? await env.STORE.get("img:" + ck, "arrayBuffer").catch(() => null) : null;
-      if (cb && (await wsSameProduct(env, new Uint8Array(cb), buf)) === true) {
-        for (let t = 0; t < 4; t++) {
-          const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], x = all.find((o) => o.id === cand.id); if (!x) break;
-          if (!(x.sides || []).includes(`/img/${key}`)) { x.sides = [...(x.sides || []), `/img/${key}`].slice(0, 3); x.waAt = Date.now(); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
-          await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
-          const v = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === cand.id);
-          if (v && (v.sides || []).includes(`/img/${key}`)) return json({ ok: true, merged: true, id: cand.id, name: (cand.name || "منتج") + " (صورة تانية لنفس المنتج)" });
-        }
-      }
+      const u = `/img/${key}`, r = await wsEdit(env, cand.id, (x) => { x.sides = [...(x.sides || []), u].slice(0, 3); x.waAt = Date.now(); }, (x) => (x.sides || []).includes(u));
+      if (r.x) return json({ ok: true, merged: true, id: cand.id, name: (cand.name || "منتج") + " (صورة تانية لنفس المنتج)" });
     }
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
     const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, waAt: Date.now(), ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-      if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+      if (!all.length && all0.length) { await new Promise((r) => setTimeout(r, 800)); continue; } // (v846) القراءة فشلت: ما منكتب قائمة فاضية فوق كل المنتجات
+      if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)).catch(() => {}); }
       await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
       if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === x.id)) return json({ ok: true, id: x.id });
     }
@@ -4152,7 +4162,7 @@ async function wholesaleApi(request, env, path, m) {
     const XL = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || [], day = Date.now() - 864e5;
     const perId = {}; for (const e of XL) if (e.id && Date.parse(e.at) > day) { const k = e.id + "|" + (e.step || ""); perId[k] = (perId[k] || 0) + 1; }
     const extDiag = { logN: XL.length, last: XL.slice(0, 12).map((e) => ({ at: e.at, step: e.step, id: e.id, err: String(e.err || e.m || "").slice(0, 70), v: e.v })), top: Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 10) };
-    return json({ extDiag, dupDiag: { phItems: phs.length, phPairs, waPhPairs, sharedUrls: Object.values(urls).filter((n) => n > 1).length, sameInside, modelDup: all.filter((x) => x.dup).length }, mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
+    return json({ chk: await env.STORE.get("wholesale:chk", "json").catch(() => null), extDiag, dupDiag: { phItems: phs.length, phPairs, waPhPairs, sharedUrls: Object.values(urls).filter((n) => n > 1).length, sameInside, modelDup: all.filter((x) => x.dup).length }, mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
   if (path === "/api/wholesale/wait" && m === "POST") { // (v689) التاجر: «خبّرني لما يرجع» لمنتج جملة خالص
     const a = await acctFromReq(request, env).catch(() => null); if (!a) return json({ error: "سجّل دخول" }, 401);
@@ -4236,13 +4246,27 @@ async function wholesaleApi(request, env, path, m) {
       }
       return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
     }
+    if (act === "check") { // (v846) فحص صور منتج واحد مع صورتو الأصلية، بلا أي تغيير: bad = الصور يلي لمنتج تاني أو فيها امرأة، null = الفحص ما اشتغل
+      const x = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).map(wsNoRaw).find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+      const P = [...["img", "img2", "img3", "img4", "img5", "img6", "img7"].map((k) => [k, x[k]]), ...(x.colors || []).map((c, i) => ["c" + i, c && c.img])].filter((e) => e[1] && e[1] !== x.orig);
+      return json({ ok: true, n: P.length, bad: x.orig ? await wsCheckPics(env, id, [x.orig, ...(x.sides || [])], P) : null });
+    }
+    if (act === "read") { // (v846) قراءة معلومات منتج من صورتو بلا أي حفظ. b.colors = تعليمة ألوان جديدة منجرّبها قبل ما تتغيّر بـ WS_SYS
+      const x = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
+      const r = await wsReadPhoto(env, x.orig || x.img, String(b.colors || "").slice(0, 2000)); return json(r.error ? { error: r.error } : { ok: true, model: r.model, x: r.x }, r.error ? 503 : 200);
+    }
     let tombX = null; // (v679) الحذف: منسجّل المنتج بالمحذوفات أول شي، فما عاد شي يرجّعو
     if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); await wsDelPhMark(env, tombX.ph, true); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
       const x = all[i]; let res = { ok: true };
-      if (act === "redesign" || act === "redopic") { await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); await env.STORE.delete("wholesale:claim:" + id + ":x").catch(() => {}); }
+      if (act === "redesign") await env.STORE.delete("wholesale:claim:" + id).catch(() => {});
+      if (act === "redesign" || act === "redopic") {
+        await env.STORE.delete("wholesale:claim:" + id + ":x").catch(() => {});
+        const sk = "wholesale:sav:" + id, sv = await env.STORE.get(sk, "json").catch(() => null), rk = String(b.k || ""); // (v846) الصورة يلي ما عجبتو ما لازم ترجع من النسخة المحفوظة
+        if (sv && act === "redesign") await env.STORE.delete(sk).catch(() => {}); else if (sv && sv[rk]) { delete sv[rk]; await env.STORE.put(sk, JSON.stringify(sv), { expirationTtl: 7 * 86400 }).catch(() => {}); }
+      }
       if (act === "move") { delete x.inbox; x.edAt = Date.now(); if (!x.ed) { res.queued = true; await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); } }
       else if (act === "delete") { all.splice(i, 1); res.deleted = true; res.trash = x; }
       else if (act === "delmain") { // (14/12/2026) «بدي احذف الصورة يلي كابس عليها بس»: الأساسية بتنحذف، ويلي بعدها بالترتيب بتصير الأساسية
@@ -4258,8 +4282,9 @@ async function wholesaleApi(request, env, path, m) {
       else if (act === "rename") { const nm = String(b.name || "").trim().slice(0, 120); if (!nm) return json({ error: "اكتب اسم" }, 400); x.name = nm; }
       else if (act === "redesign") { if (!x.ed) return json({ error: "لسا ما تعدّلت أول مرة" }, 400); x.cmp = { old: x.img, at: Date.now() }; delete x.ed; delete x.edw; delete x.err2; x.job = 1; x.jobE = 1; delete x.jobAt; delete x.jt; res.queued = true; }
       else if (act === "delpic" || act === "redopic") { // (v526) صورة وحدة من صور المنتج الزيادة: احذفها (وما ترجع تنعمل)، أو أعد تصميمها (الإضافة بترجع تعملها)
-        const k = String(b.k || ""); if (!["img2", "img3", "img4", "img5", "img6", "img7"].includes(k)) return json({ error: "صورة غلط" }, 400);
-        delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
+        const k = String(b.k || ""), cj = act === "redopic" && /^c\d{1,2}$/.test(k) ? (x.colors || [])[+k.slice(1)] : null; // (v846) وكمان صورة لون لحالها: بتنمسح والإضافة بترجع تعملها
+        if (!cj && !["img2", "img3", "img4", "img5", "img6", "img7"].includes(k)) return json({ error: "صورة غلط" }, 400);
+        if (cj) delete cj.img; else delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
         if (nx.size) x.nox = [...nx]; else delete x.nox; }
       // (14/12/2026) صاحب المتجر: تعديل السعر، زر «تمام» (مجموعة «تم التأكيد»)، وترتيب الصور
       else if (act === "price") { const v = String(b.price == null ? "" : b.price).trim(); if (v === "") delete x.price; else { const n = +v; if (!isFinite(n) || n < 0 || n > 100000) return json({ error: "سعر غلط" }, 400); x.price = Math.round(n * 100) / 100; } }
@@ -4280,31 +4305,51 @@ async function wholesaleApi(request, env, path, m) {
     return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
   }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
-    if (!isAdmin(request, env, "wsext")) return denied(); // (v843) الصلاحية قبل أي كتابة
-    const _b0 = await request.clone().json().catch(() => ({}));
-    if (_b0 && _b0.id) await env.STORE.put("wholesale:claim:" + String(_b0.id).slice(0, 40) + (_b0.extra ? ":x" : ""), JSON.stringify({ done: true, at: Date.now() }), { expirationTtl: 86400 }).catch(() => {});
+    if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
     const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية. (v690) img5–7 = الجهة التانية (sides) معدّلة
-    const id = String(b.id || ""), stamp = Date.now();
+    const id = String(b.id || "").slice(0, 40), stamp = Date.now(), nonce = String(b.nonce || "").slice(0, 60), ck = "wholesale:claim:" + id;
     if (!b.extra && !ok(b.img)) return json({ error: "صورة غلط" }, 400);
+    const x0 = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id); if (!x0) return json({ error: "المنتج مو موجود" }, 404);
+    // (v846) تشغيلة قديمة علقت ورجعت تحفظ بعد ما متصفح تاني أخد المنتج أو خلّصو: ما بتنحفظ
+    if (nonce && !b.extra && x0.ed) return json({ error: "المنتج انعدّل قبل", taken: true }, 409);
+    if (nonce) { const c = await env.STORE.get(ck + (b.extra ? ":x" : ""), "json").catch(() => null); if (c && !c.done && (c.nonce || c.by) !== nonce && stamp - (+c.at || 0) < 600000) return json({ error: "المنتج صار عند متصفح تاني", taken: true }, 409); }
+    // (v846) صورة المورّد (عليها سعرو ورقم الموديل) ممنوع تنحفظ كصورة معدّلة: الإضافة القديمة كانت تحطها مكان اللون يلي ما خلص
+    const src = x0.orig || (ok(b.orig) ? b.orig : x0.img), raw = new Set([src, x0.orig, b.orig, ...(x0.ed ? [] : [x0.img]), ...(Array.isArray(x0.sides) ? x0.sides : [])].filter(Boolean));
+    const okE = (u) => ok(u) && !raw.has(u);
+    if (!b.extra && !okE(b.img)) return json({ error: "صورة غلط" }, 400);
+    const P = {}; if (!b.extra) P.img = b.img;
+    for (const k of XK) if (okE(b[k])) P[k] = b[k];
+    const col = Array.isArray(b.colors) ? Object.fromEntries(b.colors.map((u, i) => [i, u])) : b.colors && typeof b.colors === "object" ? b.colors : {};
+    for (const [i, u] of Object.entries(col)) if (/^\d{1,2}$/.test(i) && okE(u) && Array.isArray(x0.colors) && x0.colors[+i]) P["c" + i] = u;
+    // (v846) «عم تحط صور لعدة منتجات بنفس المنتج»: كل صورة بتنفحص مع الأصلية قبل ما تنحفظ. يلي طلعت لمنتج تاني (أو فيها امرأة) بتنرمى
+    const bad = (await wsCheckPics(env, id, [src, ...(Array.isArray(x0.sides) ? x0.sides : [])], Object.entries(P)).catch(() => null)) || {};
+    if (bad.img) { await env.STORE.delete(ck).catch(() => {}); return json({ error: bad.img === "woman" ? "الصورة فيها امرأة — ما انحفظت" : "الصورة طلعت لمنتج تاني — ما انحفظت", bad }, 422); }
+    for (const k of Object.keys(bad)) delete P[k];
+    const cols = Object.keys(P).filter((k) => /^c\d/.test(k)), got = XK.filter((k) => P[k]);
+    if (b.extra && !got.length && !cols.length) return json({ ok: true, bad, none: true });
     const apply = (x) => {
-      if (b.extra) { for (const k of XK) if (ok(b[k])) x[k] = b[k]; if (XK.some((k) => ok(b[k]))) x.edAt = stamp; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية. (v522) وبتطلع البطاقة فوق متل أي تعديل جديد
-      if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
-      x.img = b.img; x.ed = 1; x.edAt = stamp; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
-      if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
-      for (const k of XK) { if (ok(b[k])) x[k] = b[k]; else delete x[k]; } // صورة أساسية جديدة = الزيادة القديمة بتنشال
+      for (const k of cols) if (Array.isArray(x.colors) && x.colors[+k.slice(1)]) x.colors[+k.slice(1)].img = P[k];
+      if (b.extra) { for (const k of got) x[k] = P[k]; x.edAt = stamp; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية. (v522) وبتطلع البطاقة فوق متل أي تعديل جديد
+      if (!x.orig) x.orig = src;
+      x.img = P.img; x.ed = 1; x.edAt = stamp; if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
+      if (Array.isArray(x.colors)) x.colors.forEach((c, i) => { if (c && !P["c" + i]) delete c.img; }); // صورة أساسية جديدة = صور الألوان القديمة بتنشال، والناقص بترجع الإضافة تعملو
+      for (const k of XK) { if (P[k]) x[k] = P[k]; else delete x[k]; } // صورة أساسية جديدة = الزيادة القديمة بتنشال
       delete x.edw; delete x.err2; delete x.ecBy; delete x.ecAt; if (!x.job) delete x.jobE;
     };
-    const done = (x) => (b.extra ? XK.every((k) => !ok(b[k]) || x[k] === b[k]) : x.img === b.img && x.ed);
-    for (let t = 0; t < 4; t++) {
-      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-      const x = all.find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
-      if (!done(x)) { apply(x); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
-      await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
-      const v = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id);
-      if (!v || done(v)) { await env.STORE.delete("wholesale:claim:" + id).catch(() => {}); return json({ ok: true, tries: t + 1 }); }
-    }
-    return json({ error: "ما قدرت احفظ التعديل (كتابة تانية محتو) — جرّب كمان مرة" }, 409);
+    const done = (x) => (b.extra || (x.img === P.img && x.ed)) && got.every((k) => x[k] === P[k]) && cols.every((k) => ((x.colors || [])[+k.slice(1)] || {}).img === P[k]);
+    // نسخة من صورو قبل الكتابة بالقائمة: إذا كتابة تانية محت التعديل (أو ما لحق ينكتب)، الحجز الجاي بيرجّعو منها (wsHeal)
+    const put = (k, v, ttl) => env.STORE.put(k, JSON.stringify(v), { expirationTtl: ttl }).catch(() => {}), sk = "wholesale:sav:" + id;
+    const old = b.extra ? (await env.STORE.get(sk, "json").catch(() => null)) || { at: stamp } : { orig: src, edp: String(b.edp || "").slice(0, 20), at: stamp };
+    await put(sk, { ...old, ...P, cn: { ...(old.cn || {}), ...Object.fromEntries(cols.map((k) => [k, wsCn(x0, k)])) } }, 7 * 86400);
+    const r = await wsEdit(env, id, apply, done);
+    if (r.gone) { await env.STORE.delete(sk).catch(() => {}); return json({ error: "المنتج مو موجود" }, 404); }
+    if (!r.x) apply(x0); // ما انكتب بالقائمة لسا: بيرجع من النسخة المحفوظة بالحجز الجاي
+    // المنتج يلي خلص بيضل مقفول
+    if (!b.extra) await put(ck, { done: true, at: stamp }, 7 * 86400);
+    if (b.extra) await put(ck + ":x", { done: true, at: stamp }, wsMissing(r.x || x0).length ? 120 : 86400); // ناقص صور؟ القفل دقيقتين بس (لحد ما تتحدّث القائمة)، مو يوم كامل
+    else if (b.more && nonce) await put(ck + ":x", { by: String(b.by || "").slice(0, 20), nonce, at: stamp }, 900); // الإضافة لسا عم تكمّل صورو الزيادة: ما حدا ياخدهن
+    return json({ ok: true, ...(r.x ? { tries: r.tries } : { later: true }), ...(Object.keys(bad).length ? { bad } : {}) });
   }
   // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
   // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
@@ -4336,39 +4381,6 @@ async function wholesaleApi(request, env, path, m) {
     K.unshift({ hash: await sha("wsx:" + key), at: Date.now(), name: clip(b.name, 40) });
     await env.STORE.put("wholesale:extkeys", JSON.stringify(K.slice(0, 10)));
     return json({ ok: true, key });
-  }
-  if (path === "/api/wholesale/claim" && m === "POST") {
-    if (!isAdmin(request, env, "wsext")) return denied();
-    const b = await request.json().catch(() => ({})), by = String(b.by || "").slice(0, 20), now = Date.now();
-    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ ok: false, error: "مو موجود" }, 404);
-    // (v515) extra = حجز لزيادة صور لمنتج معدّل (رياضي + دقة عالية + واقعية)، فالمنتج لازم يكون معدّل
-    if ((b.extra ? !x.ed : x.ed) || (x.ecBy && x.ecBy !== by && now - (x.ecAt || 0) < 600000)) return json({ ok: false, taken: true });
-    x.ecBy = by; x.ecAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all));
-    return json({ ok: true });
-  }
-  if (path === "/api/wholesale/set-ed" && m === "POST") {
-    if (!isAdmin(request, env, "wsext")) return denied();
-    const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
-    const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية
-    if (b.extra) { // (v515) زيادة صور لمنتج معدّل: بيحط يلي انبعت بس، وما بيلمس الأساسية
-      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-      const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
-      for (const k of XK) if (ok(b[k])) x[k] = b[k];
-      delete x.ecBy; delete x.ecAt;
-      await env.STORE.put("wholesale:items", JSON.stringify(all));
-      return json({ ok: true });
-    }
-    if (!ok(b.img)) return json({ error: "صورة غلط" }, 400);
-    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const x = all.find((o) => o.id === String(b.id || "")); if (!x) return json({ error: "المنتج مو موجود" }, 404);
-    if (!x.orig) x.orig = ok(b.orig) ? b.orig : x.img;
-    x.img = b.img; x.ed = 1; x.edAt = Date.now(); if (b.edp) x.edp = String(b.edp).slice(0, 20); x.edv = "edge";
-    if (Array.isArray(b.colors) && Array.isArray(x.colors)) b.colors.forEach((u, i) => { if (ok(u) && x.colors[i]) x.colors[i].img = u; });
-    for (const k of XK) { if (ok(b[k])) x[k] = b[k]; else delete x[k]; } // (v506/v515) الصور الزيادة من الإضافة (صورة أساسية جديدة = الزيادة القديمة بتنشال)
-    delete x.edw; delete x.err2; if (!x.job) { delete x.jobE; }
-    await env.STORE.put("wholesale:items", JSON.stringify(all));
-    return json({ ok: true });
   }
   if (path === "/api/wholesale/work" && m === "POST") {
     const b = await request.json().catch(() => ({}));
@@ -4404,6 +4416,7 @@ async function wholesaleApi(request, env, path, m) {
       }).filter((e) => e[1])),
       // (14/12/2026) «تم التأكيد» وترتيب الصور بيتغيّرو بس من الموقع (/api/wholesale/own)، فحفظ اللوحة ما بيمسحهن
       ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}), ...((srv.get(x.id) || {}).bx ? { bx: srv.get(x.id).bx } : {}), // (v833) bx = المنتج الجديد بالكاشير
+      ...Object.fromEntries(["sides", "waAt", "hid", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
@@ -4417,7 +4430,7 @@ async function wholesaleApi(request, env, path, m) {
   }
   return json({ error: "مو موجود" }, 404);
 }
-async function wsReadPhoto(env, img) {
+async function wsReadPhoto(env, img, colorsRule) {
   {
     const key = String(img || "").replace(/^\/img\//, "");
     if (!/^[\w-]{4,80}$/.test(key)) return { error: "صورة غلط", status: 400 };
@@ -4429,7 +4442,7 @@ async function wsReadPhoto(env, img) {
     for (const model of ["gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]) for (const k of rk) {
       try {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: "POST", signal: AbortSignal.timeout(40000), headers: { "content-type": "application/json", "x-goog-api-key": k },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo: first every text on it, then the fields." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH" } }) }); // HIGH = الكتابة الصغيرة بتنقرا
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: colorsRule ? WS_SYS.replace(/COLORS:[^]*$/, () => "COLORS: " + colorsRule) : WS_SYS }] }, contents: [{ role: "user", parts: [{ inline_data: { mime_type: mime, data } }, { text: "Read this product photo: first every text on it, then the fields." }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 4000, responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH" } }) }); // HIGH = الكتابة الصغيرة بتنقرا
         const t = await r.text(); if (!r.ok) { err = model + ": " + r.status; if (r.status === 429 || r.status === 403 || r.status === 402 || r.status === 401) continue; break; } // (v498) 402 = رصيد المدفوع خلص: منكمّل بالمجانيين (القراءة مجانية فيهن)
         const txt = (((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("") || "", o = exlAiMap(txt);
         if (o && typeof o === "object" && o.name && !(o.model && String(o.name).trim() === String(o.model).trim())) return { x: o, model };
@@ -4445,6 +4458,36 @@ async function wsReadPhoto(env, img) {
 async function wsPendSet(env, items) { const n = items.filter((x) => x.job).length; await env.STORE.put("wholesale:pend", String(n)).catch(() => {}); await env.STORE.put("wholesale:pendAt", String(Date.now())).catch(() => {}); return n; }
 // djb33 متل اللوحة (wsHash): بصمة السكربت يلي انعدّلت فيه الصورة
 const wsHashS = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+// (v846) تعديل منتج جملة واحد بآخر نسخة من القائمة، والتأكّد إنو انكتب. KV ما فيه قفل: كتابة تانية بنفس اللحظة ممكن تمحيه (أو تنرفض)، فمنعيد. بيرجّع {x} أو {gone}
+async function wsEdit(env, id, fn, done, n = 4) {
+  const read = async () => (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let t = 0; t < n; t++) {
+    const all = await read(), x = all.find((o) => o.id === id);
+    if (!x) { if (all.length) return { gone: true }; await nap(500); continue; } // قائمة فاضية = القراءة فشلت
+    if (!done(x)) { fn(x); await env.STORE.put("wholesale:items", JSON.stringify(all)).catch(() => {}); }
+    for (let i = 1; i < 4; i++) { await nap(250 * i + Math.random() * 300); const v = (await read()).find((o) => o.id === id); if (v && done(v)) return { x: v, tries: t + 1 }; } // القراءة ممكن تكون قديمة: منستنى قبل ما نكتب مرة تانية
+  }
+  return {};
+}
+// نسخة الصور المعدّلة (wholesale:sav:<id>، أسبوع) بترجع لمكانها إذا انمحت من القائمة. اللون بيرجع بس إذا ضلّ نفس اللون بمكانو
+const wsCn = (x, k) => { const c = (x.colors || [])[+k.slice(1)] || {}; return (c.name || "") + "|" + (c.hex || ""); };
+const wsSaved = (x, sav) => wsMissing(x).filter((k) => sav[k] && (k[0] !== "c" || (sav.cn || {})[k] === wsCn(x, k)));
+const wsHeal = (env, id, sav) => wsEdit(env, id, (x) => {
+  if (!x.ed) {
+    if (!x.orig) x.orig = sav.orig; x.img = sav.img; x.ed = 1; x.edAt = +sav.at || Date.now(); if (sav.edp) x.edp = sav.edp; x.edv = "edge"; delete x.edw; delete x.err2;
+    for (const c of x.colors || []) if (c) delete c.img; for (const k of ["img2", "img3", "img4", "img5", "img6", "img7"]) delete x[k];
+  }
+  for (const k of wsSaved(x, sav)) if (k[0] === "c") x.colors[+k.slice(1)].img = sav[k]; else x[k] = sav[k];
+}, (x) => !!x.ed && !wsSaved(x, sav).length, 3).catch(() => ({}));
+// الصور الناقصة لمنتج معدّل (نفس حساب need بالإضافة): nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل
+function wsMissing(x) {
+  const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.hid) ? x.hid : [])]), cs = Array.isArray(x.colors) ? x.colors : [];
+  const L = ["img2", "img3", "img4", ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((_, i) => "img" + (5 + i))].filter((k) => !x[k]);
+  if (cs.filter((c) => c && c.name).length > 1) cs.forEach((c, i) => { if (c && c.name && (!c.img || c.img === x.orig)) L.push("c" + i); });
+  return L.filter((k) => !no.has(k));
+}
+// صورة المورّد (عليها سعرو) مو صورة لون معدّلة: الإضافة القديمة حطّتها بكم منتج
+const wsNoRaw = (x) => (x && x.orig && Array.isArray(x.colors) && x.colors.some((c) => c && c.img && c.img === x.orig) ? { ...x, colors: x.colors.map((c) => { if (!c || c.img !== x.orig) return c; const { img, ...r } = c; return r; }) } : x);
 // شغلة وحدة من طابور الجملة: قراءة المعلومات (إذا لسا) + تعديل الصورة بالسكربت (إذا التعديل التلقائي شغّال)
 async function wsWorkOne(env, request) {
   // (v529) «الإضافة ما عم تعدّل»: 66 منتج كان عليهن job بس العدّاد pend كان «0» (KV ما لحق يتحدّث)، فالطابور كان يقول «فاضي» وما حدا يشتغل عليهن،
@@ -4460,7 +4503,7 @@ async function wsWorkOne(env, request) {
   if (!x0) { if (!left0) await wsPendSet(env, all0); return { ok: true, left: left0, busy: left0 > 0 }; }
   x0.jobAt = now; await env.STORE.put("wholesale:items", JSON.stringify(all0));
   const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
-  const x = { ...x0 }, err = [];
+  const snap = JSON.parse(JSON.stringify(x0)), x = { ...x0 }, err = [];
   if (!x.rd) {
     const r = await wsReadPhoto(env, x.orig || x.img);
     if (r.error) err.push(r.error);
@@ -4476,14 +4519,19 @@ async function wsWorkOne(env, request) {
       const same = x.model && all0.find((o2) => o2.id !== x.id && o2.model && nm(o2.model) === nm(x.model));
       if (same) x.dup = "نفس رقم الموديل تبع: " + (same.name || "منتج") + " #" + same.model + " — تأكّد إنو مو مكرر";
       // (v525) صاحب المتجر: «صور الواتساب: أول شي يقرا رقم الموديل؛ إذا موجود لا يعدّل ولا يسجّل». منمسحو هون قبل أي تعديل
-      if (same && x.wa) {
-        const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-        await env.STORE.put("wholesale:items", JSON.stringify(all.filter((o2) => o2.id !== x.id)));
-        if (/^\/img\//.test(x.img || "")) await env.STORE.delete("img:" + x.img.slice(5)).catch(() => {});
+      // (v846) المنتج يلي بلا رقم موديل كان ينضاف مرة تانية (أحذية التزلج): إذا في منتج بنفس الاسم تقريباً ونفس السعر، منقارن الصورتين
+      const twin = x.wa && !same ? await wsTwin(env, x, all0).catch(() => null) : null;
+      if (x.wa && (same || twin)) {
+        const o = same || twin, rest = all0.filter((o2) => o2.id !== x.id), u = x.orig || x.img;
+        // وصلو سوا (قدّام وورا) والمقارنة وقت الوصول ما اشتغلت: منضمّ الصورة لنفس المنتج. غير هيك مكرر
+        const join = !same && o.wa && x.waAt && Math.abs((+o.waAt || 0) - x.waAt) < 15 * 60e3 && (o.sides || []).length < 3 && !!(await wsEdit(env, o.id, (y) => { y.sides = [...(y.sides || []), u].slice(0, 3); }, (y) => (y.sides || []).includes(u))).x;
+        await wsTombSet(env, x.id, true); // مو كتابة القائمة من جديد: نسخة قديمة منها كانت ترجّع المكرر
+        if (same && /^\/img\//.test(x.img || "")) await env.STORE.delete("img:" + x.img.slice(5)).catch(() => {});
+        if (twin && !join) { const tr = await wsTrashGet(env); tr.unshift({ x: { ...x, job: undefined, jobE: undefined, jobAt: undefined }, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } // إذا طلع مو مكرر: «المحذوف ← رجّعو» خلال يومين
         const lg = (await env.STORE.get("wholesale:walog", "json").catch(() => null)) || [];
-        lg.unshift({ at: Date.now(), model: x.model, name: x.name, of: same.name || "" }); await env.STORE.put("wholesale:walog", JSON.stringify(lg.slice(0, 200)));
-        await wsPendSet(env, all);
-        return { ok: true, did: x.id, skipped: "dup-model", left: all.filter((o2) => o2.job && o2.id !== x.id).length };
+        lg.unshift({ at: Date.now(), model: x.model, name: x.name, of: o.name || "", ...(twin ? { pic: 1 } : {}), ...(join ? { join: o.id } : {}) }); await env.STORE.put("wholesale:walog", JSON.stringify(lg.slice(0, 200)));
+        await wsPendSet(env, rest);
+        return { ok: true, did: x.id, skipped: same ? "dup-model" : join ? "joined" : "dup-photo", left: rest.filter((o2) => o2.job).length };
       }
     }
   }
@@ -4531,9 +4579,10 @@ async function wsWorkOne(env, request) {
   const done = (!err.length && !waitRead) || x.jt >= 3;
   if (done) { delete x.job; delete x.jobAt; delete x.jobE; if (err.length) x.err2 = err.join(" — ").slice(0, 300); else delete x.err2; }
   else { delete x.jobAt; x.err2 = err.join(" — ").slice(0, 300); }
-  const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-  const i = all.findIndex((o) => o.id === x.id);
-  if (i >= 0) { all[i] = x; await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+  // (v846) القراءة بتاخد لحد دقيقة، وكنا نكتب نسختنا القديمة فوق المنتج: الصورة التانية يلي انضمّت (sides) أو النقل من الصندوق كانو يضيعو. هلق بس يلي تغيّر هون
+  const JK = new Set(["job", "jobAt", "jobE", "jt", "jw", "rd", "err2", "dup", "edw"]), chg = [...new Set([...Object.keys(snap), ...Object.keys(x)])].filter((k) => JSON.stringify(snap[k]) !== JSON.stringify(x[k]));
+  await wsEdit(env, x.id, (o) => { for (const k of chg) { if (!JK.has(k) && JSON.stringify(o[k]) !== JSON.stringify(snap[k])) continue; if (x[k] === undefined) delete o[k]; else o[k] = x[k]; } }, (o) => !!o.job === !!x.job && !!o.rd === !!x.rd && (+o.jobAt || 0) !== now, 4);
+  const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || all0;
   if (done) await wsPendSet(env, all);
   return { ok: true, did: x.id, name: x.name, err: err.join(" — ") || (waitRead ? "القراءة: حد مؤقت، بترجع تنجرّب" : undefined), left: all.filter((o) => o.job).length, ...(waitRead || (editErr && money(editErr)) ? { pause: 60 } : {}) };
 }
@@ -7589,22 +7638,55 @@ async function studyDraw(env, prompt, cost, dl) {
 // "ok" = ما فيها امرأة/بنت/ولد/عُري، "bad" = فيها، "na" = الفحص ما اشتغل
 const b64Of = (u) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 // "ok" = ما فيها امرأة/بنت/ولد/عُري، "bad" = فيها، "na" = الفحص ما اشتغل. cost.n = neuron انصرفت من Cloudflare
-// (v690) صاحب المتجر: «أحياناً بينبعت تيشرت صورة من قدّام وصورة من ورا، كل جهة بصورة. اعرف إنو التنين منتج واحد وضيفهن سوا».
-// منسأل Gemini (نفس الموديلات الرخيصة) إذا الصورتين لنفس القطعة. true / false / null (ما قدر يجاوب ← منعتبرهن منتجين متل قبل)
-async function wsSameProduct(env, A, B) {
-  const keys = gemKeys(env); if (!keys.length) return null;
-  const q = 'You get two product photos from a wholesale sports shop WhatsApp group. Are they photos of the SAME single product model (for example the front and the back of the same t-shirt, or the same item from another angle or a close-up of it)? Different products, different models or different designs = false. The same design in a different colour = false. Answer ONLY JSON: {"same":true|false}';
+// (v846) سؤال Gemini عن كذا صورة سوا (موديلات رخيصة، والمفاتيح المجانية gemKeys بس، مو المدفوع). بيرجّع الجواب (JSON) أو null إذا كلهن خلص حدّهن
+async function wsAskPics(env, parts, max = 60, ms = 25000) {
+  const keys = gemKeys(env);
   for (const model of ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]) for (let ki = 0; ki < keys.length; ki++) {
     const tag = model + "|" + ki; if ((GEM_OUT.get(tag) || 0) > Date.now()) continue;
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { signal: AbortSignal.timeout(12000), method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": keys[ki] }, body: JSON.stringify({ contents: [{ parts: [{ text: q }, { inline_data: { mime_type: imgType(A), data: b64Of(A) } }, { inline_data: { mime_type: imgType(B), data: b64Of(B) } }] }], generationConfig: { temperature: 0, maxOutputTokens: 40 } }) });
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { signal: AbortSignal.timeout(ms), method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": keys[ki] }, body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature: 0, maxOutputTokens: max, responseMimeType: "application/json" } }) });
       const t = await r.text();
       if (!r.ok) { if (r.status === 429 || r.status === 401 || r.status === 403) { GEM_OUT.set(tag, Date.now() + (/PerDay|per day/i.test(t) ? 3600e3 : 60e3)); continue; } break; }
-      const j = JSON.parse(t), txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || "").join(""), o = exlAiMap(txt);
-      if (o && typeof o.same === "boolean") return o.same;
+      const o = exlAiMap(((((JSON.parse(t).candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || "").join(""));
+      if (o && typeof o === "object" && Object.keys(o).length) return o;
     } catch { break; }
   }
   return null;
+}
+const wsPicOf = async (env, u) => { const v = u ? await env.STORE.get("img:" + String(u).replace(/^\/img\//, ""), "arrayBuffer").catch(() => null) : null; return v ? new Uint8Array(v) : null; };
+const wsPart = (b) => ({ inline_data: { mime_type: imgType(b), data: b64Of(b) } });
+// (v690) صاحب المتجر: «أحياناً بينبعت تيشرت صورة من قدّام وصورة من ورا، كل جهة بصورة. اعرف إنو التنين منتج واحد وضيفهن سوا».
+// أي منتج من هالقائمة هو نفس المنتج يلي بالصورة الجديدة؟ بيرجّع المنتج، أو null (ولا واحد، أو الفحص ما اشتغل ← منتج لحالو)
+async function wsWhichSame(env, items, buf) {
+  const L = []; for (const o of items) { const b = await wsPicOf(env, o.orig || o.img); if (b) L.push([o, b]); }
+  if (!L.length) return null;
+  const o = await wsAskPics(env, [{ text: "Photos from a wholesale sports shop WhatsApp group. The numbered photos are products that were already added. The NEW photo just arrived." }, ...L.flatMap(([, b], i) => [{ text: `PHOTO ${i + 1}:` }, wsPart(b)]), { text: "NEW photo:" }, wsPart(buf), { text: 'Which numbered photo shows the SAME single product model as the NEW photo (for example the front and the back of the same t-shirt, or the same item from another angle or a close-up of it)? A different product, model, design or colour is NOT the same. If none, or if you are not sure, answer 0. Answer ONLY JSON: {"same":<number>}' }], 40, 15000);
+  const k = o && Number.isInteger(+o.same) ? +o.same : 0;
+  return k > 0 && L[k - 1] ? L[k - 1][0] : null;
+}
+// منتج واتساب بلا رقم موديل: في متلو بالجملة؟ (نفس الاسم تقريباً ونفس السعر، وبعدين الصورتين لنفس المنتج)
+async function wsTwin(env, x, all) {
+  const W = (t) => new Set(String(t || "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/[ىئ]/g, "ي").replace(/[\u064b-\u0652\u0640]/g, "").toLowerCase().split(/[^\u0621-\u064aa-z0-9]+/).map((w) => w.replace(/^(ال|لل)(?=.{3})/, "")).filter((w) => w.length > 2));
+  const A = W(x.name); if (!A.size) return null;
+  const pr = (v) => (v == null || v === "" ? null : +v), px = pr(x.price);
+  const L = all.filter((o) => o.id !== x.id && o.name && (o.orig || o.img) && !(x.model && o.model)).map((o) => { const B = W(o.name); let n = 0; for (const w of A) if (B.has(w)) n++; return [n / Math.max(A.size, B.size, 1), o]; })
+    .filter(([k, o]) => { const po = pr(o.price); return px != null && po != null ? k >= 0.6 && Math.abs(po - px) <= 0.01 * Math.max(po, px) + 0.001 : px == null && po == null && k >= 0.8; }).sort((a, b) => b[0] - a[0]).slice(0, 3);
+  if (!L.length) return null;
+  const buf = await wsPicOf(env, x.orig || x.img); return buf ? wsWhichSame(env, L.map((e) => e[1]), buf) : null;
+}
+// (v846) صاحب المتجر: «بكل منتج عم تحط صور لعدة منتجات». الصور المعدّلة بتنفحص مع صورة المورّد قبل ما تنحفظ.
+// pics = [[اسم الصورة, /img/…]]. بيرجّع بس المرفوضة: {img2: "other"} (منتج تاني) أو "woman"، و null إذا الفحص ما اشتغل (الحد المجاني خلص): ساعتها الصور بتنقبل
+async function wsCheckPics(env, id, refs, pics) {
+  if (!gemKeys(env).length || !pics.length) return null;
+  const R = (await Promise.all([...new Set(refs)].slice(0, 4).map((u) => wsPicOf(env, u)))).filter(Boolean), P = (await Promise.all(pics.slice(0, 16).map(async ([k, u]) => [k, await wsPicOf(env, u)]))).filter((e) => e[1]);
+  if (!R.length || !P.length) return null;
+  const o = await wsAskPics(env, [{ text: "The REF photos are a supplier's photos of ONE product of a sports shop (they may show several colours of it, and carry price text). Every numbered PHOTO should be an edited catalogue picture of that same product." }, ...R.flatMap((b, i) => [{ text: `REF ${i + 1}:` }, wsPart(b)]), ...P.flatMap(([, b], i) => [{ text: `PHOTO ${i + 1}:` }, wsPart(b)]),
+    { text: 'For EVERY numbered PHOTO answer: "item" = "other" ONLY if it clearly shows a different kind of item, or a clearly different design, than the REF photos (for example a jump rope instead of dumbbells, a ball instead of a shirt, the shirt of another team); otherwise "item" = "same". Still the same: another angle or background, only one of the colours, one piece of the set, the product worn or used by a person, price text removed, a small KO SPORT logo in the corner. "woman" = true only if a real adult woman (face or body) can be seen in that PHOTO. Answer ONLY JSON, one key per PHOTO, like {"1":{"item":"same","woman":false},"2":{"item":"other","woman":false}}' }], 60 + 40 * P.length);
+  const st = (await env.STORE.get("wholesale:chk", "json").catch(() => null)) || { ok: 0, bad: 0, na: 0, last: [] }, out = {};
+  if (o) P.forEach(([k], i) => { const v = o[i + 1]; if (v && typeof v === "object") { if (v.item === "other") out[k] = "other"; else if (v.woman === true) out[k] = "woman"; } });
+  const n = Object.keys(out).length; if (!o) st.na++; else if (n) { st.bad++; st.last = [{ at: new Date().toISOString(), id, bad: out }, ...(st.last || [])].slice(0, 20); } else st.ok++;
+  await env.STORE.put("wholesale:chk", JSON.stringify(st)).catch(() => {});
+  return o ? out : null;
 }
 let GEM_IMG_OUT = 0; // آخر مرة Gemini رجّع 429 بفحص الصور
 async function studyImgCheck(env, bytes, cost, dl, noPaid, subject, noGem) {
