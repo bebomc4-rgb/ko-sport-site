@@ -42,7 +42,7 @@ const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("p
 const readyWait = new Map(); // tabId → دالة بتوصلها رسالة «الصفحة جاهزة» من gemini.js
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) f(m); return; }
-  if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
+  if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site).then((ok) => reply({ ok }), () => reply({ ok: false })); return true; }
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => run(true)); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
@@ -66,9 +66,19 @@ chrome.alarms.onAlarm.addListener(async (al) => {
 });
 chrome.runtime.onStartup.addListener(() => { closeOrphans().then(() => { armWake(); run(); }); });
 // (2.14) نسخة أجدد انكتبت بمجلد الإضافة: منخلّص المنتج الحالي ومنعيد تحميل الإضافة لحالنا، بلا ↻ من edge://extensions
+// (2.14.2) ملف ناقص وقت إعادة التحميل = إيدج بيطفي الإضافة وبتختفي. فمنستنى لحد ما تكون كل الملفات موجودة ونفس الرقم من دقيقة
 let UPD = false;
 async function newVersion() {
-  try { const m = await (await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })).json(); UPD = !!(m.version && m.background && m.version !== chrome.runtime.getManifest().version); } catch { UPD = false; }
+  let ready = false;
+  try {
+    const get = async (f) => { const r = await fetch(chrome.runtime.getURL(f), { cache: "no-store" }), x = r.ok ? await r.text() : ""; if (!x.trim()) throw new Error(f); return x; };
+    const m = JSON.parse((await get("manifest.json")).replace(/^\uFEFF/, ""));
+    if (m.version && m.background && m.version !== chrome.runtime.getManifest().version) {
+      await Promise.all([m.background.service_worker, m.action.default_popup, "popup.js", "prompts.txt", ...m.content_scripts.flatMap((c) => c.js)].map(get));
+      const { upd } = await SS("upd"); if (!upd || upd.v !== m.version) await chrome.storage.session.set({ upd: { v: m.version, at: Date.now() } }); else ready = Date.now() - upd.at > 45_000;
+    }
+  } catch {}
+  UPD = ready;
   if (!UPD || RUN) return false;
   chrome.runtime.reload(); return true;
 }
@@ -78,17 +88,31 @@ async function closeOrphans() {
     const mine = new Set(WIN.values());
     for (const w of ws) if ((w.tabs || []).every((t) => !mine.has(t.id) && /^https:\/\/gemini\.google\.com\//.test(t.url || t.pendingUrl || ""))) await chrome.windows.remove(w.id).catch(() => {}); } catch {}
 }
-chrome.runtime.onInstalled.addListener(() => { closeOrphans().then(() => run()); });
+chrome.runtime.onInstalled.addListener(async (d) => {
+  if (d && d.reason === "install") { const { on, ek } = await L(["on", "ek"]); if (on === undefined) await chrome.storage.local.set({ on: true }); if (!ek) { await setSt({ msg: "سجّل دخول بلوحة التحكم مرة وحدة، وببلّش لحالي" }); await askPanel(true); } } // (2.14.2) تنزيل من أول وجديد: ما بدها غير تسجيل الدخول
+  await closeOrphans(); run();
+});
 
 // ===== الدخول (2.3) =====
 // أول مرة بتفتح اللوحة، الإضافة بتطلب من الموقع «مفتاح إضافة» خاص (بيفتح شغل صور الجملة بس) وبتحفظو دايماً
-async function getExtKey(tok, site) {
-  const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek && ekSite === site) return;
+let keyP = null;
+const getExtKey = (tok, site) => keyP || (keyP = takeKey(tok, site).finally(() => { keyP = null; })); // لوحتين مفتوحتين سوا: مفتاح واحد بس
+async function takeKey(tok, site) {
+  const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek && ekSite === site) return true;
   try {
     const r = await fetch(site + "/api/wholesale/extkey", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ name: "Edge " + (await prof()) }) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.key) { await chrome.storage.local.set({ ek: j.key, ekSite: site }); await log("🔑 أخدت مفتاح الإضافة — ما عاد لازم تفتح اللوحة"); run(); }
+    if (r.ok && j.key) { await chrome.storage.local.set({ ek: j.key, ekSite: site }); await log("🔑 أخدت مفتاح الإضافة — ما عاد لازم تفتح اللوحة"); run(); return true; }
   } catch {}
+  return false;
+}
+// (2.14.2) الإضافة نزلت ولوحة التحكم مفتوحة من قبل: site.js مو جوّاها. منحطّو فيها بلا ما نحدّث الصفحة (التحديث كان يمحي كلمة السر وهو عم يكتبها)
+const PANEL = ["https://ko-sport.online/admin*", "https://www.ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"];
+async function askPanel(open) {
+  const T = await chrome.tabs.query({ url: PANEL }).catch(() => []);
+  for (const x of T) await chrome.scripting.executeScript({ target: { tabId: x.id }, files: ["site.js"] }).catch(() => {});
+  if (open) { if (T.length) await chrome.tabs.update(T[0].id, { active: true }).catch(() => {}); else await chrome.tabs.create({ url: "https://ko-sport.online/admin.html" }).catch(() => {}); }
+  return T.length;
 }
 async function auth() { // مفتاح الإضافة أول، وإذا ما في: كلمة سر اللوحة من الجلسة
   const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek) return { tok: ek, site: ekSite, ek: true };
@@ -448,9 +472,7 @@ async function runOnce(me, force) {
   const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
   const A0 = await auth();
   if (!A0) {
-    const T = await chrome.tabs.query({ url: ["https://ko-sport.online/admin*", "https://www.ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"] }).catch(() => []);
-    for (const t of T) { try { await chrome.tabs.reload(t.id); } catch {} }
-    return setSt({ msg: T.length ? "عم آخد الدخول من لوحة التحكم المفتوحة… اكبس «ابدأ» كمان مرة بعد ثواني" : "افتح لوحة التحكم (ko-sport.online/admin) مرة وحدة لحتى الإضافة تاخد الدخول" });
+    return setSt({ msg: (await askPanel()) ? "سجّل دخول بلوحة التحكم المفتوحة، وببلّش لحالي" : "افتح لوحة التحكم (ko-sport.online/admin) وسجّل دخول مرة وحدة، وببلّش لحالي" });
   }
   if (force) await setSt({ msg: "▶️ بلّشت — عم دوّر على صور ناطرة تعديل…" });
   try { await runBatch(me, A0.site || "https://ko-sport.online", A0.tok); }
