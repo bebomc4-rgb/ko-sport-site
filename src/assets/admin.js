@@ -214,6 +214,24 @@
     const rows = [...g].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "ar")), max = rows[0][1];
     return `<div class="acc-gov"><b class="acc-gov-t">📍 الحسابات حسب المحافظة</b>${rows.map(([n, k]) => `<div class="acc-gov-r"><span>${esc(n)}</span><i style="--w:${Math.max(4, Math.round((k / max) * 100))}%"></i><b>${nf(k)}</b></div>`).join("")}</div>`;
   }
+  // (v848) القوائم الطويلة (الجملة: 700 بطاقة وأكتر من 5000 خانة، والعملاء) كانت تتقّل الموبايل: منرسم أول 40، وكل ما تقرب من آخر المرسوم منضيف 40.
+  // الحفظ والبحث والعدّ والتحديد كلهن على البيانات كاملة، مو على يلي انرسم. الاستعمال: innerHTML = … + rowsHtml(اسم, قائمة, رسم السطر)، وبعدها rowsWatch(اسم)
+  const ROWS = 40, RL = {};
+  function rowsHtml(k, list, row) {
+    const L = (RL[k] = { io: null, n: ROWS, ...RL[k], list, row }); if (!window.IntersectionObserver) L.n = list.length;
+    return list.slice(0, L.n).map(row).join("") + (list.length > L.n ? `<div data-rows="${k}"></div>` : "");
+  }
+  function rowsWatch(k) {
+    const L = RL[k], m = $(`[data-rows="${k}"]`); if (L.io) L.io.disconnect(); if (!m) return;
+    L.io = L.io || new IntersectionObserver((E) => { if (E.some((e) => e.isIntersecting)) rowsMore(k); }, { rootMargin: "1500px 0px" });
+    L.io.observe(m); // من جديد كل مرة: إذا لسا قريب من الشاشة بيرجع ينده لحالو
+  }
+  function rowsMore(k) {
+    const L = RL[k], m = $(`[data-rows="${k}"]`); if (!m) return;
+    m.insertAdjacentHTML("beforebegin", L.list.slice(L.n, L.n + ROWS).map(L.row).join("")); L.n += ROWS;
+    if (L.n < L.list.length) rowsWatch(k); else m.remove();
+  }
+  const rowsReset = (k) => { if (RL[k]) RL[k].n = ROWS; };
   async function ensureAllOrders() { if (allLoaded) return; let n = 0; try { while (cursor && n++ < 80) await loadOrders(false); } catch {} allLoaded = true; }
   const ckey = (phone, email) => { const d = String(phone || "").replace(/\D/g, "").slice(-9); if (d.length >= 9) return "p" + d; const e = String(email || "").trim().toLowerCase(); return e.includes("@") ? "e" + e.slice(0, 80) : ""; };
   function custRows() {
@@ -247,6 +265,7 @@
   const wsHash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
   const wsPrompt = () => String(WSCFG.prompt || "").trim() || WS_P0;
   async function wsLoad() {
+    rowsReset("ws");
     if (WS) return wsRender();
     try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: !j.cfg.prompt || j.cfg.prompt.trim() === WS_P_OLD ? WS_P0 : j.cfg.prompt, auto: j.cfg.auto !== false }; } catch { WS = []; }
     const ta = $("[data-ws-prompt]"), au = $("[data-ws-auto]"); if (ta) ta.value = WSCFG.prompt; if (au) au.checked = WSCFG.auto;
@@ -301,7 +320,8 @@
       // (v499) الصورة الأساسية صورة جماعية لكل الألوان
       x.img = await one(`This photo shows the same product in ${cs.length} colours. Keep ALL ${cs.length} colours together in ONE group photo, neatly arranged side by side.`).catch(() => cs[0].img);
     } else x.img = await one("");
-    x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHash(wsPrompt()); delete x.img2; delete x.img3; delete x.img4; // (v515) صورة أساسية جديدة = الصور الزيادة القديمة بتنشال وبترجع تنعمل wsDirty = true;
+    x.orig = from; x.ed = 1; x.edAt = Date.now(); x.edp = wsHash(wsPrompt()); delete x.img2; delete x.img3; delete x.img4; // (v515) صورة أساسية جديدة = الصور الزيادة القديمة بتنشال وبترجع تنعمل
+    wsDirty = true;
   }
 
   // (v518) المنتجات المكررة: نفس الصورة الأصلية مرفوعة أكتر من مرة
@@ -322,14 +342,17 @@
     const all = WS.map((x, i) => [x, i]); if (!wsDupOnly) return all;
     const d = wsDupKeys(); return all.filter(([x]) => d.has(wsKey(x))).sort((a, b) => wsKey(a[0]).localeCompare(wsKey(b[0])) || a[1] - b[1]);
   }
-  document.addEventListener("click", async (e) => { const b = e.target.closest("[data-ws-duponly]"); if (!b || b.disabled) return; if (!wsDupOnly) { b.disabled = true; await wsScan(b); b.disabled = false; } wsDupOnly = !wsDupOnly; wsRender(); if (wsDupOnly && !wsDupKeys().size) toast("✅ ما في منتجات مكررة"); window.scrollTo({ top: 0 }); });
+  document.addEventListener("click", async (e) => { const b = e.target.closest("[data-ws-duponly]"); if (!b || b.disabled) return; if (!wsDupOnly) { b.disabled = true; await wsScan(b); b.disabled = false; } wsDupOnly = !wsDupOnly; rowsReset("ws"); wsRender(); if (wsDupOnly && !wsDupKeys().size) toast("✅ ما في منتجات مكررة"); window.scrollTo({ top: 0 }); });
   function wsRender() {
     const el = $("[data-ws-list]"); if (!el) return; wsPinfo();
     if (!WS.length) { el.innerHTML = `<div class="w-card"><p>لسا ما في منتجات جملة. اكبس «رفع صور» وارفع صور المنتجات (فيك تختار كذا صورة سوا).</p></div>`; return; }
     const miss = WS.filter((x) => !x.model).length;
     const nd = wsDupKeys().size, dupBar = `<div class="w-card ws-dupbar"><button type="button" class="w-btn ${wsDupOnly ? "" : "ghost"} sm" data-ws-duponly>${wsDupOnly ? "↩ رجّع كل المنتجات" : `🔁 المنتجات المكررة (نفس الصورة الأصلية)${nd ? ` · ${nd} مجموعة` : ""}`}</button>${wsDupOnly ? `<small>كل مجموعة ورا بعض، احذف النسخة الزايدة بـ «🗑 حذف»</small>` : ""}</div>`;
     if (wsDupOnly && !nd) wsDupOnly = false;
-    el.innerHTML = dupBar + (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + wsView().map(([x, i]) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
+    el.innerHTML = dupBar + (miss ? `<div class="w-card ws-warn">⚠️ في ${miss} منتج ما لقيت فيهن رقم موديل بالصورة، معلّمين بالأحمر تحت. اكتب رقم الموديل بإيدك أو خلّيه فاضي.</div>` : "") + rowsHtml("ws", wsView(), wsCard);
+    rowsWatch("ws");
+  }
+  const wsCard = ([x, i]) => `<div class="w-card ws-it${x.model ? "" : " ws-nomodel"}" data-ws-i="${i}">
       <div class="ws-img"><img src="${esc(x.img)}" alt="" loading="lazy">${x.job ? `<span class="ws-ed">⏳ عم ينقرا وينعدّل</span>` : x.ed ? `<span class="ws-ed">🪄 معدّلة</span>` : x.edw ? `<span class="ws-ed">💳 ناطر رصيد Gemini</span>` : ""}</div>
       <div class="ws-f">${x.dup ? `<div class="ws-dupw">⚠️ ${esc(x.dup)}</div>` : ""}${x.err2 ? `<div class="ws-dupw">❗ ${esc(x.err2)}</div>` : ""}
         <div class="field"><label>الاسم${x.named === false ? ' <small class="ws-tag">(مخترع من الصورة)</small>' : ""}</label><input data-wf="name" value="${esc(x.name || "")}"></div>
@@ -339,10 +362,10 @@
         <div class="field"><label>سعر وموديل كل قياس <small>(إذا بيختلفوا؛ كل سطر: القياس | السعر | الموديل)</small></label><textarea data-wf="vars" dir="ltr" rows="${Math.max(2, (x.vars || []).length)}" placeholder="M | 12 | AB-100">${esc((x.vars || []).map((v) => [v.s, v.price == null ? "" : v.price, v.model || ""].join(" | ")).join("\n"))}</textarea></div>
         <div class="field"><label>الألوان</label><div class="ws-cols">${(x.colors || []).map((c, j) => `<span class="ws-col"><i style="background:${esc(c.hex)}"></i><input data-wc="${j}" value="${esc(c.name)}"><button type="button" data-wcx="${j}" title="احذف اللون">✕</button></span>`).join("") || "<small>لون واحد</small>"}</div></div>
         <div class="ws-acts"><button type="button" class="w-btn ghost sm" data-ws-re="${i}">↻ اقرا الصورة من جديد</button><button type="button" class="w-btn ghost sm danger" data-ws-del="${i}">🗑 حذف</button></div>
-      </div></div>`).join("");
-  }
+      </div></div>`;
   async function wsExtract(x) {
-    try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.orig || x.img }) }); // القراءة من الأصلية: المعدّلة ممكن تكون انشال منها السعر المكتوب const o = j.x || {};
+    try { const j = await api("/api/wholesale/extract", { method: "POST", body: JSON.stringify({ img: x.orig || x.img }) }); // القراءة من الأصلية: المعدّلة ممكن تكون انشال منها السعر المكتوب
+      const o = j.x || {};
       x.name = o.name || x.name || ""; x.named = !!o.named; x.model = String(o.model || "").trim(); x.cur = String(o.currency || "USD").toUpperCase();
       x.price = o.price == null || o.price === "" ? null : +o.price; x.sizes = Array.isArray(o.sizes) ? o.sizes.map(String) : [];
       x.vars = Array.isArray(o.vars) ? o.vars.map((v) => ({ s: String(v.size || v.s || "").trim(), price: v.price == null || v.price === "" || !isFinite(+v.price) ? null : +v.price, model: String(v.model || "").trim() })).filter((v) => v.s && (v.price != null || v.model)) : [];
@@ -473,6 +496,7 @@
     wsBusy = false; pr.textContent = `✅ انعدّل ${ok} من ${todo.length} صورة.`; wsPinfo();
   });
   async function loadCustomers() {
+    rowsReset("cu");
     const box = $("[data-cust-list]"); if (box && !box.innerHTML) box.innerHTML = `<p class="hint" style="padding:16px">جاري تحميل العملاء…</p>`;
     try { CUST = await api("/api/customers"); } catch (e) { toast(e.message); }
     try { ACCTS = await api("/api/accounts"); } catch { ACCTS = null; }
@@ -528,13 +552,14 @@
       CROWS.sort((a, b) => { const x = sv(a), y = sv(b); if (!x || !y) return (!x) - (!y); return custSort === "old" ? x - y : y - x; }); }
     custSel = new Set([...custSel].filter((k) => CROWS.some((c) => c.key === k)));
     box.innerHTML = `<div class="w-table cu-table"><div class="w-tr w-th"><span><input type="checkbox" data-cu-all ${CROWS.length && custSel.size === CROWS.length ? "checked" : ""}></span><span>بيانات العميل</span><span>المكان</span><span>حالة الحساب</span><span>تصنيفاتي</span><span>الطلبات</span><span>النفقات</span><span></span></div>` +
-      CROWS.slice(0, 500).map((c) => `<div class="w-tr cu-row" data-cu="${esc(c.key)}"><span><input type="checkbox" data-cu-chk="${esc(c.key)}" ${custSel.has(c.key) ? "checked" : ""}></span>
+      rowsHtml("cu", CROWS.slice(0, 500), (c) => `<div class="w-tr cu-row" data-cu="${esc(c.key)}"><span><input type="checkbox" data-cu-chk="${esc(c.key)}" ${custSel.has(c.key) ? "checked" : ""}></span>
         <span class="cu-id"><i class="cu-av">${esc(initials(c.name))}</i><span><b>${esc(c.name || "بدون اسم")}</b><small dir="ltr">${esc(c.email || c.phone || "")}</small>${c.acct ? `<small class="cu-seen">🕒 آخر ظهور: ${c.acct.seen ? esc(seenTxt(c.acct.seen)) : "—"}</small>` : ""}${c.acct ? devChip(c.acct.dev) : ""}${c.acct && c.acct.id ? `<em class="cu-tag">${c.acct.id === 2 ? "🪪 ناطر تأكيد الهوية" : "🪪 مطلوب اسمو الحقيقي"}</em>` : ""}</span></span>
         <span>${c.gov ? `Syria, ${esc(c.gov)}` : '<small class="hint">لا يوجد عنوان</small>'}</span>
         <span><em class="cu-st ${c.blocked ? "bl" : ""}">● ${c.blocked ? "محظور" : "نشط"}</em></span>
         <span>${(c.tags || []).map((t) => `<em class="cu-tag">${esc(t)}</em>`).join("") || "-"}</span>
-        <span>${ordTxt(c.orders.length)}</span><span dir="ltr">US$ ${nf(c.spend)}</span><span>${DOTS(`data-cu-menu="${esc(c.key)}"`)}</span></div>`).join("") +
+        <span>${ordTxt(c.orders.length)}</span><span dir="ltr">US$ ${nf(c.spend)}</span><span>${DOTS(`data-cu-menu="${esc(c.key)}"`)}</span></div>`) +
       `</div>${CROWS.length ? "" : `<div class="dc-empty"><b>ما في عملاء هون</b></div>`}${CROWS.length > 500 ? `<p class="hint" style="padding:10px 16px">عم نعرض أول 500. استعمل البحث.</p>` : ""}`;
+    rowsWatch("cu");
     const bulk = $("[data-cu-bulk]"); bulk.hidden = !custSel.size; $("[data-cu-sel]").textContent = `${nf(custSel.size)} محدد`;
   }
   const findCust = (k) => custRows().find((c) => c.key === k);
@@ -566,8 +591,8 @@
     });
   }
   document.addEventListener("click", async (e) => {
-    if (e.target.closest("[data-cu-sort]")) { custSort = custSort === "" ? "old" : custSort === "old" ? "new" : ""; renderCustomers(); return; } // (v687) كبسة: الأقدم أول ← الأحدث أول ← الترتيب العادي
-    const t = e.target.closest("[data-cu-tab]"); if (t) { custTab = t.dataset.cuTab; custSel.clear(); renderCustomers(); return; }
+    if (e.target.closest("[data-cu-sort]")) { custSort = custSort === "" ? "old" : custSort === "old" ? "new" : ""; rowsReset("cu"); renderCustomers(); return; } // (v687) كبسة: الأقدم أول ← الأحدث أول ← الترتيب العادي
+    const t = e.target.closest("[data-cu-tab]"); if (t) { custTab = t.dataset.cuTab; custSel.clear(); rowsReset("cu"); renderCustomers(); return; }
     if (e.target.closest("[data-cust-add]")) { if (!ST) await openSettings("customers"); custEditor(null); return; }
     const dm = e.target.closest("[data-cu-menu]");
     if (dm) {
@@ -2590,7 +2615,8 @@
   }
   const layAttrs = (D) => Object.entries(layoutOf(D)).map(([k, v]) => `data-l-${k}="${v}"`).join(" ");
   // a real mini copy of the shop (same classes as the live site), so every template shows its true layout
-  function siteMarkup(D) {
+  // (v848) بترجع قطع: فوق، الأقسام وحدة وحدة، والفوتر. drawPv بيحط منهن بس يلي بيبيّن بالمعاينة (الباقي مقصوص أصلاً)
+  function siteParts(D) {
     const st = (ST && ST.store) || {}, L1 = D.logoText1 || "KO", L2 = D.logoText2 || "SPORT";
     const logo = D.logoImage ? `<img src="${esc(D.logoImage)}" alt="">` : `${L1 ? `<span class="logo-ko">${esc(L1)}</span>` : ""}<span class="logo-sport">${esc(L2)}</span>`;
     const ps = products.filter((p) => p.inStock && !p.hidden && (p.thumb || p.image)).slice(0, 4);
@@ -2613,32 +2639,45 @@
     const hero = sl ? `<section class="slider"><div class="sl-track" dir="ltr"><div class="slide" data-align="${esc(sl.align || "center")}" style="--tc:${esc(sl.color || "#fff")};--ts:${+sl.size || 18}px"><img src="${esc(sl.img)}" alt=""><div class="sl-text">${sl.title ? `<h2>${esc(sl.title)}</h2>` : ""}${sl.subtitle ? `<p>${esc(sl.subtitle)}</p>` : ""}</div></div></div></section>`
       : `<section class="hero${D.heroImage ? " has-img" : ""}"${D.heroImage ? ` style="background-image:url('${esc(D.heroImage)}')"` : ""}><h1>${esc(D.heroTitle || "عدّتك الرياضية كاملة")}</h1><p>${esc(D.heroText || "قفازات ملاكمة، معدات جيم، كرة قدم وسلة وأكتر")}</p><div class="hero-stats"><div><b>380</b>منتج متوفر</div><div><b>34</b>قسم</div><div><b>9</b>محافظة</div></div></section>`;
     const secs = ((ST && ST.home && ST.home.sections) || [{ type: "slider" }, { type: "categories", title: "تسوّق حسب القسم" }, { type: "new", title: "وصل حديثاً" }]).filter((x) => x.on !== false);
-    let body = "", n = 0;
+    const body = [];
     for (const sec of secs) {
-      if (n >= 5) break;
-      if (sec.type === "slider") body += hero;
-      else if (sec.type === "categories") body += (sec.title ? head(esc(sec.title)) : "") + catsH();
-      else if (["new", "best", "products"].includes(sec.type)) body += head(esc(sec.title || "")) + list(sec, n);
-      else if (sec.type === "groups") body += (D.groups || []).slice(0, 2).map((g, i) => head(esc(g.name)) + list(sec, n + i + 1)).join("");
-      else if (sec.type === "banner" && sec.img) body += `<div class="banner"><img src="${esc(sec.img)}" alt=""></div>`;
-      else continue;
-      n++;
+      const n = body.length; if (n >= 5) break;
+      if (sec.type === "slider") body.push(hero);
+      else if (sec.type === "categories") body.push((sec.title ? head(esc(sec.title)) : "") + catsH());
+      else if (["new", "best", "products"].includes(sec.type)) body.push(head(esc(sec.title || "")) + list(sec, n));
+      else if (sec.type === "groups") body.push((D.groups || []).slice(0, 2).map((g, i) => head(esc(g.name)) + list(sec, n + i + 1)).join(""));
+      else if (sec.type === "banner" && sec.img) body.push(`<div class="banner"><img src="${esc(sec.img)}" alt=""></div>`);
     }
-    if (!body) body = hero;
-    return `<div class="announce"><span>${esc(st.announcement || "توصيل لكل المحافظات 🔥")}</span></div>
+    if (!body.join("")) body.splice(0, 9, hero);
+    return { body, top: `<div class="announce"><span>${esc(st.announcement || "توصيل لكل المحافظات 🔥")}</span></div>
       <header class="top"><div class="top-in"><span class="icon-btn menu-btn"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
         <span class="logo">${logo}</span><span class="icon-btn search-btn"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="search"><input placeholder="دوّر على منتج…" tabindex="-1"><button tabindex="-1">⌕</button></span>
         <span class="icon-btn cart-btn"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="cart-count">2</span></span></div>
         <nav class="groups"><a class="on">الرئيسية</a>${groups}<a>كل المنتجات</a></nav></header>
-      <div class="pv-main">${body}</div>
-      <footer class="foot"><div class="foot-in"><div><div class="logo small">${logo}</div><p>${esc(st.tagline || "اول موقع داخل سوريا متخصص بالادوات الرياضية")}</p></div>
-        <div class="foot-links"><a>واتساب</a><a>فيسبوك</a><a>إنستغرام</a></div><div class="foot-note">${esc(st.footerNote || "")}</div></div></footer>`;
+      `, foot: `<footer class="foot"><div class="foot-in"><div><div class="logo small">${logo}</div><p>${esc(st.tagline || "اول موقع داخل سوريا متخصص بالادوات الرياضية")}</p></div>
+        <div class="foot-links"><a>واتساب</a><a>فيسبوك</a><a>إنستغرام</a></div><div class="foot-note">${esc(st.footerNote || "")}</div></div></footer>` };
   }
   let pvMode = "mob"; try { pvMode = localStorage.getItem("ko_pv_mode") || "mob"; } catch {}
-  const sitePv = (D, cls) => `<div class="site-pv ${pvMode === "mob" ? "mob" : ""} ${cls || ""}" ${layAttrs(D)} style="${pvStyle(D)}"><div class="site-pv-in">${siteMarkup(D)}</div></div>`;
-  function fitPreviews() { $$(".site-pv").forEach((el) => { if (el.clientWidth) el.style.setProperty("--z", (el.clientWidth / (el.classList.contains("mob") ? 390 : 1100)).toFixed(4)); }); }
+  // (v848) كل معاينة = مئات العناصر، والـ 50 قالب سوا كانو يعلّقو الموبايل 4 ثواني. هلق بتنحط فاضية (بنفس الحجم والألوان)، وبتنرسم لما تصير قريبة من الشاشة
+  const sitePv = (D, cls) => `<div class="site-pv ${pvMode === "mob" ? "mob" : ""} ${cls || ""}" ${layAttrs(D)} style="${pvStyle(D)}"><div class="site-pv-in"></div></div>`;
+  const pvTheme = (el) => { const c = el.closest("[data-th]"); return c && THEMES.find((t) => t.id === c.dataset.th); };
+  function drawPv(el) {
+    mobCss(); el.koPv = 1;
+    const T = pvTheme(el), P = siteParts(T ? { ...ST.design, ...themePatch(T) } : ST.design), box = el.firstElementChild;
+    box.innerHTML = P.top + '<div class="pv-main"></div>';
+    const main = box.lastElementChild, r = el.getBoundingClientRect(), end = r.bottom + r.height * 0.4; // 40% زيادة: إذا الخط يلي بينزل بعدين أصغر، ما بيبيّن فراغ
+    for (const h of P.body) { main.insertAdjacentHTML("beforeend", h); const l = main.lastElementChild; if (l && l.getBoundingClientRect().bottom > end) return; }
+    box.insertAdjacentHTML("beforeend", P.foot);
+  }
+  function fitPreviews() {
+    const L = $$(".site-pv").map((el) => [el, el.clientWidth]).filter((x) => x[1]); // القياس كلو أول، وبعدو الكتابة: وحدة ورا وحدة كانت تعيد ترتيب الصفحة مع كل معاينة
+    for (const [el, w] of L) { const z = (w / (el.classList.contains("mob") ? 390 : 1100)).toFixed(4); if (el.style.getPropertyValue("--z") !== z) el.style.setProperty("--z", z); }
+    if (ST) for (const [el] of L) if (!el.koPv && !el.closest("[data-th]")) drawPv(el); // القوالب بترسمها thWatch
+  }
   // phone previews inside the dashboard: copy the shop's phone rules (max-width media queries) and scope them to .site-pv.mob
-  (function mobCss() {
+  let mobCssOn = false;
+  function mobCss() {
+    if (mobCssOn) return; mobCssOn = true;
     const sh = [...document.styleSheets].find((x) => /store\.css/.test(x.href || "")); if (!sh) return;
     let out = "";
     const scope = (sel) => sel.split(",").map((x) => {
@@ -2657,7 +2696,7 @@
       }
     } catch {}
     const st = document.createElement("style"); st.textContent = out; document.head.appendChild(st);
-  })();
+  }
   addEventListener("resize", () => requestAnimationFrame(fitPreviews));
   const curTheme = () => ST && THEMES.find((t) => t.id === ST.design.themeId);
   function themeModified(T) {
@@ -2729,12 +2768,37 @@
     ST.design.conv.timer.endsAt = inp.value ? new Date(inp.value).toISOString() : ""; renderPreviews(); updateSetBar();
   });
 
+  // المعاينات يلي انرسمت بتنحفظ: إذا انعادت الشبكة (تثبيت قالب، تصفية) وما تغيّر شي بيبيّن فيها، بترجع هي نفسها بلا رسم جديد
+  const thKept = new Map(); let thSig = "", thIO = null, thQ = [], thT = 0;
+  function thWatch(grid) {
+    if (thIO) thIO.disconnect(); thQ = [];
+    const sig = pvMode + JSON.stringify([{ ...ST.design, ...(THEMES[0] ? themePatch(THEMES[0]) : {}), primary: 0, dark: 0, background: 0 }, (ST.home || {}).sections, ST.store, products.length]);
+    if (sig !== thSig) { thKept.clear(); thSig = sig; }
+    const wait = $$(".site-pv", grid).filter((el) => { const k = thKept.get(el.closest("[data-th]").dataset.th); if (k) el.replaceWith(k); return !k; });
+    if (!window.IntersectionObserver) { thQ = wait; return thRun(); }
+    thIO = new IntersectionObserver((L, io) => { for (const e of L) if (e.isIntersecting) { io.unobserve(e.target); thQ.push(e.target); } thRun(); }, { rootMargin: "900px 0px" });
+    wait.forEach((el) => thIO.observe(el));
+  }
+  function thRun() { // معاينة ورا معاينة، ومنرجّع الشاشة للأصبع بيناتهن
+    if (thT || !thQ.length) return;
+    thT = requestAnimationFrame(() => {
+      thT = 0; if (!mobCssOn) { mobCss(); return thRun(); } // أول مرة: قواعد الموبايل لحالها، والرسم بالإطار يلي بعدو
+      const t0 = performance.now();
+      do {
+        const el = thQ.shift(), T = el && el.isConnected && pvTheme(el), w = T && el.clientWidth; if (!w) continue;
+        loadFont(T.headingFont); loadFont(T.bodyFont);
+        el.style.setProperty("--z", (w / (el.classList.contains("mob") ? 390 : 1100)).toFixed(4));
+        drawPv(el); thKept.set(T.id, el);
+      } while (thQ.length && performance.now() - t0 < 8);
+      thRun();
+    });
+  }
   function renderThemes() {
     const grid = $("[data-th-grid]"); if (!grid || !ST) return;
-    renderPacks();
     syncPvMode();
     ensureColors();
-    new Set(THEMES.flatMap((t) => [t.headingFont, t.bodyFont])).forEach(loadFont);
+    if ($("[data-view=themes]").hidden) return; // (v848) كانت تنرسم الـ 50 معاينة مع فتح أي صفحة إعدادات. لما ينفتح التبويب renderSettings بترجع لهون
+    renderPacks();
     const cur = curTheme(), mod = themeModified(cur);
     $("[data-th-current]").innerHTML = `<div class="thc-pv">${sitePv(ST.design)}</div>
       <div class="thc-info"><small>التصميم الحالي</small><h2>${cur ? esc(cur.name) : "تصميم مخصّص"}${mod ? ' <span class="pill">معدّل</span>' : ""}</h2>
@@ -2750,12 +2814,19 @@
         <div class="th-shot" role="button" tabindex="0" data-th-prev="${T.id}" aria-label="معاينة ${esc(T.name)}">${sitePv(D)}</div>
         <div class="th-meta"><b>${esc(T.name)}</b><small>${esc(T.cat)}${on ? " · ✓ مثبّت" : ""}</small></div>
         <div class="th-sw">${TH_AREAS.map(([k, n]) => `<i title="${n}: ${T.colors[k]}" style="background:${T.colors[k]}"></i>`).join("")}</div>
-        <details class="th-det"><summary>تفاصيل</summary>${layoutList(D)}${paletteList(D)}<p class="hint">خط العناوين: ${esc(T.headingFont)} · خط النص: ${T.bodyFont === "system" ? "خط الجهاز" : esc(T.bodyFont)}<br>الأزرار: ${SHAPE_NAMES[T.btnShape]} · البطاقات: ${SHAPE_NAMES[T.cardStyle]} · الزوايا: ${T.radius}px</p></details>
+        <details class="th-det"><summary data-th-det>تفاصيل</summary></details>
         <div class="th-acts"><button type="button" class="btn btn-ghost sm" data-th-prev="${T.id}">معاينة</button><button type="button" class="btn ${on ? "btn-ghost" : "btn-red"} sm" data-th-apply="${T.id}">${on ? "إعادة التثبيت" : "تثبيت"}</button></div>
       </article>`;
     }).join("");
+    thWatch(grid);
     requestAnimationFrame(fitPreviews);
   }
+  // «تفاصيل» القالب بتنكتب أول ما ينكبس عليها (قبل ما تنفتح بلحظة)
+  document.addEventListener("click", (e) => {
+    const m = e.target.closest("[data-th-det]"); if (!m || !ST || m.nextElementSibling) return;
+    const T = pvTheme(m), D = { ...ST.design, ...themePatch(T) };
+    m.insertAdjacentHTML("afterend", `${layoutList(D)}${paletteList(D)}<p class="hint">خط العناوين: ${esc(T.headingFont)} · خط النص: ${T.bodyFont === "system" ? "خط الجهاز" : esc(T.bodyFont)}<br>الأزرار: ${SHAPE_NAMES[T.btnShape]} · البطاقات: ${SHAPE_NAMES[T.cardStyle]} · الزوايا: ${T.radius}px</p>`);
+  });
   function renderLayoutEd() {
     const el = $("[data-layout-ed]"); if (!el || !ST) return;
     ST.design.layout = layoutOf(ST.design);
@@ -2990,6 +3061,7 @@
       catch { toast("ما قدرنا نحمّل الإعدادات"); return; }
     }
     if (!products.length && ["appearance", "collections", "themes", "discounts", "colledit", "delivery"].includes(tab)) await loadProducts();
+    thKept.clear(); // المنتجات أو الصور ممكن تكون تغيّرت من آخر زيارة: المعاينات بتنرسم من جديد
     renderSettings();
   }
   // ---------- bottom bar items, games prizes, app icon, open preview ----------
