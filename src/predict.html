@@ -206,8 +206,11 @@ body.lock{overflow:hidden}
     const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "صار خطأ، جرّب كمان مرة"), { status: r.status }); return j;
   };
   const when = (ms) => new Date(ms).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+  const cnt = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `${n} ${n % 100 >= 3 && n % 100 <= 10 ? few : many}`); // «يومين»، «3 أيام»، «11 يوم»
+  const DY = (n) => cnt(n, "يوم", "يومين", "أيام", "يوم"), HR = (n) => cnt(n, "ساعة", "ساعتين", "ساعات", "ساعة"), MN = (n) => cnt(n, "دقيقة", "دقيقتين", "دقايق", "دقيقة");
   const left = (ms) => { const s = Math.max(0, ms - Date.now()) / 1000, d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return d ? `بعد ${d} يوم و${h} ساعة` : h ? `بعد ${h} ساعة و${m} دقيقة` : `بعد ${m} دقيقة`; };
+    return d ? `بعد ${DY(d)}${h ? " و" + HR(h) : ""}` : h ? `بعد ${HR(h)}${m ? " و" + MN(m) : ""}` : m ? `بعد ${MN(m)}` : "هلق"; };
+  const TOT = () => (D.me ? (D.me.p || 0) + (D.me.rv || 0) : 0); // التوقعات + التعليقات: نفس الرقم بصفحة «بروفايلي»
 
   function gate(status, msg) {
     lastDraw = "";
@@ -322,7 +325,7 @@ body.lock{overflow:hidden}
       if (can && dr.k) body += `<button class="btn save" data-save="${m.id}">${mine ? "عدّل توقّعي" : "احفظ توقّعي"}</button>`;
     }
     let st = "";
-    if (m.res === "x") st = `<div class="st">تأجّلت أو انلغت · ما في نقاط عليها</div>`;
+    if (m.res === "x") st = `<div class="st">${m.xa ? "انلغت أو ما وصلت نتيجتها، وما خسرت شي" : "تأجّلت أو انلغت · ما في نقاط عليها"}${mine ? ` · توقّعك: ${pickTxt(m, mine)}` : ""}</div>`;
     else if (m.res) st = `<div class="st">النتيجة: <b style="color:var(--txt)">${resTxt(m)}</b></div>` + (!mine ? `<div class="st">ما توقّعت عليها</div>` : m.got > 0 ? `<div class="st ok">✓ توقّعك (${pickTxt(m, mine)}) · +${m.got} نقطة</div>` : `<div class="st bad">✗ توقّعك (${pickTxt(m, mine)}) ما زبط</div>`);
     else if (locked) st = `<div class="st">بلّشت · التوقعات انقفلت${mine ? ` · توقّعك: ${pickTxt(m, mine)}` : ""}، والنقاط بتنزل لحالها لما تخلص</div>`;
     else st = `<div class="st">${mine ? `توقّعك: <b style="color:var(--gold2)">${pickTxt(m, mine)}</b> · فيك تعدّل لحد ما تبلّش · ` : ""}بتبلّش ${left(m.at)}</div><div class="hint">${hint(m)}</div>`;
@@ -356,7 +359,7 @@ body.lock{overflow:hidden}
     return out.map((x) => typeof x === "string" ? x : (() => {
       const L = seen.get(x.eid), f = L[0], segs = SEG.filter(([k]) => L.some((m) => m.seg === k));
       const no = (String(f.evn || f.ev || "").match(/\b(UFC|PFL|ONE|Brave CF|UAE Warriors)\s+(\d{2,4})\b/i) || []);
-      return `<div class="evc"><div class="eh">${no[2] ? `<span class="evno">${esc(no[1].toUpperCase())} ${no[2]}</span>` : ""}<b>${esc(f.evn || f.ev || f.org)}</b><small>${esc(f.dOnly ? new Date(f.at + 3 * 3600e3).toLocaleDateString("ar-SY", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }) + " · التوقعات بتنقفل أول اليوم" : when(Math.min(...L.map((m) => m.at))))}${f.ven ? " · " + esc(f.ven) : ""} · ${L.length} نزال</small></div>` +
+      return `<div class="evc"><div class="eh">${no[2] ? `<span class="evno">${esc(no[1].toUpperCase())} ${no[2]}</span>` : ""}<b>${esc(f.evn || f.ev || f.org)}</b><small>${esc(f.dOnly ? new Date(f.at + 3 * 3600e3).toLocaleDateString("ar-SY", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }) + " · التوقعات بتنقفل أول اليوم" : when(Math.min(...L.map((m) => m.at))))}${f.ven ? " · " + esc(f.ven) : ""} · ${cnt(L.length, "نزال واحد", "نزالين", "نزالات", "نزال")}</small></div>` +
         segs.map(([k, t]) => (segs.length > 1 ? `<h4>${t}</h4>` : "") + L.filter((m) => m.seg === k).sort((a, b) => b.ord - a.ord).map(card).join("")).join("") + `</div>`;
     })()).join("");
   }
@@ -368,20 +371,20 @@ body.lock{overflow:hidden}
   const badge = (p) => { const l = LV[lv(p)]; return `<span class="lv" style="--lc:${l[3]}">${l[1]} ${l[2]}</span>`; };
   const rank = (p) => badge(p);
   function lvBar() {
-    if (!D.me) return ""; const p = D.me.p || 0, i = lv(p), n = LV[i + 1], c = LV[i];
+    if (!D.me) return ""; const p = TOT(), i = lv(p), n = LV[i + 1], c = LV[i];
     return `<div class="pz"><div class="pz-h"><b>تصنيفك: ${badge(p)}</b><span>${p} نقطة</span></div>${n ? `<div class="pz-bar"><i style="width:${Math.min(100, Math.round(((p - c[0]) / (n[0] - c[0])) * 100))}%"></i></div><p class="sub">باقيلك <b>${n[0] - p}</b> نقطة لتوصل ${n[1]} ${n[2]}</p>` : `<p class="sub">وصلت لأعلى تصنيف 👑</p>`}
       <div class="lv-l">${LV.map((l, k) => `<span class="${k <= i ? "on" : ""}" style="--lc:${l[3]}">${l[1]}<small>${l[2]}</small></span>`).join("")}</div></div>`;
   }
   function prizes() {
     const T = D.tiers || []; if (!D.me || !T.length) return "";
-    const bal = Math.max(0, (D.me.p || 0) - (D.me.s || 0)), next = T.find((t) => bal < t[0]), top = T[T.length - 1][0];
+    const bal = Math.max(0, TOT() - (D.me.s || 0)), next = T.find((t) => bal < t[0]), top = T[T.length - 1][0];
     const cps = (D.me.cp || []).filter((x) => x.exp > Date.now());
     return `<div class="pz"><div class="pz-h"><b>🎁 جوايزك</b><span>رصيدك: <b>${bal}</b> نقطة</span></div>
       <div class="pz-bar"><i style="width:${Math.min(100, Math.round((bal / (next ? next[0] : top)) * 100))}%"></i></div>
       <p class="sub">${next ? `باقيلك <b>${next[0] - bal}</b> نقطة لخصم ${next[1]}%` : "وصلت لأعلى خصم 👑"}</p>
       <div class="pz-t">${T.map(([n, pc]) => `<button class="btn sm ${bal >= n ? "" : "ghost"}" data-rd="${n}" data-pc="${pc}" ${bal >= n ? "" : "disabled"}>خصم ${pc}%<small>${n} نقطة</small></button>`).join("")}</div>
       ${cps.map((x) => `<div class="pz-c">كود خصم ${x.pct}%: <b dir="ltr">${esc(x.c)}</b><small>اكتبو بخانة كود الخصم وقت الطلب · لطلب واحد · صالح لـ ${new Date(x.exp).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus", day: "numeric", month: "long" })}</small></div>`).join("")}
-      <p class="sub">المباراة المهمة: الفايز صح = 100 نقطة والنتيجة بالزبط = 100 كمان. المباراة العادية: 30 و30. الخصم ما بينجمع مع خصم تاني.</p></div>`;
+      <p class="sub">المباراة المهمة: الفايز صح = 100 نقطة والنتيجة بالزبط = 100 كمان. المباراة العادية: 30 و30. نقاط تعليقاتك عالمنتجات محسوبة معهن. الخصم ما بينجمع مع خصم تاني.</p></div>`;
   }
   function draw(force) {
     if (sport && !D.matches.some((m) => m.sport === sport)) sport = "";
@@ -393,7 +396,7 @@ body.lock{overflow:hidden}
     if (day && !dks.includes(day)) day = "";
     const shown = up.filter((m) => !day || dayKey(m.at) === day);
     const used = [...new Set(D.matches.map((m) => m.sport))];
-    let h = D.me ? `<div class="me"><div><div class="sub">نقاطك يا ${esc(D.me.name.split(" ")[0])}</div><b>${D.me.p}</b></div><div class="sub" style="text-align:left">توقّعات صح: ${D.me.w} من ${D.me.t}</div></div>${lvBar()}${prizes()}`
+    let h = D.me ? `<div class="me"><div><div class="sub">نقاطك يا ${esc(D.me.name.split(" ")[0])}</div><b>${TOT()}</b></div><div class="sub" style="text-align:left">توقّعات صح: ${D.me.w} من ${D.me.t}${D.me.rv ? `<br>منهن ${D.me.rv} من التعليقات` : ""}</div></div>${lvBar()}${prizes()}`
       : `<div class="msg" style="margin-bottom:14px">لازم تفوت على حسابك بالمتجر لتقدر تتوقّع.<br><br><a class="btn" href="/ar/account" style="text-decoration:none;display:inline-block">فوت على حسابي</a></div>`;
     if (used.length > 1) h += `<div class="chips"><button class="${sport ? "" : "on"}" data-sp="">الكل</button>${used.map((s) => `<button class="${sport === s ? "on" : ""}" data-sp="${s}">${esc(D.sports[s])}</button>`).join("")}</div>`;
     if (orgs.length > 1) { const cnt = (o) => D.matches.filter((m) => m.sport === sport && m.org === o && !m.res).length;
@@ -406,7 +409,7 @@ body.lock{overflow:hidden}
     h += shown.length ? list(sh) : `<div class="empty">ما في مباريات جاية هلق${D.owner ? " · ضيف وحدة من فوق" : ""}</div>`;
     if (sh.length < shown.length) h += `<button class="btn more" data-more="up">اعرض المزيد (${shown.length - sh.length})</button>`;
     if (done.length) { const d40 = done.slice(0, 40), dn = cut(d40, LIMD); h += `<h2>خلصت</h2>` + list(dn); if (dn.length < d40.length) h += `<button class="btn more" data-more="done">اعرض المزيد (${d40.length - dn.length})</button>`; }
-    h += `<h2>🏆 الترتيب</h2><div class="board">${D.board.length ? D.board.map((r, i) => `<div class="${r.me ? "me1" : ""}"><span><span class="rk">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>${esc(r.n.split(" ").slice(0, 2).join(" "))} ${badge(r.p)}</span><span><b style="color:var(--gold)">${r.p}</b> نقطة</span></div>`).join("") : `<div class="empty" style="display:block">لسا ما في نتايج</div>`}</div>`;
+    h += `<h2>🏆 الترتيب</h2><div class="board">${D.board.length ? D.board.map((r, i) => `<div class="${r.me ? "me1" : ""}"><span><span class="rk">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>${esc(r.n)} ${badge(r.p)}</span><span><b style="color:var(--gold)">${r.p}</b> نقطة</span></div>`).join("") : `<div class="empty" style="display:block">لسا ما في نتايج</div>`}</div>`;
     if (D.sync) h += `<p class="sync">المواعيد والنتايج بتتحدّث لحالها · آخر تحديث ${hm(D.sync)}</p>`;
     const ae = document.activeElement;
     if (!force && (touching || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && app.contains(ae)) || document.querySelector("details.adm[open]"))) { pend = true; return; }

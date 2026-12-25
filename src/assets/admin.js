@@ -1749,7 +1749,7 @@
     $$("[data-rf]").forEach((x) => x.classList.toggle("on", x.dataset.rf === revFilter));
     const L = REVS.filter((r) => revFilter === "all" || (revFilter === "ok" ? r.ok : !r.ok));
     box.innerHTML = L.map((r) => `<div class="rev-item${r.ok ? " ok" : ""}"><div class="rev-top"><b class="rev-who" data-rev-who="${esc(r.id)}" title="اكبس لتشوف حساب الزبون">${esc(r.name)} <small>👤</small></b><span class="rev-stars">${"★".repeat(r.rating)}<i>${"★".repeat(5 - r.rating)}</i></span><small title="${esc(r.at)}">${new Date(r.at).toLocaleString("ar-SY", { timeZone: "Asia/Damascus", year: "numeric", month: "long", day: "numeric", weekday: "long", hour: "numeric", minute: "2-digit", second: "2-digit" })}</small></div>
-      <div class="rev-prod">على: <a href="/#/p/${encodeURIComponent(r.pid)}" target="_blank">${esc(r.pname || r.pid)}</a></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}
+      <div class="rev-prod">على: <a href="/#/p/${encodeURIComponent(r.pid)}" target="_blank">${esc(r.pname || r.pid)}</a></div>${r.text ? `<p>${esc(r.text)}</p>` : ""}${r.hold && !r.ok ? `<div class="hint" style="margin:4px 0 8px">⏸ وقف لحالو لأن فيه ${esc(r.hold)}. ما بيطلع للناس إلا إذا كبست «نشر».</div>` : ""}
       <div class="rev-acts">${r.ok ? `<button class="btn btn-ghost sm" data-rev-ok="${r.id}" data-v="0">إخفاء</button>` : `<button class="btn btn-red sm" data-rev-ok="${r.id}" data-v="1">✓ نشر</button>`}<button class="btn btn-ghost sm" data-rev-del="${r.id}">حذف</button></div></div>`).join("")
       || `<div class="hint" style="padding:18px 0">${revFilter === "pending" ? "ما في تقييمات جديدة بانتظارك." : "ما في تقييمات هون."}</div>`;
   }

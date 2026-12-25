@@ -4012,10 +4012,11 @@
     const ini = String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("");
     return `<span class="so-av so-ini" style="--z:${z}px;--h:${h}">${esc(ini)}</span>`;
   }
+  const cntAr = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `${n} ${n % 100 >= 3 && n % 100 <= 10 ? few : many}`); // «يوم»، «يومين»، «3 أيام»، «11 يوم»
   function socAgo(at) {
     const d = (Date.now() - Date.parse(at)) / 1000;
-    if (!(d >= 0)) return ""; if (d < 60) return "هلّق"; if (d < 3600) { const m = Math.floor(d / 60); return m === 1 ? "من دقيقة" : m === 2 ? "من دقيقتين" : `من ${m} دقايق`; }
-    if (d < 86400) { const h = Math.floor(d / 3600); return h === 1 ? "من ساعة" : h === 2 ? "من ساعتين" : `من ${h} ساعات`; }
+    if (!(d >= 0)) return ""; if (d < 60) return "هلّق"; if (d < 3600) return "من " + cntAr(Math.floor(d / 60), "دقيقة", "دقيقتين", "دقايق", "دقيقة");
+    if (d < 86400) return "من " + cntAr(Math.floor(d / 3600), "ساعة", "ساعتين", "ساعات", "ساعة");
     const dd = Math.floor(d / 86400); if (dd === 1) return "مبارح"; if (dd < 7) return `من ${dd} أيام`;
     return new Date(at).toLocaleDateString("ar-SY", { day: "numeric", month: "long" });
   }
@@ -4057,10 +4058,19 @@
     const acc = d.t ? Math.round((d.w / d.t) * 100) : 0;
     return `<section class="so-hero">
         <div class="so-hav">${socAv(d.av, d.n || d.name, d.uid, 96)}${mine ? `<button type="button" class="so-cam" data-so-av aria-label="غيّر الصورة">📷</button>` : ""}</div>
-        <h1>${esc(d.name || d.n || "")}</h1>${socBadge(d.tot)}
-        <div class="so-rank"><b>#${socNum(d.rank)}</b><small>بالتصنيف العالمي${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>
+        <h1>${esc(d.name || d.n || "")}</h1>${mine ? `<p class="so-pn">الناس بتشوفك: <b>${esc(d.n)}</b> <button type="button" data-so-nk>غيّرو</button></p>` : ""}${socBadge(d.tot)}
+        ${d.rank ? `<div class="so-rank"><b>#${socNum(d.rank)}</b><small>بالتصنيف العالمي${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>` : `<div class="so-rank0"><small>لسا ما دخلت التصنيف</small>${mine ? socGo() : ""}</div>`}
         <div class="so-stats"><div><b>${socNum(d.tot)}</b><small>نقطة</small></div><div><b>${acc}%</b><small>دقة التوقعات</small></div><div><b>${socNum(d.t)}</b><small>توقّع</small></div><div><b>${socNum(d.c)}</b><small>تعليق</small></div><div><b>${socNum(d.lk)}</b><small>إعجاب</small></div></div>
         ${socLvBar(d.tot)}</section>`;
+  }
+  // لسا ما عندو نقاط: من وين بيبلّش (صاحب المتجر 25/12/2026، رقم 25)
+  const socGo = () => `<a class="btn btn-dark" href="#/predict">توقّع واجمع نقاط</a>`;
+  // (رقم 26) الاسم يلي بيطلع للناس: لقب بيختارو هوي، أو اسمو الأول وأول حرف من كنيتو
+  function socNick(d, done) {
+    openSheet("الاسم يلي بيطلع للناس", `<p class="sh-sub">اسمك الكامل ما بيطلع لحدا. اكتب لقب، أو اترك الخانة فاضية ليطلع اسمك الأول وأول حرف من كنيتك.</p><div class="field"><label>اللقب</label><input data-nk maxlength="20" autocomplete="off" value="${esc(d.nk || "")}" placeholder="${esc(d.n)}"></div><p class="rv-msg" data-nk-m></p><div class="sh-btns"><button type="button" class="btn btn-dark" data-nk-ok>احفظ</button></div>`, (box) => {
+      const i = box.querySelector("[data-nk]"), b = box.querySelector("[data-nk-ok]"), save = async () => { b.disabled = true; try { const j = await socPost("/api/social/nick", { nick: i.value.trim() }); fbComments.pub = j.n; closeSheet(); toast("✓ الناس بتشوفك: " + esc(j.n)); done(); } catch (e) { box.querySelector("[data-nk-m]").textContent = e.message; b.disabled = false; } };
+      b.onclick = save; i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } };
+    });
   }
   async function mePage() {
     document.title = "بروفايلي | " + (C.name || "");
@@ -4070,8 +4080,8 @@
     app.innerHTML = `<div class="so-page">${socCard(d, true)}
       <div class="so-two"><div class="so-box"><small>نقاط التوقعات</small><b>${socNum(d.p)}</b></div><div class="so-box"><small>نقاط التعليقات</small><b>${socNum(d.rv)}</b></div><div class="so-box"><small>هالشهر</small><b>${socNum(d.mpts)}</b>${d.mrank ? `<em>#${socNum(d.mrank)}</em>` : ""}</div><div class="so-box"><small>رصيدك للخصم</small><b>${socNum(Math.max(0, d.tot - (d.s || 0)))}</b></div></div>
       <a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>شوف ترتيبك بين كل الزباين، وأقوى اللاعبين هالشهر</small></span><span class="apr-go">افتح ›</span></a>
-      <div class="so-how"><b>كيف بتجمع نقاط؟</b><p>🔮 كل توقّع صح بالتوقعات: من 30 لـ 200 نقطة.<br>💬 تعليق على منتج: 150 نقطة (تعليق واحد على كل منتج، والنقاط لحد 3 تعليقات باليوم).<br>👍 الإعجابات على تعليقاتك بتبيّن ببروفايلك.</p></div></div>`;
-    app.onclick = (e) => { if (e.target.closest("[data-so-av]")) socPickAvatar(() => mePage()); };
+      <div class="so-how"><b>كيف بتجمع نقاط؟</b><p>🔮 كل توقّع صح بالتوقعات: من 30 لـ 200 نقطة.<br>💬 تعليق على منتج: 150 نقطة (تعليق واحد على كل منتج، والنقاط لحد 3 تعليقات باليوم).<br>👍 الإعجابات على تعليقاتك بتبيّن ببروفايلك.<br>🎁 كل النقاط سوا بتنحسب للتصنيف، وبتقدر تبدّلها بكود خصم من <a href="#/predict">صفحة التوقعات</a>.</p></div></div>`;
+    app.onclick = (e) => { if (e.target.closest("[data-so-av]")) socPickAvatar(() => mePage()); if (e.target.closest("[data-so-nk]")) socNick(d, () => mePage()); };
     };
     await socSWR("/api/social/me", draw, (e) => { app.innerHTML = `<div class="so-page"><p class="msg">${esc(e.message)}</p></div>`; });
   }
@@ -4913,7 +4923,7 @@
     };
   }
   async function rankPage(scope) {
-    const demo = /^demo/.test(scope || ""); scope = /month/.test(scope || "") ? "month" : "all";
+    const demo = koOwnRaw() && /^demo/.test(scope || ""); scope = /month/.test(scope || "") ? "month" : "all";
     document.title = "التصنيف العالمي | " + (C.name || "");
     app.innerHTML = `<div class="so-page"><div class="loading">لحظة…</div></div>`;
     const draw = (d) => {
@@ -4923,10 +4933,10 @@
     const [a, b, c] = d.top, pod = (x, k) => x ? `<a class="so-pod p${k}" href="${uh(x)}"><span class="so-crown">${["🥇", "🥈", "🥉"][k - 1]}</span>${socAv(x.av, x.n, x.uid, k === 1 ? 76 : 60)}<b>${esc(x.n)}</b><small>${socNum(x.pts)}</small><i></i></a>` : "<span></span>";
     const pre = demo ? "demo-" : "";
     app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">🏆 التصنيف العالمي</h1>
-      ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>`}
+      ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : koOwn() ? `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>` : ""}
       <div class="so-tabs"><a href="#/rank${demo ? "/demo" : ""}" class="${scope === "all" ? "on" : ""}">كل الأوقات</a><a href="#/rank/${pre}month" class="${scope === "month" ? "on" : ""}">هالشهر</a></div>
       ${d.top.length ? `<div class="so-podium">${pod(b, 2)}${pod(a, 1)}${pod(c, 3)}</div><div class="so-list">${d.top.slice(3).map(row).join("")}</div>` : `<p class="msg">لسا ما في حدا بالترتيب هالشهر. أول توقّع صح أو تعليق بيحطّك فوق 💪</p>`}
-      ${d.me ? `<div class="so-mebar">${row(d.me)}</div>` : ""}
+      ${d.me ? `<div class="so-mebar">${row(d.me)}</div>` : `<div class="so-how so-in"><b>${scope === "month" ? "لسا ما دخلت ترتيب هالشهر" : "لسا ما دخلت التصنيف"}</b><p>🔮 كل توقّع صح: من 30 لـ 200 نقطة.<br>💬 كل تعليق على منتج: 150 نقطة.</p>${socGo()}</div>`}
       <p class="so-foot">${socNum(d.of)} لاعب بالترتيب · النقاط من التوقعات والتعليقات</p></div>`;
     app.onclick = null;
     };
@@ -4937,7 +4947,7 @@
     const sec = app.querySelector("[data-reviews]"); if (!sec) return;
     const A = acct(), me = A && A.account, form = sec.querySelector("[data-rv-form]");
     const myUid = () => (fbComments.uid || "");
-    if (!fbComments.uid && me) socGet("/api/social/me").then((d) => { fbComments.uid = d.uid; if (box.__draw && box.isConnected) box.__draw(); }).catch(() => {});
+    if (!fbComments.uid && me) socGet("/api/social/me").then((d) => { fbComments.uid = d.uid; fbComments.pub = d.n; if (box.__draw && box.isConnected) box.__draw(); }).catch(() => {});
     const box = document.createElement("div"); box.className = "fb"; box.dataset.fbc = "";
     box.innerHTML = `<div class="fb-new">${socAv(me && me.av, me && me.name, "", 38)}<div class="fb-in"><textarea data-fb-text rows="1" maxlength="800" placeholder="${me ? "اكتب تعليق…" : "فوت على حسابك لتعلّق"}"></textarea>
         <div class="fb-tools" data-fb-tools hidden><span class="fb-stars" data-fb-stars>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-fs="${i}" class="on" aria-label="${i} نجوم">★</button>`).join("")}</span><small data-fb-hint>تعليقك = 150 نقطة 🎁</small><button type="button" class="fb-send" data-fb-send aria-label="إرسال">➤</button></div></div></div>
@@ -4970,7 +4980,7 @@
         const btn = e.target.closest("[data-fb-send]"); btn.disabled = true;
         try { const j = await socPost("/api/social/comment", { pid: p.id, text, rating });
           t.value = ""; grow(t); box.querySelector("[data-fb-tools]").hidden = true; fbComments.done = p.id;
-          if (!j.pending) { list.unshift({ id: "tmp" + Date.now(), name: String(me.name || "").split(" ").slice(0, 2).join(" "), rating, text, at: new Date().toISOString(), uid: myUid(), av: me.av || "", likes: [], rp: [] }); draw(); }
+          if (!j.pending) { list.unshift({ id: "tmp" + Date.now(), name: fbComments.pub || String(me.name || "").split(" ")[0], rating, text, at: new Date().toISOString(), uid: myUid(), av: me.av || "", likes: [], rp: [] }); draw(); }
           toast(j.pts ? `🎉 +${j.pts} نقطة${j.pending ? " بعد ما ينقبل تعليقك" : ""}` : j.pending ? "وصل تعليقك، بيبيّن بعد المراجعة" + (j.why ? " · " + esc(j.why) : "") : esc(j.why || "✓ انضاف تعليقك"));
           draw();
         } catch (er) { toast(esc(er.message)); } btn.disabled = false; return;
@@ -6643,14 +6653,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=856"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=857"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=856"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=857"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

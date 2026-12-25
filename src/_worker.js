@@ -908,6 +908,23 @@ async function throttle(request, name, max, secs) {
   return false;
 }
 
+// ---------- (صاحب المتجر 25/12/2026، رقم 28) التعليق يلي فيه إهانة أو رقم أو رابط بيستنّى موافقتو، والباقي بيطلع فوراً. رأي سلبي بلا إهانة بيطلع عادي ----------
+const CMT_BAD = new Set("كلب كلاب كلبه حمار حمير حماره تيس تيوس جحش بغل خنزير خنازير حيوان خرا خرى خريان زق طز تفو تفه حقير حقيره سافل سافله سفله نذل اندال خسيس لعين ملعون يلعن العن لعنه شرموط شرموطه شراميط قحبه قحاب عاهر عاهره منيك منيوك منيوكه منايك نيك انيك بنيك كس كسم كسمك كسك كساختك طيز طيزك زبي زبك زب عرص عرصات معرص قواد قواده ديوث خول لوطي شاذ عاهرات نصاب نصابين نصابه حرامي حراميه لصوص سرسري سرسريه ازعر زعران واطيين fuck fucking fucker shit bitch asshole whore slut pussy dick bastard motherfucker idiot scam scammer scammers porn sex".split(" ")), CMT_BAD2 = /ابن (ال)?(كلب|حرام|قحبه|شرموطه|زنا)|(ولاد|اولاد) (ال)?(كلب|حرام|قحبه|شرموطه)|يا (زباله|واطي|وسخ|قذر)|كس (ام|اخت)|الله (ياخدك|يلعن)|بنت (ال)?(كلب|حرام|شرموطه)/;
+function cmtHold(t) { // "" = تمام، وإلا السبب
+  const s = String(t || "").replace(/[\u0640\u064B-\u0652\u0670\u200B-\u200F]/g, "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+  if (/(?:\d[\s.\-_()\/+*]*){7,}/.test(s)) return "رقم";
+  if (/https?:|www\.|\b[\w-]+\.(com|net|org|me|sy|shop|store|info|io|link|online|site|app|co|ly|gg|tv|xyz)\b|(^|\s)@[\w.]{3,}/i.test(s)) return "رابط";
+  let w = normAr(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean); { const o = []; let one = ""; for (const x of [...w, "  "]) { if (x.length === 1) { one += x; continue; } if (one) { o.push(one); one = ""; } o.push(x); } w = o.filter((x) => x.trim()); } // «ك ل ب» = «كلب»
+  const sq = (x) => x.replace(/(.)\1+/g, "$1");
+  for (const x of w) for (const y of [x, sq(x), x.replace(/^(وال|فال|بال|لل|ال|يا|و|ف|ب|ل|ك)(?=...)/, "")]) if (CMT_BAD.has(y)) return "إهانة"; // (?=...): «بكس» مو شتيمة
+  return CMT_BAD2.test(w.join(" ")) || CMT_BAD2.test(w.map(sq).join(" ")) ? "إهانة" : "";
+}
+// خبر لصاحب المتجر إنو في تعليق ناطر (واحد كل 10 دقايق بالأكتر، وفيه كم واحد ناطر)
+async function cmtTell(env, request, r) {
+  if (Date.now() - (+(await env.STORE.get("cmt:tell").catch(() => 0)) || 0) < 10 * 60e3) return; await env.STORE.put("cmt:tell", String(Date.now()), { expirationTtl: 3600 });
+  const n = Math.max(1, (await revMerge(env)).list.filter((x) => !x.ok && x.hold).length);
+  await ownerNotify(env, request, `💬 تعليق ناطر موافقتك (فيه ${r.hold})\n\nعلى: ${r.pname}\n${r.name}: ${r.text}\n\n${n > 1 ? `عندك ${n} تعليقات ناطرة. ` : ""}ما بيطلع للناس لحتى توافق: لوحة التحكم ← التقييمات.\n${SITE}/admin.html`, { title: "💬 تعليق ناطر موافقتك", body: clip(`${r.name}: ${r.text}`, 110), url: "/admin.html", tag: "cmt" });
+}
 // ---------- البروفايل والنقاط والتصنيف العالمي والتعليقات (صاحب المتجر 18 تشرين التاني 2026) ----------
 // «بروفايل محترم لكل زائر مع نقاط ومستواه، رانك تصنيف عالمي، تعليقات المنتجات متل الفيسبوك، صورة شخصية».
 // كلو مخفي (SOCIAL_LIVE=false) وبيشتغل بس لحساب صاحب المتجر (PRED_TESTERS) لحتى يقول «انشرها».
@@ -927,17 +944,24 @@ async function socBoard(env) {
   const [B0, P0, V] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get("soc:pts", "json"), brList(env, "soc:av:")]), B = B0 || {}, P = P0 || {}, of = (ph) => (B[ph] ||= { n: "", p: 0, w: 0, t: 0 });
   for (const [ph, o] of Object.entries(P)) { if (!B[ph] && !o.c) continue; const r = of(ph); r.n ||= o.n; r.rv = (r.rv || 0) + o.rv; r.c = Math.max(0, (r.c || 0) + o.c); r.m = { ...(r.m || {}) }; for (const ym in o.m) r.m[ym] = (r.m[ym] || 0) + o.m[ym]; }
   if (P0) for (const ph in B) B[ph].lk = (P[ph] || {}).lk || 0;
-  for (const k of V) { const r = of(k.name.slice(7)), v = k.metadata || {}; r.av = v.av; r.uid = v.uid; r.n ||= v.n; }
+  for (const k of V) { const r = of(k.name.slice(7)), v = k.metadata || {}; r.av = v.av; r.uid = v.uid; r.nk = v.nk; r.n ||= v.n; }
   return B;
 }
 // الترتيب: كل الحسابات حسب المجموع (all) أو حسب هالشهر (month)
 async function socRanked(env, scope) {
   const B = await socBoard(env), ym = socYm(Date.now());
-  const L = Object.entries(B).map(([ph, r]) => ({ ph, r, pts: scope === "month" ? ((r.m && r.m[ym]) || 0) : socTot(r) })).filter((x) => x.pts > 0 || scope !== "month");
+  const L = Object.entries(B).map(([ph, r]) => ({ ph, r, pts: scope === "month" ? ((r.m && r.m[ym]) || 0) : socTot(r) })).filter((x) => x.pts > 0); // (رقم 25) يلي لسا ما عندو نقاط مو بالترتيب (كان يطلعلو «#4 من 3»)
   L.sort((a, b) => b.pts - a.pts || (b.r.w || 0) - (a.r.w || 0));
   return { L, B };
 }
-const socPub = async (env, ph, r, pts, rank) => ({ uid: r.uid || (r.uid = await socUid(env, ph)), n: String(r.n || "").split(" ").slice(0, 2).join(" "), av: r.av || "", pts, tot: socTot(r), w: r.w || 0, t: r.t || 0, c: r.c || 0, lk: r.lk || 0, rank });
+// (صاحب المتجر 25/12/2026، رقم 26) الاسم الكامل ما بيطلع لحدا: اللقب يلي اختارو الزبون، وإلا اسمو الأول وأول حرف من كنيتو («محمد ر.»)
+const pubName = (n, nk) => {
+  if (nk) return nk; const w = String(n || "").replace(/[\u0640\u064B-\u0652]/g, "").trim().split(/\s+/).filter(Boolean); if (!w.length) return "زبون";
+  const k = w[1] && (/^(عبد|أبو|ابو|أم|ام|آل|ال)$/.test(w[0]) || /^(الدين|العابدين|الله|الحق)$/.test(w[1])) ? 2 : 1, l = (w.length > k ? w[w.length - 1] : "").replace(/^(ال|آل)(?=..)/, "").match(/\p{L}/u);
+  return clip(w.slice(0, k).join(" "), 24) + (l ? ` ${l[0].toUpperCase()}.` : "");
+};
+const nickMap = async (env) => new Map((await brList(env, "soc:av:")).map((k) => k.metadata || {}).filter((v) => v.uid && v.nk).map((v) => [v.uid, v.nk]));
+const socPub = async (env, ph, r, pts, rank) => ({ uid: r.uid || (r.uid = await socUid(env, ph)), n: pubName(r.n, r.nk), av: r.av || "", pts, tot: socTot(r), w: r.w || 0, t: r.t || 0, c: r.c || 0, lk: r.lk || 0, rank });
 async function socialApi(request, env, ctx, path, m) {
   const a = await acctFromReq(request, env);
   if (!a) return json({ error: "لازم تفوت على حسابك" }, 401);
@@ -946,7 +970,7 @@ async function socialApi(request, env, ctx, path, m) {
   if (path === "/api/social/me" && m === "GET") {
     const { L, B } = await socRanked(env, "all"), i = L.findIndex((x) => x.ph === a.phone), r = B[a.phone] || { n: a.name, p: 0, w: 0, t: 0 };
     const ym = socYm(Date.now()), mi = (await socRanked(env, "month")).L.findIndex((x) => x.ph === a.phone);
-    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, uid: uidMe }, socTot(r), i >= 0 ? i + 1 : L.length + 1)), name: a.name, p: r.p || 0, rv: r.rv || 0, s: predMe(r, await env.STORE.get("pred:me:" + a.phone, "json").catch(() => null)).s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
+    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, nk: a.nick || "", uid: uidMe }, socTot(r), i >= 0 ? i + 1 : 0)), name: a.name, nk: a.nick || "", p: r.p || 0, rv: r.rv || 0, s: predMe(r, await env.STORE.get("pred:me:" + a.phone, "json").catch(() => null)).s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
   }
   if (path === "/api/social/rank" && m === "GET") {
     const scope = new URL(request.url).searchParams.get("scope") === "month" ? "month" : "all";
@@ -969,9 +993,22 @@ async function socialApi(request, env, ctx, path, m) {
     if (buf.byteLength < 200 || buf.byteLength > 300 * 1024) return json({ error: "الصورة كبيرة كتير" }, 413);
     const key = newKey(); await env.STORE.put("img:" + key, buf, { metadata: { type } });
     const av = "/img/" + key, old = a.av; a.av = av; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
-    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av, uid: uidMe, n: clip(a.name, 60) } });
+    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av, uid: uidMe, n: clip(a.name, 60), ...(a.nick ? { nk: a.nick } : {}) } });
     if (old && /^\/img\/[a-z0-9]+$/.test(old)) ctx.waitUntil(env.STORE.delete("img:" + old.slice(5)).catch(() => {}));
     return json({ ok: true, av });
+  }
+  if (path === "/api/social/nick" && m === "POST") { // اللقب يلي بيطلع للناس بدل الاسم. فاضي = رجوع للاسم
+    if (await throttle(request, "nick:" + a.phone, 10, 3600)) return json({ error: "غيّرتو كتير، جرّب بعد شوي" }, 429);
+    const nk = clip(String(((await request.json().catch(() => ({}))) || {}).nick || "").replace(/\s+/g, " ").trim(), 20), flat = normAr(nk).replace(/\s+/g, "");
+    if (nk) {
+      if (nk.length < 2 || !/^[\p{L}\p{N} ._\-]+$/u.test(nk) || !/\p{L}{2}/u.test(nk)) return json({ error: "اللقب من حرفين لـ20: أحرف وأرقام بس" }, 400);
+      if (cmtHold(nk) || /(\d[ ._\-]*){5}/.test(nk)) return json({ error: "هاللقب ما بيصير، اختار غيرو" }, 400);
+      if (/^(ko|كاياوسبورت|كايوسبورت)|kosport|admin|support|اداره|الاداره|مدير|صاحبالمتجر|الدعم|خدمهالزباين/.test(flat) && !PRED_TESTERS.includes(a.phone)) return json({ error: "هاللقب محجوز للمتجر، اختار غيرو" }, 400);
+      if ((await brList(env, "soc:av:")).some((k) => k.metadata && k.metadata.nk && k.name !== "soc:av:" + a.phone && normAr(k.metadata.nk).replace(/\s+/g, "") === flat)) return json({ error: "هاللقب مأخوذ، اختار غيرو" }, 409);
+    }
+    if (nk) a.nick = nk; else delete a.nick; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
+    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av: a.av || "", uid: uidMe, n: clip(a.name, 60), ...(nk ? { nk } : {}) } });
+    return json({ ok: true, nk, n: pubName(a.name, nk) });
   }
   if (path === "/api/social/comment" && m === "POST") {
     const b = await request.json().catch(() => ({})), pid = clip(b.pid, 160), text = clip(b.text, 800), rating = parseInt(b.rating);
@@ -979,15 +1016,15 @@ async function socialApi(request, env, ctx, path, m) {
     if (text.length < 1) return json({ error: "اكتب تعليقك" }, 400);
     if (await throttle(request, "cmt:" + a.phone, 10, 3600)) return json({ error: "كتبت تعليقات كتير، جرّب بعد شوي" }, 429);
     const p = (await getProducts(env, request)).find((x) => x.id === pid && !x.hidden); if (!p) return json({ error: "المنتج مو موجود" }, 404);
-    const settings = await getSettings(env, request), auto = settings.design.reviewsAuto === true, list = await revFresh(env);
+    const settings = await getSettings(env, request), hold = cmtHold(text), auto = settings.design.reviewsAuto === true && !hold, list = await revFresh(env);
     const today = socYm(Date.now()) + new Date(Date.now() + 3 * 3600e3).toISOString().slice(7, 10);
     if (list.some((r) => r.ph === a.phone && r.pid === pid)) return json({ error: "علّقت على هالمنتج قبل، كل زبون إلو تعليق واحد على المنتج", dup: true }, 409);
     const paidToday = list.filter((r) => r.ph === a.phone && r.paid && String(r.payDay || "") === today).length;
     const earns = paidToday < SOC_CMT_DAY;
     // رقم التعليق من الزبون والمنتج: كبستين سوا = نفس التعليق (وإذا صاحب المتجر حذف القديم، الجديد إلو رقم تاني)
     let rid = ""; for (let g = 0; g < 9; g++) { rid = (await sha(`cmt|${a.phone}|${pid}|${g}`)).slice(0, 12); if (!(await env.STORE.getWithMetadata("rv:x:" + rid)).metadata) break; }
-    const rv = { id: rid, pid, pname: p.name, name: String(a.name || "").split(" ").slice(0, 2).join(" "), rating, text, at: new Date().toISOString(), ok: auto, ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [], ...(auto && earns ? { paid: true, payDay: today } : {}) };
-    await revPut(env, ctx, { name: "rv:e:" + rid, v: rv, metadata: { at: Date.now(), ph: a.phone, n: clip(a.name, 60), ...(rv.paid ? { pay: 1, day: today } : {}) } }, auto && pid);
+    const rv = { id: rid, pid, pname: p.name, name: pubName(a.name, a.nick), rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [], ...(auto && earns ? { paid: true, payDay: today } : {}) };
+    await revPut(env, ctx, { name: "rv:e:" + rid, v: rv, metadata: { at: Date.now(), ph: a.phone, n: clip(a.name, 60), ...(rv.paid ? { pay: 1, day: today } : {}) } }, auto && pid); if (hold) later(ctx, cmtTell(env, request, rv));
     return json({ ok: true, pending: !auto, pts: earns ? SOC_CMT_PTS : 0, why: earns ? "" : "خلصت تعليقات النقاط لليوم (3)" }, 201);
   }
   if ((path === "/api/social/like" || path === "/api/social/reply") && m === "POST") {
@@ -1001,9 +1038,10 @@ async function socialApi(request, env, ctx, path, m) {
       return json({ ok: true, on, n: L.size });
     }
     const text = clip(b.text, 400); if (text.length < 1) return json({ error: "اكتب ردّك" }, 400);
+    const hold = cmtHold(text); if (hold && !PRED_TESTERS.includes(a.phone)) return json({ error: hold === "إهانة" ? "الرد فيه كلمة ما بتصير، عدّلو وابعتو" : `ما بيصير ${hold === "رقم" ? "أرقام" : "روابط"} بالردود، عدّلو وابعتو` }, 400);
     if (await throttle(request, "rep:" + a.phone, 20, 3600)) return json({ error: "جرّب بعد شوي" }, 429);
     if (Array.isArray(r.rp) && r.rp.length >= 50) return json({ error: "الردود خلصت على هالتعليق" }, 400);
-    const one = { id: newKey().slice(0, 8), uid: uidMe, n: String(a.name || "").split(" ").slice(0, 2).join(" "), av: a.av || "", text, at: new Date().toISOString(), own: PRED_TESTERS.includes(a.phone) };
+    const one = { id: newKey().slice(0, 8), uid: uidMe, n: pubName(a.name, a.nick), av: a.av || "", text, at: new Date().toISOString(), own: PRED_TESTERS.includes(a.phone) };
     await revPut(env, ctx, { name: `rv:r:${rid}:${one.id}`, v: one, metadata: { at: Date.now() } }, r.pid);
     return json({ ok: true, rp: one });
   }
@@ -1090,11 +1128,12 @@ async function reviewsPost(request, env, ctx) {
   if (!p) return json({ error: "المنتج مو موجود" }, 404);
   if (await throttle(request, "review", 5, 3600)) return json({ error: "كتبت تقييمات كتير، جرّب بعد شوي" }, 429);
   const settings = await getSettings(env, request);
-  const auto = settings.design.reviewsAuto === true;
+  const hold = cmtHold(name + " " + text), auto = settings.design.reviewsAuto === true && !hold;
   // (v538) صاحب المتجر: «بدي اعرف الاسم الكامل يلي عم يحط تقييم». منربط التقييم بحساب الزبون (الرقم)، وبلوحة التحكم بيطلع حسابو كامل
   const ra = await acctFromReq(request, env).catch(() => null);
   const id = newKey().slice(0, 12);
-  await revPut(env, ctx, { name: "rv:e:" + id, v: { id, pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(ra && ra.phone ? { ph: ra.phone } : {}) }, metadata: { at: Date.now() } }, auto && pid);
+  const rec = { id, pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ...(ra && ra.phone ? { ph: ra.phone } : {}) };
+  await revPut(env, ctx, { name: "rv:e:" + id, v: rec, metadata: { at: Date.now() } }, auto && pid); if (hold) later(ctx, cmtTell(env, request, rec));
   if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     ctx.waitUntil(fetch(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, {
       method: "POST", headers: { "content-type": "application/json" },
@@ -1126,8 +1165,10 @@ async function reviewWho(request, env, rid) {
 }
 async function reviewsGet(request, env, ctx) {
   const id = new URL(request.url).searchParams.get("id");
-  if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () =>
-    (await revFresh(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100).map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name, rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n, av: v || "", text: t, at: w, own: !!own })) })));
+  if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () => {
+    const L = (await revFresh(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100), nk = L.some((r) => r.uid) ? await nickMap(env) : new Map(), who = (u, n) => (u ? nk.get(u) || pubName(n) : n); // (رقم 26) تعليق من حساب: الاسم الكامل ما بيطلع
+    return L.map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name: who(uid, name), rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n: who(u, n), av: v || "", text: t, at: w, own: !!own })) }));
+  });
   if (!isAdmin(request, env)) return denied();
   const L = (await revMerge(env)).list.reverse(), acc = new Map();
   for (const ph of [...new Set(L.map((r) => r.ph).filter(Boolean))].slice(0, 400)) {
@@ -1779,14 +1820,41 @@ const PRED_LEAGUES = [
   { k: "eafc", sp: "esports", n: "EA FC (FIFA)", psVg: /fifa|ea sports fc|ea fc/i },
 ];
 const predOn = (cfg) => Array.isArray(cfg.leagues) ? new Set(cfg.leagues) : new Set(PRED_LEAGUES.filter((x) => !x.off).map((x) => x.k));
-const PRED_AR = { "Real Madrid": "ريال مدريد", "Barcelona": "برشلونة", "Atlético Madrid": "أتلتيكو مدريد", "Atletico Madrid": "أتلتيكو مدريد", "Sevilla": "إشبيلية", "Valencia": "فالنسيا", "Villarreal": "فياريال", "Real Betis": "ريال بيتيس", "Real Sociedad": "ريال سوسيداد", "Athletic Club": "أتلتيك بلباو",
-  "Manchester United": "مانشستر يونايتد", "Manchester City": "مانشستر سيتي", "Liverpool": "ليفربول", "Arsenal": "آرسنال", "Chelsea": "تشيلسي", "Tottenham Hotspur": "توتنهام", "Newcastle United": "نيوكاسل", "Aston Villa": "أستون فيلا", "West Ham United": "وست هام", "Everton": "إيفرتون",
-  "Bayern Munich": "بايرن ميونخ", "Borussia Dortmund": "بوروسيا دورتموند", "Bayer Leverkusen": "باير ليفركوزن", "RB Leipzig": "لايبزيغ", "Paris Saint-Germain": "باريس سان جيرمان", "Marseille": "مارسيليا", "Lyon": "ليون", "Monaco": "موناكو", "AS Monaco": "موناكو",
-  "Juventus": "يوفنتوس", "Internazionale": "إنتر ميلان", "Inter Milan": "إنتر ميلان", "AC Milan": "ميلان", "Napoli": "نابولي", "AS Roma": "روما", "Lazio": "لاتسيو", "Atalanta": "أتالانتا",
-  "Al Hilal": "الهلال", "Al Nassr": "النصر", "Al Ittihad": "الاتحاد", "Al Ahli": "الأهلي", "Al Shabab": "الشباب", "Al Ettifaq": "الاتفاق", "Al Qadsiah": "القادسية", "Al Fateh": "الفتح", "Al Taawoun": "التعاون",
-  "Galatasaray": "غلطة سراي", "Fenerbahce": "فنربخشة", "Benfica": "بنفيكا", "Porto": "بورتو", "FC Porto": "بورتو", "Sporting CP": "سبورتينغ لشبونة", "Ajax": "أياكس", "PSV Eindhoven": "آيندهوفن", "Celtic": "سلتيك", "Club Brugge": "كلوب بروج",
-  "Los Angeles Lakers": "ليكرز", "Golden State Warriors": "غولدن ستيت", "Boston Celtics": "بوسطن سلتيكس", "Chicago Bulls": "شيكاغو بولز", "Miami Heat": "ميامي هيت", "New York Knicks": "نيويورك نيكس", "Dallas Mavericks": "دالاس مافريكس", "Denver Nuggets": "دنفر ناغتس", "Milwaukee Bucks": "ميلووكي باكس", "Oklahoma City Thunder": "أوكلاهوما ثاندر", "Phoenix Suns": "فينيكس صنز", "Philadelphia 76ers": "فيلادلفيا", "Los Angeles Clippers": "كليبرز", "LA Clippers": "كليبرز", "San Antonio Spurs": "سان أنطونيو سبيرز", "Cleveland Cavaliers": "كليفلاند" };
-const PRED_W = { Flyweight: "وزن الذبابة", Bantamweight: "وزن الديك", Featherweight: "وزن الريشة", Lightweight: "الوزن الخفيف", Welterweight: "وزن الويلتر", Middleweight: "الوزن المتوسط", "Light Heavyweight": "الثقيل الخفيف", Heavyweight: "الوزن الثقيل", Cruiserweight: "وزن الكروزر", Ironweight: "الوزن الحديدي", Strawweight: "وزن القشة", Atomweight: "وزن الذرّة", "Light heavyweight": "الثقيل الخفيف", Catchweight: "وزن متّفق عليه", Openweight: "وزن مفتوح", "Women's Strawweight": "وزن القشة (سيدات)", "Women's Flyweight": "وزن الذبابة (سيدات)", "Women's Bantamweight": "وزن الديك (سيدات)", "Women's Featherweight": "وزن الريشة (سيدات)", "Catch Weight": "وزن متّفق عليه" };
+const PRED_W = { Flyweight: "وزن الذبابة", Bantamweight: "وزن الديك", Featherweight: "وزن الريشة", Lightweight: "الوزن الخفيف", Welterweight: "وزن الويلتر", Middleweight: "الوزن المتوسط", "Light Heavyweight": "الثقيل الخفيف", Heavyweight: "الوزن الثقيل", Cruiserweight: "وزن الكروزر", Ironweight: "الوزن الحديدي", Strawweight: "وزن القشة", Atomweight: "وزن الذرّة", "Light heavyweight": "الثقيل الخفيف", Catchweight: "وزن متّفق عليه", Openweight: "وزن مفتوح", "Women's Strawweight": "وزن القشة (سيدات)", "Women's Flyweight": "وزن الذبابة (سيدات)", "Women's Bantamweight": "وزن الديك (سيدات)", "Women's Featherweight": "وزن الريشة (سيدات)", "Catch Weight": "وزن متّفق عليه", "Super Heavyweight": "فوق الثقيل", "Super Flyweight": "سوبر الذبابة", "Super Bantamweight": "سوبر الديك", "Super Featherweight": "سوبر الريشة", "Super Lightweight": "سوبر الخفيف", "Super Welterweight": "سوبر الويلتر", "Super Middleweight": "سوبر المتوسط", "Junior Bantamweight": "سوبر الذبابة", "Junior Featherweight": "سوبر الديك", "Junior Lightweight": "سوبر الريشة", "Junior Welterweight": "سوبر الخفيف", "Junior Middleweight": "سوبر الويلتر", "Light Flyweight": "الذبابة الخفيف", "Junior Flyweight": "الذبابة الخفيف", Minimumweight: "الوزن الأدنى", Minimum: "الوزن الأدنى", Bridgerweight: "وزن الجسر" };
+const PRED_WL = Object.fromEntries(Object.entries(PRED_W).map(([k, v]) => [k.toLowerCase(), v]));
+// الوزن بالعربي («Heavyweight +» = الوزن الثقيل، «77 kg» = 77 كغ). «TBA» أو شي مو معروف = بلا وزن
+const wAr = (t) => {
+  const x = String(t || "").replace(/[+\s]+$/, "").replace(/\b(world|interim|undisputed|title|championship|bout|division|tournament|grand prix|final|semi-?final|quarter-?final)s?\b/gi, " ").replace(/\s+/g, " ").trim(); if (!x || PRED_TBA.test(x)) return "";
+  const v = PRED_WL[x.toLowerCase()] || PRED_WL[x.toLowerCase().replace(/\s*\(?[+-]?\d+(\.\d+)?\s*(kg|lbs?)\)?$/, "")], kg = v ? null : x.match(/^[+-]?(\d+(?:\.\d+)?)\s*(kg|lbs?)$/i);
+  return v || (kg ? `وزن ${kg[1]} ${/kg/i.test(kg[2]) ? "كغ" : "رطل"}` : /[A-Za-z]/.test(x) ? "" : x);
+};
+// ---------- أسماء الفرق والمنتخبات والبلدان بالعربي (صاحب المتجر 25/12/2026، رقم 23) ----------
+// القاموس ملف لحالو (src/teams-ar.txt)، بينقرا مع المزامنة والإحصائيات بس. اسم جديد مو فيه: الذكاء المجاني بيكتبو بالعربي مرة وحدة وبينحفظ (pred:tar). أسماء اللاعبين والمقاتلين بتضل متل ما هي
+const TAR = { m: null, n: new Map(), c: new Map() };
+const tarK = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(a?fc|cf|sc|fk|sk|cd|sv|ssc|club)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+async function teamsAr(env) {
+  if (TAR.m) return; const m = new Map(), n = new Map(), c = new Map(), r = await env.ASSETS.fetch(new Request(SITE + "/teams-ar.txt")); if (!r.ok) return;
+  for (const l of (await r.text()).split("\n")) { const i = l.indexOf("="); if (l[0] === "#" || i < 1) continue; const k = l.slice(0, i).normalize("NFC"), v = l.slice(i + 1).trim(); if (k[0] === "@") { c.set(k.slice(1).toLowerCase(), v); continue; } m.set(k, v); const q = tarK(k); if (q) n.set(q, n.has(q) && n.get(q) !== v ? "" : v); }
+  for (const [k, x] of Object.entries((await env.STORE.get("pred:tar", "json").catch(() => null)) || {})) if (x && x.v && !m.has(k)) m.set(k, x.v);
+  TAR.n = n; TAR.c = c; TAR.m = m;
+}
+const teamAr = (t) => { const k = String(t || "").normalize("NFC").trim(); return !/[A-Za-z]/.test(k) ? k : (TAR.m && (TAR.m.get(k) || TAR.n.get(tarK(k)))) || k; };
+const placeAr = (t) => String(t || "").split(/\s*[،,]\s*/).filter(Boolean).map((x, i) => (i ? TAR.c.get(x.toLowerCase()) || teamAr(x) : x)).join("، "); // «Kia Center، Orlando» ← «Kia Center، أورلاندو»
+// مباراة وحدة: الفرق وبلد الملاكمة والمكان بالعربي (ae/be = الاسم الأصلي، لصورة الفريق). مباراة صارت عربي ما بتتغيّر
+const predArMt = (g) => {
+  if (g.sport === "football" || g.sport === "basketball") for (const s of ["a", "b"]) { const v = teamAr(g[s]); if (v !== g[s]) { g[s + "e"] = g[s]; g[s] = v; } }
+  if (g.src === "boxing" && /[A-Za-z]/.test(g.org || "")) { const v = teamAr(g.org); g.league = String(g.league || "").replace(g.org, v); g.org = v; }
+  if (g.src && (g.sport === "ufc" || g.sport === "boxing")) { const [o, ...w] = String(g.league || "").split(" · "); if (w.some((x) => /[A-Za-z]/.test(x))) g.league = [o, ...w.map((x) => (/[A-Za-z]/.test(x) ? wAr(x) : x))].filter(Boolean).join(" · "); }
+  if (g.ven) g.ven = placeAr(g.ven);
+};
+async function teamsAi(env, L) {
+  const now = Date.now(), X = (await env.STORE.get("pred:tar", "json").catch(() => null)) || {}, todo = L.filter((n) => !X[n] || (!X[n].v && X[n].t < now - 3 * 864e5)).slice(0, 25); if (!todo.length || !env.AI || !TAR.m) return;
+  let G = null; for (const model of AI_TR_MODELS.slice(0, 2)) { try {
+    const out = await exlRace(env.AI.run(model, { messages: [{ role: "system", content: "أنت محرر رياضي عربي. بيجيك لائحة أسماء فرق أو منتخبات أو بلدان بالإنكليزي. اكتب كل اسم بالعربي متل ما بتكتبو المواقع الرياضية العربية، بلا كلمة نادي وبلا FC وبلا شرح. جاوب JSON بس بهالشكل: {\"الاسم الإنكليزي متل ما وصلك\":\"الاسم بالعربي\"}" }, { role: "user", content: JSON.stringify(todo) }], max_tokens: 1500, temperature: 0 }), 8000);
+    const t = (typeof out === "string" ? out : (out && (out.response ?? (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || ""), q = typeof t === "string" ? t : JSON.stringify(t), j = q.replace(/<think>[\s\S]*?<\/think>/g, "").match(/\{[\s\S]*\}/); if (j) { G = JSON.parse(j[0]); break; } } catch {} }
+  if (!G) return; for (const n of todo) { const v = clip(typeof G[n] === "string" ? G[n] : "", 40), ok = /^[\u0600-\u06FF][\u0600-\u06FF0-9 .\-]{1,39}$/.test(v); X[n] = { v: ok ? v : "", t: now }; if (ok) TAR.m.set(n, v); }
+  await env.STORE.put("pred:tar", JSON.stringify(X));
+}
 const PRED_FEM = /women|woman|womens|female|féminin|femenin|femmin|frauen|ladies|girls|\(w\)|\bW\b(?= *$)|سيدات|نسائي|بنات/i;
 const predFem = (mt) => PRED_FEM.test([mt.league, mt.ev, mt.a, mt.b].join(" "));
 const PRED_TBA = /\b(TBA|TBD)\b|^\s*$/i; // نزال لسا ما انعرف أطرافو (ESPN بيحط «TBA» و«Opponent TBA»): ما منعرضو
@@ -1796,7 +1864,7 @@ const predTba = (mt) => PRED_TBA.test(String(mt.a || "")) || PRED_TBA.test(Strin
 // ملاكمة: نزال على لقب عالمي أو 12 جولة (من وصف Box.live وقت السحب → mt.imp)، أو فيه اسم ملاكم مشهور. الـ MMA ما تغيّر.
 // المباراة يلي الزبون توقّعها قبل، ويلي صاحب المتجر ضافها بإيدو، بيضلّوا طالعين. cfg.impAll = true بيرجّع كلشي متل قبل.
 const PRED_BIG_FB = new Set(["ريال مدريد", "برشلونة", "أتلتيكو مدريد", "مانشستر يونايتد", "مانشستر سيتي", "ليفربول", "آرسنال", "تشيلسي", "توتنهام", "بايرن ميونخ", "بوروسيا دورتموند", "باريس سان جيرمان", "يوفنتوس", "إنتر ميلان", "ميلان", "نابولي", "الهلال", "النصر", "الاتحاد", "الأهلي",
-  "Syria", "Brazil", "Argentina", "France", "Spain", "Germany", "England", "Portugal", "Italy", "Netherlands", "Belgium", "Croatia", "Saudi Arabia", "Morocco", "Egypt", "Algeria", "Qatar", "Iraq", "Jordan", "Tunisia", "United Arab Emirates", "Lebanon", "Palestine", "Uruguay", "Japan", "South Korea"]);
+  "سوريا", "البرازيل", "الأرجنتين", "فرنسا", "إسبانيا", "ألمانيا", "إنكلترا", "البرتغال", "إيطاليا", "هولندا", "بلجيكا", "كرواتيا", "السعودية", "المغرب", "مصر", "الجزائر", "قطر", "العراق", "الأردن", "تونس", "الإمارات", "لبنان", "فلسطين", "الأوروغواي", "اليابان", "كوريا الجنوبية"]);
 const PRED_BIG_NBA = new Set(["ليكرز", "غولدن ستيت", "بوسطن سلتيكس", "نيويورك نيكس", "أوكلاهوما ثاندر", "دنفر ناغتس", "دالاس مافريكس", "ميلووكي باكس", "ميامي هيت", "شيكاغو بولز", "سان أنطونيو سبيرز", "كليفلاند"]);
 const PRED_TOP_NBA = new Set(["ليكرز", "غولدن ستيت", "بوسطن سلتيكس"]);
 const PRED_BIG_BOX = /Usyk|Tyson Fury|Anthony Joshua|Canelo|Saul Alvarez|Terence Crawford|Naoya Inoue|Dmitr\w+ Bivol|Beterbiev|David Benavidez|Devin Haney|Ryan Garcia|Gervonta Davis|Shakur Stevenson|Teofimo Lopez|Daniel Dubois|Joseph Parker|Deontay Wilder|Jake Paul|Jaron Ennis|Vergil Ortiz|Chris Eubank|Conor Benn|Moses Itauma|Agit Kabayel|Junto Nakatani|Jesse Rodriguez|Gilberto Ramirez|Jai Opetaia|Tim Tszyu|Sebastian Fundora|Jaime Munguia|Zhilei Zhang|Filip Hrgovic|Fabio Wardley/i;
@@ -1872,6 +1940,8 @@ function predLater(env, ctx, mt) {
   later(ctx, nap(w).then(() => predCount(env, mt)));
 }
 // نقاط الزبون: من لوحة النقاط + يلي صرفو (pred:me)
+// (صاحب المتجر 25/12/2026، رقم 29: نقاط التعليقات «للتصنيف وللخصم») الرصيد = نقاط التوقعات p + نقاط التعليقات rv − المصروف s، بكل الصفحات وبالتبديل على كود
+const predRow = (B, P, ph) => { const r = (B || {})[ph] || { p: 0, w: 0, t: 0 }, o = (P || {})[ph]; return o ? { ...r, rv: (r.rv || 0) + (o.rv || 0) } : r; };
 const predMe = (r, me) => ({ ...(r || { p: 0, w: 0, t: 0 }), ...(me ? { s: ((r && r.s) || 0) + (me.s || 0), cp: [...(me.cp || []), ...((r && r.cp) || [])] } : {}) });
 async function predSettle(env, B, mt, oldR, newR, P) {
   oldR = typeof oldR === "string" ? { res: oldR } : oldR || { res: "" }; newR = typeof newR === "string" ? { res: newR } : newR || { res: "" };
@@ -1907,9 +1977,9 @@ function predFromEspn(lg, ev) {
     let meth = "";
     if (lg.sp === "ufc" && (res === "a" || res === "b")) { const t = ((comp.details || []).map((d) => d.type && d.type.text).find((x) => /Unofficial Winner/i.test(x || "")) || ""); meth = /sub/i.test(t) ? "sub" : /ko|tko/i.test(t) ? "ko" : /decision/i.test(t) ? "dec" : ""; }
     const num = (x) => (x === undefined || x === null || x === "" ? undefined : +x);
-    const nm = (c) => { const s = name(c); return PRED_AR[s] || s; };
+    const nm = name, wt = lg.sp === "ufc" && comp.type ? wAr(comp.type.abbreviation) : ""; // (الأسماء بتتعرّب بـ predSync)
     out.push({
-      id: "e" + (comp.id || ev.id), src: lg.k, sport: lg.sp, org: lg.evName ? String(ev.shortName || ev.name || "MMA").replace(/:.*/, "").replace(/\s+\d+$/, "").trim() : lg.n, league: (lg.evName ? String(ev.shortName || ev.name || "MMA").replace(/:.*/, "") : lg.n) + (lg.sp === "ufc" && comp.type && comp.type.abbreviation ? " · " + (PRED_W[comp.type.abbreviation] || comp.type.abbreviation) : ""),
+      id: "e" + (comp.id || ev.id), src: lg.k, sport: lg.sp, org: lg.evName ? String(ev.shortName || ev.name || "MMA").replace(/:.*/, "").replace(/\s+\d+$/, "").trim() : lg.n, league: (lg.evName ? String(ev.shortName || ev.name || "MMA").replace(/:.*/, "") : lg.n) + (wt ? " · " + wt : ""),
       ev: lg.sp === "ufc" ? String(ev.shortName || ev.name || "") : "",
       ...(lg.sp === "ufc" ? { evn: String(ev.name || ev.shortName || ""), seg: segOf(comp), ord: ci, mev: ci === CMP.length - 1, ven: [comp.venue && comp.venue.fullName, comp.venue && comp.venue.address && (comp.venue.address.city || comp.venue.address.country)].filter(Boolean).join("، ") } : {}),
       a: nm(A), b: nm(Bc), ai: pic(A), bi: pic(Bc), aid: String((A.team && A.team.id) || A.id || ""), bid: String((Bc.team && Bc.team.id) || Bc.id || ""), eid: String(ev.id || ""), ar: (A.records && A.records[0] && A.records[0].summary) || "", br: (Bc.records && Bc.records[0] && Bc.records[0].summary) || "",
@@ -1982,7 +2052,7 @@ function wkEvents(html, lg) {
       else if (/draw|drew/.test(rel) || /^draw/i.test(M)) res = "d";
       else if (/no contest/i.test(M)) res = "x";
       const wb = w.replace(/\s*\d+(\.\d+)?\s*kg/i, "").trim(), disc = Object.keys(WK_DISC).find((d) => wb.endsWith(d)), base = disc ? wb.slice(0, -disc.length).trim() : wb;
-      const wl = [PRED_W[base.replace(/\bheavyweight\b/, "Heavyweight")] || base, disc && WK_DISC[disc]].filter(Boolean).join(" · ");
+      const wl = [wAr(base), disc && WK_DISC[disc]].filter(Boolean).join(" · ");
       rows.push({ id: "w" + wkHash(lg.k + "|" + day + "|" + [a, b].map((x) => x.toLowerCase()).sort().join("|")), src: lg.k, sport: lg.sp, org: lg.org, aw: wt(tds[1]), bw: wt(tds[3]), league: lg.org + (wl ? " · " + wl : ""), ev: name, evn: name, eid, seg, ord: ord++, ven,
         a, b, ai: "", bi: "", af: flag(tds[1]), bf: flag(tds[3]), ar: "", br: "", sc: "", at, draw: true, pts: 10, res, meth, dOnly: true, ns: true });
     }
@@ -2056,6 +2126,7 @@ function bxTape(html) {
 }
 
 async function predInfo(env, mt) {
+  await teamsAr(env).catch(() => {});
   const lg = PRED_LEAGUES.find((x) => x.k === mt.src);
   if ((mt.sport === "football" || mt.sport === "basketball") && lg && lg.p && mt.aid) {
     const j = await predJ(`https://site.api.espn.com/apis/site/v2/sports/${lg.p}/summary?event=${encodeURIComponent(mt.eid || mt.id.slice(1))}`);
@@ -2073,7 +2144,7 @@ async function predInfo(env, mt) {
     for (const g of G) { if (g.w === "a") t.aw++; else if (g.w === "b") t.bw++; else t.d++; t.ag += g.sa; t.bg += g.sb; }
     out.h2h = { unit: mt.sport === "basketball" ? "النقاط" : "الأهداف", n: G.length, ...t, games: G.map((g) => ({ d: g.d, sa: g.sa, sb: g.sb, w: g.w })) };
     // 2) الملعب
-    const v = j.gameInfo && j.gameInfo.venue; if (v) out.venue = [v.fullName, v.address && v.address.city, v.address && v.address.country].filter(Boolean).join("، ");
+    const v = j.gameInfo && j.gameInfo.venue; if (v) out.venue = placeAr([v.fullName, v.address && v.address.city, v.address && v.address.country].filter(Boolean).join("، "));
     if (j.gameInfo && j.gameInfo.attendance) out.att = j.gameInfo.attendance;
     // 3) السجل والفورمة من رأس المباراة
     const hc = (j.header && j.header.competitions && j.header.competitions[0] && j.header.competitions[0].competitors) || [], rec = [null, null], form = [null, null], rh = [null, null];
@@ -2093,7 +2164,7 @@ async function predInfo(env, mt) {
     out.leaders = Object.entries(ld).map(([L, v2]) => [L, v2[0], v2[1]]);
     // 7) آخر 5 مباريات لكل فريق
     const l5 = [[], []];
-    for (const tm of (j.lastFiveGames || [])) { const i = sideOf(tm.team && tm.team.id); if (i < 0) continue; l5[i] = (tm.events || []).slice(-5).reverse().map((e) => { const home = String(e.homeTeamId) === String(tm.team.id); return { r: e.gameResult, s: home ? `${e.homeTeamScore}-${e.awayTeamScore}` : `${e.awayTeamScore}-${e.homeTeamScore}`, o: e.opponent && (PRED_AR[e.opponent.displayName] || e.opponent.displayName), h: home, d: pd(e.gameDate) }; }); }
+    for (const tm of (j.lastFiveGames || [])) { const i = sideOf(tm.team && tm.team.id); if (i < 0) continue; l5[i] = (tm.events || []).slice(-5).reverse().map((e) => { const home = String(e.homeTeamId) === String(tm.team.id); return { r: e.gameResult, s: home ? `${e.homeTeamScore}-${e.awayTeamScore}` : `${e.awayTeamScore}-${e.homeTeamScore}`, o: e.opponent && teamAr(e.opponent.displayName), h: home, d: pd(e.gameDate) }; }); }
     out.last5 = l5;
     // 8) نسبة الفوز المتوقعة (ESPN، سلة) والإصابات
     const pr = j.predictor;
@@ -2179,7 +2250,7 @@ async function predPics(env, budget) {
     // صورة «TBA» (خيال رمادي) من موقع BKFC مو صورة المقاتل: منشيلها
     const PH = /\/TBA[-_]|placeholder|silhouette|generic/i; let fixd = 0; for (const key in P2) if (P2[key] && P2[key].u && PH.test(P2[key].u)) { P2[key] = { u: "", t: now, v: 5 }; fixd++; }
     for (const g of got) { if (PH.test(g.ai || "")) { g.ai = ""; fixd++; } if (PH.test(g.bi || "")) { g.bi = ""; fixd++; } }
-    const miss = []; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && g.a) miss.push([k, g.a]); if (!g.bi && g.b) miss.push([k, g.b]); }
+    const miss = []; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && predNk(g.ae || g.a)) miss.push([k, g.ae || g.a]); if (!g.bi && predNk(g.be || g.b)) miss.push([k, g.be || g.b]); } // ae/be: اسم الفريق الأصلي (المعروض صار عربي)
     const need = [...new Map(miss.map((x) => [x[0] + "|" + predNk(x[1]), x])).values()].filter(([k, n]) => { const x = P2[k + "|" + predNk(n)]; return !x || (!x.u && (x.t < now - 3 * 864e5 || ((k === "fighter" && (x.v || 0) < 6) || (k === "team" && (x.v || 0) < 3)))); }).slice(0, 60);
     const FIGHT2 = /fight|martial|box|kickbox|wrestl|karate|muay|nak muay|judo|grappl|mma|lethwei|sanda|taekwondo/i, CLUB = /football|soccer|club|basketball|team|f\.?c\.?/i;
     const find = async (k, n) => {
@@ -2222,7 +2293,7 @@ async function predPics(env, budget) {
         P2["bk3|" + predNk(n)] = { u, t: now }; if (u) P2["fighter|" + predNk(n)] = { u, t: now, v: 5 }; })); }
     for (let i = 0; i < need.length && Date.now() - t0 < budget; i += 8) await Promise.all(need.slice(i, i + 8).map(async ([k, n]) => { P2[k + "|" + predNk(n)] = { u: await find(k, n), t: now, v: 6 }; }));
     if (need.length) { await env.STORE.put("pred:pic2", JSON.stringify(P2)).catch(() => {}); errs.push(`pic2:${need.filter(([k, n]) => (P2[k + "|" + predNk(n)] || {}).u).length}/${need.length}`); }
-    let ch = 0; for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai && (P2[k + "|" + predNk(g.a)] || {}).u) { g.ai = P2[k + "|" + predNk(g.a)].u; ch++; } if (!g.bi && (P2[k + "|" + predNk(g.b)] || {}).u) { g.bi = P2[k + "|" + predNk(g.b)].u; ch++; } }
+    let ch = 0; for (const g of got) { const k = kind(g); if (!k) continue; const x = predNk(g.ae || g.a), y = predNk(g.be || g.b); if (!g.ai && x && (P2[k + "|" + x] || {}).u) { g.ai = P2[k + "|" + x].u; ch++; } if (!g.bi && y && (P2[k + "|" + y] || {}).u) { g.bi = P2[k + "|" + y].u; ch++; } }
     if (ch || fixd) { const cur = await predMatches(env), m2 = new Map(got.map((x) => [x.id, x])); for (const x of cur) { if (PH.test(x.ai || "")) x.ai = ""; if (PH.test(x.bi || "")) x.bi = ""; const y = m2.get(x.id); if (y) { if (!x.ai && y.ai) x.ai = y.ai; if (!x.bi && y.bi) x.bi = y.bi; } } await env.STORE.put("pred:matches", JSON.stringify(cur)); }
     if (fixd && !need.length) await env.STORE.put("pred:pic2", JSON.stringify(P2)).catch(() => {});
     return { need: need.length, found: need.filter(([k, n]) => (P2[k + "|" + predNk(n)] || {}).u).length, set: ch, bk: bkSt.join(",").slice(0, 200), gl: glSt.join(",").slice(0, 400) }; }
@@ -2232,9 +2303,9 @@ async function predSync(env, force) {
   if (!force && now - last < 20 * 60e3) return { skipped: true };
   await env.STORE.put("pred:sync", String(now)); // قفل: طلب تاني بنفس الوقت ما بيعيد المزامنة
   const cfg = await predCfg(env), on = predOn(cfg);
-  const from = now - 2 * 864e5, to = now + 14 * 864e5, got = [], errs = []; // صاحب المتجر (16 تشرين التاني 2026): وسّعنا المدة لـ 14 يوم ليبيّن مباريات أكتر (خصوصاً وقت التوقف الدولي)
-  const months = [...new Set([now, to].map((t) => predIso(t).slice(0, 6)))];
-  const mmaTo = Infinity, mmaMonths = [...new Set(Array.from({ length: 9 }, (_, i) => { const d = new Date(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i); return predIso(d.getTime()).slice(0, 6); }))]; // MMA بلا حد أيام: كل شهر ESPN حاطّ فيه شي (9 شهور قدّام)
+  const from = now - 2 * 864e5, from7 = now - 7 * 864e5, to = now + 14 * 864e5, got = [], errs = []; // from7: نتيجة النزال ممكن تنكتب بعد كم يوم (رقم 24). // صاحب المتجر (16 تشرين التاني 2026): وسّعنا المدة لـ 14 يوم ليبيّن مباريات أكتر (خصوصاً وقت التوقف الدولي)
+  const months = [...new Set([from, now, to].map((t) => predIso(t).slice(0, 6)))]; // from: بأول الشهر كانت نتايج آخر يوم بالشهر الماضي ما توصل أبداً
+  const mmaTo = Infinity, mmaMonths = [...new Set(Array.from({ length: 10 }, (_, i) => { if (!i) return predIso(from).slice(0, 6); const d = new Date(now); i--; d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + i); return predIso(d.getTime()).slice(0, 6); }))]; // MMA بلا حد أيام: كل شهر ESPN حاطّ فيه شي (9 شهور قدّام)
   const days = []; for (let t = now - 864e5; t <= to; t += 864e5) days.push(predIso(t));
   // دفعات من 5 بطولات، وكل طلب بيرفضو ESPN (403/429) منعيدو مرة بعد ثانية: الطلبات الكتيرة سوا كانت تنرفض
   const getJ = async (u) => { for (let i = 0; i < 2; i++) { const r = await fetch(u, { signal: AbortSignal.timeout(8000), cf: { cacheTtlByStatus: { "200-299": 600, "300-599": 0 } } }); if (r.ok) return r.json(); if (i === 0 && (r.status === 403 || r.status === 429 || r.status >= 500)) { await new Promise((z) => setTimeout(z, 1200)); continue; } throw new Error(String(r.status)); } };
@@ -2247,7 +2318,7 @@ async function predSync(env, force) {
       } catch (e) { errs.push(lg.k + ":" + (e && e.message || e && e.name || "err")); }
     }
   }));
-  for (const lg of PRED_LEAGUES.filter((x) => x.wiki && on.has(x.k))) for (const mt of await wkFetch(lg, errs)) if (mt.at >= from) got.push(mt);
+  for (const lg of PRED_LEAGUES.filter((x) => x.wiki && on.has(x.k))) for (const mt of await wkFetch(lg, errs)) if (mt.at >= from7) got.push(mt);
   // نزالات ويكيبيديا (ONE، Brave): منلاقي المقاتل بـ ESPN من اسمو (صورة، جنس، إحصائيات)، وإذا ما لقيناه منجيب صورتو من صفحتو بويكيبيديا
   { const W = got.filter((g) => g.dOnly), NM = (await env.STORE.get("pred:nm", "json").catch(() => null)) || {}, nk = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
     const need = [...new Set(W.flatMap((g) => [g.a, g.b]).filter((n) => n && !(NM[nk(n)] && NM[nk(n)].t > now - 7 * 864e5)))].slice(0, 200);
@@ -2274,7 +2345,12 @@ async function predSync(env, force) {
   for (const g of got) if (g.dOnly) { const x = ATH[g.aid], y = ATH[g.bid]; g.ai = (x && x.h) || g.wai || ""; g.bi = (y && y.h) || g.wbi || ""; }
     else if (g.sport === "ufc" && g.aid) { const x = ATH[g.aid], y = ATH[g.bid]; if (x) g.ai = x.h; if (y) g.bi = y.h; g.men = !!(x && y && x.g === "M" && y.g === "M"); }
   for (const lg of PRED_LEAGUES.filter((x) => x.sp === "esports" && on.has(x.k))) got.push(...await psFetch(env, lg, from, to, errs));
-  if (on.has("boxing")) for (const mt of await bxFetch(errs)) if (mt.at >= from && mt.at <= now + 35 * 864e5) got.push(mt);
+  if (on.has("boxing")) for (const mt of await bxFetch(errs)) if (mt.at >= from7 && mt.at <= now + 35 * 864e5) got.push(mt);
+  { // (رقم 23) الأسماء بالعربي
+    await teamsAr(env).catch(() => {}); const team = got.filter((g) => g.sport === "football" || g.sport === "basketball"), box = got.filter((g) => g.src === "boxing" && /[A-Za-z]/.test(g.org || "")), new1 = [...new Set([...team.flatMap((g) => [g.a, g.b]), ...box.map((g) => g.org)])].filter((n) => n && !/^(TBA|TBD)$/i.test(n) && /[A-Za-z]/.test(teamAr(n)));
+    if (new1.length) { errs.push("ar:" + new1.length); await teamsAi(env, new1).catch(() => {}); }
+    got.forEach(predArMt);
+  }
   // صاحب المتجر (17 تشرين التاني 2026): «ما تترك ولا لاعب بلا صورة» — للمقاتل يلي لسا بلا صورة: منفتّش باسمو بويكيبيديا، ومنقبل بس صورة رخصتها حرة (pilicense=free، من ويكيميديا)
   // وبس إذا عنوان الصفحة نفس الاسم ووصفها مقاتل/ملاكم. الجواب بينحفظ بـ pred:wn (الفاضي بينعاد فحصو بعد 14 يوم).
   { const WN = (await env.STORE.get("pred:wn", "json").catch(() => null)) || {}, FIGHT = /fight|martial|boxer|boxing|kickbox|wrestl|karate|muay|judo|grappl|mma/i;
@@ -2290,35 +2366,42 @@ async function predSync(env, force) {
     for (const g of fs) { if (!g.ai) g.ai = (WN[predNk(g.a)] || {}).u || ""; if (!g.bi) g.bi = (WN[predNk(g.b)] || {}).u || ""; } }
   // صور اللاعبين/الفرق يلي لقيناها بـ predPics (pred:pic2): منطبّقها بس هون (بلا تفتيش، المزامنة لازم تخلص بـ 30 ثانية)
   { const P2 = (await env.STORE.get("pred:pic2", "json").catch(() => null)) || {}, kind = (g) => (g.sport === "football" || g.sport === "basketball" ? "team" : g.sport === "ufc" || g.sport === "boxing" ? "fighter" : "");
-    for (const g of got) { const k = kind(g); if (!k) continue; if (!g.ai) g.ai = (P2[k + "|" + predNk(g.a)] || {}).u || ""; if (!g.bi) g.bi = (P2[k + "|" + predNk(g.b)] || {}).u || ""; } }
-  const L = await predMatches(env), byId = new Map(L.map((x) => [x.id, x])), B = (await env.STORE.get("pred:board", "json")) || {}; // إذا التخزين علّق منوقف: قبل كانت تكمّل على لوحة فاضية وتكتبها فوق نقاط الكل
+    for (const g of got) { const k = kind(g); if (!k) continue; const x = predNk(g.ae || g.a), y = predNk(g.be || g.b); if (!g.ai && x) g.ai = (P2[k + "|" + x] || {}).u || ""; if (!g.bi && y) g.bi = (P2[k + "|" + y] || {}).u || ""; } }
+  const L = await predMatches(env), byId = new Map(L.map((x) => [x.id, x])), B = (await env.STORE.get("pred:board", "json")) || {}; if (TAR.m) L.filter((x) => x.src).forEach(predArMt); // المحفوظ من قبل كمان // إذا التخزين علّق منوقف: قبل كانت تكمّل على لوحة فاضية وتكتبها فوق نقاط الكل
   let boardDirty = false; const done = [];
   const hidden = new Set(cfg.hide || []);
+  { // (رقم 24) نزال تبدّل خصمو أو انشال من البطاقة: المصدر ما عاد يذكرو، فبينلغى (كان يضل: نفس المقاتل مرتين بنفس البطاقة، وأكتر من «نزال رئيسي»)
+    const ids = new Set(got.map((g) => g.id)), evs = new Set(got.filter((g) => g.seg).map((g) => g.src + "|" + g.eid)), wk = new Set(got.filter((g) => g.dOnly).map((g) => g.src)), bx = got.filter((g) => g.src === "boxing" && g.at > now), bxTo = bx.length >= 8 ? Math.max(...bx.map((g) => g.at)) : 0;
+    for (const x of byId.values()) if (x.src && !x.res && !x.lock && !ids.has(x.id) && x.at > now - 864e5 && (x.src === "boxing" ? x.at > now && x.at <= bxTo : x.seg && (evs.has(x.src + "|" + x.eid) || (x.dOnly && wk.has(x.src))))) { x.res = "x"; x.xa = 1; }
+  }
   for (const g of got) {
     if (hidden.has(g.id)) continue;
     const cur = byId.get(g.id);
     if (!cur) { byId.set(g.id, g); continue; }
     if (g.src === "boxing" && !g.res && cur.res) continue; // صفحة المواعيد ما فيها نتيجة: ما منمسح نتيجة جبناها من صفحة النتايج
     if (cur.lock) continue; // المالك حط النتيجة بإيدو: منترك قرارو
-    if (g.dOnly && cur.a !== g.a && cur.a === g.b) { [g.a, g.b, g.af, g.bf] = [g.b, g.a, g.bf, g.af]; if (g.res === "a") g.res = "b"; else if (g.res === "b") g.res = "a"; g.ord = cur.ord; g.mev = cur.mev; }
+    if (g.dOnly && cur.a !== g.a && cur.a === g.b) { for (const k of ["", "f", "i", "id", "w", "r"]) [g["a" + k], g["b" + k]] = [g["b" + k], g["a" + k]]; if (g.res === "a") g.res = "b"; else if (g.res === "b") g.res = "a"; }
+    if (cur.xa) { if (!g.res && g.at < now - 2 * 864e5) g.res = "x"; else delete cur.xa; } // انلغى لأن ما وصلت نتيجتو: بيضل هيك لحتى توصل (أو رجع عالبطاقة)
     const oldR = predR(cur);
     Object.assign(cur, { ...g, pts: cur.pts || g.pts, ...(g.src === "boxing" ? { imp: !!(cur.imp || g.imp) } : {}) });
     const newR = predR(cur);
     if (!predSameR(oldR, newR)) done.push([cur, oldR, newR]);
   }
+  for (const x of byId.values()) if (x.src && !x.res && !x.lock && x.at < now - (x.dOnly ? 3 : 2) * 864e5) { x.res = "x"; x.xa = 1; } // (رقم 24) مرّ يومين وما وصلت نتيجة: ملغية، وما حدا بيخسر نقاط. وإذا وصلت بعدين (لحد أسبوع) النقاط بتتوزّع
+  { const E = new Map(); for (const x of byId.values()) if (x.seg && x.eid && !x.xa) { const k = x.src + "|" + x.eid, y = E.get(k); if (!y || (x.seg === "main" ? 1e4 : 0) + (x.ord || 0) > (y.seg === "main" ? 1e4 : 0) + (y.ord || 0)) E.set(k, x); } for (const x of byId.values()) if (x.seg) x.mev = E.get(x.src + "|" + x.eid) === x; } // نزال رئيسي واحد لكل بطاقة
   for (let i = 0; i < done.length; i += 10) { // توقعات 10 مباريات سوا (المزامنة لازم تخلص بـ 30 ثانية)
     const D = done.slice(i, i + 10), PK = await Promise.all(D.map(([mt]) => predPicks(env, mt.id)));
     for (let j = 0; j < D.length; j++) boardDirty = (await predSettle(env, B, ...D[j], PK[j])) || boardDirty;
   }
   // منشيل يلي خلص من أكتر من 3 أيام (النقاط بتضل محفوظة بالترتيب)
-  const keep = [...byId.values()].filter((x) => !predFem(x)).filter((x) => !(x.src && predTba(x))).filter((x) => x.dOnly ? !((x.aid && ATH[x.aid] && ATH[x.aid].g === "F") || (x.bid && ATH[x.bid] && ATH[x.bid].g === "F")) : !(x.sport === "ufc" && x.src && x.aid && (ATH[x.aid] ? ATH[x.aid].g !== "M" : true) || x.sport === "ufc" && x.src && x.bid && (ATH[x.bid] ? ATH[x.bid].g !== "M" : true))).filter((x) => !(x.src === "mma-other" && /\bPFL\b/i.test((x.org || "") + " " + (x.league || "") + " " + (x.ev || "")))).filter((x) => !(x.at < now - 3 * 864e5 && (x.res || x.at < now - 7 * 864e5))).sort((x, y) => x.at - y.at).slice(0, 1500); // كان 600 وصار يقصّ نزالات القتال البعيدة
+  const keep = [...byId.values()].filter((x) => !predFem(x)).filter((x) => !(x.src && predTba(x))).filter((x) => x.dOnly ? !((x.aid && ATH[x.aid] && ATH[x.aid].g === "F") || (x.bid && ATH[x.bid] && ATH[x.bid].g === "F")) : !(x.sport === "ufc" && x.src && x.aid && (ATH[x.aid] ? ATH[x.aid].g !== "M" : true) || x.sport === "ufc" && x.src && x.bid && (ATH[x.bid] ? ATH[x.bid].g !== "M" : true))).filter((x) => !(x.src === "mma-other" && /\bPFL\b/i.test((x.org || "") + " " + (x.league || "") + " " + (x.ev || "")))).filter((x) => !(x.at < now - 3 * 864e5 && ((x.res && !x.xa) || x.at < now - 7 * 864e5))).sort((x, y) => x.at - y.at).slice(0, 1500); // كان 600 وصار يقصّ نزالات القتال البعيدة
   await env.STORE.put("pred:matches", JSON.stringify(keep));
   if (boardDirty) await env.STORE.put("pred:board", JSON.stringify(B));
   await env.STORE.put("pred:errs", JSON.stringify(errs.slice(0, 20))).catch(() => {});
   return { ok: true, fetched: got.length, total: keep.length, errs };
 }
 const predMine = (v) => { if (!v) return null; if (typeof v === "string") return { k: v }; const { at, n, ...x } = v; return x; };
-const predOut = (mt, cnt, mine) => ({ id: mt.id, sport: mt.sport, org: mt.org || (mt.league || "").split(" · ")[0] || "", league: mt.league || "", ev: mt.ev || "", evn: mt.evn || "", eid: mt.eid || "", seg: mt.seg || "", ord: mt.ord ?? 0, mev: !!mt.mev, ven: mt.ven || "", dOnly: !!mt.dOnly, ns: !!mt.ns, a: mt.a, b: mt.b, ai: mt.ai || "", bi: mt.bi || "", ar: mt.ar || "", br: mt.br || "", af: mt.af || "", bf: mt.bf || "", sc: mt.sc || "", at: mt.at, draw: !!mt.draw, pts: predBase(mt), res: mt.res || "", meth: mt.meth || "", ra: mt.ra, rb: mt.rb, auto: !!mt.src, counts: cnt || { a: 0, b: 0, d: 0 }, mine: predMine(mine), got: mine && predKeyOk(mt.res) ? predPts(mt, predMine(mine), predR(mt)).p : null });
+const predOut = (mt, cnt, mine) => ({ id: mt.id, sport: mt.sport, org: mt.org || (mt.league || "").split(" · ")[0] || "", league: mt.league || "", ev: mt.ev || "", evn: mt.evn || "", eid: mt.eid || "", seg: mt.seg || "", ord: mt.ord ?? 0, mev: !!mt.mev, ven: mt.ven || "", dOnly: !!mt.dOnly, ns: !!mt.ns, a: mt.a, b: mt.b, ai: mt.ai || "", bi: mt.bi || "", ar: mt.ar || "", br: mt.br || "", af: mt.af || "", bf: mt.bf || "", sc: mt.sc || "", at: mt.at, draw: !!mt.draw, pts: predBase(mt), res: mt.res || "", ...(mt.xa ? { xa: 1 } : {}), meth: mt.meth || "", ra: mt.ra, rb: mt.rb, auto: !!mt.src, counts: cnt || { a: 0, b: 0, d: 0 }, mine: predMine(mine), got: mine && predKeyOk(mt.res) ? predPts(mt, predMine(mine), predR(mt)).p : null });
 async function predApi(request, env, path, m, ctx) {
   if ((path === "/api/pred/probe" || path === "/api/pred/status") && !(await ownReq(request, env))) return denied(); // (v843) فحص داخلي
   if (path === "/api/pred/probe" && m === "GET") {
@@ -2336,8 +2419,8 @@ async function predApi(request, env, path, m, ctx) {
     const last = +(await env.STORE.get("pred:sync").catch(() => 0)) || 0;
     if (Date.now() - last > 20 * 60e3) { if (last === 0) await predSync(env, true).catch(() => {}); else if (ctx && ctx.waitUntil) ctx.waitUntil(predSync(env).catch(() => {})); }
     const g = (k) => env.STORE.get(k, "json").catch(() => null), pMy = acct ? `pred:my:${acct.phone}:` : "";
-    const [L, B, C, U, MY, N, ME] = await Promise.all([predMatches(env), g("pred:board"), g("pred:cnt"), acct && g("pred:u:" + acct.phone), acct ? brList(env, pMy).catch(() => []) : [], brList(env, "pred:n:").catch(() => []), acct && g("pred:me:" + acct.phone)]);
-    const board = Object.entries(B || {}).filter(([, r]) => r.t > 0).map(([ph, r]) => ({ n: r.n || "زبون", p: r.p, w: r.w, t: r.t, me: !!(acct && acct.phone === ph) })).sort((x, y) => y.p - x.p || y.w - x.w).slice(0, 30);
+    const [L, B, P, RK, C, U, MY, N, ME] = await Promise.all([predMatches(env), g("pred:board"), g("soc:pts"), socRanked(env, "all").catch(() => ({ L: [] })), g("pred:cnt"), acct && g("pred:u:" + acct.phone), acct ? brList(env, pMy).catch(() => []) : [], brList(env, "pred:n:").catch(() => []), acct && g("pred:me:" + acct.phone)]);
+    const board = RK.L.slice(0, 30).map(({ ph, r, pts }) => ({ n: pubName(r.n, r.nk), p: pts, w: r.w || 0, t: r.t || 0, me: !!(acct && acct.phone === ph) })); // نفس ترتيب صفحة التصنيف
     const mine = { ...((U && U.k) || {}) }, hideO = new Set(cfg.hideOrgs || []), cnt = new Map(N.map((k) => [k.name.slice(7), k.metadata || {}])), now = Date.now(), need = [], bg = [];
     for (const [id, v] of [...MY.map((k) => [k.name.slice(pMy.length), k.metadata]), ...Object.entries((acct && PM_NEW.get(acct.phone)) || {})]) if (v && !((mine[id] || {}).at > v.at)) mine[id] = v;
     // العدد: توقّعي لازم يكون محسوب فيه (إذا انكتب بعد آخر عدّ منعدّ هلق)، وبعد أي توقّع جديد منعيد العدّ بالخلفية لحد ما يثبت بكل السيرفرات
@@ -2347,9 +2430,9 @@ async function predApi(request, env, path, m, ctx) {
     const nOf = (id) => { const n = cnt.get(id) || (C && C[id]); return n && { a: n.a, b: n.b, d: n.d }; };
     const boxAll = cfg.impAll !== false || !L.some((mt) => mt.sport === "boxing" && mt.imp), impOk = (mt) => cfg.impAll !== false || !!mine[mt.id] || predImp(mt, boxAll); // بالملاكمة: إذا المصدر ما عطى ولا إشارة لقب، منعرض الكل أحسن ما يفضى القسم
     return json({ owner, live, now: Date.now(), sync: last, tiers: PRED_TIERS, cpDays: PRED_CP_DAYS, sports: PRED_SPORTS, leagues: (() => { const on = predOn(cfg); return PRED_LEAGUES.map((x) => ({ k: x.k, n: x.n || "MMA (منظمات تانية)", sp: x.sp, on: on.has(x.k) })); })(),
-      me: acct ? { name: acct.name, ...predMe(B && B[acct.phone], ME) } : null,
+      me: acct ? { name: acct.name, ...predMe(predRow(B, P, acct.phone), ME) } : null,
       orgsAll: owner ? [...new Map(L.filter((mt) => !predFem(mt)).map((mt) => { const o = predOut(mt); return [o.sport + "|" + o.org, { k: o.sport + "|" + o.org, sp: o.sport, n: o.org, hid: hideO.has(o.sport + "|" + o.org) }]; })).values()] : undefined,
-      matches: L.filter((mt) => !predFem(mt) && !(mt.src && predTba(mt))).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, nOf(mt.id), mine[mt.id]))), board });
+      matches: L.filter((mt) => !predFem(mt) && !(mt.src && predTba(mt)) && (!mt.xa || mine[mt.id])).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, nOf(mt.id), mine[mt.id]))), board });
   }
   if (path === "/api/pred/info" && m === "GET") {
     const id = clip(new URL(request.url).searchParams.get("id"), 80);
@@ -2357,7 +2440,7 @@ async function predApi(request, env, path, m, ctx) {
     if (!mt) return json({ error: "المباراة مو موجودة" }, 404);
     // مباراة انحفظت قبل ما نصير نخزّن أرقام الفرق/المقاتلين: منحدّث هلق ومنرجع نقراها
     if (mt.src && mt.src !== "boxing" && !mt.dOnly && !mt.aid) { await predSync(env, true).catch(() => {}); mt = (await predMatches(env)).find((x) => x.id === id) || mt; }
-    const ck = "pred:info3:" + id, hit = await env.STORE.get(ck, "json").catch(() => null);
+    const ck = "pred:info4:" + id, hit = await env.STORE.get(ck, "json").catch(() => null);
     if (hit && hit.t > Date.now() - 6 * 3600e3) return json(hit.v);
     let v; try { v = await predInfo(env, mt); } catch (e) { v = { kind: "none" }; await env.STORE.put("pred:infoerr", JSON.stringify({ t: Date.now(), sport: mt.sport, e: String(e && e.message || e).slice(0, 120) })).catch(() => {}); }
     if (v.kind === "none" && !mt.aid && mt.src !== "boxing") await env.STORE.put("pred:infoerr", JSON.stringify({ t: Date.now(), sport: mt.sport, e: "no ids" })).catch(() => {});
@@ -2372,9 +2455,9 @@ async function predApi(request, env, path, m, ctx) {
     const b = await request.json().catch(() => ({})), tier = PRED_TIERS.find((t) => t[0] === +b.pts);
     if (!tier) return json({ error: "الجايزة مو موجودة" }, 400);
     // (25/12/2026) المصروف بمفتاح الزبون (pred:me)، مو بلوحة النقاط يلي الكل فيها: توزيع نتيجة بنفس اللحظة ما بيمحيه، وهوي ما بيمحي نقاط حدا
-    const kMe = "pred:me:" + acct.phone, [B, me] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get(kMe, "json")]), base = (B || {})[acct.phone], r = predMe(base, me || { s: 0, cp: [] });
-    const now = Date.now(), bal = (r.p || 0) - (r.s || 0);
-    if (!base || bal < tier[0]) return json({ error: "نقاطك لسا ما بتكفي لهالخصم" }, 400);
+    const kMe = "pred:me:" + acct.phone, [B, P, me] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get("soc:pts", "json"), env.STORE.get(kMe, "json")]), base = predRow(B, P, acct.phone), r = predMe(base, me || { s: 0, cp: [] });
+    const now = Date.now(), bal = (r.p || 0) + (r.rv || 0) - (r.s || 0);
+    if (bal < tier[0]) return json({ error: "نقاطك لسا ما بتكفي لهالخصم" }, 400);
     if (r.cp.some((x) => x.exp > now && !x.u && now - (x.at || 0) < 60e3)) return json({ error: "استنى شوي وجرّب" }, 429);
     // الكود محسوب من (الرقم، المصروف قبلو، الدرجة): نفس الكبسة من جهازين بنفس اللحظة = نفس الكود، مو كودين
     const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code = "KO" + [...unb64u(await hmac(env, `cp|${acct.phone}|${r.s || 0}|${tier[0]}`)).slice(0, 6)].map((x) => AB[x % AB.length]).join("");
