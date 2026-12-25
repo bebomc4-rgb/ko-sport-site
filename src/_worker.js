@@ -631,20 +631,72 @@ const PAY_OF = {
   ship: { id: "shamcash", name: "شام كاش قبل الشحن", details: "منبعتلك رقم الحساب عالواتساب، وأول ما يوصل المبلغ منشحن طلبك.", manual: true, v: 1 },
   ws: { id: "deal", name: "بالاتفاق", details: "منتفق على الدفع عالواتساب.", manual: false, v: 1 },
 };
-async function ordersPost0(request, env, ctx, onSaved) {
-  const body = await request.json().catch(() => null);
+// (v860، رقم 13 بصفحة «اختار شو نصلّح») طلب الزبون بمحادثة الواتساب مع البوت: نفس طلب الموقع بالزبط، بينزل باللوحة وبتوصل نفس الإشعارات.
+// الأسعار والحسم وأجرة التوصيل بينحسبو هون من المنتج نفسو (مو من البوت). `dry` = حساب المجموع بس ليعرضو البوت على الزبون قبل ما يأكّد، بلا حفظ.
+// موقّع بمفتاح البوت: order|<وقت>|<نص الطلب>. rid = رقم لهالطلب: نفس التأكيد مرتين = طلب واحد
+async function botOrder(request, env, ctx) {
+  const w = await request.json().catch(() => null), ts = +((w || {}).ts || 0), txt = String((w || {}).body || "");
+  if (!w || txt.length > 12000 || !(await botVerify(env, `order|${ts}|${txt}`, w.sig, ts))) return denied();
+  let b = null; try { b = JSON.parse(txt); } catch {}
+  const phone = b && syPhone(b.phone); if (!phone || !Array.isArray(b.items) || !b.items.length) return json({ error: "الطلب ناقص", need: "items" }, 400);
+  const a = await env.STORE.get("acct:" + phone, "json").catch(() => null);
+  if ((a && a.blocked) || (await banIps(env))["p:" + phone]) return json({ error: "ما فينا نستقبل طلبات من هالحساب حالياً", blocked: true }, 403);
+  // حساب عندنا: الاسم من حسابو. وإلا الاسم الثلاثي يلي كتبو بالمحادثة
+  const name = clip(a && a.name && idState(a) !== 1 ? a.name : b.name, 80).replace(/\s+/g, " ").trim();
+  const products = await getProducts(env, request), items = [], picked = [];
+  // «القياس : S-M-L» مكتوبة كخيار واحد: القياسات جوّاه، ويلي اختارو الزبون بينكتب بملاحظة الطلب
+  const inOpt = (o) => { const L = String(o || "").replace(/^[^:]*:/, "").split(/[-/،,|]/).map((x) => x.replace(/(ال)?قياس/g, "").trim()).filter(Boolean); return L.length > 1 && L.every((x) => x.length <= 5) ? L : null; };
+  for (const it of b.items.slice(0, 20)) {
+    const p = products.find((x) => x.id === String(it.id || "") || (x.aliases || []).includes(String(it.id || "")));
+    if (!p || p.hidden) return json({ error: "منتج مو موجود", need: "items" }, 409);
+    if (!p.inStock) return json({ error: `«${p.name}» خالص هلق`, need: "stock", item: p.name }, 409);
+    const os = p.options || [], oN = arN(it.opt); let opt = os.find((x) => arN(x) === oN) || "";
+    if (!opt && oN) { const c = os.filter((x) => { const q = arN(x); return (" " + q + " ").includes(" " + oN + " ") || (" " + oN + " ").includes(" " + q + " "); }); if (c.length === 1) opt = c[0]; }
+    if (os.length === 1 && inOpt(os[0])) {
+      const L = inOpt(os[0]), z = L.find((x) => (" " + oN + " ").includes(" " + arN(x) + " "));
+      if (!z) return json({ error: `القياس لـ «${p.name}»`, need: "opt", item: p.name, options: L }, 400);
+      opt = os[0]; picked.push(`${p.name}: قياس ${z}`);
+    }
+    if (!opt && os.length === 1) opt = os[0];
+    if (!opt && os.length > 1) return json({ error: `القياس أو اللون لـ «${p.name}»`, need: "opt", item: p.name, options: os }, 400);
+    items.push({ id: p.id, qty: Math.max(1, Math.min(99, parseInt(it.qty) || 1)), opt });
+  }
+  const settings = await getSettings(env, request), carriers = ((settings.shipping && settings.shipping.carriers) || []).filter((c) => c.on !== false);
+  const gN = arN(b.governorate), govs = [...new Set(carriers.flatMap((c) => (c.govs || []).map((g) => g.name)))];
+  const gov = govs.find((g) => arN(g) === gN) || (/دمشق|^الشام$|^شام$/.test(gN) && govs.find((g) => arN(g).includes("دمشق"))) || govs.find((g) => gN && arN(g).replace(/^ال/, "") === gN.replace(/^ال/, "")) || (gN ? govs.find((g) => gN.includes(arN(g).replace(/^ال/, ""))) : "");
+  if (!gov) return json({ error: "المحافظة", need: "governorate", govs }, 400);
+  // الشركة: يلي طلبها الزبون، وإلا التوصيل لباب البيت إذا متوفر لمحافظتو، وإلا أول شركة بتوصل لعندو
+  const cN = arN(b.carrier).replace(/^ال/, ""), can = carriers.filter((c) => (c.govs || []).some((g) => g.name === gov));
+  const where = clip(b.address, 200), wN = arN(where), brsOf = (c) => ((c.govs || []).find((g) => g.name === gov) || {}).branches || [];
+  const brOf = (c) => (c.type !== "branch" ? null : brsOf(c).find((x) => wN && arN(x.name) === wN) || brsOf(c).find((x) => { const q = arN(x.name).replace(/^فرع /, ""); return q.length > 2 && (wN.includes(q) || (wN.length > 2 && q.includes(wN))); }) || null);
+  const car = (cN && can.find((c) => (" " + arN(c.name) + " ").includes(cN) || cN.includes(arN(c.name).split(" ").find((x) => !/^(شركه|للشحن|توصيل|فوري|لباب|البيت)$/.test(x)).replace(/^ال/, "")))) || can.find((c) => c.type === "door") || can.find((c) => brOf(c)) || can[0];
+  if (!car) return json({ error: "ما في توصيل لهالمحافظة حالياً", need: "governorate", govs }, 400);
+  const brs = brsOf(car), br = brOf(car) || (car.type === "branch" && brs.length === 1 ? brs[0] : null);
+  // بلا منطقة أو فرع: البوت بيسأل مرة وحدة (any = الزبون ما بيعرف: الفرع أو الأجرة بيتأكدو مع الطلب)
+  if (!where && !br && !b.any) return json({ error: "المنطقة أو الفرع", need: "address", governorate: gov, carrier: car.name, type: car.type, branches: car.type === "branch" ? can.filter((c) => c.type === "branch").flatMap((c) => brsOf(c).map((x) => x.name)).slice(0, 40) : [] }, 400);
+  if (name.split(" ").filter((x) => x.length > 1).length < 3) return json({ error: "الاسم الثلاثي", need: "name" }, 400);
+  const yalla = car.type === "door" && /yalla|يلا/i.test(car.id + " " + car.name);
+  const body = { items, carrier: car.id, branch: br ? br.name : "", yg: yalla ? { area: where } : undefined, coupon: clip(b.coupon, 30), cur: b.cur === "syp" ? "syp" : "usd",
+    customer: { governorate: gov, address: car.type === "branch" ? "" : where, center: car.type === "branch" ? where : "", notes: clip([...picked, b.notes].filter(Boolean).join(" · "), 400) } };
+  const rid = /^[a-z0-9]{16,40}$/.test(String(b.rid || "")) ? "wa" + b.rid : "";
+  if (!b.dry && rid) { const prev = await ordPrev(env, rid, phone); if (prev) return json({ ok: true, order: prev, again: true }); await ordMark(env, ctx, rid, "wait"); }
+  let key = ""; const bot = { body, acct: { name, phone }, dry: !!b.dry };
+  try { return await ordersPost0(request, env, ctx, (k) => { key = k; }, bot); } finally { if (!b.dry && rid) await ordMark(env, ctx, rid, key); }
+}
+async function ordersPost0(request, env, ctx, onSaved, bot) {
+  const body = bot ? bot.body : await request.json().catch(() => null);
   if (!body || !Array.isArray(body.items) || !body.items.length || !body.customer) return json({ error: "الطلب ناقص" }, 400);
   if (body.items.length > 50) return json({ error: "عدد المنتجات كبير" }, 400);
 
   // ordering needs a customer account (three-part name, Syrian phone, governorate, password)
-  const acctWhy = {}, acct = await acctFromReq(request, env, acctWhy);
+  const acctWhy = {}, acct = bot ? bot.acct : await acctFromReq(request, env, acctWhy);
   if (!acct && acctWhy.reason === "id") return json({ error: "لازم نتأكّد من اسمك أول. اكتب اسمك الحقيقي وارفع صورة الهوية، وأول ما نوافق بيفتح حسابك", needId: true }, 403);
   if (!acct) return acctWhy.reason === "missing" || acctWhy.reason === "busy"
     ? json({ error: "حسابك لسا عم يتجهّز، جرّب تكبس «اطلب» كمان مرة بعد ثواني" }, 503)
     : json({ error: "لازم تسجّل حساب أو تدخل على حسابك قبل ما تطلب", needLogin: true, logout: !!acctWhy.reason }, 401);
   // (v844) حد للطلبات ورا بعض (كل طلب بيبعت رسائل وإشعارات): 8 بالساعة و25 باليوم لكل حساب
   const nH = `ordn:${acct.phone}:${Math.floor(Date.now() / 3600e3)}`, nD = `ordn:${acct.phone}:d${new Date().toISOString().slice(0, 10)}`, ownO = PRED_TESTERS.includes(acct.phone);
-  const [cH, cD] = ownO ? [0, 0] : (await Promise.all([env.STORE.get(nH), env.STORE.get(nD)])).map((x) => +x || 0);
+  const [cH, cD] = ownO || (bot && bot.dry) ? [0, 0] : (await Promise.all([env.STORE.get(nH), env.STORE.get(nD)])).map((x) => +x || 0);
   if (cH >= 8 || cD >= 25) return json({ error: "وصلتنا منك طلبات كتير ورا بعض. راسلنا عالواتساب ومنكمّلك ياهن" }, 429);
   body.customer = { ...body.customer, name: acct.name, phone: acct.phone };
   const c = body.customer;
@@ -686,8 +738,9 @@ async function ordersPost0(request, env, ctx, onSaved) {
       customer.center = ""; // no branch list for this place: the shop confirms where to pick it up
     } else if (carrier.type === "branch") {
       branch = (g.branches || []).find((b) => b.name === body.branch);
-      if (!branch) return json({ error: "اختار الفرع" }, 400);
-      customer.center = branch.name; customer.address = "";
+      if (!branch && !bot) return json({ error: "اختار الفرع" }, 400);
+      if (branch) customer.center = branch.name; // (v860) من البوت بلا فرع معروف: بيضل يلي كتبو الزبون، والمتجر بيأكّدلو الفرع
+      customer.address = "";
     } else customer.center = ""; // home delivery: the address is optional, the shop confirms it on WhatsApp
     const flat = carrier.flatFee === "" || carrier.flatFee == null || isNaN(+carrier.flatFee) ? null : +carrier.flatFee;
     // (14/12/2026) «سعر الشحن كنص» (متل 1-2$): بيبيّن للزبون هيك وما بينضاف عالمجموع، السعر بيتأكد مع الطلب
@@ -696,10 +749,13 @@ async function ordersPost0(request, env, ctx, onSaved) {
     // يلا غو: الأجرة من موقع الزبون (منطقة أو لوكيشن)، بالليرة الجديدة ← دولار بسعر اليوم
     if (carrier.type === "door" && /yalla|يلا/i.test(carrier.id + " " + carrier.name)) {
       const q = ygQuote(body.yg, await ygPlaces(env, ctx, false));
-      if (q.error) return json({ error: q.error }, 400);
-      const r = await fxRate(env, ctx, settings).catch(() => 0);
-      zone.fee = r > 0 ? Math.round((q.syp / r) * 100) / 100 : null;
-      ygInfo = { area: q.area, km: q.km, syp: q.syp, max: q.max, ...(q.gps ? { lat: q.lat, lng: q.lng } : {}) };
+      if (q.error && !bot) return json({ error: q.error }, 400);
+      if (q.error) zone.fee = null; // (v860) من البوت ومنطقة مو معروفة: الأجرة بتتأكد مع الطلب
+      else {
+        const r = await fxRate(env, ctx, settings).catch(() => 0);
+        zone.fee = r > 0 ? Math.round((q.syp / r) * 100) / 100 : null;
+        ygInfo = { area: q.area, km: q.km, syp: q.syp, max: q.max, ...(q.gps ? { lat: q.lat, lng: q.lng } : {}) };
+      }
     }
   } else {
     zone = settings.delivery.zones.find((z) => z.gov === customer.governorate);
@@ -802,8 +858,9 @@ async function ordersPost0(request, env, ctx, onSaved) {
     id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
     discount: disc ? { name: disc.name, code: disc.code, amount: round(disc.amount - (bun ? bun.part : 0)), freeShip: disc.freeShip } : null, ...(bun ? { bundle: { name: bun.name, pct: bun.pct, amount: bun.full } } : {}), tax,
     delivery: { method: zone.method, fee, ...(fee == null && !heavy && zone.feeText ? { feeText: zone.feeText } : {}), carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
-    payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual, ...(pay.v ? { v: 1 } : {}) }, display,
+    payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual, ...(pay.v ? { v: 1 } : {}) }, display, ...(bot ? { src: "wa" } : {}),
   };
+  if (bot && bot.dry) { const r = await fxRate(env, ctx, settings).catch(() => 0); return json({ ok: true, dry: true, order, syp: r > 0 ? Math.round(total * r) : null }); }
   if (!ownO && memOver("ord|" + acct.phone, 10, 3600)) return json({ error: "وصلتنا منك طلبات كتير ورا بعض. راسلنا عالواتساب ومنكمّلك ياهن" }, 429);
   await env.STORE.put(orderKey(ts, id), JSON.stringify(order));
   if (onSaved) onSaved(orderKey(ts, id));
@@ -5918,7 +5975,7 @@ function orderText(o, origin, syp) {
   else if (o.delivery.fee > 0) tot.push(`التوصيل: ${sy(o.delivery.fee) || usd(o.delivery.fee)}`);
   const rv = o.recv && o.recv.name ? `📦 الشحن باسم: ${o.recv.name} · ${o.recv.phone}` : ""; // (v552) المستلم إذا غير صاحب الحساب
   const ll = dl.yg && dl.yg.lat ? `اللوكيشن: https://maps.google.com/?q=${dl.yg.lat},${dl.yg.lng}` : o.loc && o.loc.lat ? `اللوكيشن: https://maps.google.com/?q=${o.loc.lat},${o.loc.lng}` : "";
-  const head = [c.notes ? `📝 ${c.notes}` : "", c.name, whereLine, c.phone, rv, c.address ? "📍 " + c.address : "", dl.yg ? `🛵 ${dl.yg.area} · ~${dl.yg.km} كم من قدسيا` : "", ll, `الكود: ${o.id}`, `الطلب: ${origin}/ar/o/${encodeURIComponent(o.id)}`].filter(Boolean);
+  const head = [o.src === "wa" ? "💬 من محادثة الواتساب" : "", c.notes ? `📝 ${c.notes}` : "", c.name, whereLine, c.phone, rv, c.address ? "📍 " + c.address : "", dl.yg ? `🛵 ${dl.yg.area} · ~${dl.yg.km} كم من قدسيا` : "", ll, `الكود: ${o.id}`, `الطلب: ${origin}/ar/o/${encodeURIComponent(o.id)}`].filter(Boolean);
   if (o.payment && o.payment.v) tot.push(`الدفع: ${o.payment.name}`); // (v844) لحتى مدير المبيعات يعرف إذا لازم يبعت رقم شام كاش
   const at = orderTime(o.createdAt);
   if (at) tot.push(`الوقت: ${at}`);
@@ -9231,6 +9288,8 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
       if (path === "/api/products") {
         if (m === "GET") return productsGet(request, env, ctx);
         if (m === "PUT") { const r = await productsPut(request, env); if (r.ok && ctx) ctx.waitUntil(indexNowAll(request, env, ctx, true).catch(() => {})); return r; }
+      } else if (path === "/api/bot/order" && m === "POST") {
+        return botOrder(request, env, ctx);
       } else if (path === "/api/orders") {
         if (m === "POST") { // (16/12/2026) عدّاد «وين عم يوقف الزبون»: كل طلب انبعت أو انرفض وليش
           let r; try { r = await ordersPost(request, env, ctx); } catch (e) { stat(env, ctx, "fn:srv-err:" + (fnTxt("خطأ بالسيرفر: " + ((e && e.message) || e)) || "خطأ")); throw e; }

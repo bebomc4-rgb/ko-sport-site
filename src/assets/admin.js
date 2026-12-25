@@ -1832,7 +1832,7 @@
     const dt = new Date(o.createdAt).toLocaleString("ar-SY", { dateStyle: "medium", timeStyle: "short" });
     const msg = `مرحبا ${c.name.split(" ")[0]}، معك KO SPORT بخصوص طلبك رقم ${o.id}:\n` + o.items.map((i) => `- ${i.name}${i.opt ? " (" + i.opt + ")" : ""} × ${i.qty}`).join("\n") + `\nالمجموع: ${money(o.total)}${o.delivery && o.delivery.fee === null ? " + التوصيل" : ""}${o.payment ? "\nالدفع: " + o.payment.name : ""}\nمنأكد الطلب؟`;
     return `<article class="order st-${o.status}" data-oid="${esc(o.id)}">
-      <div class="o-head"><span class="o-id">${esc(o.id)}</span><span class="status ${o.status}">${STATUS[o.status]}</span><span class="o-date">${dt}</span><span class="o-total">${money(o.total)}</span></div>
+      <div class="o-head"><span class="o-id">${esc(o.id)}</span><span class="status ${o.status}">${STATUS[o.status]}</span>${o.src === "wa" ? '<span class="o-wa" title="الزبون طلب بمحادثة الواتساب مع البوت">💬 من الواتساب</span>' : ""}<span class="o-date">${dt}</span><span class="o-total">${money(o.total)}</span></div>
       <div class="o-body">
         <div class="o-cust">
           <div><b>${esc(c.name)}</b></div>

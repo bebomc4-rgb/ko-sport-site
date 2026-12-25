@@ -3202,12 +3202,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=859"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=860"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=859"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=860"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3271,7 +3271,7 @@
   }
   const exlCnt = (n) => cntAr(n, "تمرين واحد", "تمرينين", "تمارين", "تمرين");
   async function exlLoadData() {
-    const me = (acct() || {}).phone || ""; // صور البنات بتختلف حسب الحساب (v858)، فنسخة حساب تاني ما بتنفع
+    const me = ((acct() || {}).account || {}).phone || ""; // صور البنات بتختلف حسب الحساب (v858)، فنسخة حساب تاني ما بتنفع
     let cached = null; try { cached = JSON.parse(localStorage.getItem(EXLC) || "null"); if (cached && cached.u !== me) cached = null; } catch (e) {}
     const list = curRoute() === "/exlib/programs"; // لائحة البرامج ما بتستنّى قياس الصور
     const net = (async () => {
@@ -3287,7 +3287,7 @@
       await Promise.all([exlLoad(), list ? 0 : exlRatio()]);
       // بيعيد الرسم إذا تغيّر العدد أو أي اسم عربي أو تصنيف (كان يعيد بس إذا تغيّر العدد، فالترجمة الجديدة ما كانت تبين لحد الفتحة الجاية)
       const sig = (L) => (L || []).length + "|" + (L || []).map((x) => x.i + (x.a || "") + x.m + x.e + (x.n || "") + (x.sw || "")).join("");
-      net.then((f) => { const old = sig(cached.L) + JSON.stringify(cached.cfg || {}); exlApply(f.L, f.cfg); if (old !== sig(f.L) + JSON.stringify(f.cfg || {}) && curRoute().indexOf("/exlib") === 0 && !curRoute().startsWith("/exlib/programs")) exlibPage(); }).catch(() => {});
+      net.then((f) => { const old = sig(cached.L) + JSON.stringify(cached.cfg || {}); exlApply(f.L, f.cfg); if (old !== sig(f.L) + JSON.stringify(f.cfg || {}) && curRoute().indexOf("/exlib") === 0) { exl.prog = null; exlibPage(); } }).catch(() => {});
       return;
     }
     const [f] = await Promise.all([net, exlLoad()]); exlApply(f.L, f.cfg);
@@ -3975,7 +3975,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=859";
+    const url = "/exlib-print.html?v=860";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -6664,14 +6664,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=859"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=860"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=859"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=860"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
