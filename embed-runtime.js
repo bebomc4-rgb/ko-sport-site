@@ -1,20 +1,41 @@
-
+// ملفات الموقع (v853): يلي بيحتاجو الزبون بأول لحظة (__EMB) مكتوب جوّا _worker.js نفسو، فما في أي انتظار.
+// والباقي (لوحة التحكم، الكاشير، التمارين، الصور الكبيرة…) ملفات عادية جنبو بمجلد النشر (__EXT ← /assets/x/<بصمة>.bin)، ومنجيبها وقت الطلب بنفس الشكل بالضبط.
+// قبل كانت كلها جوّا _worker.js (6.5 ميغا)، والسيرفر بيقراهن كلهن مع كل تشغيلة جديدة قبل ما يجاوب أول زبون
 const __EMB_CACHE = new Map();
-function __embGet(p) {
-  let e = __EMB[p]; if (!e && p.endsWith("/")) e = __EMB[(p = p + "index.html")];
-  if (!e && !/\.[a-z0-9]+$/i.test(p) && __EMB[p + ".html"]) e = __EMB[(p = p + ".html")];
-  if (!e) return null;
-  let bytes = __EMB_CACHE.get(p);
-  if (!bytes) { const s = atob(e[0]); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); __EMB_CACHE.set(p, bytes); }
+function __embPath(M, p) {
+  if (M[p]) return p;
+  if (p.endsWith("/") && M[p + "index.html"]) return p + "index.html";
+  return !/\.[a-z0-9]+$/i.test(p) && M[p + ".html"] ? p + ".html" : "";
+}
+function __embGet(p0) {
+  const p = __embPath(__EMB, p0); if (!p) return null;
+  const e = __EMB[p]; let bytes = __EMB_CACHE.get(p);
+  if (!bytes) { if (e[3]) { const s = atob(e[0]); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); } else bytes = new TextEncoder().encode(e[0]); __EMB_CACHE.set(p, bytes); }
   return { bytes, type: e[1], etag: e[2] };
+}
+async function __extGet(real, url, key) {
+  for (let i = 0; ; i++) { // مرتين إذا صار شي بالنص
+    try { const r = await real.fetch(new Request(new URL("/assets/x/" + key + ".bin", url.origin))); if (r.ok) return new Uint8Array(await r.arrayBuffer()); if (i) return null; } catch (e) { if (i) return null; }
+  }
 }
 function __embAssets(real) {
   return {
     async fetch(req, init) {
       const r = typeof req === "string" || req instanceof URL ? new Request(req, init) : req;
-      const m = r.method || "GET";
+      const m = r.method || "GET", url = new URL(r.url);
+      if (url.pathname.startsWith("/assets/x/")) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
       if (m === "GET" || m === "HEAD") {
-        const f = __embGet(new URL(r.url).pathname);
+        let f = __embGet(url.pathname);
+        if (!f && real && real.fetch) {
+          const p = __embPath(__EXT, url.pathname), x = p && __EXT[p];
+          if (x) {
+            if (r.headers.get("if-none-match") === x[2]) return new Response(null, { status: 304, headers: { "content-type": x[1], etag: x[2] } });
+            const bytes = __EMB_CACHE.get(p) || (await __extGet(real, url, x[0]));
+            if (!bytes) return new Response("Try again", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "2" } });
+            if (bytes.length < 65536) __EMB_CACHE.set(p, bytes); // الصغار (أيقونات) بيضلو بالذاكرة
+            f = { bytes, type: x[1], etag: x[2] };
+          }
+        }
         if (f) {
           const h = { "content-type": f.type, etag: f.etag };
           if (r.headers.get("if-none-match") === f.etag) return new Response(null, { status: 304, headers: h });

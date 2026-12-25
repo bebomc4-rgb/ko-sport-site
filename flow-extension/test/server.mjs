@@ -26,7 +26,7 @@ https.createServer({ key: fs.readFileSync(D + "key.pem"), cert: fs.readFileSync(
   const host = (req.headers.host || "").split(":")[0], u = new URL(req.url, "https://" + host), p = u.pathname;
   try {
     if (p === "/__ev") return send(res, 200, { ev, items, accounts: accounts.map((a) => ({ email: a.email, used: a.used, projects: a.projects, library: a.library.map((x) => x.name), set: a.set })) });
-    if (host === "raw.githubusercontent.com") return send(res, 200, remote);
+    if (p === "/flow-remote.json") return send(res, 200, remote);
     if (host === "flow.google.com") {
       if (p.startsWith("/asb/")) { const b = blobs.get(p.slice(5)); return b ? send(res, 200, b.buf, b.type) : send(res, 404, {}); }
       if (p.startsWith("/mock/")) {

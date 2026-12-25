@@ -133,3 +133,5 @@ function parse(css) {
   };
   return block(true);
 }
+
+export { parse as parseCss, splitTop };

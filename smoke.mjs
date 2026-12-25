@@ -32,7 +32,12 @@ const checks = [
   ["/ar/branch/m", /x-ko|KOBranch[\s\S]*serviceWorker/], ["/ar/branch/q/tags", /KOBranch/], ["/go.html", /go-sw\.js/], ["/go-sw.js", /Response\.redirect/],
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
-  ["/admin.html", /<html/i], ["/api/catalog", /./], ["/catalog.txt", /./],
+  // (v853) النسختين: الخفيفة للزبون بلا كود الجملة والتمارين، والكاملة فيها كلشي. وملفات /assets/x ما بتنفتح مباشرة
+  [`/assets/store.js?v=${ver}`, /^(?![\s\S]*data-wsown)[\s\S]*__koS[\s\S]*ko_full/], [`/assets/store.full.js?v=${ver}`, /^window\.__koS=1[\s\S]*data-wsown/], [`/assets/store.full.css?v=${ver}`, /\.exl-|\.wsx-/], ["/assets/x/index.bin", /./, 404],
+  ["/assets/leaflet/leaflet.js", /Leaflet/], ["/manifest.webmanifest", /KO/], ["/assets/brand/icon-512.png", /./],
+  // (v853) أقسام صاحب المتجر: الزائر بيشوف «ما لقينا هالصفحة»، والدراسات مقفولة، ودقّة البوت مفتوحة
+  ["/predict", /<html/i, 404], ["/program-builder.html", /<html/i, 404], ["/program-print.html", /<html/i, 404], ["/exlib-print.html", /<html/i, 404], ["/exlib-up.html", /<html/i, 404], ["/api/studies", /قريباً/, 403], ["/api/exlib/pb", /قريباً/, 403], ["/api/studies/tick", /./],
+  ["/admin.html", /store\.full\.css/], ["/api/catalog", /./], ["/catalog.txt", /./],
   ["/api/products", /^(?![\s\S]*"price")[\s\S]*"name"/], ["/products.json", /not found/, 404], ["/ar/login", /<html/i], // (v845) ولا سعر لحدا مو مسجّل
 ];
 let bad = 0;

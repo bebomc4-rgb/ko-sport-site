@@ -98,7 +98,7 @@
     if (tab === "carts") { loadCarts(); loadLive(); loadFunnel(); }
     if (tab === "subs") loadSubs();
     if (tab === "exlib") { loadExlib(); progStat(); refreshExlTranslation(); }
-    if (tab === "pred") { const fr = $("[data-pred-fr]"); if (fr && !fr.src) { fr.src = "/predict?manage"; addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.koPredH) fr.style.height = Math.max(500, +e.data.koPredH) + "px"; }); } }
+    if (tab === "pred") { const fr = $("[data-pred-fr]"); if (fr && !fr.src && !fr.dataset.go) { fr.dataset.go = "1"; api("/api/pred/pass", { method: "POST" }).catch(() => {}).then(() => { fr.src = "/predict?manage"; }); /* (v853) الصفحة مقفولة إلا لصاحب المتجر: منجيب إذن أول */ addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.koPredH) fr.style.height = Math.max(500, +e.data.koPredH) + "px"; }); } }
     if (tab === "discounts") loadUsed();
     if (tab === "customers") loadCustomers();
     if (tab === "wholesale") wsLoad();
@@ -4048,11 +4048,34 @@
     if (e.target.closest("[data-bk-load]")) {
       const box = $("[data-bk-list]"); box.innerHTML = `<p class="hint">جاري التحميل…</p>`;
       try {
-        const j = await api("/api/admin/backups");
-        const nm = { settings: "الإعدادات والتصميم", products: "المنتجات" };
-        box.innerHTML = (j.backups || []).length ? j.backups.map((b) => `<div class="bk-row"><span><b>${nm[b.kind] || b.kind}${b.why === "pre-fix" ? " — قبل تصليحات 27 تشرين الأول" : ""}</b><small>${new Date(b.ts).toLocaleString("ar-SY")}${b.size ? " · " + Math.round(b.size / 1024) + " كيلوبايت" : ""}</small></span><button type="button" class="btn btn-ghost sm" data-bk-restore="${esc(b.key)}">رجّع هالنسخة</button></div>`).join("")
+        const [D, j] = await Promise.all([api("/api/admin/backups/daily"), api("/api/admin/backups")]);
+        const nm = { settings: "الإعدادات والتصميم", products: "المنتجات" }, N = D.names || {}, dn = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-SY", { weekday: "long", day: "numeric", month: "long" });
+        // (v853) نسخة كل يوم: كبسة على القسم بتطلّع خيارين (يلي انمسح بس، أو كلشي متل هداك اليوم)
+        const day = (x, i) => `<div class="bk-day" data-bk-day="${esc(x.day)}"${i > 2 ? " hidden" : ""}><span><b>${esc(dn(x.day))}</b><small>انحفظت الساعة ${esc(new Date(x.at).toLocaleTimeString("ar-SY", { hour: "numeric", minute: "2-digit" }))}</small></span><div class="bk-gs">${Object.keys(N).filter((g) => (x.p || {})[g]).map((g) => `<button type="button" class="btn btn-ghost sm" data-bk-g="${g}" data-n="${+x.p[g]}">${esc(N[g][0])} <small>${(+(x.c || {})[g] || 0).toLocaleString("en-US")} ${esc(N[g][1])}</small></button>`).join("")}</div><div class="bk-go" data-bk-go hidden></div></div>`;
+        box.innerHTML = `<h4 class="bk-h">نسخة كل يوم</h4>` + ((D.days || []).length ? D.days.map(day).join("") + (D.days.length > 3 ? `<button type="button" class="btn btn-ghost sm" data-bk-old>نسخ أقدم (${D.days.length - 3})</button>` : "") : `<p class="hint">${D.job ? "أول نسخة عم تنحفظ هلق، ارجع بعد نص ساعة." : "لسا ما في نسخ. أول نسخة بتنحفظ لحالها."}</p>`) + `<h4 class="bk-h">قبل كل حفظ (المنتجات والإعدادات)</h4>`;
+        box.innerHTML += (j.backups || []).length ? j.backups.map((b) => `<div class="bk-row"><span><b>${nm[b.kind] || b.kind}${b.why === "pre-fix" ? " — قبل تصليحات 27 تشرين الأول" : ""}</b><small>${new Date(b.ts).toLocaleString("ar-SY")}${b.size ? " · " + Math.round(b.size / 1024) + " كيلوبايت" : ""}</small></span><button type="button" class="btn btn-ghost sm" data-bk-restore="${esc(b.key)}">رجّع هالنسخة</button></div>`).join("")
           : `<p class="hint">لسا ما في نسخ. بتنعمل لحالها مع أول حفظ.</p>`;
       } catch (err) { box.innerHTML = `<p class="hint">${esc(err.message)}</p>`; }
+      return;
+    }
+    if (e.target.closest("[data-bk-old]")) { document.querySelectorAll("[data-bk-day]").forEach((x) => (x.hidden = false)); e.target.closest("[data-bk-old]").remove(); return; }
+    const g = e.target.closest("[data-bk-g]");
+    if (g) {
+      const row = g.closest("[data-bk-day]"), go = row.querySelector("[data-bk-go]"), on = !go.hidden && go.dataset.g === g.dataset.bkG; row.querySelectorAll("[data-bk-g]").forEach((x) => x.classList.toggle("on", x === g && !on));
+      go.hidden = on; go.dataset.g = g.dataset.bkG; go.dataset.n = g.dataset.n;
+      go.innerHTML = `<button type="button" class="btn btn-dark sm" data-bk-do="0">رجّع يلي انمسح بس</button><button type="button" class="btn btn-ghost sm" data-bk-do="1">رجّع كلشي متل هداك اليوم</button><small>«يلي انمسح بس»: الموجود هلق ما بيتغيّر. «كلشي»: القيم القديمة بترجع، ويلي انضاف بعد هداك اليوم بيضل.</small>`;
+      return;
+    }
+    const go = e.target.closest("[data-bk-do]");
+    if (go) {
+      const box = go.closest("[data-bk-go]"), row = box.closest("[data-bk-day]"), all = go.dataset.bkDo === "1", nm = row.querySelector(`[data-bk-g="${box.dataset.g}"]`).firstChild.textContent.trim(), day = row.querySelector("b").textContent;
+      if (!confirm(all ? `ترجّع كل «${nm}» متل ما كانت يوم ${day}؟\nأي تعديل صار عليها من بعدها بيروح.` : `ترجّع يلي انمسح من «${nm}» من بعد ${day}؟\nالموجود هلق ما بيتغيّر.`)) return;
+      box.querySelectorAll("button").forEach((b) => (b.disabled = true)); const st = box.querySelector("small"); let n = 0;
+      try {
+        for (let i = 1; i <= +box.dataset.n; i++) { st.textContent = `عم نرجّع… ${i} من ${box.dataset.n}. خلّي الصفحة مفتوحة`; const x = await api("/api/admin/backups/restore-day", { method: "POST", body: JSON.stringify({ day: row.dataset.bkDay, g: box.dataset.g, part: i, all }) }); n += x.n || 0; }
+        st.textContent = n ? `✅ رجع ${n}. حدّث الصفحة لتشوفهن.` : "كلشي موجود، ما في شي ناقص."; toast(n ? `رجع ${n} ✓` : "ما في شي ناقص");
+      } catch (err) { st.textContent = err.message; toast(err.message); }
+      box.querySelectorAll("button").forEach((b) => (b.disabled = false));
       return;
     }
     const r = e.target.closest("[data-bk-restore]");

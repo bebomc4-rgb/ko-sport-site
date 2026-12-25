@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KO SPORT — صور الجملة بـ Google Flow",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "بتاخد صور الجملة من موقع KO SPORT وبتعدّلها بـ Google Flow بـ Nano Banana 2.1، ولما تخلص حصّتو بتنقل عالحساب يلي بعدو.",
   "permissions": [
     "storage",
@@ -17,7 +17,6 @@
     "https://www.ko-sport.online/*",
     "https://*.googleusercontent.com/*",
     "https://storage.googleapis.com/*",
-    "https://raw.githubusercontent.com/*",
     "https://flow.google.com/*",
     "https://*.google.com/*",
     "<all_urls>"

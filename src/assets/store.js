@@ -269,7 +269,7 @@
     RAW = settings;
     if (PV) settings = { ...settings, design: { ...settings.design, ...(PV.design || {}) }, home: PV.home || settings.home, store: { ...settings.store, ...(PV.store || {}) } };
     { const t = PV || PREVIEW ? "" : kthId(), h = document.documentElement, parts = kthParts(t);
-      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); kthFonts(); } else { delete h.dataset.kth; delete h.dataset.kp; } }
+      if (t) { settings = { ...settings, design: t === "studio" ? kthStudio(settings.design) : kthDesign(settings.design, parts) }; h.dataset.kth = t; h.dataset.kp = parts.join(" "); } else { delete h.dataset.kth; delete h.dataset.kp; } }
     { let own = false; try { own = koOwnRaw() && !asCust(); } catch {} document.documentElement.toggleAttribute("data-kown", own); } // (v758) صاحب المتجر بس (data-kth لحالها بتنحط للزباين كمان بصفحة الجملة: كاربون تلقائي)
     S = settings;
     if (!PV && window.KOMedia) { try { KOMedia.init(S.audio); } catch {} }
@@ -331,7 +331,7 @@
   const themeCss = (D) => Object.entries(themeColors(D)).map(([k, v]) => `--c-${k}:${v}`).join(";");
   const LOGO_H = { s: 30, m: 38, l: 50 };
   function fontUrl(d) {
-    const fams = [], add = (n, ws) => { if (n && n !== "system") fams.push(`family=${encodeURIComponent(n).replace(/%20/g, "+")}:wght@${[...new Set(ws)].sort().join(";")}`); };
+    const fams = [], add = (n, ws) => { if (n && n !== "system" && n !== "Cairo" /* (v853) من عنا: store.css */) fams.push(`family=${encodeURIComponent(n).replace(/%20/g, "+")}:wght@${[...new Set(ws)].sort().join(";")}`); };
     const hw = +d.headingWeight || 700, bw = +d.bodyWeight || 400;
     if (d.headingFont === d.bodyFont) add(d.headingFont, [hw, bw, 800]); else { add(d.headingFont, [hw, 800]); add(d.bodyFont, [bw, 700]); }
     return fams.length ? `https://fonts.googleapis.com/css2?${fams.join("&")}&display=optional` : "";
@@ -582,6 +582,7 @@
     const logo = kwrap ? (kpd === "above" ? `${kdrag}<span class="kl-cap">${logo0}</span>` : kpd === "below" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : kpd === "in" ? `<span class="kl-cap">${kdrag}${logo0}</span>` : kpd === "inend" ? `<span class="kl-cap">${logo0}${kdrag}</span>` : kpd === "end" ? `<span class="kl-cap">${logo0}</span>${kdrag}` : `${kdrag}<span class="kl-cap">${logo0}</span>`) : logo0;
     document.querySelectorAll("[data-logo]").forEach((el) => { el.innerHTML = logo; });
     try { stLogoOffsets(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(stLogoOffsets); } catch {}
+    kthSnap();
     const an = $("[data-announce]"), text = C.announcement || (PREVIEW && (d.announceOn ?? true) ? "✍️ اكتب نص شريط التنبيهات من لوحة التحكم" : "");
     let closed = false; try { closed = !PREVIEW && localStorage.getItem("ko_ann_closed") === text; } catch {}
     const show = !!text && (d.announceOn ?? true) && !(d.announceClosable && closed);
@@ -2337,15 +2338,21 @@
       out.innerHTML = trackHtml(j);
     } catch (err) { out.innerHTML = `<div class="trk cancel">${esc(err.message)}</div>`; }
   }
-  // simple formatting for the store's own pages: paragraphs, "- " lists, **bold**, links
+  // simple formatting for the store's own pages: paragraphs, "- " lists, "# " titles, **bold**, [text](link), links
+  // (v853) سطر سطر: العنوان لحالو والقائمة لحالها حتى لو ما بيناتهن سطر فاضي (كان «من نحن» يطلع كلو عنوان واحد عريض). نفسها pageHtml بـ _worker.js
   function richText(t) {
-    const inline = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-    return String(t || "").split(/\n{2,}/).map((blk) => {
-      const ls = blk.split("\n");
-      if (ls.every((l) => /^\s*[-•]\s+/.test(l))) return `<ul>${ls.map((l) => `<li>${inline(l.replace(/^\s*[-•]\s+/, ""))}</li>`).join("")}</ul>`;
-      if (/^#\s/.test(blk)) return `<h2>${inline(blk.replace(/^#\s/, ""))}</h2>`;
-      return `<p>${ls.map(inline).join("<br>")}</p>`;
-    }).join("");
+    const inline = (x) => esc(x).replace(/(^|[\s(])(\$\d+(?:\.\d+)?)/g, '$1<bdi dir="ltr">$2</bdi>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+      .replace(/\[([^\]]+)\]\((wa|#\/[^\s)]*|https?:\/\/[^\s)]+)\)/g, (m, a, u) => (u[0] === "#" ? `<a href="${u}">${a}</a>` : `<a href="${u === "wa" ? "https://wa.me/" + C.whatsapp : u}" target="_blank" rel="noopener">${a}</a>`))
+      .replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    const out = []; let ul = [], p = [];
+    const end = () => { if (p.length) out.push(`<p>${p.map(inline).join("<br>")}</p>`); if (ul.length) out.push(`<ul>${ul.map((l) => `<li>${inline(l)}</li>`).join("")}</ul>`); ul = []; p = []; };
+    for (const l of String(t || "").split("\n")) {
+      if (/^\s*[-•]\s+/.test(l)) { if (p.length) end(); ul.push(l.replace(/^\s*[-•]\s+/, "")); }
+      else if (/^#+\s/.test(l)) { end(); out.push(`<h2>${inline(l.replace(/^#+\s+/, ""))}</h2>`); }
+      else if (!l.trim()) end();
+      else { if (ul.length) end(); p.push(l); }
+    }
+    end(); return out.join("");
   }
   function page(slug) {
     const pg = (S.pages || []).find((x) => x.slug === slug && x.on !== false);
@@ -2394,7 +2401,7 @@
     if (typeof products !== "undefined") for (const p of products) delete p.price;
     NOPR = true; try { const L = JSON.parse(localStorage.getItem("ko_snap_products") || "null"); if (Array.isArray(L)) localStorage.setItem("ko_snap_products", JSON.stringify(L.map(({ price, ...o }) => o))); } catch {}
   }
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
+  const acctSet = (j) => { if (j.delBack) setTimeout(() => toast("رجع حسابك، وانلغى طلب الحذف ✓"), 900); const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (window.__koLite) setTimeout(window.__koLite, 1200); /* (v853) طلع صاحب المتجر أو تاجر أو موظف: بينتقل للنسخة الكاملة */ if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2419,7 +2426,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
   addEventListener("pageshow", () => setTimeout(waResume, 600));
   setTimeout(waResume, 1500);
-  const acctOut = () => { try { localStorage.removeItem(ACK); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb" || k === "ko_ordl") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); prStrip(); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
+  const acctOut = () => { try { localStorage.removeItem(ACK); localStorage.removeItem("ko_full"); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb" || k === "ko_ordl") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); prStrip(); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
   const acctRestore = async () => {
@@ -2809,7 +2816,11 @@
     window.scrollTo(0, 0);
   }
   // صفحة التوقعات جوّا المتجر نفسو (صاحب المتجر 17 تشرين التاني 2026): صفحة نظامية بالموقع وبالتطبيق، مو موقع لحالو
-  function predictPage() {
+  // (v853) صفحات أقسام صاحب المتجر (التوقعات، اعمل برنامجك) السيرفر ما بيفتحها إلا لحسابو، والإطار ما بيبعت إلا الكوكي: إذا الجهاز ما عندو ياها بعد، منجيبها أول
+  let ownCkOk = false;
+  const ownCk = async () => { try { if (ownCkOk || sessionStorage.getItem("ko_me_ok")) return; const r = await fetch("/api/acct/me", { credentials: "same-origin", cache: "no-store", headers: { authorization: "Bearer " + acct().token } }); ownCkOk = r.ok; } catch {} };
+  async function predictPage() {
+    const at = curRoute(); await ownCk(); if (curRoute() !== at) return;
     app.innerHTML = `<iframe class="pred-fr" src="/predict?embed" title="توقّعات KO" loading="eager"></iframe>`;
     const fr = app.querySelector(".pred-fr");
     window.onmessage = (e) => {
@@ -2821,8 +2832,9 @@
     };
   }
   // «اعمل برنامجك» جوّا المتجر نفسو (22/11/2026): نفس صفحة المولّد بإطار، بدل ما تفتح برابط خارجي
-  function buildPage() {
+  async function buildPage() {
     document.title = "اعمل برنامجك | " + (C.name || "");
+    const at = curRoute(); await ownCk(); if (curRoute() !== at) return;
     app.innerHTML = `<iframe class="pb-fr" src="/program-builder.html?embed&v=469" title="اعمل برنامجك" loading="eager" allow="web-share"></iframe>`;
     const fr = app.querySelector(".pb-fr");
     // الطول من جوّا الإطار، و«طلوع لأول المولّد» بس إذا أولو مو ظاهر (كان السكرول ينط لتحت مع كل اختيار)
@@ -2970,7 +2982,15 @@
     if (has("klogo")) { c.ftrBg = "#111111"; c.ftrFg = ""; o.footerBg = ""; o.footerText = ""; if (o.darkPal || d.darkPal) o.darkPal = { ...(d.darkPal || {}), ...(o.darkPal || {}), ftr: "#111111" }; } // (v698) «أسفل الصفحة دايماً الخلفية سودا»
     return { ...d, ...o, colors: c };
   }
-  function kthFonts() { if (document.querySelector("link[data-kth-font]")) return; const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.kthFont = ""; l.href = "https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&display=swap"; document.head.appendChild(l); }
+  // (v853) تقرير الفحص رقم 45: آخر شكل للنسخة النهائية محفوظ بالجهاز، وindex.html بيحطو قبل أول رسمة. قبل كان الموقع يبيّن بالتصميم الحالي أول شي وبعدين ينقلب
+  function kthSnap() {
+    const h = document.documentElement;
+    try {
+      if (kthId() !== "final" || PV || PREVIEW) { localStorage.removeItem("ko_kths"); return; }
+      const a = {}; for (const x of h.attributes) if (/^data-(?!bn-|sdir)/.test(x.name)) a[x.name] = x.value;
+      localStorage.setItem("ko_kths", JSON.stringify({ c: h.style.cssText, a, l: (document.querySelector("[data-logo]") || {}).innerHTML || "" }));
+    } catch {}
+  }
   // تسجيل دخول/خروج، «👁 متل الزبون»، أو تغيير الاختيار: المعاينة بتنطبق أو بتنشال
   function kthSync() {
     const h = document.documentElement, t = kthId();
@@ -3289,6 +3309,7 @@
     const sg = curRoute().split("/"), hm = sg[2] || "", he = sg[3] || "";
     if (hm === "programs") return exlProgPage(he);
     if (hm === "my") return exlMyPage();
+    if ((hm === "women" || hm === "review") && !koOwn()) { location.replace("#/exlib"); return; } // (v853) هالصفحتين لصاحب المتجر حتى لو انتشر القسم
     if (hm === "women") return exlWomenPage();
     if (hm === "review") return exlReviewPage();
     if (hm === "studies" || hm === "nutri") { app.innerHTML = '<div class="loading">جاري التحميل…</div>'; return gymLoad().then(() => { if (window.KOGym && curRoute().indexOf("/exlib/" + hm) === 0) window.KOGym[hm](app, gymH()); }); }
@@ -4988,7 +5009,7 @@ ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النس�
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? myOrdSec() : ""}
-      <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
+      <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>${koOwnRaw() ? "" : '<button type="button" class="acc-del" data-acc-del>احذف حسابي</button>'}`;
     app.onclick = (e) => {
       if (e.target.closest("[data-ord-all]")) { myOrdAll = true; const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdersHtml(myOrdCache); return; }
       if (e.target.closest("[data-relog]")) { acctOut(); route(null, false); return; }
@@ -5001,6 +5022,7 @@ ${koOwn() ? myOrdSec() : ""}
       const ks = e.target.closest("[data-ksport-set]"); if (ks) { kthSportSet(!!ks.dataset.ksportSet); account(); return; }
       const kv = e.target.closest("[data-kpillv-set]"); if (kv) { kthPillVSet(kv.dataset.kpillvSet); account(); return; }
       const ko = e.target.closest("[data-kopt]"); if (ko) { kOptSet(ko.dataset.kopt, ko.dataset.v); account(); return; }
+      if (e.target.closest("[data-acc-del]")) { acctDel(); return; }
       if (e.target.closest("[data-logout]")) { askConfirm("بدك تسجّل خروج من حسابك؟", "نعم، اطلع").then((y) => { if (y) { acctOut(); route(null, false); } }); return; }
     };
     app.onchange = null;
@@ -5071,6 +5093,15 @@ ${koOwn() ? myOrdSec() : ""}
   }
 
   // small confirmation box (instead of the browser's plain confirm)
+  // (v853) «احذف حسابي»: غوغل بلاي بيطلبها من كل تطبيق فيه حسابات. الحذف بعد 7 أيام من السيرفر، والدخول من جديد بيلغيه
+  async function acctDel() {
+    const A = acct(); if (!A || !(await askConfirm("بدك تحذف حسابك؟ بعد 7 أيام بينمحي هو وعنوانك ونقاطك وتقييماتك. إذا غيّرت رأيك، فوت على حسابك قبلها وبينلغى الحذف.", "إي، احذفو"))) return;
+    try {
+      const r = await fetch("/api/acct/del", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }), j = await r.json().catch(() => ({}));
+      if (!r.ok) return toast(esc(j.error || "ما زبط، جرّب كمان مرة"));
+      acctOut(); route(null, false); scrollTo(0, 0); toast("وصلنا طلبك. حسابك بينمحي بعد 7 أيام");
+    } catch { toast("ما في اتصال، جرّب كمان مرة"); }
+  }
   function askConfirm(text, ok) {
     return new Promise((res) => {
       const d = document.createElement("dialog"); d.className = "ko-confirm";
@@ -6314,7 +6345,7 @@ ${trustH()}
     else if (a === "page") page(b || "");
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
-    else if (["predict", "me", "rank", "u", "exlib", "goods"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (["predict", "me", "rank", "u", "exlib", "goods", "build"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!wsVis()) {
       if (!wsAsked && !asCust()) { wsAsked = true; app.innerHTML = '<div class="loading">لحظة…</div>'; acctRestore().then(() => { if (/^\/wholesale/.test(curRoute())) route(null, true); }); return finishRoute(hs, keepScroll, keepY, revisit); } // (v845) يمكن صار تاجر من بعد آخر دخول
       location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
@@ -7155,9 +7186,11 @@ ${trustH()}
       })
       .catch(() => toast("ما في اتصال، افتح الرابط كمان مرة"));
   })();
+  // (v853) كبسة على زر قبل ما يجهز الكود (index.html بيحفظها بـ __koTap): بتتنفّذ هلق بدل ما تضيع
+  const koTap = () => { const t = window.__koTap; window.__koTap = 0; window.__koRdy = 1; if (t && Date.now() - t[1] < 6000) setTimeout(() => { const b = document.querySelector(t[0]); if (b) b.click(); }, 0); };
   cssReady.then(() => {
   if (snapSettings && snapSettings.store && snapStr && !snapStale) {
-    try { setData(snapSettings, JSON.parse(snapStr)); chrome(); renderCount(); route(); booted = true; } catch {}
+    try { setData(snapSettings, JSON.parse(snapStr)); chrome(); renderCount(); route(); booted = true; koTap(); } catch {}
   }
   fresh.then(async ([st, data]) => {
     srvOk = true;
@@ -7168,7 +7201,7 @@ ${trustH()}
     const changed = dataStr !== snapStr || stStr !== JSON.stringify(snapSettings) || (wasOut && !!acct());
     snapStore.set("ko_snap_settings", stStr);
     snapStore.set("ko_snap_products", dataStr);
-    if (!booted) { setData(st, data); chrome(); renderCount(); route(); return; }
+    if (!booted) { setData(st, data); chrome(); renderCount(); route(); koTap(); return; }
     // (v850) الصفحة انفتحت من الجهاز: منعيد رسمها بس إذا تغيّر شي بيبيّن للزبون (مو عدد المبيعات)، وبلا ما نقطع لمستو
     const pend = route.pend; route.pend = 0;
     if (changed) {

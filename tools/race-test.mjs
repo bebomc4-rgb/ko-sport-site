@@ -1,6 +1,6 @@
-// تجربة الكبسات بنفس اللحظة (25/12/2026):  node build.mjs && node tools/race-test.mjs [votes many change reviews social owner redeem fail]
+// تجربة الكبسات بنفس اللحظة (25/12/2026):  node tools/race-test.mjs [votes many change reviews social owner redeem fail]
 // 50 زبون بيكبسو سوا من 3 مواقع و6 نسخ من السيرفر، على تخزين متل Cloudflare KV الحقيقي: القراية محفوظة 60 ثانية، list بتتأخر، وكتابة وحدة بالثانية لنفس المفتاح (429).
-// لازم كل يلي انقلو «انحفظ» يكون محفوظ، والقوائم المجمّعة توصل للعدد الصح. شغّلها بعد أي تعديل على predApi أو socialApi أو reviews. الوقت مسرّع K مرة (20). بعدها: git checkout dist
+// لازم كل يلي انقلو «انحفظ» يكون محفوظ، والقوائم المجمّعة توصل للعدد الصح. شغّلها بعد أي تعديل على predApi أو socialApi أو reviews. الوقت مسرّع K مرة (20).
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { pathToFileURL } from 'node:url';
 const RT = Date, real = () => performance.timeOrigin + performance.now(), t0 = real(), sTO = globalThis.setTimeout;
 let K = +process.env.K || 20; const base = Date.now();
@@ -46,13 +46,15 @@ function world({ sameLag = 0, otherLag = 60e3, fail = 0 } = {}) {
 
 // نسخة من dist بالقسم الاجتماعي مفتوح (بالتجربة بس)
 const only = process.argv.slice(2), DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ko-race-')), FILE = path.join(DIR, '_worker.js');
-{ const src = fs.readFileSync(new URL('../dist/_worker.js', import.meta.url), 'utf8'), t = src.replace(/^const SOCIAL_LIVE = false;/m, 'const SOCIAL_LIVE = true;'); fs.writeFileSync(FILE, t); }
+{ const src = fs.readFileSync(new URL('../src/_worker.js', import.meta.url), 'utf8'), t = src.replace(/^const SOCIAL_LIVE = false;/m, 'const SOCIAL_LIVE = true;'); if (t === src) throw new Error('SOCIAL_LIVE?'); fs.writeFileSync(FILE, t); }
 globalThis.fetch = async () => { throw new Error('no net'); };
 console.warn = () => {}; const SECRET = 'local-secret-local-secret-1234567';
 const tok = (ph) => { const b = `${ph}.${Date.now() + 1e12}.aaaaaaaa`; return b + '.' + crypto.createHmac('sha256', SECRET).update(b).digest('base64url'); };
 const PH = (i) => '09' + String(40000000 + i), OWN = '0938986875';
 let seq = 0; const NODES = []; // كل عقدة = نسخة لحالها من السيرفر (isolate) بموقع
-async function nodes(W, n = 6, locs = 3) { const out = []; for (let i = 0; i < n; i++) { const store = W.at(i % locs); if (i >= locs) store.__ = 1; const mod = (await import(pathToFileURL(FILE).href + '?n=' + ++seq)).default; out.push({ mod, loc: i % locs, env: { STORE: out[i % locs] && i >= locs ? out[i % locs].env.STORE : store, ADMIN_PASSWORD: 'test-admin-local', AI: { run: async () => ({ response: '' }) } } }); } return out; }
+// (v853) كود السيرفر الأصلي من src (بـ dist صار مصغّر، فما بينفتح فيه SOCIAL_LIVE)، وملفات الموقع من src كمان
+const ASSETS = { fetch: async (r) => { try { return new Response(fs.readFileSync(new URL('../src' + new URL(r.url || r).pathname, import.meta.url))); } catch { return new Response('', { status: 404 }); } } };
+async function nodes(W, n = 6, locs = 3) { const out = []; for (let i = 0; i < n; i++) { const store = W.at(i % locs); if (i >= locs) store.__ = 1; const mod = (await import(pathToFileURL(FILE).href + '?n=' + ++seq)).default; out.push({ mod, loc: i % locs, env: { STORE: out[i % locs] && i >= locs ? out[i % locs].env.STORE : store, ADMIN_PASSWORD: 'test-admin-local', AI: { run: async () => ({ response: '' }) }, ASSETS } }); } return out; }
 const bg = new Set();
 async function call(node, path, { m = 'GET', b, ph, admin, ip } = {}) {
   const h = { 'cf-connecting-ip': ip || (ph ? '10.' + (+ph.slice(-6) >> 16 & 255) + '.' + (+ph.slice(-6) >> 8 & 255) + '.' + (+ph.slice(-6) & 255) : '9.9.9.9'), 'content-type': 'application/json' };

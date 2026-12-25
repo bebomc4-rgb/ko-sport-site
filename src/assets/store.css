@@ -830,6 +830,7 @@ html:not([data-logo-round=off])[data-l-hdr=app] .logo img{width:calc(var(--logo-
 .page-doc{max-width:780px;margin:0 auto;background:var(--c-card-bg);color:var(--c-card-fg);border-radius:var(--radius);padding:24px 26px;line-height:1.9}
 .page-doc h2{font-size:19px;margin:20px 0 6px}.page-doc ul{padding-inline-start:22px}.page-doc a{text-decoration:underline}
 .foot-pages a{display:block}
+.foot .foot-pages{flex-wrap:wrap;gap:0 20px}.foot .foot-pages a{padding:7px 0} /* (v853) 4 صفحات: كل رابط بسطرو كامل بدل ما ينكسر الكلام */
 .dw-pages{border-top:1px solid var(--line);margin-top:6px;padding:6px 0}
 .drawer .dw-pages a{display:block;padding:12px 18px;border:0;font-size:15px;opacity:.85}
 .summary .coupon-in .btn{width:auto;margin:0;flex:none;padding:9px 16px}
@@ -3288,6 +3289,10 @@ html[data-kp~=wholesale] .wsx-hero .wsx-search svg{color:#F5BA13}
 .kpk-act button{flex:1}
 .kpk-act [data-kpk-mix]{background:#F5BA13;border-color:#F5BA13;color:#111}
 html.kpk.kpc-logo .logo,html.kpk.kpc-header .top .search,html.kpk.kpc-nav .bnav,html.kpk.kpc-cards .card,html.kpk.kpc-prices .pz .new-price,html.kpk.kpc-gold .btn-black,html.kpk.kpc-gold .card .add,html.kpk.kpc-wholesale .wsx-hero,html.kpk.kpc-font h2{outline:2px dashed #F5BA13;outline-offset:3px}
+/* (v853) خطوط النسخة النهائية من عنا بدل غوغل: 55 كيلو بدل 112، وبلا مواقع غريبة. Cairo (400-900) وExo 2 مايل (700-900)، بالأحرف يلي منستعملها بس. المتصفح ما بينزّلهن إلا إذا في كتابة فيهن. الرخصة: fonts/OFL.txt */
+@font-face{font-family:Cairo;font-style:normal;font-weight:400 900;font-display:optional;src:url(/assets/fonts/cairo-ar.woff2?v=1) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+204F,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:Cairo;font-style:normal;font-weight:400 900;font-display:optional;src:url(/assets/fonts/cairo-la.woff2?v=1) format("woff2");unicode-range:U+0020-007E,U+00A0,U+00AB,U+00B7,U+00BB,U+00D7,U+2013-2014,U+2018-201D,U+2022,U+2026,U+2190,U+2192}
+@font-face{font-family:"Exo 2";font-style:italic;font-weight:700 900;font-display:swap;src:url(/assets/fonts/exo2-i.woff2?v=1) format("woff2");unicode-range:U+0020-007E,U+00A0}
 /* (18/12/2026) «⭐ النسخة النهائية» (html[data-kth=final]): لوغو KO الأساسي ثابت بالليلي والنهاري، خط Cairo (من kthDesign)، أسعار Exo أصغر شوي
    وحمرا إذا في خصم، بطاقات وأزرار الحالي بس الأزرار السودا بتصير ذهبية بالليلي، وزر بيبدّل البطاقات (الحالي/كاربون) تحت زر «✏️ تعديل» فوق، لأن تحت بيغطي شريط تطبيق الأندرويد والإشعارات */
 .kth-btns [data-kth-set=final]{grid-column:1/-1}
@@ -3304,7 +3309,7 @@ html[data-kp~=klogo] .dw-head .logo img{height:32px!important}
 html[data-kp~=psmall] .price,html[data-kp~=psmall] .sx-pr,html[data-kp~=psmall] .wsx-pr{font-family:'Exo 2',var(--head)!important;font-style:italic;font-weight:800;zoom:.88}
 html[data-kp~=pred]{--pz-nc:#d92d20!important}
 html[data-kp~=pred][data-theme=dark]{--pz-nc:#ff6b6b!important}
-html[data-kp~=pred] .pz .old-price{color:#d92d20;opacity:.85}
+html[data-kp~=pred] .pz .old-price{color:#d92d20;opacity:1}
 html[data-kp~=pred][data-theme=dark] .pz .old-price{color:#ff8a8a}
 html[data-kp~=darkgold][data-theme=dark]{--c-btn-bg:#F5BA13!important;--c-btn-fg:#111!important;--c-btn2-bg:#F5BA13!important;--c-btn2-fg:#111!important}
 html[data-kp~=darkgold][data-theme=dark] .btn-black,html[data-kp~=darkgold][data-theme=dark] .card .add{background:#F5BA13!important;color:#111!important;border-color:#F5BA13!important}
@@ -3568,6 +3573,7 @@ html[data-kp~=st-cards] .card:not(.wsx-card) .buy-now{display:none!important}
 html[data-kp~=st-cards] .grid{gap:12px!important}
 /* صفحة المنتج */
 html[data-kp~=st-product] .pcrumbs,html[data-kp~=st-product] .pcrumbs a{font-size:12.5px!important;color:#55585F!important}
+html[data-kp~=st-product][data-theme=dark] .pcrumbs,html[data-kp~=st-product][data-theme=dark] .pcrumbs a{color:#a9acb6!important}
 html[data-kp~=st-product] .pdp .gal-wrap{background:#fff!important;border:1.5px solid #C9CBD6!important;border-radius:10px!important;overflow:hidden}
 html[data-kp~=st-product] .pdp .pdp-img{border-radius:0!important;background:#fff!important}
 html[data-kp~=st-product] .pdp-thumbs button{border:1.5px solid #C9CBD6!important;border-radius:8px!important;background:#fff!important;box-shadow:none!important}
@@ -4519,3 +4525,6 @@ html[data-theme=dark] .sold-out{color:#ff8a80}
 .wsx-tier{opacity:1}
 #app .wsp-info .wsx-tier small{color:color-mix(in srgb,var(--c-card-fg) 72%,var(--c-card-bg))}
 .ord-sk .ord-row{min-height:86px;border:1px solid var(--line);border-radius:14px;opacity:.5}
+/* (v853) «احذف حسابي» بآخر صفحة حسابي */
+.acc-del{display:block;margin:14px auto 0;padding:12px 16px;background:none;border:0;color:var(--muted);font:inherit;font-size:13.5px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+html[data-theme=dark] .acc-del{color:#a9a9b3}

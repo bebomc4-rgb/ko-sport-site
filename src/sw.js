@@ -22,16 +22,20 @@ async function shellPut(key) {
 }
 // النسختين + ملفات الكود يلي بدهن ياها، لحتى الفتحة الجاي تكون كلها من الجهاز
 async function shellAll() {
-  const t = (await shellPut(TPL)) + (await shellPut(ROOT)), c = await caches.open(ASSET);
-  for (const u of new Set([...t.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css)\?v=\d+)"/g)].map((m) => m[1]))) { try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } catch (x) {} }
+  const t = (await shellPut(TPL)) + (await shellPut(ROOT)), c = await caches.open(ASSET), L = new Set([...t.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css)\?v=\d+)"/g)].map((m) => m[1]));
+  // (v853) جهاز بياخد النسخة الكاملة (صاحب المتجر، تاجر، موظف): الإصدار الجديد منها كمان بينزل سلف
+  const v = (/store\.js\?v=(\d+)/.exec(t) || [])[1]; if (v && (await c.keys()).some((r) => /\/store\.full\.js/.test(r.url))) for (const x of ["js", "css"]) L.add(`/assets/store.full.${x}?v=${v}`);
+  for (const u of L) { try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } catch (x) {} }
   trim(ASSET, 120);
 }
+// طلب صفحة: مع accept، لأن الطلب يلي منعملو هون بيطلع بلاه، والسيرفر ما كان يعرف إنو بدنا صفحة، فالرابط الغلط (متل /zzz) كان يفتح أبيض بدل «ما لقينا هالصفحة»
+const docReq = (u) => new Request(u, { cache: "no-cache", credentials: "same-origin", redirect: "manual", headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" } });
 async function shellNav(e, req, key) {
   const c = await caches.open(SHELL), hit = await c.match(key);
   if (hit) { e.waitUntil(wait(2500).then(() => shellPut(key)).catch(() => {})); return hit; }
   try {
     // أول مرة (أو بعد إصدار جديد): من النت متل قبل، وإذا في نسخة وطوّل النت 3.5 ثانية منستعملها
-    const r = await fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" }));
+    const r = await fetch(docReq(req.url));
     e.waitUntil(wait(4000).then(shellAll).catch(() => {}));
     return r;
   } catch (x) { return (await c.match(key)) || (await c.match(TPL)) || (await c.match(ROOT)) || offline(); }
@@ -40,7 +44,7 @@ async function cashGet() { const r = await fetch("/ar/branch", { cache: "no-cach
 async function cashNav(e, req) { // من الجهاز فوراً، والنسخة الجديدة بتنزل بالخلفية للمرة الجاي
   const hit = await (await caches.open(CASH)).match(CASHP);
   if (hit) { e.waitUntil(new Promise((r) => setTimeout(r, 3000)).then(cashGet).catch(() => {})); return hit; }
-  let r; try { r = await fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" })); } catch (x) { return offline(); }
+  let r; try { r = await fetch(docReq(req.url)); } catch (x) { return offline(); }
   if (r.ok && r.headers.get("x-ko-cash")) { const c = r.clone(); e.waitUntil(caches.open(CASH).then((x) => x.put(CASHP, c)).catch(() => {})); }
   return r;
 }
@@ -147,7 +151,7 @@ self.addEventListener("fetch", (e) => {
       try {
         // On a slow connection (no answer in 3.5 s) the last saved copy of this page opens at once,
         // and the fresh one is stored for next time. Always ask the server (cache:"no-cache"), never a page the browser stored earlier, so a visitor never sees an old design
-        const r = await networkFirst(new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" }), SHELL, 3500);
+        const r = await networkFirst(docReq(req.url), SHELL, 3500);
         trim(SHELL, 25); // every /ar/… address is its own entry now
         return r;
       } catch {

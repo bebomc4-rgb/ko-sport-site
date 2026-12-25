@@ -26,9 +26,9 @@ const step = async (t) => { await setSt({ msg: t, stepAt: Date.now() }); if (STE
 const hhmm = (t) => (t - Date.now() > 12 * 3600_000 ? "بكرا " : "") + new Date(t).toLocaleTimeString("ar-SY", { hour: "2-digit", minute: "2-digit" });
 
 // ===== تشخيص وتحديث من بعيد =====
-// remote.json بالريبو (الإضافة بتقراه كل دقيقة): sel = أنماط الصفحة، probe/shot/dump = طلب فحص/صورة شاشة/نسخة من شكل الصفحة،
+// remote.json (الإضافة بتقراه كل دقيقة من الموقع، وبيتغيّر مع أول رفع للموقع): sel = أنماط الصفحة، probe/shot/dump = طلب فحص/صورة شاشة/نسخة من شكل الصفحة،
 // reset = تصفير الفشل والحصص، stop2 = وقّف، reload = الإضافة بتعيد تحميل حالها من المجلد (بعد ما Claude يحط الملفات الجديدة فيه)
-const REMOTE = "https://raw.githubusercontent.com/bebomc4-rgb/ko-sport-site/master/flow-extension/remote.json";
+const REMOTE = "https://ko-sport.online/flow-remote.json"; // (v853) من الموقع نفسو (build.mjs بينسخو من remote.json هون)، لأنو ملفات GitHub رح تصير خاصة
 let RC = {};
 async function remote() {
   try { const r = await fetch(REMOTE + "?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }); if (r.ok) { RC = await r.json(); await chrome.storage.local.set({ rc: RC }); } }

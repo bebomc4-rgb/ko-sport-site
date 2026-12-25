@@ -16,7 +16,8 @@
   - `src/assets/fx.js` (المؤثرات والوضع الداكن)، `promo.js`، `pwa.js`، `games.js`، `imgstudio.js`، `themes.js`، `packs.js`.
   - `src/cash.html` + `src/assets/cash.js` + `cash.css` — صفحة كاشير الفروع السريعة (`/ar/branch…`)، و`branch.js` جوّاها. اقرا «سرعة فتح الكاشير» بـ `HANDOFF.md` قبل ما تعدّل عليها.
   - `src/sw.js` — service worker (رقم النسخة `ko-vNN`).
-- `build.mjs` — `node build.mjs` بيبني `dist/_worker.js` (كل الملفات مضمّنة جوّاه، لأن رفع ملفات كتير من لوحة Cloudflare بيفشل عند صاحب المتجر).
+- `build.mjs` — `node build.mjs` بيبني `dist/` (v853): `_worker.js` فيه السيرفر وملفات الزبون الأساسية بس (`EMBED`)، والباقي ملفات عادية بـ `dist/assets/x/` (`embed-runtime.js` بيجيبها وقت الطلب بنفس العنوان ونفس الشكل).
+- **نسختين من المتجر (v853، `tools/lite.mjs`):** `store.js`/`store.css` الخفيفة لكل الزباين، و`store.full.js`/`store.full.css` الكاملة لصاحب المتجر والتجار والموظفين (`ko_full` بالجهاز) والصفحات التقيلة. الاتنين بيطلعو لحالهن من نفس الملفين بـ `src/assets` (ما تكتب شي مرتين). كود جديد لصاحب المتجر أو الجملة أو التمارين: ضيف دالتو بـ `STUB` أو مستمعو بـ `DROP`، وإذا نسيت ما بينكسر شي (بيضل بالخفيفة). ملف جافاسكربت جديد بيرسم شي للزبون: ضيفو بلائحة `liteCss` بـ `build.mjs`.
 - `ko-catalog.js` — ربط مجيب الواتساب (K FAST AI) بـ `/api/catalog/search`.
 
 ## قواعد
@@ -35,9 +36,11 @@
 - **أي commit بيغيّر `HANDOFF.md` أو ملفات `.md` بس (بلا `src/`) لازم يكون فيه `[skip ci]` برسالتو.** كل push لـ master بيعمل نشر جديد للموقع على Cloudflare، وكل نشر بيبرّد الكاش وبيشغّل مزامنة كاملة (`predSync`) على أول زبون — 62 نشر بيوم واحد (8/12/2026) كانو عم يبطّئو الموقع عالزباين.
 - مع كل إصدار: زيد رقم `ko-vNN` بـ `src/sw.js` و `?v=NN` بـ `src/index.html` و `src/admin.html`.
 - بعد أي تعديل: `node build.mjs` لازم يمرق بلا أخطاء (`node --check`).
-- الرفع: `npx wrangler pages deploy dist --project-name ko-sport` (بيطلب تسجيل دخول Cloudflare أول مرة)، أو اضغط `dist/_worker.js` بملف zip وارفعه من لوحة Cloudflare: Create deployment ← Save and Deploy.
+- الرفع: push لـ `master` (Cloudflare بيبني لحالو)، بأمر `bash tools/release.sh`. احتياط: `npx wrangler pages deploy dist --project-name ko-sport`، أو اضغط **مجلد `dist` كامل** بملف zip (مو `_worker.js` لحالو من v853) وارفعه من لوحة Cloudflare: Create deployment ← Save and Deploy.
 - لا تكتب كلمة سر لوحة التحكم بالكود؛ `ADMIN_PASSWORD` لازم يكون Secret بإعدادات Cloudflare.
 - النصوص يلي بتطلع للزبون: سوري مفهوم، ومن دون أغلاط إملائية.
+- اسم المتجر بالعربي **«كاي أو سبورت»** (مو «كو سبورت»)، وبالإنكليزي KO SPORT.
+- كلشي لحساب صاحب المتجر بيضل لحسابو: ما بيطلع لزبون ولا تاجر ولا موظف إلا إذا قال هوي. القفل بمكانين: `ownReq` بـ `_worker.js`، و`route()` بـ `store.js`.
 
 ## الفحص
 - الموقع: https://ko-sport.pages.dev — لوحة التحكم: /admin.html

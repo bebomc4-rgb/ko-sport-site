@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>/* inside the Android app (WebView, "; wv)") the page is fixed-size: no +/- zoom buttons. Normal browsers keep zoom (accessibility). */if(/; wv\)/.test(navigator.userAgent)){document.querySelector('meta[name=viewport]').setAttribute("content","width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover")}</script>
 <script>document.documentElement.classList.add("js")</script>
+<script>/* (v853) كبسة على زر (القائمة، بحث، تصفية، ترتيب) قبل ما يوصل كود المتجر عالنت البطيء: منحفظها، وstore.js بينفّذها أول ما يجهز (koTap) */document.addEventListener("click",function(e){if(window.__koRdy)return;var b=e.target.closest&&e.target.closest("[data-action],[data-open-filter],[data-open-sort]"),k=b&&b.getAttribute("data-action");window.__koTap=b?[k?'[data-action="'+k+'"]':b.hasAttribute("data-open-filter")?"[data-open-filter]":"[data-open-sort]",Date.now()]:0},true)</script>
+<script>/* (v853) الزبون بياخد نسخة خفيفة من كود وتنسيق المتجر. صاحب المتجر والتجار والموظفين (ko_full بجهازهن) والصفحات التقيلة بياخدو الكاملة. الشرح بـ tools/lite.mjs */try{if(localStorage.getItem("ko_full")==="1")window.__koFull=1}catch(e){}if(/^\/ar\/(wholesale|exlib|goods|branch|build|predict|me|rank|u|idcard)(\/|$)/.test(location.pathname)||/[?&](preview|ipv|apv|full|blkpreview|idpreview)=/.test(location.search)||/^ko-[ia]pv$/.test(window.name))window.__koFull=1</script>
 <script>/* start loading the catalogue and settings at once, while the scripts are still downloading */try{var koH;try{/* (v845) الأسعار للمسجّلين: إذا الكوكي راحت بس الدخول محفوظ بالجهاز، منبعت التوقيع من أول طلب */var koA=JSON.parse(localStorage.getItem("ko_acct")||"null");if(koA&&koA.token&&document.cookie.indexOf("ko_acct=")<0)koH={authorization:"Bearer "+koA.token}}catch(e){}var koF=function(u,h){return fetch(u,{cache:"no-store",headers:h||{}}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})};window.__koF=[koF("/api/settings?r=1"),koF("/api/products?r=1",koH)]}catch(e){}</script>
 <script>/* صاحب المتجر (16 تشرين التاني 2026): الموقع ما بينفتح جوّا إنستغرام، بينفتح بالمتصفح فوراً (منشان تسجيل الدخول يضل واحد) */(function(){try{var ua=navigator.userAgent||"";if(!/Instagram/i.test(ua))return;var u=location.href,ss=window.sessionStorage,tried=ss&&ss.getItem("ko_ig");try{ss&&ss.setItem("ko_ig","1")}catch(e){}
 var and=/Android/i.test(ua),ios=/iPhone|iPad|iPod/i.test(ua);
@@ -36,6 +38,7 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link data-headfont rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/assets/store.css?v=852">
+<script>if(window.__koFull)document.write('<link rel="stylesheet" href="/assets/store.'+'full.css?v=852"><link rel="preload" as="script" href="/assets/store.'+'full.js?v=852">')</script>
 <link rel="stylesheet" href="/assets/promo.css?v=852" media="print" onload="this.media='all'">
 <script>
 /* Runs before first paint: apply last-known design */
@@ -70,6 +73,8 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
   }
   if (reduce || (/[?&]preview=1/.test(location.search))) void 0;
   window.__koSnap = s;
+  // (v853) صاحب المتجر مشغّل «النسخة النهائية»: آخر شكل محفوظ بجهازو (kthSnap بـ store.js) من أول رسمة
+  if (window.__koFull) try { var kq = localStorage.getItem("ko_kth") === "final" && JSON.parse(localStorage.getItem("ko_kths") || "null"); if (kq) { d.style.cssText = kq.c; for (var z in kq.a) d.setAttribute(z, kq.a[z]); window.__koKl = kq.l; } } catch (e) {}
 })();
 </script>
 </head>
@@ -137,6 +142,7 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
 </nav>
 <script>
 /* bottom bar exactly as last time, before the first paint */
+if (window.__koKl) document.querySelectorAll("[data-logo]").forEach(function (e) { e.innerHTML = window.__koKl; });
 (function () { try { var b = JSON.parse(localStorage.getItem("ko_bnav") || "null"), d = document.documentElement, n = document.querySelector("[data-bnav]");
   if (!b || !n || (b.dk !== (d.getAttribute("data-theme") === "dark"))) return;
   n.innerHTML = b.html; for (var k in b.v) d.style.setProperty(k, b.v[k]); for (var q in b.a) d.setAttribute(q, b.a[q]);
@@ -149,6 +155,7 @@ var later=function(){setTimeout(show,and&&!tried?1500:0)};if(document.readyState
 <script src="/assets/fx.js?v=852" defer></script>
 <script src="/assets/media.js?v=852" defer></script>
 <script src="/assets/promo.js?v=852" defer></script>
+<script>if(window.__koFull)document.write('<script src="/assets/store.'+'full.js?v=852" defer><\/script>')</script>
 <script src="/assets/store.js?v=852" defer></script>
 <script src="/assets/pwa.js?v=852" defer></script>
 </body>
