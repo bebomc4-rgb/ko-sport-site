@@ -3693,8 +3693,8 @@ async function branchApi(request, env, path, m, ctx) {
 // صاحب المتجر: «بدي قسم كل البضاعة يلي بالموقع، جملة مع مفرق… وانتبه الفرز بس لإلي لازم يطلع».
 // أسماء الأقسام والمورّدين ممنوع تنكتب بالكود ولا بأي ملف بالريبو (الريبو عام، وgoods.js بيقدر يفتحو أي حدا): محفوظة بالـ KV بس، وبتتغيّر من الصفحة نفسها (#/goods).
 // الفرز لحالو برّا المنتجات: ولا كلمة منو بتنكتب على المنتج، فما في طريقة يطلع للزباين أو التجار أو الموظفين مع بيانات المتجر.
-//   gds:cfg = {g: [{k: مفتاح القسم، n: اسمو}], wa: مفتاح القسم يلي بياخد منتجات الواتساب لحالو}
-//   gds:map = {منتج: [مفتاح القسم أو «-» يعني بلا فرز، وقت التغيير بالثواني]}   المنتج: r:<مفرق>  w:<جملة>  x:<bx> (نفس المنتج بالمفرق والجملة)  r:<مفرق>~2 (منتجين بالمفرق بنفس الرقم)
+//   gds:cfg = {g: [{k: مفتاح القسم، n: اسمو، s: [{k، n}] أقسام جوّاه (اختياري، v841)}], wa: مفتاح القسم يلي بياخد منتجات الواتساب لحالو}
+//   gds:map = {منتج: [مفتاح القسم أو «-» يعني بلا فرز، وقت التغيير بالثواني، مفتاح القسم الجوّاني (إذا في)]}   المنتج: r:<مفرق>  w:<جملة>  x:<bx> (نفس المنتج بالمفرق والجملة)  r:<مفرق>~2 (منتجين بالمفرق بنفس الرقم)
 //   gds:bak = نسخة احتياط من gds:map (مرة باليوم)
 // منتج ما إلو سطر بالـ map: إذا جاي من الواتساب (wa) فهو بقسم cfg.wa، وإلا «بلا فرز».
 const GDS_K = /^[a-z][a-z0-9]{0,7}$/;
@@ -3716,12 +3716,13 @@ async function goodsApi(request, env, path, m, ctx) {
     return json({ now, cfg, items: [...M.values()], map: map || {} }, 200, no);
   }
   if (act === "set" && m === "POST") {
-    // set = {منتج: [قسم، وقت]}. المتصفح بيعيد يبعت آخر 3 دقايق مع كل حفظ، والأحدث لكل منتج بيربح: نسخة قديمة من الـ KV ما بتضيّع فرز انعمل من شوي
-    const ch = Object.entries(body.set || {}).slice(0, 6000).map(([k, v]) => [k, String((v && v[0]) || ""), Math.min(Math.round(+(v && v[1])) || now, now + 60)]).filter(([k, g]) => /^[rwx]:./.test(k) && k.length <= 160 && (g === "-" || GDS_K.test(g)));
+    // set = {منتج: [قسم، وقت، قسم جوّاني أو ""]}. المتصفح بيعيد يبعت آخر 3 دقايق مع كل حفظ، والأحدث لكل منتج بيربح: نسخة قديمة من الـ KV ما بتضيّع فرز انعمل من شوي
+    // صفحة مفتوحة من قبل v841 ما بتبعت الجوّاني: إذا المنتج ضل بنفس القسم، قسمو الجوّاني بيضل متل ما هو
+    const ch = Object.entries(body.set || {}).slice(0, 6000).map(([k, v]) => [k, String((v && v[0]) || ""), Math.min(Math.round(+(v && v[1])) || now, now + 60), v && v[2] != null ? String(v[2]) : null]).filter(([k, g, , q]) => /^[rwx]:./.test(k) && k.length <= 160 && (g === "-" || GDS_K.test(g)) && (!q || GDS_K.test(q)));
     if (!ch.length) return bad("ما في شي ينحفظ");
     for (let t = 0; ; t++) {
       const cur = (await env.STORE.get("gds:map", "json")) || {}, was = JSON.stringify(cur); let n = 0;
-      for (const [k, g, at] of ch) { const c = cur[k]; if (c && (c[1] > at || (c[1] === at && c[0] === g))) continue; cur[k] = [g, at]; n++; }
+      for (const [k, g, at, q] of ch) { const c = cur[k], z = g === "-" ? "" : q == null ? (c && c[0] === g && c[2]) || "" : q; if (c && (c[1] > at || (c[1] === at && c[0] === g && (c[2] || "") === z))) continue; cur[k] = z ? [g, at, z] : [g, at]; n++; }
       if (!n) break;
       try { await env.STORE.put("gds:map", JSON.stringify(cur)); } catch (e) { if (t > 3) throw e; await new Promise((r) => setTimeout(r, 1100)); continue; } // KV: كتابة وحدة بالثانية لنفس المفتاح
       later(ctx, (async () => { if (was.length > 2 && !(now - +(((await env.STORE.getWithMetadata("gds:bak")).metadata || {}).at || 0) < 86400)) await env.STORE.put("gds:bak", was, { metadata: { at: now } }); })());
@@ -3730,10 +3731,13 @@ async function goodsApi(request, env, path, m, ctx) {
     return json({ ok: true, now }, 200, no);
   }
   if (act === "cfg" && m === "POST") {
-    const g = (Array.isArray(body.g) ? body.g : []).slice(0, 12).map((x) => ({ k: String((x && x.k) || ""), n: clip(x && x.n, 40).replace(/\s+/g, " ") })).filter((x) => GDS_K.test(x.k) && x.n), ks = new Set(g.map((x) => x.k));
+    const rows = (L, max) => (Array.isArray(L) ? L : []).slice(0, max).map((x) => ({ k: String((x && x.k) || ""), n: clip(x && x.n, 40).replace(/\s+/g, " "), s: x && x.s })).filter((x) => GDS_K.test(x.k) && x.n), twice = (L) => new Set(L.map((x) => x.k)).size !== L.length || new Set(L.map((x) => normAr(x.n))).size !== L.length;
+    const [old, map] = await Promise.all([gdsCfg(env), env.STORE.get("gds:map", "json")]), was = new Map(old.g.map((x) => [x.k, x])); // قسم بلا s = صفحة قديمة ما بتعرف الأقسام الجوّانية: بتضل متل ما هي
+    const g = rows(body.g, 12).map((x) => { const q = x.s === undefined ? (was.get(x.k) || {}).s || [] : rows(x.s, 6).map(({ k, n }) => ({ k, n })); return { k: x.k, n: x.n, ...(q.length ? { s: q } : {}) }; }), ks = new Map(g.map((x) => [x.k, x]));
     if (!g.length) return bad("اكتب اسم قسم واحد عالقليلة");
-    if (ks.size !== g.length || new Set(g.map((x) => normAr(x.n))).size !== g.length) return bad("في اسمين متل بعض");
-    const used = new Set(Object.values((await env.STORE.get("gds:map", "json")) || {}).map((v) => v[0])), gone = (await gdsCfg(env)).g.find((x) => !ks.has(x.k) && used.has(x.k));
+    if (twice(g) || g.some((x) => x.s && twice(x.s))) return bad("في اسمين متل بعض");
+    const used = new Set(); for (const v of Object.values(map || {})) { used.add(v[0]); if (v[2]) used.add(v[0] + "/" + v[2]); }
+    const gone = old.g.find((x) => !ks.has(x.k) && used.has(x.k)) || [].concat(...old.g.map((x) => (x.s || []).filter((q) => ks.has(x.k) && !(ks.get(x.k).s || []).some((z) => z.k === q.k) && used.has(x.k + "/" + q.k))))[0];
     if (gone) return bad(`«${gone.n}» فيه منتجات. انقلهن لقسم تاني أول، وبعدين شيلو`, 409);
     const cfg = { g, wa: ks.has(body.wa) ? body.wa : "" }; await env.STORE.put("gds:cfg", JSON.stringify(cfg));
     return json({ ok: true, cfg }, 200, no);
