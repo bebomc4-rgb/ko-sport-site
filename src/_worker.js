@@ -8787,7 +8787,7 @@ async function exlibApi(request, env, path, m) {
   // ملف PDF «اعمل برنامجك» (23/11/2026): تطبيق الأندرويد (WebView) ما بينزّل ملفات blob، فالصفحة بترفع الملف هون
   // وبياخد رابط عادي بينزل منو، وبينبعت عالواتساب (بيتمسح لحالو بعد 30 يوم). بس ملفات PDF، وحد أعلى 8MB.
   // (v853) «اعمل برنامجك» لحساب صاحب المتجر بس لحد ما يقول «انشرها» (PB_LIVE). روابط الـPDF يلي انعملت قبل بتضل تفتح
-  if (!PB_LIVE && ((path === "/api/exlib/pb" && m === "GET") || (/^\/api\/exlib\/pdf(\/wa)?$/.test(path) && m === "POST")) && !isAdmin(request, env) && !(await ownReq(request, env))) return json({ error: "قريباً" }, 403, nos);
+  if (!PB_LIVE && ((path === "/api/exlib/pb" && m === "GET") || (/^\/api\/exlib\/pdf(\/wa)?$/.test(path) && m === "POST")) && !(await ownReq(request, env))) return json({ error: "قريباً" }, 403, nos);
   if (path === "/api/exlib/pdf" && m === "POST") {
     const a = await acctFromReq(request, env); if (!a) return json({ error: "سجّل دخول بحسابك لنجهّزلك الملف", login: true }, 401, nos); // (v843) قبل كان أي حدا بيقدر يرفع ملفات على الموقع
     const pk = "pbup:" + a.phone + ":" + new Date().toISOString().slice(0, 10), pn = +((await env.STORE.get(pk)) || 0);

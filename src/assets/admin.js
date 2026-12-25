@@ -42,12 +42,13 @@
   });
   let ROLE = "owner", ROLE_NAME = "";
   const ALLOW = { orders: ["dash", "orders", "carts", "customers"], manager: null, owner: null };
-  const allowed = (tab) => { const a = ALLOW[ROLE]; if (a) return a.includes(tab); if (ROLE === "manager") return !["staff", "dev", "exlib"].includes(tab); return true; };
+  const allowed = (tab) => { const a = ALLOW[ROLE]; if (a) return a.includes(tab); if (ROLE === "manager") return !["staff", "dev", "exlib", "pred"].includes(tab); return true; }; // (v861) التوقعات لحساب صاحب المتجر بس
   async function login() {
     const j = await api("/api/login", { method: "POST" });
     ROLE = j.role || "owner"; ROLE_NAME = j.name || "";
     ss.set("ko_admin", pass);
     $$("[data-tab]").forEach((b) => (b.hidden = !allowed(b.dataset.tab)));
+    $$(".d-quick [data-goto]").forEach((b) => { if (!allowed(b.dataset.goto)) b.remove(); }); // (v861) اختصار لقسم مو إلو = ما بيبيّن
     $$(".w-grp").forEach((g) => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains("w-grp")) { if (n.dataset.tab && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
     const who = $("[data-who]"); if (who) who.textContent = ROLE === "owner" ? "" : `دخلت كـ ${ROLE_NAME} (${ROLE === "orders" ? "طلبات" : "مدير"})`;
     try { await loadOrders(true); } catch {}
@@ -66,7 +67,7 @@
     const hashTab = location.hash.slice(1); if (TAB_TITLES[hashTab]) first = hashTab;
     show(TAB_TITLES[first] && allowed(first) && first !== "colledit" ? first : "dash");
     loadCarts(true).catch(() => {});
-    loadSubs(true).catch(() => {});
+    if (ROLE !== "orders") loadSubs(true).catch(() => {}); // (v861) موظف «الطلبات» ما إلو اشتراكات: الرفض (401) كان يطلّعو من اللوحة فور ما يدخل
     if (ROLE !== "orders") loadReviews(true).then(() => { if (!$("[data-view=dash]").hidden) renderDash(); }).catch(() => {});
     fetch("/api/settings").then((r) => r.json()).then((st) => { const n = $("[data-store-name]"); if (n && st.store && st.store.name) n.textContent = st.store.name; }).catch(() => {});
     setInterval(() => { if (!$("[data-view=orders]").hidden) loadOrders(true).catch(() => {}); }, 60000);

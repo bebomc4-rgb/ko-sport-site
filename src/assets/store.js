@@ -3202,12 +3202,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=860"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=861"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=860"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=861"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3975,7 +3975,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=860";
+    const url = "/exlib-print.html?v=861";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -5425,9 +5425,9 @@ ${trustH()}
         ${SIZE_NOTE}
         <div class="field" data-gov-field><label for="f-gov">المحافظة</label><select id="f-gov" name="governorate" required><option value="">اختار المحافظة</option>${govs.map((g) => `<option ${saved.governorate === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select><div class="msg"></div></div>
         ${heavyCart ? `<div class="note heavy-note" data-heavy-note hidden>🏋️ طلبك فيه أغراض تقيلة (أوزان، دامبل، كيس ملاكمة…)، فسعر الشحن بيتحدد عند التأكيد.</div>` : ""}
-        ${useCarriers ? `<div class="field" data-carrier-field hidden><label>شركة الشحن</label><div class="pay-opts" data-carriers></div><div class="msg"></div><div class="note ship-note" data-ship-note><b>⏱ مدة الشحن من 2 لـ 4 أيام</b> حسب الفرع. منشحن الطلب فور استلامه، والتأخير بيكون من شركة الشحن حسب المحافظة والفرع.</div></div>
+        ${useCarriers ? `<div class="field" data-carrier-field hidden><label>شركة الشحن</label><div class="pay-opts" data-carriers></div><div class="msg"></div><div class="note ship-note" data-ship-note><b>⏱ مدة الشحن من يوم لـ3 أيام</b> حسب المحافظة. منشحن الطلب فور استلامه، والتأخير بيكون من شركة الشحن حسب المحافظة والفرع.</div></div>
         <div class="field" data-branch-field hidden><label data-branch-label>فرع القدموس للشحن</label><select id="f-branch" name="branch" hidden tabindex="-1" aria-hidden="true"></select><button type="button" class="qb-pick" data-branch-pick></button><div class="msg"></div></div>` : ""}
-        ${YG ? `<div class="note ship-note" data-yg-note hidden>🚀 <b>يلا غو داخل دمشق:</b> التوصيل فوري بنفس اليوم.</div>` : ""}
+        ${YG ? `<div class="note ship-note" data-yg-note hidden>🚀 <b>يلا غو داخل دمشق:</b> بيوصلك بنفس اليوم أو تاني يوم.</div>` : ""}
         ${YG ? `<div class="field yg-loc" data-yg-loc hidden><label for="f-yga">مكان الاستلام</label><div class="yg-in"><input id="f-yga" data-yg-area autocomplete="off" placeholder="اكتب منطقتك، مثلاً: المزة، باب توما…"><div class="yg-sug" data-yg-sug hidden></div></div><div class="yg-btns"><button type="button" class="btn btn-dark loc-one" data-yg-gps>📍 حدّد موقعي الحالي على الخريطة</button></div><div class="loc-prev" data-yg-prev hidden title="كبسة لتعدّل المكان"></div><div class="yg-res" data-yg-res hidden></div><div class="msg"></div></div>` : ""}
         ${YG ? `<label class="yg-opt" data-yg-card hidden><input type="checkbox" name="yalla" ${saved.yalla ? "checked" : ""}><span class="yg-ic">⚡</span><span><small class="yg-or">أو بدل الشحن بالقدموس:</small><b>توصيل سريع لباب البيت عن طريق يلا غو (ضمن دمشق)</b><small>${esc(YG.note || "اختاره إذا كنت بدمشق، والطلب بيوصل لعندك عالبيت")}</small></span></label>` : ""}
         <div class="field" data-door hidden><label for="f-addr">العنوان (اختياري)</label><input id="f-addr" name="address" placeholder="المنطقة، الشارع، البناء، أقرب نقطة دالة" value="${esc(saved.address)}"><small data-addr-hint>إذا بتحب اكتب العنوان أو أقرب نقطة دالة، وإلا منتواصل معك</small>
@@ -5696,7 +5696,7 @@ ${trustH()}
         // a new governorate with two companies (Aleppo: Al-Qadmous / Masarat): the customer picks, nothing is chosen for him
         const prev = twoWay ? (gNew ? "" : ck || "") : multi && gNew ? (saved.governorate === g ? saved.carrier : "") : ck || saved.carrier;
         const places = (c) => { const L = ((c.govs || []).find((x) => x.name === g) || {}).branches || []; return multi && !twoWay && L.length && L.length <= 4 ? `<small class="co-places">📍 ${L.map((b) => esc(String(b.name).replace(/^فرع\s+/, ""))).join("، ")}</small>` : ""; };
-        // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس)
+        // (v575) سعر كل شركة وموعد الوصول جنب اسمها (بيبيّن بالواجهة الهادية بس). (v861) المدة نفس صفحة «الشحن والدفع» يلي وافق عليها صاحب المتجر
         // [السعر بخانة السعر، أو جملة صغيرة تحت الاسم] — للأغراض التقيلة ما منكتب شي لأن الملاحظة فوق بتقول إنو السعر بيتحدد عند التأكيد
         const carFee = (c) => {
           if (heavyCart) return ["", ""];
@@ -5709,7 +5709,7 @@ ${trustH()}
         };
         const carRow = (c) => { const [fee, fn] = carFee(c); return { fee: fee ? `<em class="co-car-fee"><bdi>${esc(fee)}</bdi></em>` : "", fn: fn ? `<small class="co-car-eta co-car-fn">${esc(fn)}</small>` : "" }; };
         const isOn = (c, i) => (opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0);
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${carRow(c).fn}${lines.some(isWsL) ? "" : `<small class="co-car-pay">${c === YG || c.type === "door" ? "بتدفع لما تستلم" : "الدفع شام كاش قبل الشحن"}</small>`}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم أو تاني يوم" : c.type === "door" ? "توصيل لباب البيت" : /دمشق/.test(f.governorate.value) ? "استلام من الفرع بنفس اليوم أو تاني يوم" : "استلام من الفرع خلال يوم لـ3 أيام"}</small>${carRow(c).fn}${lines.some(isWsL) ? "" : `<small class="co-car-pay">${c === YG || c.type === "door" ? "بتدفع لما تستلم" : "الدفع شام كاش قبل الشحن"}</small>`}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)
@@ -6664,14 +6664,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=860"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=861"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=860"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=861"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
