@@ -83,4 +83,15 @@
     return '<svg class="exl-sv exl-se" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (E[k] || DB) + "</svg>";
   }
   window.KOExl = { m: m, e: e };
+
+  // تنبيه صحي ثابت (25/12/2026): سطر عادي تحت عنوان كل صفحات التمارين (المكتبة، العضلات، البرامج، برنامجي)، مو نافذة. نفسو بـ gym.js للدراسات والتغذية.
+  // هالصفحات بتنرسم من كذا مكان بـ store.js، فبدل ما ينكتب بكل وحدة: أول ما تنرسم صفحة من القسم منحط السطر تحت عنوانها (قبل ما تبيّن عالشاشة).
+  // هالملف ما بينزل إلا لما ينفتح القسم، فما إلو أثر على باقي الموقع
+  var NOTE = '<p class="kg-note" role="note" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-inline-start:3px solid #c9a45c;border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font-size:14px;line-height:1.8"><span aria-hidden="true">🩺</span><span>المعلومات للتوعية بس، ومو بديل عن الطبيب أو المختص. إذا عندك إصابة أو مرض أو عم تاخد دوا، اسأل طبيبك قبل ما تطبّق.</span></p>';
+  var app = document.getElementById("app");
+  function put() {
+    var h = app.querySelector(".exl:not(.exw) .page-title"); // .exw و /review أدوات لصاحب المتجر
+    if (h && !app.querySelector(".kg-note") && !/\/exlib\/review/.test(location.href)) h.insertAdjacentHTML("afterend", NOTE);
+  }
+  if (app && window.MutationObserver) { new MutationObserver(put).observe(app, { childList: true }); put(); }
 })();

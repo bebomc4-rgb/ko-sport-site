@@ -4,6 +4,9 @@
   "use strict";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
+  // تنبيه صحي ثابت (25/12/2026): سطر عادي تحت عنوان الدراسات والتغذية، مو نافذة. نفسو بـ exlib.js لصفحات التمارين. الألوان من الثيم (نهاري وليلي)
+  var NOTE = '<p class="kg-note" role="note" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-inline-start:3px solid #c9a45c;border-radius:12px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));font-size:14px;line-height:1.8"><span aria-hidden="true">🩺</span><span>المعلومات للتوعية بس، ومو بديل عن الطبيب أو المختص. إذا عندك إصابة أو مرض أو عم تاخد دوا، اسأل طبيبك قبل ما تطبّق.</span></p>';
+
   // ---------- مجسّم العضلات (قدّام وورا) ----------
   // كل عضلة إلها مسار للجهة اليسار، والجهة اليمين نفس المسار بالمراية. data-mk = القسم يلي بينفتح بالمكتبة
   var SIL = "M100 62 L88 66 L70 78 C54 80 45 94 44 114 C40 138 40 160 42 178 L37 212 L47 214 L55 180 C59 162 62 142 64 124 L66 140 C66 168 69 190 73 204 C63 236 63 268 71 296 C67 330 69 370 75 412 L72 426 L91 428 L91 410 C93 370 93 330 91 298 C95 270 97 242 99 224 L100 224 Z";
@@ -159,16 +162,50 @@
   function avatar(s, c) {
     return '<span class="ks-av ks-' + esc(s.c) + '">' + c[0] + (s.lg ? '<img src="/api/studies/logo?d=' + encodeURIComponent(s.lg) + '" alt="" loading="lazy" onerror="this.remove()">' : "") + "</span>";
   }
+  // ---------- صيغة الأمر الطبي بملخصات الدراسات (25/12/2026) ----------
+  // الملخّصات بيكتبها الذكاء الاصطناعي، وأحياناً بتطلع أمر («يجب إجراء…»، «لا تاخد…»، «استعمل مكمّل…»). هون منعرضها خبر عن الدراسة: «الدراسة لقت إنو…».
+  // ما منلمس: «استشر طبيبك»، «لازم الحذر»، «لازم دراسات أكتر»، «مو ضروري»، ونصايح التمرين العادية (بلا دوا ولا أكل ولا فحوصات). انجرّبت على 1482 دراسة حقيقية.
+  var MED = /دوا|أدوي|جرع|علاج|كيماو|جراح|حقن|بلازما|فحص|تحليل|تحاليل|تصوير|إيكو|رنين|فيتامين|معادن|الحديد|كالسيوم|مغنيسيوم|زنك|مكم[\u0651]?ل|كافيين|كرياتين|بروتين|أوميغا|كورتيزون|أنسولين|هرمون|الحامل|حوامل|مريض|مرضى|سكري|كوليسترول|كا?ربوهيدرات|سعرات|صيام|كيتو|حمية|غذائ|تغذية|مشروب|مضادات|تورين|إنزيم|أستاكسانتين|بيكربونات|جلوكوز|فركتوز/;
+  var ASK = /طبيب|دكتور|أطباء|مختص|أخصائي|استشار|تستشير|إشراف|مع الجراح(?![ةي])/;
+  var KEEP = new RegExp(ASK.source + "|حذر|نتبه|انتباه|بحساب|بالحسبان|الاعتبار|نعرف|نفهم|ناخ[دذ]|نجرب|نشوف|نلاقي|نستنى|نقيم|نتعامل|التعامل|نتأنى|دراسات|دراسة|أبحاث|تجارب|أدلة|دليل|المسموح|مضاعفات|الجانبية|كبديل|بديل عن|تعتمد|الاعتماد|قراءة|الأمان|سلامة|ما ب[يت]عني");
+  var SAID = "الدراسة لقت إنو ", GOOD = SAID + "في فايدة ب", W = "(^|[\\s«(\"])"; // W: بداية كلمة (\b ما بتفهم عربي)
+  var SOFT = [ // [الأمر، الخبر، شو منلمسو]. أول مجموعة بكل نمط = يلي قبل الأمر
+    [new RegExp("(^\\s*)(?:و?ه(?:ذا|اد|الشي)\\s+(?:الشي\\s+)?ب?يعني\\s+[أإ]ن[هو]?\\s+)?(?:يجب|ينبغي)\\s+(?!أن |على |الحذر)(?=\\S)"), function (m, a) { return a + GOOD; }],
+    [new RegExp(W + "([وف]?)لا\\s+(?:يُ?نصح|يُ?وصى)\\s+(?:دائماً\\s+|أبداً\\s+)?ب"), function (m, a, w) { return a + w + "الدراسة ما لقت فايدة ب"; }],
+    [new RegExp(W + "([وف]?)(?:يُ?نصح|يُ?وصى)\\s+(?:دائماً\\s+)?ب"), function (m, a, w) { return a + w + GOOD; }],
+    [new RegExp(W + "([وف]?)(?:يجب|ينبغي|لا\\s?بد\\s+من|من الضروري|من الواجب)\\s+(?!أن |على )(?=\\S)"), function (m, a, w) { return a + w + GOOD; }],
+    [new RegExp(W + "([وف]?)(?:يجب|ينبغي)\\s+(?=أن )"), function (m, a, w) { return a + w + SAID + "من المفيد "; }],
+    [/(^\s*|[،,]\s*(?:و|بس )?)ب?ننصح\s+(?!ب)(?=\S)/, function (m, a) { return a + SAID + "الأحسن "; }, 1],
+    [/(^\s*|[،,]\s*(?:و|بس |لكن |ولكن )?)لا (?:تاخد|تأخد|تأخذ|تتناول)(?=\s)/, function (m, a) { return a + "الدراسة بتنبّه من أخد"; }, ASK],
+    [/(^\s*|[،,]\s*(?:و|بس )?)(استخدم|استعمل|خود|خد|خدو|اشرب)\s+(?!الباحث|العلماء|فريق|المشارك|كل\s)(?=\S)/, function (m, a, v) { return a + GOOD + ({ "استخدم": "استخدام", "استعمل": "استعمال", "اشرب": "شرب" }[v] || "أخد") + " "; }, ASK],
+    [/(^\s*|[،,]\s*|(?:^|\s)(?:و?بس|و?لكن|لهيك|و?لذلك|لذا|و?كمان)\s+)(و?)(?:لازم|ضروري)\s+(?=\S)/, function (m, a, w) { return a + w + SAID + "الأحسن "; }],
+    [/(^\s*|[،,]\s*(?:و|بس )?)(?:جر\u0651?ب|حاول|احرص على)\s+(تاخد|تاخذ|تستخدم|تستعمل)\s+(?=\S)/, function (m, a, v) { return a + GOOD + ({ "تستخدم": "استخدام", "تستعمل": "استعمال" }[v] || "أخد") + " "; }, ASK],
+    // «لازم» بنص الجملة: «وخلال العلاج لازم تخفّف…» خبر عن الدراسة، و«التركيز لازم يضل…» (الفاعل قبلها) ← «من الأحسن»
+    [/(^\s*|[،,]\s*)(و?(?:خلال|قبل|بعد|وقت|إذا|لما|عند|من|مع|ل[^\s،]+)(?:\s+[^\s،]+)*?)\s+لازم\s+(?=\S)/, function (m, a, b) { return a + b + "، " + SAID + "الأحسن "; }],
+    [/((?:^|\s)[^\s،]+)\s+لازم\s+(?=\S)/, function (m, a) { return /(?:^|\s)(?:و?ما|و?مو|مش|ليش|و?لس[اه]|شو)$/.test(a) ? m : a + (/[أإ]ن[هوك]?$/.test(a) ? " الأحسن " : " من الأحسن "); }]
+  ];
+  function soft(t) {
+    return String(t == null ? "" : t).replace(/(?:[^.!؟?\n]|\.(?=\d))+/g, function (q) { // جملة جملة (نقطة الرقم 1.5 مو آخر جملة)
+      if (!MED.test(q)) return q;
+      for (var i = 0; i < SOFT.length; i++) {
+        var R = SOFT[i], m = R[0].exec(q); if (!m) continue;
+        var at = m.index + m[1].length, part = q.slice(0, at).split(/[،,؛]/).pop() + q.slice(at).split(/[،,؛]/)[0]; // الجملة الصغيرة يلي فيها الأمر (بين فاصلتين)
+        if (R[2] !== 1 && (R[2] || KEEP).test(part)) continue;
+        var r = q.replace(R[0], R[1]); if (r !== q) return r;
+      }
+      return q;
+    });
+  }
   function post(s) {
     var c = CAT[s.c] || CAT.training, link = s.doi ? "https://doi.org/" + encodeURI(s.doi) : "https://pubmed.ncbi.nlm.nih.gov/" + encodeURIComponent(s.id) + "/";
     return '<article class="ks-post"><header class="ks-h">' + avatar(s, c) + '<div><b dir="ltr">' + esc(s.j || s.ja) + "</b><small>" + esc(dAr(s.d)) + " · " + esc(c[1]) + "</small></div></header>" +
-      '<h3 class="ks-t">' + esc(s.t) + "</h3>" + banner(s) + '<p class="ks-s">' + esc(s.s) + "</p>" +
-      (s.k ? '<div class="ks-k"><b>💡 الخلاصة</b>' + esc(s.k) + "</div>" : "") +
+      '<h3 class="ks-t">' + esc(s.t) + "</h3>" + banner(s) + '<p class="ks-s">' + esc(soft(s.s)) + "</p>" +
+      (s.k ? '<div class="ks-k"><b>💡 الخلاصة</b>' + esc(soft(s.k)) + "</div>" : "") +
       '<footer class="ks-f"><span class="ks-tags">' + (s.tags || []).map(function (t) { return "<i>#" + esc(String(t).replace(/\s+/g, "_")) + "</i>"; }).join("") + '</span><a href="' + esc(link) + '" target="_blank" rel="noopener">المصدر ↗</a></footer></article>';
   }
   // كل دراسات 2026 لليوم وكل الجديد: 20 بكل صفحة، وكل ما تنزل لتحت بيحمّل لحالو
   async function studies(app, H) {
-    app.innerHTML = '<div class="ks"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">📰 آخر الدراسات</h1><p class="ks-lead">كل الأبحاث من أول 2026 لليوم، وكل جديد أول بأول، بالتغذية الرياضية والطب الرياضي والتدريب، من مجلات علمية محكّمة، ملخّصة بالعربي. <b data-ks-n></b></p><div class="ks-chips" data-ks-chips><button class="on" data-c="">الكل</button><button data-c="nutrition">🥗 تغذية</button><button data-c="medicine">🩺 طب رياضي</button><button data-c="training">🏋️ تدريب</button></div><div data-ks-list><div class="loading">جاري التحميل…</div></div><div class="ks-more" data-ks-more></div></div>';
+    app.innerHTML = '<div class="ks"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">📰 آخر الدراسات</h1>' + NOTE + '<p class="ks-lead">كل الأبحاث من أول 2026 لليوم، وكل جديد أول بأول، بالتغذية الرياضية والطب الرياضي والتدريب، من مجلات علمية محكّمة، ملخّصة بالعربي. <b data-ks-n></b></p><div class="ks-chips" data-ks-chips><button class="on" data-c="">الكل</button><button data-c="nutrition">🥗 تغذية</button><button data-c="medicine">🩺 طب رياضي</button><button data-c="training">🏋️ تدريب</button></div><div data-ks-list><div class="loading">جاري التحميل…</div></div><div class="ks-more" data-ks-more></div></div>';
     var f = "", p = 0, more = true, busy = false, gen = 0, n = 0;
     var box = app.querySelector("[data-ks-list]"), tail = app.querySelector("[data-ks-more]");
     async function next() {
@@ -270,7 +307,7 @@
     function bar(lbl, v, max, cls) { var p = Math.min(100, Math.round(100 * v / (max || 1))); return '<div class="kn-bar ' + cls + '"><div><b>' + lbl + "</b><span>" + Math.round(v) + " / " + max + " غ</span></div><i><u style=\"width:" + p + '%"></u></i></div>'; }
     function setup() {
       var p = N.prof || { sex: "m", age: 25, h: 175, w: 75, act: 1.55, goal: "keep", rate: 0.5 };
-      app.innerHTML = '<div class="kn"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">🍽️ التغذية</h1><p class="kn-lead">جاوب على هالأسئلة مرة وحدة، ومنحسبلك السعرات والبروتين والكربوهيدرات والدهون يلي بتلزمك.</p><form class="kn-form" data-kn-setup>' +
+      app.innerHTML = '<div class="kn"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">🍽️ التغذية</h1>' + NOTE + '<p class="kn-lead">جاوب على هالأسئلة مرة وحدة، ومنحسبلك السعرات والبروتين والكربوهيدرات والدهون يلي بتلزمك.</p><form class="kn-form" data-kn-setup>' +
         '<div class="kn-seg"><label><input type="radio" name="sex" value="m"' + (p.sex !== "f" ? " checked" : "") + '> ذكر</label><label><input type="radio" name="sex" value="f"' + (p.sex === "f" ? " checked" : "") + "> أنثى</label></div>" +
         '<div class="kn-3"><label>العمر<input name="age" type="number" inputmode="numeric" min="13" max="90" value="' + p.age + '"></label><label>الطول (سم)<input name="h" type="number" inputmode="numeric" min="120" max="230" value="' + p.h + '"></label><label>الوزن (كغ)<input name="w" type="number" inputmode="decimal" step="0.1" min="35" max="250" value="' + p.w + '"></label></div>' +
         '<label>نشاطك<select name="act">' + ACT.map(function (a) { return '<option value="' + a[0] + '"' + (+p.act === a[0] ? " selected" : "") + ">" + a[1] + "</option>"; }).join("") + "</select></label>" +
@@ -289,7 +326,7 @@
       if (!N.prof) return setup();
       var T = targets(N.prof), D = dayOf(st.d), S = sum(st.d), left = T.kcal - Math.round(S.kcal), ad = adaptive(), tw = trendW(), wk = Object.keys(tw).sort();
       var wNow = wk.length ? r1(tw[wk[wk.length - 1]]) : N.prof.w;
-      app.innerHTML = '<div class="kn"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">🍽️ التغذية</h1>' +
+      app.innerHTML = '<div class="kn"><div class="crumbs"><a href="#/exlib">المكتبة</a></div><h1 class="page-title">🍽️ التغذية</h1>' + NOTE +
         '<div class="kn-days"><button type="button" data-kn-day="-1" aria-label="اليوم يلي قبل">›</button><b>' + (st.d === today() ? "اليوم" : st.d === today(-1) ? "مبارح" : esc(st.d)) + '</b><button type="button" data-kn-day="1" aria-label="اليوم يلي بعد"' + (st.d >= today() ? " disabled" : "") + ">‹</button></div>" +
         '<section class="kn-top"><div class="kn-rw">' + ring(S.kcal, T.kcal) + '<div class="kn-rt"><b>' + Math.abs(left) + "</b><small>" + (left >= 0 ? "سعرة باقية" : "سعرة زيادة") + "</small></div></div>" +
         '<div class="kn-sum"><div><small>الهدف</small><b>' + T.kcal + '</b></div><div><small>أكلت</small><b>' + Math.round(S.kcal) + "</b></div></div></section>" +
