@@ -529,12 +529,14 @@ async function productsGet(request, env, ctx) {
   }, request);
   const out = new Response(res.body, res); out.headers.set("cache-control", "private, max-age=15"); out.headers.set("vary", "cookie, authorization"); return out;
 }
+// (v858) سطور «السعر» و«الاسم» و«القسم» بالمواصفات (كان كاتبهن الذكاء بكم منتج) ما بتطلع لحدا: السعر للمسجّلين بس، والاسم والقسم مكتوبين فوق وبيعتقو
+const specsOf = (p) => (Array.isArray(p && p.specs) ? p.specs : []).filter((x) => Array.isArray(x) && !/^\s*((ال)?سعر|الاسم|اسم المنتج|القسم)(\s|:|$)/.test(String(x[0] || "")) && !/^\s*\$?\s*\d[\d.,]*\s*(\$|دولار|ل\.?س|ليرة)/.test(String(x[1] || "")));
 // GET /api/product-info?id=… → description + specs of one product (kept out of the list so the shop loads fast)
 async function productInfo(request, env, ctx) {
   const id = new URL(request.url).searchParams.get("id") || "";
   return edgeCached("info:" + encodeURIComponent(id), ctx, async () => {
     const p = (await getProducts(env, request)).find((x) => x.id === id && !x.hidden);
-    return p ? { description: p.description || "", specs: p.specs || [], details: p.details || "" } : { description: "", specs: [], details: "" };
+    return p ? { description: p.description || "", specs: specsOf(p), details: p.details || "" } : { description: "", specs: [], details: "" };
   });
 }
 async function productsPut(request, env) {
@@ -4903,8 +4905,7 @@ async function aiDescribe(request, env) {
     p.also && p.also.length ? `أقسام أخرى: ${p.also.slice(0, 4).join("، ")}` : "",
     p.options && p.options.length ? `الخيارات المتاحة: ${p.options.slice(0, 12).join("، ")}` : "",
     p.sports && p.sports.length ? `الرياضة: ${p.sports.join("، ")}` : "",
-    typeof p.price === "number" ? `السعر: ${p.price}$` : "",
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n"); // بلا السعر: كان يكتبو بالمواصفات فيبيّن للزائر (v858)
   const system = `أنت كاتب محتوى محترف لمتجر ${store} للأدوات الرياضية في سوريا.
 اكتب بالعربية الفصحى البسيطة والواضحة، بأسلوب تسويقي صادق ومختصر.
 قواعد صارمة:
@@ -4931,7 +4932,7 @@ async function aiDescribe(request, env) {
       const description = clip(j.description, 700);
       const specs = (Array.isArray(j.specs) ? j.specs : [])
         .map((x) => (Array.isArray(x) ? x : [x && (x.name || x.key || x.k), x && (x.value || x.v)]))
-        .filter((x) => x[0] && x[1]).slice(0, 8).map((x) => [clip(x[0], 40), clip(x[1], 120)]);
+        .filter((x) => x[0] && x[1] && specsOf({ specs: [x] }).length).slice(0, 8).map((x) => [clip(x[0], 40), clip(x[1], 120)]);
       if (!description) { last = "وصف فاضي"; continue; }
       const list = (x) => (Array.isArray(x) ? x : []).map((t) => clip(typeof t === "string" ? t : t && (t.text || t.value), 160)).filter(Boolean).slice(0, 6);
       const sec = [["المميزات", list(j.features)], ["طريقة الاستخدام", list(j.usage)], ["العناية", list(j.care)], ["لمين بيناسب", list(j.fit)]].filter(([, a]) => a.length);
@@ -6279,7 +6280,7 @@ async function catalogData(request, env, ctx) {
     o.image = abs(p.image); o.main = (p.images && p.images[0]) || p.image || ""; o.images = [...new Set([p.image, ...(p.images || [])].filter(Boolean))].map(abs);
     o.url = origin + "/p/" + encodeURIComponent(p.id); o.short = origin + "/s/" + shortCode(p.id);
     if (p.description) o.description = p.description;
-    if ((p.specs || []).length) o.specs = p.specs;
+    const sp = specsOf(p); if (sp.length) o.specs = sp;
     if (p.details) o.details = plain(p.details);
     return o;
   });
@@ -6292,7 +6293,7 @@ function catalogSearch(data, q, limit, onlyStock) {
   // common words that don't say what the customer wants
   const STOP = new Set(["بدي", "عندكن", "عندكم", "عندك", "في", "شو", "كم", "سعر", "حق", "قديش", "اريد", "بدنا", "من", "على", "مع", "هل", "يا", "لو", "the", "a", "ابغى", "ممكن", "اي", "شي", "منتج"]);
   // words people type ↔ words in the product names (brands in Arabic/English, everyday Syrian words)
-  const SYN = { نط: "قفز", نطه: "قفز", فينوم: "venum", venom: "venum", ايفرلاست: "everlast", ايفرلست: "everlast", اديداس: "adidas", اديدس: "adidas", نايك: "nike", نايكي: "nike", فايرتكس: "fairtex", هوتزو: "hotzo", بوكا: "buka", توينز: "twins", ريبوك: "reebok", جوانتي: "قفاز", جوانتيات: "قفاز", كلفوف: "كفوف", كفوفي: "كفوف", حارس: "حراسه", غولر: "حراسه", واقي: "واقيه", شنطه: "حقيبه", مطره: "مطره", قناني: "مطره", بروتين: "بروتين", اثقال: "اوزان", دمبل: "دامبل", دمبلز: "دامبل", لستك: "مطاط", لاستيك: "مطاط", بوكس: "ملاكمه", ملاكمي: "ملاكمه", تيشرت: "كنزه", بلوزه: "كنزه" };
+  const SYN = { نط: "قفز", نطه: "قفز", فينوم: "venum", فنوم: "venum", venom: "venum", اورانج: "برتقالي", بينك: "زهري", ايفرلاست: "everlast", ايفرلست: "everlast", اديداس: "adidas", اديدس: "adidas", نايك: "nike", نايكي: "nike", فايرتكس: "fairtex", هوتزو: "hotzo", بوكا: "buka", توينز: "twins", ريبوك: "reebok", جوانتي: "قفاز", جوانتيات: "قفاز", كلفوف: "كفوف", كفوفي: "كفوف", حارس: "حراسه", غولر: "حراسه", واقي: "واقيه", شنطه: "حقيبه", مطره: "مطره", قناني: "مطره", بروتين: "بروتين", اثقال: "اوزان", دمبل: "دامبل", دمبلز: "دامبل", لستك: "مطاط", لاستيك: "مطاط", بوكس: "ملاكمه", ملاكمي: "ملاكمه", تيشرت: "كنزه", بلوزه: "كنزه" };
   const keys = toks.filter((t) => !STOP.has(t)); const T = (keys.length ? keys : toks).map((t) => (SYN[t] && SYN[t] !== t ? [t, SYN[t]] : [t]));
   const scored = [];
   for (const p of data.products) {
@@ -7212,29 +7213,31 @@ async function namesOnce(env, request) {
 // ---------- (v856) تصليح أسماء منتجات دفعة وحدة، بعد موافقة صاحب المتجر ----------
 // اللائحة بتنبعت من حسابو هوي بس وممنوع تنكتب بالكود: الريبو عام، وأسماء الجملة مو للناس. التجربة: tools/names/test-api.mjs
 // POST /api/names { id, r: [[رابط المنتج، الاسم هلق، الاسم الجديد]] للمفرق، w: [[رقم المنتج، الاسم هلق، الاسم الجديد]] للجملة }
+// وt: [[رابط المنتج، الكلام هلق، الكلام الجديد]] لتصليح جملة جوّا وصف المنتج (مفرق) بلا ما يتغيّر اسمو
 // أول طلب فحص بس. التاني (نفس اللائحة مع go: 1) بعد 100 ثانية: إذا القائمتين ضلو نفسهن بيكتب مرة وحدة، بعد نسخة احتياطية. للرجعة: نفس اللائحة بالقلب
 const nmWas = (x) => String((x && x.name) || "").trim(), nmKey = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 async function namesApi(request, env) {
   if (!(await ownReq(request, env))) return denied();
   const b = (await request.json().catch(() => null)) || {}, id = String(b.id || ""), rows = (L) => (Array.isArray(L) ? L : []).slice(0, 500).map((x) => { const r = Array.isArray(x) ? x : []; return [String(r[0] || ""), String(r[1] || "").trim(), String(r[2] || "").replace(/\s+/g, " ").trim()]; });
-  const R = rows(b.r), W = rows(b.w), bad = [...R, ...W].filter((x) => !x[0] || !x[1] || x[1] === x[2] || x[2].length < 3 || x[2].length > 110);
-  if (!/^[a-z0-9-]{2,30}$/.test(id) || !(R.length + W.length) || bad.length) return json({ error: "لائحة غلط", bad }, 400);
+  const R = rows(b.r), W = rows(b.w), X = rows(b.t), bad = [...R, ...W, ...X].filter((x) => !x[0] || !x[1] || x[1] === x[2] || x[2].length < 3 || x[2].length > (X.includes(x) ? 400 : 110));
+  if (!/^[a-z0-9-]{2,30}$/.test(id) || !(R.length + W.length + X.length) || bad.length) return json({ error: "لائحة غلط", bad }, 400);
   const raw = await env.STORE.get("products"), rw = (await env.STORE.get("wholesale:items")) || "[]"; if (!raw) return json({ error: "ما في منتجات" }, 409);
   const list = JSON.parse(raw), ws = JSON.parse(rw), miss = [], cnt = new Map();
   const fix = (X, L) => { let n = 0; for (const [i, a, c] of L) { const p = X.find((x) => x && x.id === i && nmWas(x) === a); if (p) { p.name = c; n++; } else miss.push(i); } return n; };
-  const n = fix(list, R), w = fix(ws, W); for (const p of list) if (p && !p.hidden) cnt.set(nmKey(p.name), (cnt.get(nmKey(p.name)) || 0) + 1);
+  const n = fix(list, R), w = fix(ws, W); let d = 0; for (const [i, a, c] of X) { const p = list.find((x) => x && x.id === i); let y = 0; for (const k of ["description", "details"]) if (p && String(p[k] || "").includes(a)) { p[k] = p[k].replace(a, () => c); y = 1; } if (y) d++; else miss.push(i); }
+  for (const p of list) if (p && !p.hidden) cnt.set(nmKey(p.name), (cnt.get(nmKey(p.name)) || 0) + 1);
   const dup = R.map((r) => r[2]).filter((t) => cnt.get(nmKey(t)) > 1); if (dup.length) return json({ error: "رح يصير في منتجين بنفس الاسم", dup }, 409);
-  if (!n && !w) return json({ ok: true, n, w, miss });
-  const h = await sha([id, raw, rw, JSON.stringify([R, W])].join("|")), C = (await env.STORE.get("names:chk", "json")) || {}, now = Date.now();
-  if (!b.go || C.h !== h) { await env.STORE.put("names:chk", JSON.stringify({ h, at: now }), { expirationTtl: 86400 }); return b.go ? json({ error: "القائمة تغيّرت بعد الفحص. عيد بعد دقيقتين", n, w, miss }, 409) : json({ ok: true, dry: 1, n, w, miss }); }
+  if (!n && !w && !d) return json({ ok: true, n, w, d, miss });
+  const h = await sha([id, raw, rw, JSON.stringify([R, W, X])].join("|")), C = (await env.STORE.get("names:chk", "json")) || {}, now = Date.now();
+  if (!b.go || C.h !== h) { await env.STORE.put("names:chk", JSON.stringify({ h, at: now }), { expirationTtl: 86400 }); return b.go ? json({ error: "القائمة تغيّرت بعد الفحص. عيد بعد دقيقتين", n, w, d, miss }, 409) : json({ ok: true, dry: 1, n, w, d, miss }); }
   if (now - C.at < 100e3) return json({ error: "استنى دقيقتين بعد الفحص" }, 409);
-  const meta = { metadata: { ts: new Date().toISOString() } }; if (n) await env.STORE.put(`bak:pre-${id}:products`, raw, meta); if (w) await env.STORE.put(`bak:pre-${id}:wholesale`, rw, meta);
+  const meta = { metadata: { ts: new Date().toISOString() } }; if (n + d) await env.STORE.put(`bak:pre-${id}:products`, raw, meta); if (w) await env.STORE.put(`bak:pre-${id}:wholesale`, rw, meta);
   if ((await env.STORE.get("products")) !== raw || ((await env.STORE.get("wholesale:items")) || "[]") !== rw) return json({ error: "حدا حفظ هلق. عيد بعد دقيقتين" }, 409);
-  if (n) await saveProducts(env, list); if (w) await env.STORE.put("wholesale:items", JSON.stringify(ws));
+  if (n + d) await saveProducts(env, list); if (w) await env.STORE.put("wholesale:items", JSON.stringify(ws));
   const K = (await env.STORE.get("names:keep", "json")) || {}, add = (o, L) => [...(o || []).filter((x) => !L.some((y) => y[0] === x[0])), ...L].slice(-1000);
-  await env.STORE.put("names:keep", JSON.stringify({ r: add(K.r, R), w: add(K.w, W) }), { expirationTtl: 14 * 86400 }); await env.STORE.put("names:done:" + id, JSON.stringify({ at: now, n, w, miss }));
-  await ownerNotify(env, request, `✅ تصلّحت الأسماء: ${n} بالمتجر و${w} بالجملة.\nإذا لوحة التحكم مفتوحة عندك، سكّرها وافتحها من جديد.`).catch(() => {});
-  return json({ ok: true, done: 1, n, w, miss });
+  await env.STORE.put("names:keep", JSON.stringify({ r: add(K.r, R), w: add(K.w, W) }), { expirationTtl: 14 * 86400 }); await env.STORE.put("names:done:" + id, JSON.stringify({ at: now, n, w, d, miss }));
+  if (n + w) await ownerNotify(env, request, `✅ تصلّحت الأسماء: ${n} بالمتجر و${w} بالجملة.\nإذا لوحة التحكم مفتوحة عندك، سكّرها وافتحها من جديد.`).catch(() => {});
+  return json({ ok: true, done: 1, n, w, d, miss });
 }
 // لوحة تحكم كانت مفتوحة من قبل التغيير بتحفظ كل الأسماء القديمة سوا: منخلّي الجديدة لأسبوعين (تغيير اسم أو كذا اسم بالإيد بينحفظ عادي)
 async function nmKeep(env, list, old, k) {

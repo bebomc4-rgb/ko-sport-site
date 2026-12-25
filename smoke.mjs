@@ -61,6 +61,10 @@ for (const [path, re, want = 200] of checks) {
 // تطبيق الأندرويد (WebView) لازم ياخد المتجر العادي مو صفحة الكاشير، وpages.dev/go.html ما لازم يتحوّل من السيرفر
 { const U = (u, ua) => w.fetch(new Request(u, { headers: { "user-agent": ua }, redirect: "manual" }), env, ctx), A = await U("https://ko-sport.online/ar/branch/m", "Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Version/4.0 Chrome/131 Mobile Safari/537.36"), B = await U("https://ko-sport.pages.dev/go.html?to=%2Fbranch%2Fm&t=x", "Mozilla/5.0 (Linux; Android 13) Chrome/131"), C = await U("https://ko-sport.pages.dev/ar", "Mozilla/5.0 (Linux; Android 13) Chrome/131");
   for (const [ok, t] of [[A.status === 200 && !A.headers.get("x-ko-cash"), "الكاشير جوّا التطبيق: المتجر العادي"], [B.status === 200, "pages.dev/go.html"], [C.status === 301, "pages.dev ← ko-sport.online"]]) { if (!ok) bad++; console.log(`${ok ? "✅" : "❌"} ${t}`); } }
+// (v858) ولا سعر للزائر حتى جوّا «المواصفات» (كان كاتبو الذكاء بكم منتج)، ولا الاسم القديم
+{ mem.set("products", { value: JSON.stringify([{ id: "smoke-p", name: "قفاز فحص", price: 27, category: "قسم", inStock: true, image: "/img/smokesmoke", description: "وصف", specs: [["الاسم", "قفاز قديم"], ["السعر", "27$"], ["سعر البيع", "27 دولار"], ["المادة", "جلد"]] }]), metadata: null });
+  const w2 = (await import(pathToFileURL(new URL("./dist/_worker.js", import.meta.url).pathname).href + "?p=" + Date.now())).default;
+  for (const u of ["/api/product-info?id=smoke-p", "/api/catalog/search?q=" + encodeURIComponent("قفاز"), "/api/catalog"]) { const t = await (await w2.fetch(new Request("https://ko-sport.online" + u), env, ctx)).text(), ok = /جلد/.test(t) && !/السعر"|سعر البيع|27 ?(\$|دولار)|قفاز قديم/.test(t); if (!ok) bad++; console.log(`${ok ? "✅" : "❌"} بلا سعر بالمواصفات: ${u.split("?")[0]}`); } }
 await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3000))]);
 console.log(bad ? `❌ ${bad} فحص فشل — لا ترفع` : `✅ كل الفحوص مرقت (ko-v${ver})`);
 process.exit(bad ? 1 : 0);
