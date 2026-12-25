@@ -1896,7 +1896,7 @@
     ["TOP KING", "top king"], ["TIGER", "tiger"], ["MUTE", "mute"], ["GORILLA", "gorilla"], ["STARPAK", "starpak"], ["TRX", "trx"], ["BABOLAT", "babolat|babolar"], ["DUNLOP", "dunlop"], ["DIESEL", "diesel"], ["GOLDS GYM", "golds gym"]]
     .map(([n, a]) => [n, new RegExp("(^|[^a-z])(" + a + ")([^a-z]|$)", "i")]);
   const SIZE_RE = /^(\d{1,2}\s?oz|x{0,3}s|m|x{0,3}l|\d{1,2})$/i, OZ_RE = /(\d{1,2})\s?oz\b/gi;
-  const COLORS = ["اسود", "ابيض", "احمر", "ازرق", "اخضر", "اصفر", "رمادي", "اورانج", "برتقالي", "ذهبي", "فضي", "بنفسجي", "فسفوري", "فوشي", "زهر", "وردي", "بني", "كحلي", "تركواز", "شفاف"];
+  const COLORS = ["اسود", "ابيض", "احمر", "ازرق", "اخضر", "اصفر", "رمادي", "برتقالي|اورانج", "ذهبي", "فضي", "بنفسجي", "فسفوري", "فوشي", "زهري|زهر|وردي", "بني", "كحلي", "تركواز", "سماوي", "زيتي", "مموه", "شفاف"];
   const facetMemo = new WeakMap();
   function facetsOf(p) {
     let f = facetMemo.get(p); if (f) return f;
@@ -1907,7 +1907,7 @@
     for (const m of nm.matchAll(OZ_RE)) sz.add(m[1] + "oz");
     const col = new Set();
     const words = norm(nm + " " + (p.options || []).join(" ")).split(/[\s\-–_]+/);
-    for (const c of COLORS) if (words.includes(norm(c))) col.add(c);
+    for (const c of COLORS) { const A = c.split("|"); if (A.some((x) => words.includes(norm(x)) || words.includes("و" + norm(x)))) col.add(A[0]); } // «أسود وذهبي» = التنين
     f = { brand, sizes: [...sz], colors: [...col] }; facetMemo.set(p, f); return f;
   }
   const sizeRank = (v) => { const oz = /^(\d+)oz$/.exec(v); if (oz) return 100 + +oz[1]; const L = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"].indexOf(v); return L >= 0 ? 200 + L : 300 + (+v || 0); };
@@ -6622,14 +6622,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=851"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=852"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=851"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=852"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

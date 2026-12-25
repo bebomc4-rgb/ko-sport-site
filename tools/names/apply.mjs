@@ -11,9 +11,11 @@ if (s.includes(A)) { s = s.slice(0, s.indexOf(A)) + s.slice(s.indexOf(Z) + Z.len
 if (process.argv[2] === '--clean') { fs.writeFileSync(W, s); console.log('✅ انشالت اللائحة من كود السيرفر'); process.exit(0); }
 const L = JSON.parse(fs.readFileSync(new URL('list.json', D), 'utf8')), by = new Map(L.map((r) => [r[0], r])), ap = JSON.parse(fs.readFileSync(process.argv[2] || die('وين ملف الموافقة؟'), 'utf8'));
 if (ap.ok !== true || !Array.isArray(ap.skip) || !Array.isArray(ap.edits) || !Array.isArray(ap.hide)) die('ما في موافقة بهالملف');
-const own = new Map(ap.edits.map((e) => [e.k, String(e.name || '').replace(/\s+/g, ' ').trim()])), skip = new Set(ap.skip), nz = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+// اسم كتبو بإيدو بيضل متل ما كتبو، بس الشرطة بتصير بفراغ من الجهتين متل باقي المتجر («لتر-R3» = «لتر - R3»)
+const tidy = (t) => String(t || '').replace(/([\u0600-\u06ff])-(?=[A-Za-z])/g, '$1 - ').replace(/\s+-(?=\S)/g, ' - ').replace(/(\S)-\s+/g, '$1 - ').replace(/\s+/g, ' ').trim();
+const own = new Map(ap.edits.map((e) => [e.k, tidy(e.name)])), skip = new Set(ap.skip), nz = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 for (const k of [...own.keys(), ...skip, ...ap.hide]) if (!by.has(k)) die('رقم مو باللائحة: ' + k);
-const ch = L.filter((r) => r[3] && !skip.has(r[0])).map((r) => [r[1], r[2], own.get(r[0]) || r[3]]).filter((r) => r[1] !== r[2]), hide = ap.hide.map((k) => by.get(k)).map((r) => (r[4] ? [r[1], r[2]] : die('مو من المكررين: ' + r[0])));
+const ch = L.filter((r) => r[3] && !skip.has(r[0])).map((r) => [r[1], r[2], own.get(r[0]) || r[3]]).filter((r) => r[1] !== r[2]), hide = ap.hide.map((k) => by.get(k)).map((r) => (r[4] ? [r[1], r[2], by.get(r[4])[1]] : die('مو من المكررين: ' + r[0])));
 if (ch.length !== ap.count) console.log(`انتبه: وافق على ${ap.count} وطلع ${ch.length}`);
 const seen = new Map(); for (const r of ch) { const z = nz(r[2]); if (r[2].length < 4) die('اسم قصير: ' + r[0]); if (seen.has(z)) die(`اسمين متل بعض: ${r[2]}`); seen.set(z, 1); }
 const block = `${A} أسماء المنتجات المكررة يلي وافق عليها صاحب المتجر: مرة وحدة، بعد نسخة احتياطية، والروابط متل ما هي
@@ -36,7 +38,8 @@ async function namesOnce(env, request) {
   await env.STORE.put("bak:pre-names1:products", raw, { metadata: { ts: new Date().toISOString() } });
   let n = 0, hid = 0, fx = 0;
   for (const [id, a, b] of NM_L) { const p = list.find((x) => x && x.id === id && was(x) === a); if (p) { p.name = b; n++; } else miss.push(id); }
-  for (const [id, a] of NM_H) { const p = list.find((x) => x && x.id === id && was(x) === a); if (p) { p.hidden = true; hid++; } else miss.push(id); }
+  // المكرر بيتخبّى، ورابطو القديم بيفتح الأصل (aliases)
+  for (const [id, a, to] of NM_H) { const p = list.find((x) => x && x.id === id && was(x) === a), o = list.find((x) => x && x.id === to); if (p && o) { p.hidden = true; o.aliases = [...new Set([...(o.aliases || []), id])]; hid++; } else miss.push(id); }
   // منتجين إلهن نفس الرابط: التاني كان يفتح الأول، فبياخد رابط لحالو
   if (NM_FIX) { const p = list.find((x) => x && x.id === "كفوف-جيم-1" && was(x) === "كفوف جيم - GOLDS GYM"); if (p && list.filter((x) => x && x.id === p.id).length > 1 && !list.some((x) => x && x.id === "كفوف-جيم-golds-gym")) { p.id = "كفوف-جيم-golds-gym"; fx = 1; } }
   if (n || hid || fx) { await env.STORE.put("products", JSON.stringify(list)); await purgeEdge("products"); }
