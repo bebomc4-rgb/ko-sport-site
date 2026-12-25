@@ -407,12 +407,12 @@ async function openChat(me, h, k, acct, images, pid) {
   // أول رسالة: السكربت مع الصورتين
   C.first = async (text) => {
     await write("type", text);
-    const v0 = await until((v) => v.send && !v.uploading && !v.busy, 60_000); if (!v0) throw E("زر الإرسال ما اشتغل", { acct: true });
+    const v0 = await until((v) => v.send && !v.uploading && !v.busy, 120_000); if (!v0) throw E("زر الإرسال ما اشتغل", { acct: true });
     if (!ours(v0)) throw E("صور الرسالة مو صور هالمنتج", { acct: true });
     for (let i = 0; ; i++) {
       await ask({ t: "send" }); C.sent = true; // من هون ممكن ينصرف رصيد
-      if (await until((v) => v.queries > v0.queries || v.busy || !v.previews, 15_000)) break;
-      if (i >= 2) throw E("الرسالة ما انبعتت", { acct: true });
+      if (await until((v) => v.queries > v0.queries || v.busy || !v.previews, 60_000)) break; // على نت بطيء Gemini بيقبل الكبسة وبيضل النص مكانو لدقيقة ونص (قستها 25/12): منستنى، والكبسة الزيادة ما بتبعت مرتين
+      if (i >= 4) throw E("الرسالة ما انبعتت", { acct: true });
     }
     return result({ rid: 0, q: "" }, text);
   };
@@ -425,7 +425,7 @@ async function openChat(me, h, k, acct, images, pid) {
     if (!open) throw new Error("ما لقيت زر «تعديل» على الرسالة بـ Gemini");
     await write("editType", text);
     if (!(await until((v) => v.editSubmit, 15_000))) throw new Error("زر «تعديل» (الإرسال) ما اشتغل");
-    for (let i = 0; ; i++) { await ask({ t: "editSubmit" }); if (await until((v) => !v.editing, 15_000)) break; if (i >= 2) throw E("التعديل ما انبعت", { acct: true }); }
+    for (let i = 0; ; i++) { await ask({ t: "editSubmit" }); if (await until((v) => !v.editing, 60_000)) break; if (i >= 3) throw E("التعديل ما انبعت", { acct: true }); }
     return result({ rid: v0.rid, q: v0.q }, text);
   };
   return C;
