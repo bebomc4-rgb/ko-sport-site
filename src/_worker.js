@@ -489,7 +489,7 @@ async function authGuard(request, env) {
 // The dashboard asks for ?full=1 and gets everything, uncached.
 const PUBLIC_FIELDS = ["id", "name", "category", "also", "price", "inStock", "image", "thumb", "images", "options", "sports", "zoom", "thumbs", "aliases"];
 async function productsGet(request, env, ctx) {
-  if (new URL(request.url).searchParams.has("full")) return json(await getProducts(env, request));
+  if (new URL(request.url).searchParams.has("full")) return isAdmin(request, env, "orders") ? json(await getProducts(env, request)) : denied(); // (v843) للوحة التحكم بس
   return edgeCached("products", ctx, async () => {
     const list = await getProducts(env, request);
     const sales = (await env.STORE.get("sales", "json").catch(() => null)) || {};
@@ -810,9 +810,33 @@ async function ordersGet(request, env) {
 }
 
 // ---------- simple per-visitor limits (edge cache counters) ----------
-async function throttle(request, name, max, secs) {
+// (v843) عدّاد بالذاكرة فوق عدّاد الكاش: مية طلب بنفس اللحظة ما بيلفّو الحد (العدّ بيصير قبل أي انتظار)
+const THM = new Map();
+function memOver(k, max, secs) {
+  const now = Date.now(); let r = THM.get(k);
+  if (!r || now > r.x) { if (THM.size > 4000) for (const [q, v] of THM) if (now > v.x) THM.delete(q); r = { n: 0, x: now + secs * 1000 }; THM.set(k, r); }
+  return ++r.n > max;
+}
+// (v843) محاولات كود الدخول: 5 لكل كود مهما انبعتو سوا. id = بصمة الكود نفسو، فكود جديد = عدّاد جديد
+async function otpOver(request, id) {
+  if (!id || memOver("otp|" + id, 5, 900)) return true;
   if (typeof caches === "undefined") return false;
+  const key = new Request("https://limit.internal/otp/" + encodeURIComponent(id)), hit = await caches.default.match(key).catch(() => null), n = hit ? parseInt(await hit.text()) || 0 : 0;
+  if (n >= 5) return true;
+  await caches.default.put(key, new Response(String(n + 1), { headers: { "cache-control": "max-age=900" } })).catch(() => {});
+  return throttle(request, "otpv", 60, 900);
+}
+// (v843) صاحب المتجر بس: من لوحة التحكم أو من حسابو بالمتجر
+async function ownReq(request, env) {
+  if (env.__role === undefined && request.headers.has("authorization")) await resolveRole(request, env);
+  if (env.__role === "owner") return true;
+  const a = await acctFromReq(request, env).catch(() => null);
+  return !!a && PRED_TESTERS.includes(a.phone);
+}
+async function throttle(request, name, max, secs) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  if (memOver(name + "|" + ip, max, secs)) return true;
+  if (typeof caches === "undefined") return false;
   const key = new Request(`https://limit.internal/${name}/${encodeURIComponent(ip)}`);
   const hit = await caches.default.match(key);
   const n = hit ? parseInt(await hit.text()) || 0 : 0;
@@ -1189,7 +1213,7 @@ async function acctFromTok(t, env, why) {
   try { if (!(await hmacOk(env, `${phone}.${exp}.${pv}`, sig))) return no("token"); } catch { return no("busy"); }
   let a = null; try { a = await env.STORE.get("acct:" + phone, "json"); } catch { return no("busy"); }
   if (!a) return no("missing"); // حساب جديد ممكن ياخد لحد دقيقة ليوصل لكل السيرفرات: ما منطلّع الزبون
-  if (a.blocked) return no("blocked");
+  if (a.blocked || (await banIps(env))["p:" + phone]) return no("blocked"); // (v843) p: = الحظر ما بيضيع لو انكتبت نسخة قديمة من الحساب
   if (String(a.hash || "").slice(0, 8) === pv) return a;
   // رسالتين واتساب ورا بعض لنفس الرقم عملو الحساب مرتين بنفس اللحظة: الدخول الأول بيضل صالح (أول ساعة من عمر الحساب)
   return Date.now() - Date.parse(a.at || 0) < 3600e3 ? a : no("password");
@@ -1203,7 +1227,7 @@ const isFakeName = (n) => { const x = normAr(n); return !!x && (FAKE_NAMES.some(
 // 0 = ما في شي، 1 = لازم يكتب اسمو الحقيقي ويرفع الهوية، 2 = بعتهن وناطر تأكيد صاحب المتجر
 const ID_KEEP = 7 * 864e5; // (v829) صورة الهوية بتضل 7 أيام: بعدها بلا قرار بيرجع يطلب منو يبعت (وإلا حسابو بيضل مقفول للأبد)
 const idState = (a) => (a.idSub && Date.now() - (Date.parse(a.idSub.at) || 0) < ID_KEEP ? 2 : a.idSub ? 1 : a.idReq || (!a.idOk && isFakeName(a.name)) ? 1 : 0);
-const acctOut = (a) => ({ name: a.name, phone: a.phone, governorate: a.governorate, at: a.at, av: a.av || "", id: idState(a), idRej: a.idRej ? 1 : 0, ...(a.loc && locValid(a.loc) ? { loc: { lat: +a.loc.lat, lng: +a.loc.lng } } : {}) });
+const acctOut = (a) => ({ name: a.name, phone: a.phone, governorate: a.governorate, at: a.at, av: a.av || "", ...(a.needV ? { nv: 1 } : {}), id: idState(a), idRej: a.idRej ? 1 : 0, ...(a.loc && locValid(a.loc) ? { loc: { lat: +a.loc.lat, lng: +a.loc.lng } } : {}) });
 // (v552) موقع الزبون المحفوظ (📍 موقعي الحالي): أرقام بس، وما في (0،0)
 const locValid = (l) => !!l && Number.isFinite(+l.lat) && Number.isFinite(+l.lng) && Math.abs(+l.lat) <= 90 && Math.abs(+l.lng) <= 180 && !(+l.lat === 0 && +l.lng === 0);
 const locClean = (l) => ({ lat: Math.round(+l.lat * 1e6) / 1e6, lng: Math.round(+l.lng * 1e6) / 1e6 });
@@ -2137,6 +2161,7 @@ async function predSync(env, force) {
 const predMine = (v) => !v ? null : typeof v === "string" ? { k: v } : v;
 const predOut = (mt, cnt, mine) => ({ id: mt.id, sport: mt.sport, org: mt.org || (mt.league || "").split(" · ")[0] || "", league: mt.league || "", ev: mt.ev || "", evn: mt.evn || "", eid: mt.eid || "", seg: mt.seg || "", ord: mt.ord ?? 0, mev: !!mt.mev, ven: mt.ven || "", dOnly: !!mt.dOnly, ns: !!mt.ns, a: mt.a, b: mt.b, ai: mt.ai || "", bi: mt.bi || "", ar: mt.ar || "", br: mt.br || "", af: mt.af || "", bf: mt.bf || "", sc: mt.sc || "", at: mt.at, draw: !!mt.draw, pts: predBase(mt), res: mt.res || "", meth: mt.meth || "", ra: mt.ra, rb: mt.rb, auto: !!mt.src, counts: cnt || { a: 0, b: 0, d: 0 }, mine: predMine(mine), got: mine && predKeyOk(mt.res) ? predPts(mt, predMine(mine), predR(mt)).p : null });
 async function predApi(request, env, path, m, ctx) {
+  if ((path === "/api/pred/probe" || path === "/api/pred/status") && !(await ownReq(request, env))) return denied(); // (v843) فحص داخلي
   if (path === "/api/pred/probe" && m === "GET") {
     const ev = clip(new URL(request.url).searchParams.get("ev") || "401878755", 20), lg = clip(new URL(request.url).searchParams.get("lg") || "soccer/eng.1", 30), out = {};
     for (const h of ESPN_HOSTS) for (const q of ["", "?region=us&lang=en&contentorigin=espn"]) { try { const r = await fetch(`https://${h}/apis/site/v2/sports/${lg}/summary?event=${ev}${q ? "&" + q.slice(1) : ""}`, { headers: { accept: "application/json" } }); out[h + (q ? "+q" : "")] = r.status; } catch (e) { out[h] = String(e); } }
@@ -2476,7 +2501,8 @@ async function acctOrders(request, env) {
 }
 // جهاز الزبون (للوحة التحكم): آيفون / أندرويد / تطبيق الأندرويد / كمبيوتر
 const devOf = (request) => { const ua = request.headers.get("user-agent") || ""; return /; wv\)|appcreator/i.test(ua) ? "app" : /iphone|ipad|ipod/i.test(ua) ? "ios" : /android/i.test(ua) ? "android" : /macintosh/i.test(ua) && /mobile/i.test(ua) ? "ios" : "pc"; };
-async function acctTouch(env, request, a) { const d = devOf(request), ip = ipOf(request), ips = Array.isArray(a.ips) ? a.ips : []; if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 6e5 && (!ip || ips.includes(ip))) return; if (ip && !ips.includes(ip)) a.ips = [...ips, ip].slice(-15); a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
+async function acctProve(env, a) { if (!a || !a.needV) return; delete a.needV; a.verified = true; a.hash = b64u(crypto.getRandomValues(new Uint8Array(32))); a.at = new Date(Math.min(Date.parse(a.at) || 0, Date.now() - 2 * 3600e3)).toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)); } // (v843)
+async function acctTouch(env, request, a) { const d = devOf(request), ip = ipOf(request), ips = Array.isArray(a.ips) ? a.ips : [], di = devId(request), dvs = Array.isArray(a.devs) ? a.devs : []; if (a.dev === d && a.seen && Date.now() - Date.parse(a.seen) < 6e5 && (!ip || ips.includes(ip)) && (!di || dvs.includes(di))) return; if (ip && !ips.includes(ip)) a.ips = [...ips, ip].slice(-15); if (di && !dvs.includes(di)) a.devs = [...dvs, di].slice(-10); a.dev = d; if (!a.dev0) a.dev0 = d; a.seen = new Date().toISOString(); await env.STORE.put("acct:" + a.phone, JSON.stringify(a)).catch(() => {}); }
 // صفحة صاحب المتجر لتأكيد اسم زبون (الرابط بيوصلو عالواتس). الصورة ما بتنبعت بالصفحة نفسها: بتنجاب بعدين بطلب POST (لحتى ما تبيّن لأي حدا بيفتح الرابط بلا جافاسكربت)
 function idReviewPage() {
   const html = `<!doctype html>
@@ -2689,7 +2715,7 @@ async function waLogin(env, request, ctx, d) {
   if (d.missing) return json({ error: "ما في حساب على رقمك لهلق", missing: true, verified: true, phone: d.phone }, 404);
   let a = await env.STORE.get("acct:" + d.phone, "json").catch(() => null);
   if (a && a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
-  if (a) await acctTouch(env, request, a);
+  if (a) { await acctProve(env, a); await acctTouch(env, request, a); }
   else if (d.created && d.acct) a = d.acct;
   else return json({ ok: true, waiting: true });
   stat(env, ctx, "wa:in");
@@ -2710,10 +2736,12 @@ async function acctApi(request, env, path, m, ctx) {
   if (!env.STORE) return json({ error: "الحسابات مو متاحة هلق" }, 503);
   if (path === "/api/acct/orders" && m === "GET") return acctOrders(request, env);
   // الجهاز يلي انحظر حسابو: بيسأل إذا لسا محظور (لحتى إذا شلت الحظر تروح الشاشة لحالها)
-  if (path === "/api/acct/blk") { const ph = String(new URL(request.url).searchParams.get("p") || ""); if (!ACCT_PH.test(ph)) return json({ blocked: false }); const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.blocked) await banAcct(env, a, true, request); return json({ blocked: !!(a && a.blocked) }, 200, { "cache-control": "no-store" }); }
+  if (path === "/api/acct/blk") { const ph = String(new URL(request.url).searchParams.get("p") || ""); if (!ACCT_PH.test(ph)) return json({ blocked: false }); const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); return json({ blocked: !!(a && a.blocked) }, 200, { "cache-control": "no-store" }); } // (v843) سؤال بس: قبل كان أي زائر بيفتح هالرابط بينحظر
   if (path === "/api/acct/me") {
     const why = {}, a = await acctFromReq(request, env, why);
     if (m === "GET") stat(env, ctx, a ? "me:ok" : "me:" + (why.reason || "x"));
+    // (v843) جهاز فايت فعلاً بحساب محظور (الدخول موقّع): هون بس بينحظر الجهاز
+    if (!a && why.reason === "blocked") { const ph = ((request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim() || sessOf(request)).split(".")[0]; later(ctx, (async () => { const x = ACCT_PH.test(ph) ? await env.STORE.get("acct:" + ph, "json") : null; if (x) await banAcct(env, x, true, request); })()); }
     // بس الحساب الموقوف أو كلمة سر تغيّرت بيطلّعو الزبون. غير هيك (ضغط أو حساب لسا عم يوصل) بيضل داخل
     if (!a) return json({ error: "سجّل دخول من جديد", reason: why.reason || "", logout: why.reason === "blocked" || why.reason === "password" || why.reason === "token" }, 401);
     if (m === "PUT" && idLocked(a)) return json({ error: "لازم نتأكّد من اسمك أول", needId: true }, 403);
@@ -2824,6 +2852,29 @@ async function acctApi(request, env, path, m, ctx) {
     if (!p) return json({ error: "المنتج مو موجود" }, 404);
     p.inStock = !!b.inStock; await saveProducts(env, list);
     return json({ ok: true, id, inStock: p.inStock });
+  }
+  // (v843) حساب انعمل والبوت طافي (needV): منبعت كود لرقمو أول ما يرجع البوت، وبس يكتبو بيصير مؤكد. إذا البوت لسا طافي: off، والزبون بيكمّل عادي
+  if (path === "/api/acct/num-code" || path === "/api/acct/num-check") {
+    const a = await acctFromReq(request, env); if (!a) return json({ error: "ادخل على حسابك من جديد" }, 401);
+    if (!a.needV) return json({ ok: true, done: true, account: acctOut(a) });
+    const k = "acct:vpend:" + a.phone;
+    if (path === "/api/acct/num-code") {
+      if (await env.STORE.get("acct:otpwait:" + a.phone)) return json({ ok: true, wait: true });
+      const dK = `acct:otpd:${a.phone}:${new Date().toISOString().slice(0, 10)}`, nD = +(await env.STORE.get(dK)) || 0;
+      if (nD >= 12 || (await throttle(request, "numcode", 15, 3600))) return json({ error: "طلبت أكواد كتير، جرّب بعد شوي" }, 429);
+      const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)), sent = await sendOtp(env, a.phone, code);
+      if (sent === "nowa") return json({ error: "هالرقم ما عليه واتساب، راسلنا لنصلّحلك ياه", nowa: true }, 400);
+      if (!sent) return json({ ok: true, off: true });
+      await env.STORE.put(k, JSON.stringify({ code: await otpHash(env, a.phone, code), tries: 0 }), { expirationTtl: 600 });
+      await env.STORE.put("acct:otpwait:" + a.phone, "1", { expirationTtl: 60 }); await env.STORE.put(dK, String(nD + 1), { expirationTtl: 90000 });
+      return json({ ok: true });
+    }
+    const pend = await env.STORE.get(k, "json"); if (!pend) return json({ error: "الكود انتهى، اطلب كود جديد", expired: true }, 410);
+    if (pend.tries >= 5 || (await otpOver(request, pend.code))) { await env.STORE.delete(k); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
+    const code = String(b.code || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "");
+    if ((await otpHash(env, a.phone, code)) !== pend.code) { pend.tries++; await env.STORE.put(k, JSON.stringify(pend), { expirationTtl: 600 }); return json({ error: "الكود غلط", field: "code" }, 400); }
+    await env.STORE.delete(k); delete a.needV; a.verified = true; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
+    return json({ ok: true, done: true, account: acctOut(a) });
   }
   // (v551) «خبّرني لما يرجع»: الزبون من حسابو على منتج خالص (أو إلغاء بـ off). الرسالة بتوصلو عالواتساب لما يرجع المنتج (stockRun)
   if (path === "/api/acct/stock-ask") {
@@ -2971,11 +3022,11 @@ async function acctApi(request, env, path, m, ctx) {
   }
   const phone = syPhone(b.phone), pw = String(b.password || "");
   if (!phone) return json({ error: "اكتب رقم موبايل صحيح: سوري (09xxxxxxxx) أو من برّا مع رمز الدولة (متل +90…)", field: "phone" }, 400);
-  const failK = "acct:fail:" + phone, fails = +(await env.STORE.get(failK)) || 0;
-  if (fails >= 8) return json({ error: "محاولات كتير، جرّب بعد ربع ساعة" }, 429);
+  // (v843) محاولات كلمة السر الغلط بتنقفل على الجهاز يلي عم يغلط، مو على الزبون: قبل كان أي حدا بيقدر يقفل حساب غيرو (حتى عن الدخول بالكود)
+  const failK = "acct:fail:" + phone + ":" + (await sha("fail|" + ipOf(request))).slice(0, 12), failA = "acct:failn:" + phone;
   // the account is created only after the WhatsApp code is typed (proves the number is really theirs)
   const makeAcct = async (pend, verified) => {
-    const a = { name: pend.name, phone, governorate: pend.governorate, salt: pend.salt, hash: pend.hash, verified, at: new Date().toISOString(), dev: devOf(request), dev0: devOf(request), seen: new Date().toISOString() };
+    const a = { name: pend.name, phone, governorate: pend.governorate, salt: pend.salt, hash: pend.hash, verified, ...(pend.needV ? { needV: 1 } : {}), at: new Date().toISOString(), dev: devOf(request), dev0: devOf(request), seen: new Date().toISOString() };
     await env.STORE.put("acct:" + phone, JSON.stringify(a));
     try { const all = (await env.STORE.get("customers", "json")) || {}, k = custKey(phone); all[k] = { ...cleanCust({ name: a.name, phone, gov: a.governorate, tags: ["حساب بالموقع"] }), ...(all[k] || {}), name: a.name, phone, gov: a.governorate, account: true }; await env.STORE.put("customers", JSON.stringify(all)); } catch {}
     // (1/12/2026 v488) صاحب المتجر: «لما يسجّل ينبعت على رقمو الواتس رسالة التأكيد»: بس إذا الرقم تأكّد بالكود (يعني عليه واتساب وهوي صاحبو)
@@ -2998,19 +3049,20 @@ async function acctApi(request, env, path, m, ctx) {
     const ip = request.headers.get("cf-connecting-ip") || "x", hr = Math.floor(Date.now() / 3600e3);
     const last = await env.STORE.get("acct:otpwait:" + phone);
     if (last) return json({ error: "بعتنالك كود من شوي، استنى دقيقة وجرّب", field: "phone", wait: true }, 429);
-    const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
+    const dK = `acct:otpd:${phone}:${new Date().toISOString().slice(0, 10)}`, [nPh, nIp, nD] = (await Promise.all([env.STORE.get(`acct:otpn:${phone}:${hr}`), env.STORE.get(`acct:otpip:${ip}:${hr}`), env.STORE.get(dK)])).map((x) => +x || 0);
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
+    if (nD >= 12) return json({ error: "طلبت أكواد كتير اليوم. ادخل بالواتساب بكبسة وحدة، أو راسلنا" }, 429); // (v843)
     const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
     const pend = { name, governorate: b.governorate, salt, hash: await passHash(pwUse, salt), tries: 0, wh: await waNh(b.w) }; // wh: سر صفحة الانتظار (v490، رابط التأكيد)
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const sent = await sendOtp(env, phone, code);
     if (sent === "nowa") return json(NOWA, 400);
     // WhatsApp can't be reached (the bot's device is off): don't lose the customer, make the account without the code
-    if (!sent) return makeAcct(pend, false);
+    if (!sent) { pend.needV = 1; return makeAcct(pend, false); } // (v843) الحساب «غير مؤكد» لحتى يكتب الكود لما يرجع البوت
     pend.code = await otpHash(env, phone, code);
     await env.STORE.put("acct:pend:" + phone, JSON.stringify(pend), { expirationTtl: 600 });
     await env.STORE.put("acct:otpwait:" + phone, "1", { expirationTtl: 60 });
-    await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
+    await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 }); await env.STORE.put(dK, String(nD + 1), { expirationTtl: 90000 });
     await env.STORE.put(`acct:otpip:${ip}:${hr}`, String(nIp + 1), { expirationTtl: 3700 });
     return json({ ok: true, otp: true, phone });
   }
@@ -3021,7 +3073,7 @@ async function acctApi(request, env, path, m, ctx) {
     if (!/^\d{6}$/.test(code)) return json({ error: "الرابط ناقص، اكتب الكود بالموقع" }, 400);
     for (const [k, reg] of [["acct:pend:", true], ["acct:lpend:", false]]) {
       const pend = await env.STORE.get(k + phone, "json"); if (!pend) continue;
-      if (pend.tries >= 5) { await env.STORE.delete(k + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
+      if (pend.tries >= 5 || (await otpOver(request, pend.code))) { await env.STORE.delete(k + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
       if ((await otpHash(env, phone, code)) !== pend.code) { pend.tries++; await env.STORE.put(k + phone, JSON.stringify(pend), { expirationTtl: 600 }); continue; }
       await env.STORE.delete(k + phone);
       if (pend.wh) await env.STORE.put("acct:linkok:" + phone, JSON.stringify({ wh: pend.wh }), { expirationTtl: 600 });
@@ -3029,7 +3081,7 @@ async function acctApi(request, env, path, m, ctx) {
       const a = await env.STORE.get("acct:" + phone, "json");
       if (!a) return json({ error: "ما في حساب على هالرقم", missing: true }, 404);
       if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
-      await acctTouch(env, request, a); stat(env, ctx, "link:login");
+      await acctProve(env, a); await acctTouch(env, request, a); stat(env, ctx, "link:login");
       return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
     }
     return json({ error: "الرابط انتهى أو انستعمل، اطلب كود جديد", expired: true }, 410);
@@ -3059,7 +3111,7 @@ async function acctApi(request, env, path, m, ctx) {
     const pend = await env.STORE.get("acct:pend:" + phone, "json");
     if (!pend) return json({ error: "الكود انتهى، ارجع واطلب كود جديد", expired: true }, 410);
     const code = String(b.code || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "");
-    if (pend.tries >= 5) { await env.STORE.delete("acct:pend:" + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
+    if (pend.tries >= 5 || (await otpOver(request, pend.code))) { await env.STORE.delete("acct:pend:" + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
     if ((await otpHash(env, phone, code)) !== pend.code) { pend.tries++; await env.STORE.put("acct:pend:" + phone, JSON.stringify(pend), { expirationTtl: 600 }); return json({ error: "الكود غلط", field: "code" }, 400); }
     await env.STORE.delete("acct:pend:" + phone);
     if (await env.STORE.get("acct:" + phone)) return json({ error: "هالرقم عندو حساب، سجّل دخول", exists: true }, 409);
@@ -3069,37 +3121,40 @@ async function acctApi(request, env, path, m, ctx) {
   if (path === "/api/acct/login-code") {
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم، سجّل حساب جديد", field: "phone", missing: true }, 404);
-    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
+    if (a.blocked) { later(ctx, banLog(env, request, `كتب رقم حساب محظور بخانة الدخول\nالرقم: ${a.phone}`)); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); } // (v843) كتابة رقم محظور ما بتحظر حدا
     const ip = request.headers.get("cf-connecting-ip") || "x", hr = Math.floor(Date.now() / 3600e3);
     if (await env.STORE.get("acct:otpwait:" + phone)) return json({ error: "بعتنالك كود من شوي، استنى دقيقة وجرّب", field: "phone", wait: true }, 429);
-    const nPh = +(await env.STORE.get(`acct:otpn:${phone}:${hr}`)) || 0, nIp = +(await env.STORE.get(`acct:otpip:${ip}:${hr}`)) || 0;
+    const dK = `acct:otpd:${phone}:${new Date().toISOString().slice(0, 10)}`, [nPh, nIp, nD] = (await Promise.all([env.STORE.get(`acct:otpn:${phone}:${hr}`), env.STORE.get(`acct:otpip:${ip}:${hr}`), env.STORE.get(dK)])).map((x) => +x || 0);
     if (nPh >= 5 || nIp >= 15) return json({ error: "طلبت أكواد كتير، جرّب بعد ساعة" }, 429);
+    if (nD >= 12) return json({ error: "طلبت أكواد كتير اليوم. ادخل بالواتساب بكبسة وحدة، أو راسلنا" }, 429); // (v843)
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     { const sent = await sendOtp(env, phone, code); if (sent === "nowa") return json(NOWA, 400); if (!sent) return json({ error: "ما قدرنا نبعت الكود هلق، جرّب بعد شوي" }, 503); }
     await env.STORE.put("acct:lpend:" + phone, JSON.stringify({ code: await otpHash(env, phone, code), tries: 0, wh: await waNh(b.w) }), { expirationTtl: 600 });
     await env.STORE.put("acct:otpwait:" + phone, "1", { expirationTtl: 60 });
-    await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 });
+    await env.STORE.put(`acct:otpn:${phone}:${hr}`, String(nPh + 1), { expirationTtl: 3700 }); await env.STORE.put(dK, String(nD + 1), { expirationTtl: 90000 });
     await env.STORE.put(`acct:otpip:${ip}:${hr}`, String(nIp + 1), { expirationTtl: 3700 });
     return json({ ok: true, phone });
   }
   if (path === "/api/acct/login-verify") {
     const pend = await env.STORE.get("acct:lpend:" + phone, "json");
     if (!pend) return json({ error: "الكود انتهى، اطلب كود جديد", expired: true }, 410);
-    if (pend.tries >= 5) { await env.STORE.delete("acct:lpend:" + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
+    if (pend.tries >= 5 || (await otpOver(request, pend.code))) { await env.STORE.delete("acct:lpend:" + phone); return json({ error: "غلطت كتير، اطلب كود جديد", expired: true }, 410); }
     const code = String(b.code || "").replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "");
     if ((await otpHash(env, phone, code)) !== pend.code) { pend.tries++; await env.STORE.put("acct:lpend:" + phone, JSON.stringify(pend), { expirationTtl: 600 }); return json({ error: "الكود غلط", field: "code" }, 400); }
     await env.STORE.delete("acct:lpend:" + phone);
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم", missing: true }, 404);
     if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
-    await acctTouch(env, request, a);
+    await acctProve(env, a); await acctTouch(env, request, a);
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   }
   if (path === "/api/acct/login") {
     const a = await env.STORE.get("acct:" + phone, "json");
     if (!a) return json({ error: "ما في حساب على هالرقم، سجّل حساب جديد", field: "phone", missing: true }, 404);
-    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); }
-    if ((await passHash(pw, a.salt)) !== a.hash) { await env.STORE.put(failK, String(fails + 1), { expirationTtl: 900 }); return json({ error: "كلمة السر غلط", field: "password" }, 401); }
+    const [fMe, fAll] = (await Promise.all([env.STORE.get(failK), env.STORE.get(failA)])).map((x) => +x || 0);
+    if (fMe >= 8 || fAll >= 60 || memOver("pw|" + failK, 10, 900)) return json({ error: "محاولات كتير من هالجهاز. ادخل بكود الواتساب، أو جرّب بعد ربع ساعة", field: "password" }, 429);
+    if ((await passHash(pw, a.salt)) !== a.hash) { await Promise.all([env.STORE.put(failK, String(fMe + 1), { expirationTtl: 900 }), env.STORE.put(failA, String(fAll + 1), { expirationTtl: 900 })]).catch(() => {}); return json({ error: "كلمة السر غلط", field: "password" }, 401); }
+    if (a.blocked) { await banAcct(env, a, true, request); return json({ error: "الحساب موقوف، تواصل معنا" }, 403); } // (v843) بعد كلمة السر الصح بس
     await acctTouch(env, request, a);
     return json({ ok: true, token: await acctToken(env, a), account: acctOut(a) });
   }
@@ -3815,6 +3870,14 @@ function wsMarkItem(x, m, own) {
   if (Array.isArray(x.vars)) y.vars = x.vars.map((v) => (v && v.price != null && v.price !== "" ? { ...v, price: wsMarkP(v.price, m), ...(own ? { cost: v.price } : {}) } : v));
   return y;
 }
+// (v843) شو بيوصل للتاجر من المنتج. orig/sides/cmp/box = صور المورّد (عليها سعرو وموديلو)، والباقي شغل داخلي: ما بينبعت شي منهن لمتصفحو
+const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref"]);
+function wsForTrader(x) {
+  const o = {}; for (const k of Object.keys(x)) if (!WS_PRIV.has(k)) o[k] = x[k];
+  if (Array.isArray(x.colors)) o.colors = x.colors.map((c) => { if (!c || typeof c !== "object") return c; const { box, orig, src, ph, ...r } = c; return r; });
+  if (Array.isArray(x.vars)) o.vars = x.vars.map((v) => { if (!v || typeof v !== "object") return v; const { cost, ...r } = v; return r; });
+  return o;
+}
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
   const a = await acctFromReq(request, env).catch(() => null);
@@ -3888,7 +3951,7 @@ async function wholesaleApi(request, env, path, m) {
     const vipMe = !!(me && me.phone && offers.vip.pct > 0 && offers.vip.phones.includes(ordPhone(me.phone))); // (v689)
     const offersOut = own || staff ? offers : { ...offers, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env);
     const mk = await wsMarkup(env), itemsMk = staff || !(mk > 0) ? items : items.map((x) => wsMarkItem(x, mk, own)); // (v771)
-    const itemsOut = own || staff ? itemsMk : itemsMk.map(({ wa, waAt, ...x }) => x); // (v839) التاجر ما بيوصلو من وين جاي المنتج (الواتساب)
+    const itemsOut = own || staff ? itemsMk : itemsMk.map(wsForTrader); // (v843) بلا الصورة الأصلية ولا أي معلومة عن المورّد
     return json({ items: itemsOut, own, ...(own ? { markup: mk } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
@@ -4014,6 +4077,7 @@ async function wholesaleApi(request, env, path, m) {
   // (v525) صاحب المتجر من حسابو بالمتجر (0938986875): انقل من صندوق الواتساب للأساسي، احذف، غيّر الاسم، أعد التصميم (والقديمة بتضل لتقارن)، خلّي الجديدة / رجّع القديمة
   // (v528) أعداد بس (بلا أسماء ولا صور ولا أسعار): وين واقفة صور الواتساب بالطابور — للفحص
   if (path === "/api/wholesale/stats" && m === "GET") {
+    if (!isAdmin(request, env, "wsext") && !(await ownReq(request, env))) return denied(); // (v843)
     const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
     const c = (f) => all.filter(f).length, wa = all.filter((x) => x.wa);
     const errs = {}; for (const x of wa) if (x.err2) { const k = String(x.err2).replace(/[0-9a-f-]{8,}/gi, "…").slice(0, 90); errs[k] = (errs[k] || 0) + 1; }
@@ -4153,9 +4217,9 @@ async function wholesaleApi(request, env, path, m) {
     return json({ error: "ما انحفظ — جرّب كمان مرة" }, 409);
   }
   if (path === "/api/wholesale/set-ed" && m === "POST") {
+    if (!isAdmin(request, env, "wsext")) return denied(); // (v843) الصلاحية قبل أي كتابة
     const _b0 = await request.clone().json().catch(() => ({}));
     if (_b0 && _b0.id) await env.STORE.put("wholesale:claim:" + String(_b0.id).slice(0, 40) + (_b0.extra ? ":x" : ""), JSON.stringify({ done: true, at: Date.now() }), { expirationTtl: 86400 }).catch(() => {});
-    if (!isAdmin(request, env, "wsext")) return denied();
     const b = await request.json().catch(() => ({})); const ok = (u) => /^\/img\/[\w-]{4,80}$/.test(String(u || ""));
     const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية. (v690) img5–7 = الجهة التانية (sides) معدّلة
     const id = String(b.id || ""), stamp = Date.now();
@@ -7851,6 +7915,7 @@ async function studiesApi(request, env, ctx) {
   const u = new URL(request.url), p = Math.max(0, +u.searchParams.get("p") || 0), c = u.searchParams.get("c") || "", per = 20;
   if (u.pathname === "/api/studies/logo") return studyLogo(request, env, ctx);
   if (u.pathname === "/api/studies/tick") { // GitHub Actions بيدق هون كل شوي لحد ما تخلص كل دراسات السنة
+    if (memOver("stick", 1, 15) || (await throttle(request, "stick", 40, 600))) return json({ busy: 1 }, 200, { "cache-control": "no-store" }); // (v843)
     const at = Date.parse((await env.STORE.get("studies:at")) || 0) || 0;
     if (Date.now() - at < 15000) return json({ busy: 1 }, 200, { "cache-control": "no-store" });
     let r; try { r = await studiesTick(env, 24000, u.searchParams.get("first")); } catch (e) { r = { error: String((e && e.message) || e).slice(0, 200) }; }
@@ -7878,11 +7943,14 @@ async function exlibApi(request, env, path, m) {
   // ملف PDF «اعمل برنامجك» (23/11/2026): تطبيق الأندرويد (WebView) ما بينزّل ملفات blob، فالصفحة بترفع الملف هون
   // وبياخد رابط عادي بينزل منو، وبينبعت عالواتساب (بيتمسح لحالو بعد 30 يوم). بس ملفات PDF، وحد أعلى 8MB.
   if (path === "/api/exlib/pdf" && m === "POST") {
+    const a = await acctFromReq(request, env); if (!a) return json({ error: "سجّل دخول بحسابك لنجهّزلك الملف", login: true }, 401, nos); // (v843) قبل كان أي حدا بيقدر يرفع ملفات على الموقع
+    const pk = "pbup:" + a.phone + ":" + new Date().toISOString().slice(0, 10), pn = +((await env.STORE.get(pk)) || 0);
+    if (pn >= 10 || memOver(pk, 10, 86400)) return json({ error: "عملت 10 ملفات اليوم، جرّب بكرا" }, 429, nos);
     const len = +(request.headers.get("content-length") || 0); if (len > 8e6) return json({ error: "الملف كبير" }, 413, nos);
     const b = new Uint8Array(await request.arrayBuffer());
     if (b.length < 100 || b.length > 8e6 || String.fromCharCode(...b.slice(0, 5)) !== "%PDF-") return json({ error: "مو ملف PDF" }, 400, nos);
     const k = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("");
-    await env.STORE.put("pbpdf:" + k, b, { expirationTtl: 30 * 86400 });
+    await env.STORE.put("pbpdf:" + k, b, { expirationTtl: 30 * 86400 }); await env.STORE.put(pk, String(pn + 1), { expirationTtl: 2 * 86400 });
     return json({ url: "/api/exlib/pdf/" + k + "/KO-SPORT-program.pdf" }, 200, nos);
   }
   // «ابعتلي الملف عالواتساب»: المجيب بيبعت الـ PDF كملف لرقم حساب الزبون (رقمو متأكد منو، ما بيقدر يبعت لرقم غيرو). حد أعلى 5 باليوم
@@ -8185,7 +8253,8 @@ const koMain = {
     try {
       // Google Search Console ownership file (keep it: removing it un-verifies the site)
       if (path === "/google7d560ef0d06e210c.html") return new Response("google-site-verification: google7d560ef0d06e210c.html", { headers: { "content-type": "text/html; charset=utf-8" } });
-      if (path === "/api/diag" && m === "GET") return diagApi(request, env);
+      if (path === "/api/diag" && m === "GET") return (await ownReq(request, env)) ? diagApi(request, env) : json({ build: BUILD_AT, ok: !!env.STORE }); // (v843) أرقام المتجر لصاحبو بس
+      if (/^\/(ws|wa|br|loc)diag\.txt$/.test(path) && !(await ownReq(request, env))) return new Response("not found", { status: 404 }); // (v843)
       if (path.startsWith("/api/") && !env.STORE) return json({ error: "مخزن KV مو مربوط بإعدادات المشروع (الموجود: " + (Object.keys(rawEnv).filter((k) => k !== "ASSETS").join("، ") || "ولا شي") + ")" }, 500);
       if (path.startsWith("/api/") && request.headers.has("authorization")) {
         await resolveRole(request, env);
@@ -8237,9 +8306,9 @@ const koMain = {
       if ((path === "/api/catalog.txt" || path === "/catalog.txt") && m === "GET" && env.STORE) return catalogApi(request, env, ctx, "txt");
       if (path.startsWith("/id/") && m === "GET") return idReviewPage();
       if (path.startsWith("/fn/") && m === "GET") return susPage();
-      if (path.startsWith("/p/") && m === "GET" && env.STORE) { const id = decodeURIComponent(path.slice(3)), t = await productByAlias(env, request, id); return productShare(request, env, ctx, t ? t.id : id); }
+      if (path.startsWith("/p/") && m === "GET" && env.STORE) { let id = path.slice(3); try { id = decodeURIComponent(id); } catch {} const t = await productByAlias(env, request, id); return productShare(request, env, ctx, t ? t.id : id); }
       if (path.startsWith("/s/") && m === "GET" && env.STORE) { const c = path.slice(3).toLowerCase(), d = await catalogData(request, env, ctx).catch(() => null), hit = d && d.products.find((x) => shortCode(x.id) === c); return hit ? productShare(request, env, ctx, hit.id) : Response.redirect(new URL("/", request.url).href, 302); }
-      if (path === "/api/diag/purge" && m === "GET") { await purgeEdge("settings"); await purgeEdge("products"); return json({ ok: true, purged: ["settings", "products"], note: "هاد بيمسح الكاش بهي المنطقة بس" }); }
+      if (path === "/api/diag/purge" && m === "GET") { if (!(await ownReq(request, env))) return denied(); await purgeEdge("settings"); await purgeEdge("products"); return json({ ok: true, purged: ["settings", "products"], note: "هاد بيمسح الكاش بهي المنطقة بس" }); }
       if (path === "/reset" && m === "GET") return resetPage();
       if (path === "/predict" && m === "GET" && env.STORE) return predPage(request, env); // /ar/predict = صفحة المتجر نفسها (#/predict) جوّا الموقع والتطبيق
       if (path === "/pimg" && m === "GET") return predImg(request, url, ctx, env);
@@ -8331,7 +8400,7 @@ const koMain = {
       }
       if (path === "/api/bot/job" && m === "POST") return botJob(request, env);
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
-      if (path === "/api/pred-pics" && m === "GET") { const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
+      if (path === "/api/pred-pics" && m === "GET") { if (!(await ownReq(request, env))) return denied(); const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
       if ((path === "/api/studies" || path === "/api/studies/tick" || path === "/api/studies/logo") && m === "GET") {
         // إشعار لصاحب المتجر لما يخلص شغل الليلة (طلبو 24/11/2026): مرة وحدة، أول ما ينفتح القسم بعد الرفع
         if (ctx && ctx.waitUntil && new URL(request.url).searchParams.get("done") === "459") ctx.waitUntil((async () => { if (await env.STORE.get("note:v459")) return; await env.STORE.put("note:v459", "1"); await ownerNotify(env, request, "🐉 خلص شغل الليلة بقسم التمرين:\n1. مجسّم العضلات (قدّام وورا): كبسة عالعضلة بتفتح تمارينها\n2. التنين الأسود: مدرّبك الصارم بنصايح وتحفيز\n3. آخر الدراسات: منشورات ملخّصة بالعربي وبتتحدّث كل ساعة\n4. التغذية: سعرات وماكروز وأكل سوري ووزن ومصروفك الحقيقي\nفوت على حسابك ← مكتبة التمارين 💪"); })().catch(() => {}));
@@ -8362,7 +8431,9 @@ const koMain = {
       }
       if (path.startsWith("/api/acct/")) {
         if (path === "/api/acct/logout" && m === "POST") { const r = json({ ok: true }); r.headers.append("set-cookie", sessCookie("")); return r; }
-        const r = await acctApi(request, env, path, m, ctx);
+        if (!devId(request)) request.__nd = newKey(); // (v843) رقم عشوائي للجهاز: الحظر على الجهاز، مو على خط النت كلو
+        let r = await acctApi(request, env, path, m, ctx);
+        if (request.__nd) { r = new Response(r.body, r); r.headers.append("set-cookie", `ko_d=${request.__nd}; Max-Age=34560000; Path=/; HttpOnly; Secure; SameSite=Lax`); }
         if (r.status === 200 && (r.headers.get("content-type") || "").includes("json")) { try { const j = await r.clone().json(); if (j && j.token) {
 const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j.token)); r2.headers.set("cache-control", "no-store"); return r2; } } catch {} }
         if (r.status === 401) { try { const j = await r.clone().json(); if (j && j.logout) { const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie("")); return r2; } } catch {} }
@@ -8485,7 +8556,8 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
       }
       return json({ error: "Method not allowed" }, 405);
     } catch (err) {
-      return json({ error: "خطأ بالسيرفر: " + (err && err.message) }, 500);
+      try { console.error("[ko]", m, path, (err && err.stack) || err); } catch {}
+      return json({ error: "صار خطأ بالسيرفر، جرّب كمان شوي" + (env.__role ? " (" + String((err && err.message) || err).slice(0, 160) + ")" : "") }, 500); // (v843) تفاصيل الخطأ للوحة التحكم بس
     }
   },
 };
@@ -8515,20 +8587,27 @@ function wsTombStore(S) {
 }
 // (v683) صاحب المتجر: «العملاء المحظورين ما يقدرو يفوتو على الموقع نهائياً حتى لو عملو حساب جديد… حظر الـ IP بالكامل»
 // ban:ips = {ip: وقت}. كل حساب بيحفظ آخر IPs (a.ips). حظر العميل ← كل IPاتو بتنحظر؛ فك الحظر ← بتنفك. وأي جهاز محظور بيفتح الموقع بينحظر IPو كمان.
-const BAN_OWN = ["0938986875"]; let BAN_C = null, BAN_T = 0;
+// (v843) صار الحظر على الحساب والجهاز أول شي، وخط النت (IP) معهن بس لـ30 يوم من آخر مرة انشاف فيها المحظور عليه.
+// كتير ناس بسوريا على نفس الـ IP: زبون عندو حساب من قبل الحظر بيمرق عادي؛ وحساب جديد أو زائر بلا حساب من نفس الخط بينمنع (متل ما بدو صاحب المتجر).
+// ban:ips = {ip: وقت، "d:<جهاز>": وقت، "p:<رقم>": وقت}. ban:who = {ip أو d:… : رقم الحساب المحظور}
+const BAN_OWN = ["0938986875"], BAN_DAYS = 30; let BAN_C = null, BAN_T = 0;
 const ipOf = (request) => request.headers.get("cf-connecting-ip") || "";
+const devId = (request) => { const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)ko_d=([a-z0-9]{16,32})(?:;|$)/); return m ? m[1] : request.__nd || ""; }; // __nd: رقم عم ينعطى للجهاز بنفس هالطلب
 async function banIps(env) { if (BAN_C && Date.now() - BAN_T < 30e3) return BAN_C; BAN_C = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; BAN_T = Date.now(); return BAN_C; }
-async function banSet(env, ips, on) { ips = (ips || []).filter((x) => x && x.length < 60); if (!ips.length) return; const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) { if (on && !t[ip]) { t[ip] = Date.now(); ch = 1; } else if (!on && t[ip]) { delete t[ip]; ch = 1; } } if (ch) { await env.STORE.put("ban:ips", JSON.stringify(t)); BAN_C = t; BAN_T = Date.now(); } }
-async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone)) return; const ips = [...(Array.isArray(a.ips) ? a.ips : []), ...(on && request ? [ipOf(request)] : [])]; await banSet(env, ips, on);
-  if (on) { const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) if (ip && w[ip] !== a.phone) { w[ip] = a.phone; ch = 1; } if (ch) await env.STORE.put("ban:who", JSON.stringify(w)).catch(() => {}); }
-  if (on && request) await banAlert(env, request, `🚫 حساب محظور حاول يفوت عالموقع\n\nالرقم: ${a.phone}\nالاسم: ${a.name || "—"}\nالجهاز: ${devOf(request)}\nIP: ${ipOf(request)}\n\nانمنع وانحظر IP الجهاز.`); }
+async function banSet(env, ips, on) { ips = (ips || []).filter((x) => x && x.length < 60); if (!ips.length) return; const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}; let ch = 0; for (const ip of ips) { if (on && !(Date.now() - (t[ip] || 0) < 864e5)) { t[ip] = Date.now(); ch = 1; } else if (!on && t[ip]) { delete t[ip]; ch = 1; } } if (ch) { await env.STORE.put("ban:ips", JSON.stringify(t)); BAN_C = t; BAN_T = Date.now(); } }
+async function banAcct(env, a, on, request) { if (!a || BAN_OWN.includes(a.phone)) return;
+  const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}, dv = request ? devId(request) : "";
+  const ips = [...(Array.isArray(a.ips) ? a.ips : []), ...(on && request ? [ipOf(request)] : []), ...(Array.isArray(a.devs) ? a.devs : []).map((d) => "d:" + d), ...(on && dv ? ["d:" + dv] : []), ...(on ? [] : Object.keys(w).filter((k) => w[k] === a.phone))].filter(Boolean);
+  await banSet(env, [...ips, "p:" + a.phone], on);
+  let ch = 0; for (const ip of ips) { if (on && w[ip] !== a.phone) { w[ip] = a.phone; ch = 1; } else if (!on && w[ip] === a.phone) { delete w[ip]; ch = 1; } } if (ch) await env.STORE.put("ban:who", JSON.stringify(w)).catch(() => {});
+  if (on && request) await banAlert(env, request, `🚫 حساب محظور حاول يفوت عالموقع\n\nالرقم: ${a.phone}\nالاسم: ${a.name || "—"}\nالجهاز: ${devOf(request)}\nIP: ${ipOf(request)}\n\nانمنع، وانحظر الجهاز.`); }
 // (v685) صاحب المتجر: «بعتلي عالواتس اذا حدا محظور فات او حاول يفوت من حساب تاني» — رسالة وحدة لكل جهاز كل 6 ساعات (لحتى ما تنعجق)
 async function banLog(env, request, text) { const k = "ban:lg:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 600 }).catch(() => {}); const L = (await env.STORE.get("ban:log", "json").catch(() => null)) || []; L.unshift({ t: Date.now(), ip: ipOf(request), d: devOf(request), x: text.split("\n").filter(Boolean).slice(0, 3).join(" · ").slice(0, 200) }); await env.STORE.put("ban:log", JSON.stringify(L.slice(0, 300))).catch(() => {}); } // (v688) سجل المحاولات (وحدة لكل جهاز كل 10 دقايق)
 async function bansApi(request, env, m) { // (v688) لوحة التحكم: الأجهزة المحظورة + سجل المحاولات + فك حظر IP لحالو
   if (!isAdmin(request, env)) return denied();
   if (m === "DELETE") { const b = await request.json().catch(() => ({})), ip = String(b.ip || ""); if (!ip) return json({ error: "IP غلط" }, 400); await banSet(env, [ip], false); const w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}; if (w[ip]) { delete w[ip]; await env.STORE.put("ban:who", JSON.stringify(w)); } return json({ ok: true }); }
   const t = (await env.STORE.get("ban:ips", "json").catch(() => null)) || {}, w = (await env.STORE.get("ban:who", "json").catch(() => null)) || {}, log = (await env.STORE.get("ban:log", "json").catch(() => null)) || [];
-  return json({ ips: Object.entries(t).map(([ip, at]) => ({ ip, at, who: w[ip] || "" })).sort((a, b) => b.at - a.at), log });
+  return json({ ips: Object.entries(t).filter(([k]) => !/^[pd]:/.test(k)).map(([ip, at]) => ({ ip, at, who: w[ip] || "" })).sort((a, b) => b.at - a.at), log });
 }
 async function banAlert(env, request, text) { await banLog(env, request, text).catch(() => {}); const k = "ban:al:" + (ipOf(request) || "x"); if (await env.STORE.get(k).catch(() => null)) return; await env.STORE.put(k, "1", { expirationTtl: 6 * 3600 }).catch(() => {}); await ownerNotify(env, request, text, { title: "🚫 محظور حاول يفوت", body: text.split("\n").slice(2, 4).join(" · "), url: "/admin", tag: "ban" }).catch(() => {}); }
 // (v693) صاحب المتجر: «حط اللوغو الأساسي، واكتب: تم حظر عنوان الـ IP تبعك من قبل إدارة KO SPORT، وإذا بتعتقد في غلط تواصل واتساب»
@@ -8536,10 +8615,11 @@ const banPage = (wa, logo) => `<!doctype html><html lang="ar" dir="rtl"><head><m
 async function banGate(request, env, path, ctx) {
   const ip = ipOf(request); if (!ip) return null;
   if (path.startsWith("/admin") || path.startsWith("/assets/admin") || path.startsWith("/brand/") || path === "/favicon.svg") return null; // (v693) اللوغو لصفحة الحظر // لوحة التحكم دايماً بتفتح (لتفك الحظر)
-  const bt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (bt && !/^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt)) return null; // طلبات الأدمن والبوت
-  if (new URL(request.url).searchParams.has("sig")) return null;
-  const t = await banIps(env); if (!t[ip]) return null;
+  const t = await banIps(env), dv = devId(request), dHit = !!(dv && t["d:" + dv]), iHit = Date.now() - (t[ip] || 0) < BAN_DAYS * 864e5;
+  if (!dHit && !iHit) return null;
+  const bt = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim(), okT = /^(09\d{8}|\+[1-9]\d{9,14})\./;
+  if (bt && !okT.test(bt)) { await resolveRole(request, env); if (env.__role) return null; } // (v843) لوحة التحكم بكلمة سر صحيحة بس (قبل كانت أي كلمة بتمرّق المحظور)
+  if (!dHit) { const tk = okT.test(bt) ? bt : sessOf(request), a = tk ? await acctFromTok(tk, env).catch(() => null) : null; if (a && Date.parse(a.at || 0) < t[ip]) return null; } // زبون بريء على نفس خط النت
   if (ctx && ctx.waitUntil && !/\.(js|css|png|jpe?g|webp|svg|ico|json|webmanifest|woff2?)$/i.test(path) && !path.startsWith("/img/") && !path.startsWith("/media/")) ctx.waitUntil((async () => {
     const who = ((await env.STORE.get("ban:who", "json").catch(() => null)) || {})[ip] || "", other = /^(09\d{8}|\+[1-9]\d{9,14})\./.test(bt) ? bt.split(".")[0] : "";
     const what = path.startsWith("/api/acct") ? (/login|link|code|verify/.test(path) ? "حاول يسجّل دخول أو يعمل حساب جديد" : "حاول يستعمل حساب") : "حاول يفتح الموقع";

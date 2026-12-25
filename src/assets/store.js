@@ -4881,6 +4881,7 @@
     if (!A) { authView(() => account(), "سجّل حساب أو ادخل على حسابك لتطلب وتتابع طلباتك.", "login"); return; }
     app.innerHTML = `<h1 class="page-title">حسابي</h1>
       <section class="acc-card acc-me"><div><b>${esc(A.account.name)}</b><small dir="ltr">${esc(A.account.phone)}</small><small>${esc(A.account.governorate || "")}</small></div><button type="button" class="btn btn-ghost sm" data-logout>تسجيل خروج</button></section>
+${numPend() ? `<section class="acc-card"><h2>أكّد رقمك</h2><small>بكود واحد عالواتساب، لحتى ما حدا يستعمل رقمك غيرك.</small><button type="button" class="btn btn-red" data-num-go style="margin-top:10px">أكّد هلق</button></section>` : ""}
       <a class="qd-lux" target="_blank" rel="noopener" href="https://t.me/KadmousTransport_bot">
         <span class="qd-top"><span class="qd-ic"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.9 4.3 18.6 19.8c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.2-8.3c.4-.4-.1-.6-.6-.2L6 13.4 1.1 11.9c-1.1-.3-1.1-1.1.2-1.6L20.5 2.9c.9-.3 1.7.2 1.4 1.4z"/></svg></span><span class="qd-eye">بوت القدموس على تلغرام</span></span>
         <b class="qd-h">مشان ما تعذّب حالك وتنزل عالفاضي</b>
@@ -4902,6 +4903,7 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
     app.onclick = (e) => {
       if (e.target.closest("[data-relog]")) { acctOut(); authView(() => account(), "ادخل على حسابك لتطلع كل طلباتك.", "login"); return; }
+      if (e.target.closest("[data-num-go]")) { numSheet(() => account()); return; }
       const of = e.target.closest("[data-ownfab-set]"); if (of) { try { if (of.dataset.ownfabSet) localStorage.setItem("ko_ownfab", "1"); else { localStorage.removeItem("ko_ownfab"); localStorage.setItem("ko_ownedit", "0"); } } catch {} ownFab(); account(); toast(of.dataset.ownfabSet ? "✏️ زر التعديل ظاهر" : "✏️ زر التعديل مخفي"); return; }
       const st = e.target.closest("[data-st-set]"); if (st) { const k = st.dataset.stSet; kthMode(kthId() === k ? "" : k); return; }
       const th = e.target.closest("[data-kth-set]"); if (th) { const k = th.dataset.kthSet; kthMode(k === "final" && kthId() === "final" ? "" : k); return; }
@@ -5713,6 +5715,7 @@ ${trustH()}
         if (errs.branch && Object.keys(errs).length === 1) { f.querySelector("[data-branch-field]").scrollIntoView({ block: "center", behavior: "smooth" }); openBranches(); return; }
         if (first) first.focus(); return;
       }
+      if (numPend() && !f.dataset.numOk) { numSheet(() => { f.dataset.numOk = "1"; f.requestSubmit(); }, true); return; } // (v843) الحساب «غير مؤكد»
       { const old = store.get("ko_customer", {}) || {}; store.set("ko_customer", { ...old, name: v.name, yalla: ygOn(), phone: v.phone, email: v.email, altPhone: v.altPhone, postal: v.postal, governorate: v.governorate, address: v.address, center: v.center, carrier: v.carrier, branch: v.branch, payment: v.payment, ...(nw ? { recv: { name: rn, phone: rp } } : {}) }); } // (v552) الموقع (loc) والمستلم الأخير بيضلّو محفوظين
       const btn = $("[data-submit]"); btn.disabled = true; btn.textContent = "جاري الإرسال…";
       const myLoc = door ? locGet() : null;
@@ -6201,6 +6204,38 @@ ${trustH()}
   if (/[?&]blkpreview=1/.test(location.search)) setTimeout(() => blockedView(true), 800); // معاينة لصاحب المتجر
   if (/[?&]idpreview=1/.test(location.search)) setTimeout(() => idCard({ name: "مالك علاقة علاقتين" }, true), 800); // معاينة بطاقة «تأكيد الاسم»
 
+  // ---------- (v843) «أكّد رقمك»: حساب انعمل والبوت كان طافي (account.nv). منطلب الكود مرة وحدة، والزبون ما بيتعطّل: إذا البوت لسا طافي بيكمّل عادي ----------
+  let NV_OFF = 0;
+  const numPend = () => { const A = acct(); return !!(A && A.account && A.account.nv) && Date.now() - NV_OFF > 6e5; };
+  function numSheet(next, ask) {
+    const A = acct(); if (!A) return;
+    document.querySelectorAll("[data-num]").forEach((x) => x.remove());
+    const w = document.createElement("div"); w.className = "idc-wrap"; w.setAttribute("data-num", ""); w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.setAttribute("aria-labelledby", "num-t");
+    w.innerHTML = `<div class="idc"><div class="idc-ic" aria-hidden="true">💬</div><h2 id="num-t">أكّد رقمك</h2>
+      <p class="idc-txt" data-num-p>عم نبعتلك كود عالواتساب…</p>
+      <form class="form" data-num-f novalidate hidden><div class="field"><label for="num-c">الكود (6 أرقام)</label><input id="num-c" name="code" class="otp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"><div class="msg" aria-live="polite"></div></div><button class="btn btn-red">تأكيد</button></form>
+      <button class="idc-out" type="button" data-num-x style="display:block;margin:12px auto 0">${ask ? "كمّل بلا تأكيد" : "بعدين"}</button></div>`;
+    document.body.appendChild(w); document.documentElement.classList.add("sheet-lock");
+    const P = w.querySelector("[data-num-p]"), f = w.querySelector("[data-num-f]"), X = w.querySelector("[data-num-x]");
+    const close = () => { w.remove(); document.documentElement.classList.remove("sheet-lock"); };
+    const go = () => { close(); if (next) next(); };
+    const post = async (path, body) => { const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: JSON.stringify(body || {}) }); return { ok: r.ok, j: await r.json().catch(() => ({})) }; };
+    const okd = (j) => { const B = acct(); if (B && j.account) acctSet({ token: B.token, account: { ...B.account, ...j.account, nv: undefined } }); toast("✅ تأكّد رقمك"); go(); };
+    X.onclick = () => { if (ask) { NV_OFF = Date.now(); go(); } else close(); };
+    if (ask) { X.hidden = true; setTimeout(() => { X.hidden = false; }, 20000); } // قبل الطلب: منعطيه وقت ليوصلو الكود
+    f.code.addEventListener("input", () => { f.code.value = f.code.value.replace(/[٠-٩]/g, (x) => "٠١٢٣٤٥٦٧٨٩".indexOf(x)).replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); const fl = f.code.closest(".field"), msg = fl.querySelector(".msg"); fl.classList.remove("err"); msg.textContent = "";
+      if (!/^\d{6}$/.test(f.code.value)) { fl.classList.add("err"); msg.textContent = "الكود 6 أرقام"; return; }
+      try { const { ok, j } = await post("/api/acct/num-check", { code: f.code.value }); if (ok && j.done) return okd(j); fl.classList.add("err"); msg.textContent = j.error || "صار خطأ"; f.code.select(); } catch { toast("ما في اتصال، جرّب كمان مرة"); }
+    });
+    post("/api/acct/num-code").then(({ ok, j }) => {
+      if (j.done) return okd(j);
+      if (ok && j.off) { NV_OFF = Date.now(); if (ask) return go(); P.textContent = "الواتساب مو شغّال هلق من عنا. حسابك شغّال عادي، ومنطلب منك التأكيد بعدين."; X.textContent = "تمام"; X.hidden = false; return; }
+      if (!ok) { P.textContent = j.error || "ما قدرنا نبعت الكود هلق"; X.hidden = false; return; }
+      P.innerHTML = `بعتنالك كود عالواتساب على الرقم <b dir="ltr">${esc(A.account.phone)}</b>. اكتبو هون:`; f.hidden = false; f.code.focus();
+    }).catch(() => { NV_OFF = Date.now(); if (ask) return go(); P.textContent = "ما في اتصال، جرّب بعد شوي"; X.hidden = false; });
+  }
   // ---------- بطاقة «تأكيد الاسم» (صاحب المتجر 24/11/2026): اسم وهمي ← الاسم الحقيقي + صورة الهوية ----------
   // السيرفر بيقرّر (account.id: 1 = لازم يبعت، 2 = بعت وناطر تأكيد). البطاقة ما بتتسكّر لحتى يوافق صاحب المتجر أو يطلع من الحساب
   // (v829، صاحب المتجر 24/12/2026: «كيف خليتو يفوت على حسابو بدون هوية؟»): الحساب مقفول بالسيرفر كمان (idLocked)، وخلفية البطاقة مسكّرة كلياً، وبعد الإرسال بيضل مقفول لحد الموافقة
@@ -6366,14 +6401,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=842"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=843"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=842"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=843"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
