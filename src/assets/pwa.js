@@ -3,7 +3,7 @@
   var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var swOk = "serviceWorker" in navigator && location.protocol !== "file:";
-  if (swOk) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {}); });
+  if (swOk) window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function (r) { setTimeout(function () { try { r.update().catch(function () {}); } catch (e) {} }, 3000); }).catch(function () {}); }); // (v850) الصفحة عم تنفتح من الجهاز: منسأل السيرفر لحالنا إذا في إصدار جديد
 
   // ---- push helper (also used by the dashboard) ----
   var KOPush = window.KOPush = {

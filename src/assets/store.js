@@ -17,7 +17,7 @@
   let S = null; // full settings object
   const $ = (s, el = document) => el.querySelector(s);
   const app = $("#app");
-  const PAGE = 48;
+  const PAGE = innerWidth < 700 ? 12 : 24, MORE = 24; // (v850) أول رسمة: يلي بيبيّن عالشاشة وشوي زيادة. الباقي بينزل لحالو قبل ما يوصلّو الزبون (كانت 48 منتج سوا قبل ما تبيّن الصفحة)
   let products = [];
   let byId = new Map();
   let cats = []; // [{name, count, image}]
@@ -52,17 +52,22 @@
   // the words after a price in Syrian pounds (design.cu): «ل.س جديدة», «ل.س» or the owner's own text; drawn beside or under the number
   const cuOf = () => { const c = (S && S.design && S.design.cu) || {}; return { pos: ["beside", "below", "same"].includes(c.pos) ? c.pos : "beside", txt: ["full", "short", "custom"].includes(c.txt) ? c.txt : "full", custom: String(c.custom || "").slice(0, 14), old: c.oldUnit === true }; };
   const cuUnit = () => { const c = cuOf(); return c.txt === "short" ? "ل.س" : c.txt === "custom" && c.custom.trim() ? c.custom.trim() : "ل.س جديدة"; };
+  // (v850) نفس كتابة المتصفح للأرقام بالضبط، بس بلا ما نحمّل مكتبة الأرقام تبعو (كانت 0.13 ثانية بأول فتحة على موبايل بطيء)
+  const grp = (n, sep, dot) => { const [i, d] = String(Math.round(n * 100 * (1 + Number.EPSILON)) / 100).split("."); return i.replace(/\B(?=(\d{3})+$)/g, sep) + (d ? dot + d : ""); };
+  const numOk = (n) => typeof n === "number" && n >= 0 && n < 1e12;
+  const arN = (n) => (numOk(n) ? grp(n, "٬", "٫").replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]) : n.toLocaleString("ar-SY", { maximumFractionDigits: 2 }));
+  const enN = (n) => (numOk(n) ? grp(n, ",", ".") : n.toLocaleString("en-US", { maximumFractionDigits: 2 }));
   const moneyH = (n) => {
-    if (FXR > 0 && curMode() === "syp") { const v = Math.round(Number(n) * FXR); return `<span class="mn"><span class="mn-v">${v.toLocaleString(LAY.price === "arabic" ? "ar-SY" : "en-US")}</span><span class="mn-u">${esc(cuUnit())}</span></span>`; }
+    if (FXR > 0 && curMode() === "syp") { const v = Math.round(Number(n) * FXR); return `<span class="mn"><span class="mn-v">${LAY.price === "arabic" ? arN(v) : enN(v)}</span><span class="mn-u">${esc(cuUnit())}</span></span>`; }
     return money(n);
   };
   const money = (n) => {
-    if (FXR > 0 && curMode() === "syp") { const v = Math.round(Number(n) * FXR); return `${v.toLocaleString(LAY.price === "arabic" ? "ar-SY" : "en-US")} ${cuUnit()}`; }
+    if (FXR > 0 && curMode() === "syp") { const v = Math.round(Number(n) * FXR); return `${LAY.price === "arabic" ? arN(v) : enN(v)} ${cuUnit()}`; }
     if (LAY.price === "arabic") {
-      if (C.currency === "$") { try { arFmt = arFmt || new Intl.NumberFormat("ar-SY", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 }); return arFmt.format(Number(n)); } catch {} }
-      return `${Number(n).toLocaleString("ar-SY", { maximumFractionDigits: 2 })} ${C.currency}`;
+      if (C.currency === "$") { if (numOk(Number(n))) return `\u200f${arN(Number(n))}\u00a0US$`; try { arFmt = arFmt || new Intl.NumberFormat("ar-SY", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 }); return arFmt.format(Number(n)); } catch {} }
+      return `${arN(Number(n))} ${C.currency}`;
     }
-    return `${C.currency}${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+    return `${C.currency}${enN(Number(n))}`;
   };
   const ICON = {
     cart: '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.5" r="1.3" fill="currentColor"/><circle cx="17" cy="20.5" r="1.3" fill="currentColor"/></svg>',
@@ -166,7 +171,9 @@
     if (koOwnRaw()) return;
     let sid = store.get("ko_sid", ""); if (!/^[a-z0-9]{8,32}$/.test(sid)) { sid = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store.set("ko_sid", sid); }
     const a = acct() || {}, items = cart.filter((l) => !/^ws:/.test(l.id)).map((l) => ({ id: l.id, opt: l.opt || "", qty: l.qty }));
-    fetch("/api/cartlive", { method: "POST", keepalive: true, headers: { "content-type": "application/json", ...(a.token ? { authorization: "Bearer " + a.token } : {}) }, body: JSON.stringify({ sid, items }) }).catch(() => {});
+    // (v850) ما تغيّر شي من آخر مرة (أو السلة فاضية من الأول): ما في داعي نبعت. كانت تنبعت مع كل فتحة صفحة
+    const k = JSON.stringify([(a.account || {}).phone || "", items]), L = store.get("ko_lc", null); if (L ? L.k === k && (!items.length || Date.now() - L.at < 864e5) : !items.length) return;
+    fetch("/api/cartlive", { method: "POST", keepalive: true, headers: { "content-type": "application/json", ...(a.token ? { authorization: "Bearer " + a.token } : {}) }, body: JSON.stringify({ sid, items }) }).then((r) => { if (r.ok) store.set("ko_lc", { k, at: Date.now() }); }).catch(() => {});
   } catch {} }, 2000); };
   const saveCart = () => { store.set("ko_cart", cart); renderCount(); lcSend(); };
   const cartKey = (id, opt) => id + "||" + (opt || "");
@@ -504,7 +511,9 @@
     const ff = (f) => (f && f !== "system" ? `"${f}",` : "");
     root.setProperty("--red", d.primary); root.setProperty("--red-dark", shade(d.primary, -0.2));
     { // a very dark main colour (black) would vanish in dark mode: mark it so those blocks turn white there
-      let L = 1; try { const t = document.createElement("i"); t.style.color = d.primary || ""; t.style.display = "none"; document.documentElement.appendChild(t); const m = getComputedStyle(t).color.match(/\d+(\.\d+)?/g); t.remove(); if (m && m.length >= 3) L = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; } catch {}
+      let L = 1; const hx = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(d.primary || "");
+      if (hx) { const [r, g, b] = hx.slice(1).map((x) => parseInt(x, 16)); L = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }
+      else try { const t = document.createElement("i"); t.style.color = d.primary || ""; t.style.display = "none"; document.documentElement.appendChild(t); const m = getComputedStyle(t).color.match(/\d+(\.\d+)?/g); t.remove(); if (m && m.length >= 3) L = (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255; } catch {}
       document.documentElement.toggleAttribute("data-pri-dark", L < 0.22); }
     root.setProperty("--ink", d.dark); root.setProperty("--paper", d.background);
     root.setProperty("--head", `${ff(d.headingFont)}system-ui,sans-serif`); root.setProperty("--head-w", +d.headingWeight || 700);
@@ -656,6 +665,8 @@
       </div>
     </article>`;
   }
+  // (v850) كروت أول شاشة: صورها بتنطلب فوراً وبتبيّن دغري بلا تأثير الظهور (كان يأخّرها نص ثانية)
+  const TOPN = innerWidth < 700 ? 4 : 5, cards = (L) => { const top = window.scrollY < 300; return L.map((p, i) => (top && i < TOPN ? card(p).replace('<img loading="lazy"', '<img loading="eager" fetchpriority="high" data-nofx').replace('sizes="auto, (max-width:640px) 48vw,', 'sizes="(max-width:640px) 45vw,') : card(p))).join(""); };
   const sortStock = (a, b) => (b.inStock - a.inStock);
   // the same shuffle for everyone all day (Damascus date), a different one tomorrow
   function dailyShuffle(list, salt) {
@@ -1131,14 +1142,20 @@
     if (!kept) app.innerHTML = html;
     startSlider(); startRows(); startSpots(); startCars(); startTickers();
     // the product photos already on screen are what Google times as "page loaded": fetch them now, first, with no fade
-    let boost = 0;
-    for (const im of app.querySelectorAll('.hsec img[loading="lazy"]')) {
-      if (boost >= 3) break;
-      if (im.closest("[data-clone],.slider,.car-hero")) continue; // hidden copies / stacked slides
-      const r = im.getBoundingClientRect();
-      if (!r.width || r.top > innerHeight || r.bottom < 0 || r.right < 0 || r.left > innerWidth) continue;
-      im.setAttribute("fetchpriority", "high"); im.setAttribute("data-nofx", ""); im.loading = "eager"; boost++;
-    }
+    // (v850) بنفس الرسمة بس بعد ما يخلص الكود: كان يجبر المتصفح يحسب الصفحة كلها مرة زيادة
+    requestAnimationFrame(() => {
+      let boost = 0;
+      for (const sc of app.querySelectorAll(".hsec")) {
+        const q = sc.getBoundingClientRect(); if (boost >= 3 || q.top > innerHeight) break; if (q.bottom < 0) continue;
+        for (const im of sc.querySelectorAll('img[loading="lazy"]')) {
+          if (boost >= 3) break;
+          if (im.closest("[data-clone],.slider,.car-hero")) continue; // hidden copies / stacked slides
+          const r = im.getBoundingClientRect();
+          if (!r.width || r.top > innerHeight || r.bottom < 0 || r.right < 0 || r.left > innerWidth) continue;
+          im.setAttribute("fetchpriority", "high"); im.setAttribute("data-nofx", ""); im.loading = "eager"; boost++;
+        }
+      }
+    });
     if (window.KOMedia) KOMedia.scan(app);
   }
   // (19/12/2026، v706) الرئيسية بالاتجاه 2 «ستوديو» متل الكانفس: كرت «عدّة الأبطال»، مربعات الأقسام، كرت الجملة، شبكة منتجات، وشريط KO SPORT أسود.
@@ -1605,10 +1622,19 @@
   window.addEventListener("click", (e) => { if (Date.now() - tapGhost < 900) { tapGhost = 0; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true);
   // Carousel engine: no native scrolling at all. The finger moves one transform on the rail and every item's effect
   // (--d) is computed from the same number in the same frame, so the picture can never shake or lag behind the finger.
+  let carLazy = null;
   function startCars() {
-    carStops.forEach((f) => f()); carStops = [];
-    const reduce = false; // (v677) السلايدات بتتحرّك بسلاسة حتى لو الجهاز طالب «تخفيف الحركة»
-    app.querySelectorAll(".car").forEach((car) => {
+    carStops.forEach((f) => f()); carStops = []; if (carLazy) { carLazy.disconnect(); carLazy = null; }
+    // (v850) السلايدات يلي تحت بتجهز لما الزبون يقرّب منها. كانت كلها تجهز سوا أول ما تفتح الرئيسية، وتعلّق الشاشة نص ثانية على موبايل ضعيف
+    const all = [...app.querySelectorAll(".car")], y0 = window.scrollY, view = LREV > 0 ? LREV : y0, now = [], later = [];
+    // (منقيس قسم الرئيسية مو السلايد: يلي جوّا قسم لسا مو مرسوم، قياسو بيجبر المتصفح يرسمو)
+    for (const c of all) { const t = "IntersectionObserver" in window ? (c.closest(".hsec") || c).getBoundingClientRect() : null, a = t ? t.top + y0 - view : 0, z = t ? t.bottom + y0 - view : 0; (a < innerHeight * 1.25 && z > -innerHeight * 0.5 ? now : later).push(c); }
+    now.forEach(carStart); if (!later.length) return;
+    const lz = carLazy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting && lz === carLazy) { lz.unobserve(e.target); carStart(e.target); } }, { rootMargin: "900px 0px" });
+    later.forEach((c) => lz.observe(c));
+  }
+  function carStart(car) {
+      const reduce = false; // (v677) السلايدات بتتحرّك بسلاسة حتى لو الجهاز طالب «تخفيف الحركة»
       const tr = car.querySelector(".car-track"), rail = car.querySelector(".car-rail"); if (!tr || !rail) return;
       car.querySelectorAll(".car-dim").forEach((x) => x.remove());
       const its = [...rail.children], loop = car.hasAttribute("data-loop"), K = loop ? +car.dataset.loop || its.length / 3 : 0, n = its.length - 2 * K;
@@ -1624,13 +1650,16 @@
       const dv = new Array(its.length);
       // the look of every item is computed here and written straight to its transform/opacity (GPU only).
       // No CSS variables per item → the browser never has to re-style the cards while they move.
-      const fx = (car.className.match(/car-fx-(\w+)/) || [])[1] || "scale", side = parseFloat(getComputedStyle(car).getPropertyValue("--side")) || 0.86;
+      const fx = (car.className.match(/car-fx-(\w+)/) || [])[1] || "scale", side = parseFloat(car.style.getPropertyValue("--side") || getComputedStyle(car).getPropertyValue("--side")) || 0.86;
       const kids = its.map((el) => el.firstElementChild || el);
       const dims = new Array(its.length);
       const dimOf = (k) => { let x = dims[k]; if (!x) { x = document.createElement("i"); x.className = "car-dim"; kids[k].appendChild(x); dims[k] = x; } return x; };
       // السلاسة (25/11/2026): كل كتابة بتغيّر «بنية» الطبقات (عنصر جديد، شفافية بتنشال وبترجع، ترتيب z) بتخلّي المتصفح
       // يعيد بناء طبقات الصفحة كلها بنص الحركة (هاد كان التعليق). فـ: طبقات التعتيم بتنعمل كلها من الأول، الشفافية دايماً رقم،
       // وترتيب z بس للتأثيرات يلي الكروت فيها فوق بعض (stack/cover) وبس لما يتغيّر الكرت يلي بالنص.
+      let farLim = 3;
+      const measure = () => { step = its.length > 1 ? Math.abs(its[1].getBoundingClientRect().left - its[0].getBoundingClientRect().left) : its[0].getBoundingClientRect().width; if (!step) step = its[0].offsetWidth || 1; farLim = Math.max(2.2, (tr.clientWidth || step) / 2 / step + 1.4); };
+      measure(); // (v850) القياس قبل أي كتابة: المتصفح بيحسب الصفحة مرة وحدة بدل 3 لكل سلايد
       const useDim = fx === "scale" || fx === "cover" || fx === "stack" || fx === "rise", useOp = fx === "fade" || fx === "stack";
       if (useDim) for (let k = 0; k < its.length; k++) dimOf(k);
       const ops = new Array(its.length), dms = new Array(its.length), zs = new Array(its.length);
@@ -1647,8 +1676,6 @@
       };
       // الكروت البعيدة عن النص (برّا الشاشة) بتصير «far»: مخفية وبلا طبقة خاصة. قبل كان كل كرت بكل سلايد طبقة لحالها (~200 طبقة
       // بالرئيسية)، والمتصفح لازم يرتّبهن ويبعتهن لكرت الشاشة بكل فريم من السحب، فكان السحب تقيل. هلق بس الكروت القريبة (~5).
-      let farLim = 3;
-      const measure = () => { step = its.length > 1 ? Math.abs(its[1].getBoundingClientRect().left - its[0].getBoundingClientRect().left) : its[0].getBoundingClientRect().width; if (!step) step = its[0].offsetWidth || 1; farLim = Math.max(2.2, (tr.clientWidth || step) / 2 / step + 1.4); };
       const farS = new Array(its.length);
       const wrap = () => { // stay inside the middle copy; the copies are identical, so the jump is invisible
         if (!loop) return 0;
@@ -1795,7 +1822,7 @@
       if (prev) prev.onclick = () => { hold = performance.now() + 2500; go(-1); };
       if (next) next.onclick = () => { hold = performance.now() + 2500; go(1); };
       dots.forEach((d, k) => (d.onclick = () => { hold = performance.now() + 2500; go(0, loop ? K + k : k); }));
-      measure(); paint();
+      paint();
       const io = "IntersectionObserver" in window && new IntersectionObserver(([en]) => { seen = en.isIntersecting; if (seen || always) { thaw(); prep(pos); } else freeze(); }, { threshold: 0.35 });
       if (io) io.observe(car);
       const ro = "ResizeObserver" in window && new ResizeObserver(() => { step = 0; dv.fill(undefined); queue(); });
@@ -1804,7 +1831,6 @@
       document.addEventListener("visibilitychange", vis);
       if (auto()) restart();
       carStops.push(() => { dead = true; stopAnim(); clearTimeout(timer); clearTimeout(wheelT); cancelAnimationFrame(frame); if (fa) fa.cancel(); document.removeEventListener("visibilitychange", vis); if (io) io.disconnect(); if (ro) ro.disconnect(); });
-    });
   }
   // «واحد بالنص»: one item in the middle, changing with a fade (right → left)
   function spot(sec, items, cls) {
@@ -1891,7 +1917,10 @@
     document.title = seoTitle || `${title} | ${C.name}`; // (v845) قبل كانت كل القوائم بنفس العنوان العام
     const md = document.querySelector('meta[name="description"]'); if (md) md.content = seoDesc || desc || C.seoDescription || "";
     const st = listing.state[key] || (listing.state[key] = { sort: "default", hideOut: false, shown: PAGE, sub: "", min: "", max: "", brands: [], sizes: [], colors: [] });
+    if (LNEW) st.shown = PAGE; else if (LREV > 0) st.shown = Math.max(st.shown, Math.ceil((LREV + 1500) / 300) * (innerWidth < 700 ? 2 : 5)); // فتحة جديدة: من الأول. رجوع: قد ما كان نازل
+    LNEW = false; LREV = 0;
     const draw = () => {
+      if (st.shown < 48 && window.scrollY > 500) st.shown = 48; // نازل بالصفحة (تصفية، أو الأسعار وصلت): ما بتقصر الصفحة من تحت إيدو
       if (NOPR) { st.min = st.max = ""; if (st.sort === "low" || st.sort === "high") st.sort = "default"; }
       let list = items.slice();
       if (st.sub) list = list.filter((p) => inCat(p, st.sub));
@@ -1910,10 +1939,15 @@
       const subs = key.startsWith("g:") ? C.groups.find((g) => "g:" + g.name === key)?.cats.filter((c) => cats.some((x) => x.name === c)) : null;
       const nf = (st.hideOut ? 1 : 0) + (st.sub ? 1 : 0) + (st.min !== "" || st.max !== "" ? 1 : 0) + st.brands.length + st.sizes.length + st.colors.length;
       // the choices that exist in this list (shown only when there is something to choose between)
-      const fx = { brands: new Map(), sizes: new Set(), colors: new Map() };
-      for (const p of base) { const f = facetsOf(p); if (f.brand) fx.brands.set(f.brand, (fx.brands.get(f.brand) || 0) + 1); f.sizes.forEach((x) => fx.sizes.add(x)); f.colors.forEach((x) => fx.colors.set(x, (fx.colors.get(x) || 0) + 1)); }
-      const brandL = [...fx.brands].sort((a, b) => b[1] - a[1]).map((x) => x[0]), sizeL = [...fx.sizes].sort((a, b) => sizeRank(a) - sizeRank(b)), colorL = [...fx.colors].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-      const bands = PRICE_BANDS.filter(([lo, hi]) => base.some((p) => p.price >= lo && (hi === "" || p.price < hi)));
+      // (v850) بتنحسب بوقت الفراغ أو أول ما يفتح «تصفية»: كانت تنحسب لكل المنتجات قبل ما تبيّن القائمة
+      let FC = null; const facets = () => { if (FC) return FC;
+        const fx = { brands: new Map(), sizes: new Set(), colors: new Map() };
+        for (const p of base) { const f = facetsOf(p); if (f.brand) fx.brands.set(f.brand, (fx.brands.get(f.brand) || 0) + 1); f.sizes.forEach((x) => fx.sizes.add(x)); f.colors.forEach((x) => fx.colors.set(x, (fx.colors.get(x) || 0) + 1)); }
+        const brandL = [...fx.brands].sort((a, b) => b[1] - a[1]).map((x) => x[0]), sizeL = [...fx.sizes].sort((a, b) => sizeRank(a) - sizeRank(b)), colorL = [...fx.colors].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+        const bands = PRICE_BANDS.filter(([lo, hi]) => base.some((p) => p.price >= lo && (hi === "" || p.price < hi)));
+        return (FC = { brandL, sizeL, colorL, bands });
+      };
+      (window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 6000 }) : (f) => setTimeout(f, 2500))(() => { if (listing.fk === facets) facets(); }); listing.fk = facets;
       const active = [...st.brands.map((v) => ["brands", v, v]), ...st.sizes.map((v) => ["sizes", v, v]), ...st.colors.map((v) => ["colors", v, v]), ...(st.min !== "" || st.max !== "" ? [["price", "", st.min !== "" && st.max !== "" ? `$${st.min} - $${st.max}` : st.min !== "" ? `من $${st.min}` : `لـ $${st.max}`]] : [])];
       const activeH = active.length ? `<div class="f-active">${active.map(([k, v, t]) => `<button type="button" class="chip on" data-f-rm="${k}" data-v="${esc(v)}">${esc(t)} ✕</button>`).join("")}<button type="button" class="chip f-clear" data-f-rmall>مسح الكل</button></div>` : "";
       // (v777) صاحب المتجر: «ما زبط شي، شيل القسم كلّو فوراً»: دواير الأقسام فوق «كل المنتجات» انشالت (ما عاد تنرسم أبداً)
@@ -1921,7 +1955,7 @@
       if (nui()) setTimeout(lhCheck, 0); // (14/12/2026، معاينة) الفقرة سطرين و«اقرا أكتر»
       if (LAY.list === "store") app.innerHTML = `<div class="list-hero"><h1>${esc(nui() ? fixAr(title) : title)}</h1>${desc ? (nui() ? `<p class="lh-clamp" data-lh>${esc(desc)}</p><button type="button" class="lh-more" data-lh-more hidden>اقرا أكتر</button>` : `<p>${esc(desc)}</p>`) : ""}</div>${topCats}
         ${head || ""}<div class="list-bar"><button type="button" data-open-filter>${ICON.filter}<span>تصفية${nf ? ` (${nf})` : ""}</span></button><i></i><button type="button" data-open-sort>${ICON.sort}<span>ترتيب</span></button></div>${activeH}
-        ${list.length ? `<div class="grid">${list.slice(0, st.shown).map(card).join("")}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب تغيّر التصفية أو ابحث باسم المنتج.</div>`}
+        ${list.length ? `<div class="grid">${cards(list.slice(0, st.shown))}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب تغيّر التصفية أو ابحث باسم المنتج.</div>`}
         ${list.length > st.shown ? `<button class="more" data-more>عرض المزيد</button>` : ""}`;
       else app.innerHTML = `<div class="crumbs">${crumbs}</div><h1 class="page-title">${esc(title)}</h1>${desc ? `<p class="list-desc" data-desc title="اكبس لتقرا الكل">${esc(desc)}</p>` : ""}${topCats}${head || ""}
         ${subs ? `<div class="chips" style="margin-bottom:10px"><button class="chip${st.sub ? "" : " on"}" data-sub="">الكل</button>${subs.map((c) => `<button class="chip${st.sub === c ? " on" : ""}" data-sub="${esc(c)}">${esc(catLabel(c))}</button>`).join("")}</div>` : ""}
@@ -1934,21 +1968,23 @@
             <option value="high" ${st.sort === "high" ? "selected" : ""}>السعر: من الأغلى</option>`}
           </select>
         </div>${activeH}
-        ${list.length ? `<div class="grid">${list.slice(0, st.shown).map(card).join("")}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب قسم تاني أو ابحث باسم المنتج.</div>`}
+        ${list.length ? `<div class="grid">${cards(list.slice(0, st.shown))}</div>` : `<div class="empty"><b>ما في منتجات هون</b>جرّب قسم تاني أو ابحث باسم المنتج.</div>`}
         ${list.length > st.shown ? `<button class="more" data-more>عرض المزيد</button>` : ""}`;
       // endless scroll: the next products load by themselves as the customer reaches the end of the list
       const grid = app.querySelector(".grid"), more = app.querySelector("[data-more]");
       const loadMore = () => {
         if (!grid || !document.contains(grid) || st.shown >= list.length) return;
-        grid.insertAdjacentHTML("beforeend", list.slice(st.shown, st.shown + PAGE).map(card).join(""));
-        st.shown += PAGE;
+        grid.insertAdjacentHTML("beforeend", list.slice(st.shown, st.shown + MORE).map(card).join(""));
+        st.shown += MORE;
         const btn = app.querySelector("[data-more]");
         if (btn) { if (st.shown >= list.length) btn.remove(); }
       };
       if (more && "IntersectionObserver" in window) {
         more.classList.add("auto");
-        const io2 = new IntersectionObserver((es) => { if (es[0].isIntersecting) { loadMore(); if (st.shown >= list.length) io2.disconnect(); } }, { rootMargin: "0px 0px 900px 0px" });
-        io2.observe(more);
+        const io2 = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { loadMore(); if (st.shown >= list.length) io2.disconnect(); else { io2.unobserve(more); io2.observe(more); } } }, { rootMargin: "99999px 0px 1800px 0px" });
+        // الدفعة التانية بعد ما تبيّن صور الأولى (أو أول ما يلمس الشاشة): كانت تسبقها وتأخّرها
+        let armed = false; const arm = () => { if (armed) return; armed = true; ["scroll", "touchstart", "wheel", "keydown"].forEach((t) => removeEventListener(t, arm)); if (document.contains(more)) io2.observe(more); };
+        if (window.scrollY > 100 || route.n > 1) arm(); else { ["scroll", "touchstart", "wheel", "keydown"].forEach((t) => addEventListener(t, arm, { passive: true })); setTimeout(arm, 1800); }
       }
       // بعد الكبسة: الشاشة بتضوي أول، وبعدها منرسم القائمة (INP)
       const drawSoon = () => { let d = false; const go = () => { if (!d) { d = true; draw(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 120); };
@@ -1959,7 +1995,7 @@
           return;
         }
         if (e.target.closest("[data-open-filter]")) {
-          const subs2 = subs || [];
+          const subs2 = subs || [], { brandL, sizeL, colorL, bands } = facets();
           openSheet("تصفية", `<label class="sh-switch"><span>المتوفر بس</span><input type="checkbox" data-f-out ${st.hideOut ? "checked" : ""}></label>
             ${subs2.length ? `<div class="sh-lbl">القسم</div><div class="chips"><button type="button" class="chip${st.sub ? "" : " on"}" data-f-sub="">الكل</button>${subs2.map((c) => `<button type="button" class="chip${st.sub === c ? " on" : ""}" data-f-sub="${esc(c)}">${esc(catLabel(c))}</button>`).join("")}</div>` : ""}
             ${brandL.length > 1 ? `<div class="sh-lbl">الماركة</div><div class="chips f-multi">${brandL.map((v) => `<button type="button" class="chip${st.brands.includes(v) ? " on" : ""}" data-f-pick="brands" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>` : ""}
@@ -2001,7 +2037,7 @@
     };
     draw();
   }
-  listing.state = {};
+  listing.state = {}; let LNEW = false, LREV = 0;
 
   // «## title» lines and «- item» lines → readable sections
   function detailsH(t) {
@@ -2017,6 +2053,7 @@
   function product(id) {
     const p = byId.get(id);
     if (!p) { const t = products.find((x) => (x.aliases || []).includes(id)); if (t) { navTo("#/p/" + encodeURIComponent(t.id), true); return; } }
+    if (!p && !srvOk) { app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; route.pend = 1; return; } // (v850) مو بنسخة الجهاز: يمكن جديد، منستنّى السيرفر
     if (!p) { nfView("ما لقينا هالمنتج", String(id || "").replace(/[-_]+/g, " ")); return; }
     document.title = `${p.name} | ${C.name}`;
     const np = p.price == null, gst = np && !acct(); // (v845) زائر بلا حساب: السعر والشراء بعد التسجيل
@@ -2028,7 +2065,7 @@
     const PG = pgOf(S.design), PGX = PG.fx !== "slide" && pics.length > 1;
     const waText = encodeURIComponent(`مرحبا، بدي استفسر عن: ${p.name}\n${location.href}`);
     const ST2 = LAY.pdp === "store", revOn = S.design.reviews !== false;
-    const num = (n) => (LAY.price === "arabic" ? Number(n).toLocaleString("ar-SY") : String(n));
+    const num = (n) => (LAY.price === "arabic" ? arN(Number(n)) : String(n));
     const rateTxt = (rt, rc) => (rc ? `${num(rt)}/${num(5)} - ${num(rc)} ${rc === 1 ? "تقييم" : "تقييمات"}` : `${num(0)}/${num(5)} - لا توجد تقييمات`);
     const crumbsH = ST2 ? `<nav class="crumbs pcrumbs"><a href="#/all">متجر</a>${ICON.chev}<a href="${cHref(p.category)}">${esc(catLabel(p.category))}</a></nav>`
       : `<div class="crumbs"><a href="#/">الرئيسية</a> / ${g ? `<a href="#/g/${encodeURIComponent(g.name)}">${esc(g.name)}</a> / ` : ""}<a href="${cHref(p.category)}">${esc(catLabel(p.category))}</a></div>`;
@@ -2312,7 +2349,8 @@
   }
   function page(slug) {
     const pg = (S.pages || []).find((x) => x.slug === slug && x.on !== false);
-    if (!pg) { app.innerHTML = `<div class="empty"><b>الصفحة مو موجودة</b><a href="#/">رجوع للرئيسية</a></div>`; return; }
+    if (!pg && !srvOk) { app.innerHTML = '<div class="loading">جاري التحميل…</div>'; route.pend = 1; return; }
+    if (!pg) { nfView(); return; }
     document.title = `${pg.title} | ${C.name}`;
     app.innerHTML = `<article class="page-doc"><h1 class="page-title">${esc(pg.title)}</h1>${richText(pg.body)}</article>`;
     app.onclick = null; app.onchange = null;
@@ -2322,10 +2360,11 @@
   const ACK = "ko_acct";
   const ckGet = () => { try { const m = document.cookie.match(/(?:^|;\s*)ko_acct=([^;]+)/); return m ? JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))) : null; } catch { return null; } };
   const ckSet = (v) => { try { document.cookie = v ? `${ACK}=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(v)))))}; max-age=31536000; path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}` : `${ACK}=; max-age=0; path=/`; } catch {} };
+  let ckOk = 0, ckNo = 0; // (v850) كنا نقرا الكوكي ونفكّها عشرات المرات بكل رسمة: مرة كل كم ثانية بتكفي
   const acct = () => {
-    let a = store.get(ACK, null);
-    if (!(a && a.token && a.account)) { a = ckGet(); if (a && a.token && a.account) store.set(ACK, a); }
-    else if (!ckGet()) ckSet(a);
+    let a = store.get(ACK, null); const t = Date.now();
+    if (!(a && a.token && a.account)) { if (t - ckNo < 1500) return null; a = ckGet(); if (a && a.token && a.account) store.set(ACK, a); else ckNo = t; }
+    else if (t - ckOk > 5000) { ckOk = t; if (!ckGet()) ckSet(a); }
     return a && a.token && a.account ? a : null;
   };
   // (v845) بعد الدخول: نفس المنتجات بتنجاب مرة تانية مع أسعارها. أول محاولة بالطريق العادي (لحتى النسخة المحفوظة بالجهاز تتحدّث)، والباقي بتوقيع الحساب مباشرة
@@ -2355,7 +2394,7 @@
     if (typeof products !== "undefined") for (const p of products) delete p.price;
     NOPR = true; try { const L = JSON.parse(localStorage.getItem("ko_snap_products") || "null"); if (Array.isArray(L)) localStorage.setItem("ko_snap_products", JSON.stringify(L.map(({ price, ...o }) => o))); } catch {}
   }
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); needPr(); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
+  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -6233,7 +6272,7 @@ ${trustH()}
     document.documentElement.classList.toggle("nui", nui()); // (14/12/2026) معاينة التحسينات الجديدة
     document.body.classList.remove("has-sticky", "co3-on"); if (!keepScroll) closeSheet(); // تحديث خلفي (أسعار/بيانات) ما بيسكّر النافذة المفتوحة
     if (route.n++ && !keepScroll) { app.classList.remove("pg"); void app.offsetWidth; app.classList.add("pg"); }
-    document.body.dataset.page = a || "home";
+    document.body.dataset.page = a || "home"; LNEW = !keepScroll && !revisit; LREV = revisit ? scrollMem[hs.koK] : 0;
     kthSync();
     const navKey = !a ? "home" : ["all", "c", "g", "grp", "search", "browse"].includes(a) ? "all" : ["cart", "checkout"].includes(a) ? "cart" : a === "account" ? "account" : a === "games" ? "games" : "";
     document.querySelectorAll("[data-nav]").forEach((x) => x.classList.toggle("on", x.dataset.nav === navKey));
@@ -6583,14 +6622,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=849"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=850"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=849"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=850"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
@@ -7060,10 +7099,10 @@ ${trustH()}
   function reveal() {
     revealQueued = false;
     const els = app.querySelectorAll(".card:not(.rv):not([data-rvd]),.cat-tile:not(.rv):not([data-rvd]),.sec-head:not(.rv):not([data-rvd]),.page-title:not(.rv):not([data-rvd]),.pdp>*:not(.rv):not([data-rvd]),.lines:not(.rv):not([data-rvd]),.summary:not(.rv):not([data-rvd]),.form:not(.rv):not([data-rvd]),.done:not(.rv):not([data-rvd]),.empty:not(.rv):not([data-rvd])");
-    let i = 0;
-    els.forEach((el) => {
+    let i = 0; const H = innerHeight, vis = [...els].map((el) => el.getBoundingClientRect().top < H); // (v850) يلي عالشاشة لحظة ما ترسم الصفحة بيبيّن فوراً، والتأثير لـ يلي بينزلّو الزبون
+    els.forEach((el, k) => {
       // items inside sideways lists / carousels are moved by their own effect: a fade-in there would pop in late while swiping
-      if (el.closest(".car,.row,.spot,.t-row,.slider")) { el.dataset.rvd = "1"; return; }
+      if (vis[k] || el.closest(".car,.row,.spot,.t-row,.slider")) { el.dataset.rvd = "1"; return; }
       el.classList.add("rv"); el.style.setProperty("--i", Math.min(i++, 6)); io.observe(el);
     });
   }
@@ -7071,11 +7110,13 @@ ${trustH()}
 
   // ---------- boot ----------
   const snapStore = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  // نفس المنتجات للزبون؟ (الاسم والسعر والتوفّر والصورة والترتيب)
+  const sameList = (data, old) => { try { const k = (L) => JSON.stringify(L.map(({ sold, rt, rc, ...o }) => o)); return k(data) === k(JSON.parse(old)); } catch { return false; } };
   let booted = false, snapStr = snapStore.get("ko_snap_products");
   const snapSettings = window.__koSnap;
   // if the design saved on this device is older than the one the server just sent, don't paint the old one first
   const srvD = window.__koD;
-  const snapStale = !!(srvD && snapSettings && Object.keys(srvD).some((k) => JSON.stringify(srvD[k]) !== JSON.stringify((snapSettings.design || {})[k])));
+  const snapStale = !window.__koSh && !!(srvD && snapSettings && Object.keys(srvD).some((k) => JSON.stringify(srvD[k]) !== JSON.stringify((snapSettings.design || {})[k])));
   // the page head may carry only the critical CSS while the full stylesheet is still arriving: draw nothing before it is in
   const cssReady = new Promise((res) => {
     const l = document.querySelector("link[data-kocss]");
@@ -7128,13 +7169,19 @@ ${trustH()}
     snapStore.set("ko_snap_settings", stStr);
     snapStore.set("ko_snap_products", dataStr);
     if (!booted) { setData(st, data); chrome(); renderCount(); route(); return; }
+    // (v850) الصفحة انفتحت من الجهاز: منعيد رسمها بس إذا تغيّر شي بيبيّن للزبون (مو عدد المبيعات)، وبلا ما نقطع لمستو
+    const pend = route.pend; route.pend = 0;
     if (changed) {
-      setData(st, data); chrome(); renderCount();
-      if (!/^\/(checkout|done)/.test(curRoute())) route(null, true);
-    }
+      const eq = !(wasOut && acct()) && stStr === JSON.stringify(snapSettings) && sameList(data, snapStr);
+      setData(st, data);
+      if (eq && !pend) return;
+      chrome(); renderCount();
+      if (/^\/(checkout|done)/.test(curRoute())) return;
+      if (pend) route(null, true); else freshRoute();
+    } else if (pend) route(null, true);
   }).catch((err) => {
     try { console.error("KO boot", err && err.stack || err); } catch {}
-    if (!booted) loadFail();
+    if (!booted || route.pend) loadFail();
   });
   });
   // slow connection: the service worker answered from the copy saved on this device, then the real one arrived
@@ -7156,7 +7203,9 @@ ${trustH()}
   ["touchstart", "pointerdown", "keydown", "wheel"].forEach((t) => addEventListener(t, () => { touched = true; }, { passive: true, once: true }));
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
     // a new version of the shop was published: reload only if the visitor hasn't started using the page yet
-    if (e.data && e.data.koUpgrade) { if (/; wv\)|appcreator/i.test(navigator.userAgent || "")) return; if (!touched && window.scrollY < 30 && !/^\/(checkout|done)/.test(curRoute())) location.reload(); return; }
+    if (e.data && e.data.koBan) { location.reload(); return; } // (v850) الجهاز انحظر: النسخة المحفوظة انمسحت
+    // (v850) الزبون بتطلعلو النسخة الجديدة بالفتحة الجاي بلا ما تنعاد الصفحة قدامو. صاحب المتجر بس بيشوفها فوراً
+    if (e.data && e.data.koUpgrade) { if (!koOwnRaw() || /; wv\)|appcreator/i.test(navigator.userAgent || "")) return; if (!touched && window.scrollY < 30 && !/^\/(checkout|done)/.test(curRoute())) location.reload(); return; }
     if (!e.data || !e.data.koFresh) return;
     clearTimeout(freshT);
     freshT = setTimeout(async () => {

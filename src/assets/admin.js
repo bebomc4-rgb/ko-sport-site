@@ -29,6 +29,7 @@
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { if (started) logout(); ss.set("ko_admin", ""); throw new Error("كلمة السر غلط"); }
     if (!r.ok) throw new Error(j.error || "خطأ " + r.status);
+    if (opts.method === "PUT" && /^\/api\/(settings|products)$/.test(path) && window.caches) caches.keys().then((K) => K.forEach((k) => { if (k.startsWith("ko-shell-")) caches.delete(k); })).catch(() => {}); // (v850) المتجر بهالجهاز بيفتح النسخة الجديدة فوراً بعد الحفظ
     return j;
   }
 

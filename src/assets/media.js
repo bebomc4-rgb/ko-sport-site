@@ -383,7 +383,9 @@
   KO.sfxStyles = Object.keys(FX);
   let sfxCfg = null;
   let lastFx = 0;
-  KO.sfx = function (name, over) {
+  // (v850) الصوت بعد ما تبيّن الكبسة: تشغيل نظام الصوت أول مرة بياخد لحظة عالموبايلات البطيئة، وكان يوقّف الشاشة (سفاري بيقبل الصوت من مؤقّت قصير بعد الكبسة)
+  KO.sfx = function (name, over) { if (over || (sfxCfg && sfxCfg.on !== false)) setTimeout(() => sfxNow(name, over), 30); };
+  const sfxNow = function (name, over) {
     const cfg = over || sfxCfg; if (!cfg || cfg.on === false) return;
     const c = ac(); if (!c) return;
     const set = FX[cfg.style] || FX.soft, notes = set[name]; if (!notes) return;

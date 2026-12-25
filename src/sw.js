@@ -1,12 +1,41 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v849";
+const V = "ko-v850";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 // (v838) كاشير الفروع: صفحتو الخفيفة (cash.html) وقارئ الباركود محفوظين لحالهن، فبيفتح فوراً بلا نت. ما بينوجد هالمخزن إلا بجهاز فتح الكاشير (الزباين ما بيتأثّرو)
 const CASH = "ko-cash", CASHP = "/cash.html", inApp = /; wv\)|appcreator/i.test((self.navigator && self.navigator.userAgent) || "");
 const KEEP = [SHELL, ASSET, IMG, DATA, CASH];
-const offline = () => new Response("<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;text-align:center;padding:3rem;background:#121212;color:#fff'><h2>لا يوجد اتصال بالإنترنت</h2><p>تحقق من الشبكة وحاول مرة أخرى.</p>", { status: 503, headers: { "content-type": "text/html;charset=utf-8" } });
+const offline = () => new Response("<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width'><title>KO SPORT</title><body style='font-family:system-ui,Tahoma,sans-serif;text-align:center;padding:3rem 1rem;background:#121212;color:#fff'><h2>ما في نت</h2><p>تأكّد من النت وجرّب كمان مرة.</p><button onclick='location.reload()' style='margin-top:14px;padding:12px 26px;border:0;border-radius:12px;background:#f5ba13;color:#111;font:700 17px system-ui'>جرّب كمان مرة</button><script>addEventListener('online',function(){location.reload()})</script>", { status: 503, headers: { "content-type": "text/html;charset=utf-8" } });
+// (v850) فتح فوري للي فات قبل (صاحب المتجر اختار 25/12/2026: «بيفتحلو الموقع من موبايلو فوراً وبعدها بيتحدّث لحالو»).
+// منحفظ نسختين بس: الرئيسية (/ar) وقالب فاضي لباقي الصفحات (/ar/~shell). الصفحة بترسم حالها حسب الرابط من بيانات الجهاز، والأسعار بتتحدّث بعدها بلحظة.
+// النسخة بتتجدّد بالخلفية بعد كل فتحة، فالمرة الجاي بتكون جديدة. حفظ من لوحة التحكم بنفس الجهاز بيمسحها (admin.js)
+const PAGES = /^\/ar(\/?|\/(all|browse|c|g|grp|p|page|search|login|cart|checkout|done|account|o|wholesale|games|exlib|goods|me|rank|u|predict|build)(\/.*)?)$/;
+const ROOT = "/ar", TPL = "/ar/~shell", shellOf = (p) => (/^\/ar\/?$/.test(p) ? ROOT : TPL), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function shellPut(key) {
+  const r = await fetch(key, { cache: "no-cache", credentials: "same-origin" });
+  if (r.status === 403) { await caches.delete(SHELL); for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage({ koBan: 1 }); return ""; } // جهاز محظور: ما بيضل يفتح من النسخة المحفوظة
+  if (!r.ok || r.redirected || !/text\/html/.test(r.headers.get("content-type") || "")) return "";
+  const t = await r.text(), h = { "content-type": "text/html; charset=utf-8" }, csp = r.headers.get("content-security-policy"); if (csp) h["content-security-policy"] = csp;
+  await (await caches.open(SHELL)).put(key, new Response(t.replace(/<head>/i, "<head><script>window.__koSh=1</script>"), { headers: h }));
+  return t;
+}
+// النسختين + ملفات الكود يلي بدهن ياها، لحتى الفتحة الجاي تكون كلها من الجهاز
+async function shellAll() {
+  const t = (await shellPut(TPL)) + (await shellPut(ROOT)), c = await caches.open(ASSET);
+  for (const u of new Set([...t.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css)\?v=\d+)"/g)].map((m) => m[1]))) { try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } catch (x) {} }
+  trim(ASSET, 120);
+}
+async function shellNav(e, req, key) {
+  const c = await caches.open(SHELL), hit = await c.match(key);
+  if (hit) { e.waitUntil(wait(2500).then(() => shellPut(key)).catch(() => {})); return hit; }
+  try {
+    // أول مرة (أو بعد إصدار جديد): من النت متل قبل، وإذا في نسخة وطوّل النت 3.5 ثانية منستعملها
+    const r = await fetch(new Request(req.url, { cache: "no-cache", credentials: "same-origin", redirect: "manual" }));
+    e.waitUntil(wait(4000).then(shellAll).catch(() => {}));
+    return r;
+  } catch (x) { return (await c.match(key)) || (await c.match(TPL)) || (await c.match(ROOT)) || offline(); }
+}
 async function cashGet() { const r = await fetch("/ar/branch", { cache: "no-cache", credentials: "same-origin" }); if (r.ok && r.headers.get("x-ko-cash")) await (await caches.open(CASH)).put(CASHP, r); }
 async function cashNav(e, req) { // من الجهاز فوراً، والنسخة الجديدة بتنزل بالخلفية للمرة الجاي
   const hit = await (await caches.open(CASH)).match(CASHP);
@@ -32,9 +61,14 @@ self.addEventListener("activate", (e) => {
     // Never in the middle of checkout or the dashboard, so nobody loses what they typed.
     // جوّا تطبيق الأندرويد: ولا مرة (التطبيق بيرمي إعادة التحميل على كروم). هاد بيحمي كمان الزباين يلي لسا عندهن نسخة قديمة من الصفحة
     const inApp = /; wv\)|appcreator/i.test((self.navigator && self.navigator.userAgent) || "");
-    if (upgraded && !inApp) for (const w of await self.clients.matchAll({ type: "window" })) {
-      try { if (!/\/(checkout|done)|admin/.test(new URL(w.url).pathname)) w.postMessage({ koUpgrade: 1 }); } catch (e) {}
-    }
+    // (v850) الزبون ما عاد تنعاد الصفحة قدامو مع كل إصدار: النسخة الجديدة بتتجهّز بالخلفية وبتطلعلو بالفتحة الجاي (الصفحة بتقرّر: صاحب المتجر بس بيشوفها فوراً)
+    // (مو await: طول ما الـ activate شغّال، طلبات الصفحة بتوقف وتنطر)
+    (async () => {
+      await wait(2500); await shellAll().catch(() => {});
+      if (upgraded && !inApp) for (const w of await self.clients.matchAll({ type: "window" })) {
+        try { if (!/\/(checkout|done)|admin/.test(new URL(w.url).pathname)) w.postMessage({ koUpgrade: 1 }); } catch (e) {}
+      }
+    })().catch(() => {});
   })());
 });
 
@@ -83,6 +117,14 @@ async function cacheFirst(req, name, max) {
   if (r && r.ok) { c.put(req, r.clone()); if (max) trim(name, max); }
   return r;
 }
+// (v850) الصور: كل صورة إلها عنوان ما بيتغيّر أبداً، فالمحفوظ بيكفي بلا ما نرجع نسأل عنو. كنا مع كل صورة نرجع نجيبها ونعدّ الـ200 المحفوظين، فالصور كانت تتأخّر
+let imgC = null, imgT = 0;
+async function imgGet(req) {
+  const c = await (imgC = imgC || caches.open(IMG)), hit = await c.match(req); if (hit) return hit;
+  const r = await fetch(req);
+  if (r && r.ok) { c.put(req, r.clone()).catch(() => {}); clearTimeout(imgT); imgT = setTimeout(() => trim(IMG, 200).catch(() => {}), 5000); }
+  return r;
+}
 async function swr(req, name, max) {
   const c = await caches.open(name);
   const hit = await c.match(req);
@@ -99,6 +141,8 @@ self.addEventListener("fetch", (e) => {
   // pages: network first, fall back to the last cached home page
   if (req.mode === "navigate") {
     if (!inApp && /^\/ar\/branch(\/|$)/.test(p)) { e.respondWith(cashNav(e, req)); return; }
+    if (p === "/") { e.respondWith(Response.redirect(url.origin + "/ar" + url.search, 302)); return; } // بلا ما ننطر السيرفر يحوّلها
+    if (PAGES.test(p) && !url.searchParams.has("preview") && !url.searchParams.has("crit")) { e.respondWith(shellNav(e, req, shellOf(p))); return; }
     e.respondWith((async () => {
       try {
         // On a slow connection (no answer in 3.5 s) the last saved copy of this page opens at once,
@@ -108,8 +152,7 @@ self.addEventListener("fetch", (e) => {
         return r;
       } catch {
         const c = await caches.open(SHELL);
-        return (await c.match(req)) || (await c.match("/")) ||
-          offline();
+        return (await c.match(req)) || (await c.match(TPL)) || (await c.match(ROOT)) || offline();
       }
     })());
     return;
@@ -126,7 +169,7 @@ self.addEventListener("fetch", (e) => {
   }
   if (p === "/assets/scan-worker.js" || p === "/assets/zxing_reader.wasm") { e.respondWith(cashTool(req)); return; }
   if (p.startsWith("/assets/")) { e.respondWith(url.searchParams.has("v") ? cacheFirst(req, ASSET, 120) : swr(req, ASSET, 120)); return; }
-  if (p.startsWith("/img/") || p.startsWith("/imgs/") || p.startsWith("/cdn-cgi/image/")) { e.respondWith(swr(req, IMG, 200)); return; }
+  if (p.startsWith("/img/") || p.startsWith("/imgs/") || p.startsWith("/cdn-cgi/image/")) { e.respondWith(imgGet(req)); return; }
   if (/\.(png|svg|webmanifest|woff2?)$/.test(p)) e.respondWith(swr(req, ASSET, 120));
 });
 

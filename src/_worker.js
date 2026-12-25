@@ -5180,7 +5180,7 @@ async function homePageInner(request, env, res, home = true, ctx = null) {
       set('link[rel="canonical"]', "href", seo.canon),
       ["head", { element(e) { e.append(headExtras(st), { html: true }); } }],
     );
-    if (seo.preload) rules.push(["head", { element(e) { e.prepend(seo.preload, { html: true }); } }]);
+    if (seo.preload) rules.push(['meta[name="viewport"]', { element(e) { e.after(seo.preload, { html: true }); } }]); // (v850) بعد الـ viewport: قبلها المتصفح بيحسب الشاشة 980 بكسل، فكان يختار صورة أكبر من اللازم
     if (seo.ld) rules.push(["head", { element(e) { for (const x of seo.ld) e.append(`<script type="application/ld+json">${JSON.stringify(x).replace(/</g, "\\u003c")}</script>`, { html: true }); } }]);
     // the readable copy is for search engines and AI readers; visitors (with JavaScript) see the normal page
     if (seo.body) rules.push(["#app", { element(e) { e.setInnerContent(`<style>html.js .ssr{display:none}html:not(.js) .ssr-l{display:none}.ssr{max-width:900px;margin:0 auto;padding:16px;line-height:1.9}.ssr ul{padding-inline-start:20px}.ssr img{border-radius:12px}</style><div class="loading ssr-l" style="padding:40px 0">جاري التحميل…</div>` + seo.body, { html: true }); } }]);
@@ -6091,13 +6091,23 @@ function catalogSearch(data, q, limit, onlyStock) {
   }
   return scored.sort((a, b) => b[0] - a[0]).slice(0, limit).map(([, p]) => p);
 }
+// (v850) الأسعار بالكتالوج للبوت بس: طلبو موقّع بمفتاحو (`catalog|<وقت>`، botVerify). أي حدا تاني بياخد نفس القائمة بلا أسعار.
+// أمان للبوت: التسكير بيشتغل بس إذا البوت وقّع صح بآخر 7 أيام (`bot:catsig`)، فإذا رجعت نسخة بوت قديمة ما بيضيع منها الأسعار
+let catSigAt = 0;
+const catNoPr = (d) => ({ ...d, products: d.products.map(({ price_usd, old_price_usd, price_syp, old_price_syp, ...o }) => o) });
+async function catPriced(u, env, ctx) {
+  const ts = +u.searchParams.get("ts") || 0, sig = u.searchParams.get("sig") || "";
+  if (sig && (await botVerify(env, "catalog|" + ts, sig, ts))) { if (Date.now() - catSigAt > 6 * 3600e3) { catSigAt = Date.now(); await later(ctx, env.STORE.put("bot:catsig", String(catSigAt))); } return true; }
+  return !(Date.now() - (+((await env.STORE.get("bot:catsig", { cacheTtl: 300 }).catch(() => 0)) || 0) || 0) < 7 * 864e5);
+}
 async function catalogApi(request, env, ctx, kind) {
-  const u = new URL(request.url);
-  const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
+  const u = new URL(request.url), pr = kind === "txt" ? false : await catPriced(u, env, ctx);
+  const cors = { "access-control-allow-origin": "*", "cache-control": pr ? "no-store" : "public, max-age=60" };
   let data;
   const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request(u.origin + "/__catalog_v1");
   if (cache) { const hit = await cache.match(ck); if (hit) data = await hit.json(); }
   if (!data) { data = await catalogData(request, env, ctx); if (cache) ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(data), { headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } }))); }
+  if (!pr) data = catNoPr(data);
   if (kind === "search") {
     const id = u.searchParams.get("id");
     const list = id ? data.products.filter((p) => p.id === id) : catalogSearch(data, u.searchParams.get("q") || "", Math.min(20, Math.max(1, +u.searchParams.get("limit") || 5)), u.searchParams.get("stock") === "1");
@@ -6175,6 +6185,7 @@ async function pageSeo(request, env, ctx, st) {
   // (v845) عنوان لكل صفحة (قبل كان يطلع «undefined» بالسلة وحسابي والجملة، وكمان بالرابط لما ينبعت عالواتساب)
   const tt = { cart: "السلة", checkout: "إتمام الطلب", done: "تم إرسال طلبك", account: "حسابي", o: "الطلب", search: "نتائج البحث", login: "تسجيل الدخول", wholesale: "الجملة", games: "ألعاب", predict: "توقّعات المباريات", branch: "كاشير الفرع" }[a];
   if (tt) return { noindex: true, title: `${tt} | ${name}` };
+  if (a === "~shell") return { noindex: true, title: name }; // (v850) القالب الفاضي يلي بيحفظو الموبايل لباقي الصفحات (sw.js)
   const data = await seoData(request, env, ctx);
   const list = data.products, cats = new Set(list.flatMap((x) => x.collections));
   const crumb = (items) => ({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([n, u], i) => ({ "@type": "ListItem", position: i + 1, name: n, item: u })) });
@@ -6786,6 +6797,32 @@ function qdParse(list) {
     L.push({ name, address: a });
   }
   return out;
+}
+// (v850) شغلات «مرة وحدة» (ترتيبات قديمة خلصت من زمان): كل نسخة سيرفر كانت تسأل عنهن 12 مرة بأول زيارة. هلق سؤال واحد، ومع دقّة البوت بس
+let hkDone = false, hkBusy = false, hbSeen = 0;
+async function hkOnce(env, request) {
+  if (hkDone || hkBusy) return; hkBusy = true;
+  try {
+    if (await env.STORE.get("hk:done:1")) { migDone = mig2Done = mig3Done = mig4Done = mig5Done = mig6Done = mig7Done = mig8Done = mig9Done = hkDone = true; return; }
+    await runMigrations(env, request);
+    if (migDone) await runMig2(env); if (mig2Done) await runMig3(env); if (mig3Done) await runMig4(env); if (mig4Done) await runMig5(env); if (mig5Done) await runMig6(env);
+    await runMig7(env); await runMig8(env); if (mig7Done) await runMig9(env);
+    await susBackfill(env, request); await susBackfill2(env, request); await contactsBackfill(env);
+    const names = (await env.STORE.get("acct:waNames5", "json").catch(() => null)) || {};
+    if (migDone && mig2Done && mig3Done && mig4Done && mig5Done && mig6Done && mig7Done && mig8Done && mig9Done && names.done) { hkDone = true; await env.STORE.put("hk:done:1", new Date().toISOString()); }
+  } finally { hkBusy = false; }
+}
+// نبض الموقع: البوت بيدق على /api/studies/tick كل دقيقتين، ومعو بيمشي كل شغل الخلفية: رسائل «رجع المنتج»، التوقعات، مراكز القدموس، تذكير الاشتراكات، وتنبيه محركات البحث.
+// كل شغلة إلها توقيتها جوّاها. ما في ولا شغلة منهن بتشتغل مع زيارات الزباين
+async function heartbeat(request, env, ctx) {
+  const now = Date.now(); if (now - (+((await env.STORE.get("hb:at")) || 0) || 0) < 90e3) return;
+  await env.STORE.put("hb:at", String(now));
+  await hkOnce(env, request).catch(() => {});
+  if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
+  if (mig6Done) await qdSync(env).catch(() => {});
+  await subsTick(env, false).catch(() => {});
+  await indexNowAll(request, env, ctx, false).catch(() => {});
+  await predTick(env).catch(() => {}); // آخر شي لأنها الأطول
 }
 async function qdSync(env) {
   if (!env.STORE || Date.now() - qdLocalAt < 10 * 60e3) return;
@@ -8073,6 +8110,7 @@ async function studiesApi(request, env, ctx) {
   if (u.pathname === "/api/studies/logo") return studyLogo(request, env, ctx);
   if (u.pathname === "/api/studies/tick") { // GitHub Actions بيدق هون كل شوي لحد ما تخلص كل دراسات السنة
     if (memOver("stick", 1, 15) || (await throttle(request, "stick", 40, 600))) return json({ busy: 1 }, 200, { "cache-control": "no-store" }); // (v843)
+    if (ctx && ctx.waitUntil) ctx.waitUntil(heartbeat(request, env, ctx).catch(() => {})); // (v850) البوت بيدق هون كل دقيقتين: كل شغل الخلفية بيمشي معو
     const at = Date.parse((await env.STORE.get("studies:at")) || 0) || 0;
     if (Date.now() - at < 15000) return json({ busy: 1 }, 200, { "cache-control": "no-store" });
     let r; try { r = await studiesTick(env, 24000, u.searchParams.get("first")); } catch (e) { r = { error: String((e && e.message) || e).slice(0, 200) }; }
@@ -8359,21 +8397,8 @@ const koMain = {
     if (path.indexOf("/exdb/") === 0) return new Response("not found", { status: 404 });
     // مكتبة التمارين الخاصة (21/11/2026): ملفات صاحب المتجر (شاريها) بالـ KV بس، مو بالريبو العام، وبتنفتح بس لحسابو
     if (m === "GET" && path.indexOf("/exlib/m/") === 0 && env.STORE) return exlibMedia(request, env, path.slice(9));
-    if (m === "GET" && ctx && ctx.waitUntil && (path === "/sitemap.xml" || path === "/ar" || path === "/ar/")) ctx.waitUntil(indexNowAll(request, env, ctx, false).catch(() => {}));
-    if (!migDone && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMigrations(env, request).catch(() => {}));
-    if (migDone && !mig2Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig2(env).catch(() => {}));
-    if (migDone && mig2Done && !mig3Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig3(env).catch(() => {}));
-    if (migDone && mig2Done && mig3Done && !mig4Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig4(env).catch(() => {}));
-    if (migDone && mig2Done && mig3Done && mig4Done && !mig5Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig5(env).catch(() => {}));
-    if (migDone && mig2Done && mig3Done && mig4Done && mig5Done && !mig6Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig6(env).catch(() => {}));
-    if (!mig7Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig7(env).catch(() => {}));
-    if (!mig8Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig8(env).catch(() => {}));
-    if (ctx && ctx.waitUntil && env.STORE && !globalThis.__sus1) { globalThis.__sus1 = 1; ctx.waitUntil(susBackfill(env, request).catch(() => { globalThis.__sus1 = 0; })); }
-    if (ctx && ctx.waitUntil && env.STORE && !globalThis.__sus2) { globalThis.__sus2 = 1; ctx.waitUntil(susBackfill2(env, request).catch(() => { globalThis.__sus2 = 0; })); }
-    if (ctx && ctx.waitUntil && env.STORE && !globalThis.__waNames) { globalThis.__waNames = 1; ctx.waitUntil(contactsBackfill(env).catch(() => { globalThis.__waNames = 0; })); }
-    if (ctx && ctx.waitUntil && env.STORE && Date.now() - (globalThis.__subsAt || 0) > 3600e3) { globalThis.__subsAt = Date.now(); ctx.waitUntil(subsTick(env, false).catch(() => {})); }
-    if (mig7Done && !mig9Done && env.STORE && ctx && ctx.waitUntil) ctx.waitUntil(runMig9(env).catch(() => {}));
-    if (mig6Done && env.STORE && ctx && ctx.waitUntil && Date.now() - qdLocalAt > 10 * 60e3) ctx.waitUntil(qdSync(env).catch(() => {}));
+    // (v850) شغل الخلفية ما عاد يمشي مع زيارات الزباين: بيمشي مع دقّة البوت (heartbeat). هون بس شبكة أمان: إذا البوت واقف من 3 ساعات
+    if (env.STORE && ctx && ctx.waitUntil && Date.now() - hbSeen > 3600e3) { hbSeen = Date.now(); ctx.waitUntil((async () => { const at = +((await env.STORE.get("hb:at", { cacheTtl: 600 })) || 0); if (Date.now() - at > 3 * 3600e3) await heartbeat(request, env, ctx); })().catch(() => {})); }
     // رابط التطبيق الواحد ko-sport.online/app (المجيب بيبعتو): أندرويد → Google Play مباشرة (ما بيفوت عالموقع)، آيفون → الموقع مع خطوات «إضافة للشاشة الرئيسية»
     // زر الأندرويد: صفحة Google Play **بالمتصفح** (مو تطبيق Google Play)، وهي بتعطي الزبون زر «تثبيت» بينقلو عالتطبيق.
     // منحوّل بالسكربت بعد ما تنفتح الصفحة (بلا كبسة)، فكروم بيضل بالمتصفح وما بيرمي الرابط على تطبيق Google Play
@@ -8552,7 +8577,7 @@ const koMain = {
       if (path === "/api/settings") {
         // كل زيارة للموقع بتتأكّد إنو «آخر الدراسات» ماشية (إذا مرّ دقيقتين بلا دفعة، بتشغّل وحدة بالخلفية). قبل كانت معتمدة
         // على مؤقّت GitHub بس، ولما ما اشتغل ساعة ونص وقفت الدراسات (25/11/2026)
-        if (m === "GET") { if (ctx && ctx.waitUntil) { ctx.waitUntil(predTick(env).catch(() => {})); ctx.waitUntil((async () => { const at = Date.parse((await env.STORE.get("studies:at")) || 0) || 0; if (Date.now() - at > 2 * 60e3) await studiesTick(env, 22000); })().catch(() => {})); ctx.waitUntil((async () => { const now = Date.now(); if (now - (globalThis.__stkAt || 0) < 5 * 60e3) return; globalThis.__stkAt = now; if (await env.STORE.get("stk:due")) await stockRun(env, 0); })().catch(() => {})); /* (v551) «خبّرني لما يرجع»: إذا في رسائل ما لحقت تنبعت (البوت ما ردّ)، بتكمّل هون كل 5 دقايق بالأكتر */ } return settingsGet(request, env, ctx); }
+        if (m === "GET") return settingsGet(request, env, ctx); // (v850) التوقعات والدراسات ورسائل «رجع المنتج» صارو مع heartbeat
         if (m === "PUT") return settingsPut(request, env);
         return json({ error: "Method not allowed" }, 405);
       }

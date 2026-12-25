@@ -41,4 +41,5 @@
 
 ## الفحص
 - الموقع: https://ko-sport.pages.dev — لوحة التحكم: /admin.html
-- روابط المجيب: /api/catalog ، /api/catalog/search?q=قفاز ، /catalog.txt ، /p/<id>
+- روابط المجيب: /api/catalog ، /api/catalog/search?q=قفاز ، /p/<id>
+- **الأسعار للمسجّلين بس (v845):** أي رابط أو صفحة مفتوحة للزائر ممنوع يكون فيها سعر (شوف «أشياء مهمة بالموقع» بـ HANDOFF.md).
