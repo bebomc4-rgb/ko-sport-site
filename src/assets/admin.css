@@ -26,6 +26,9 @@
 .o-items{font-size:14px}
 .o-items div{display:flex;gap:8px;align-items:center;padding:3px 0}
 .o-items img{width:36px;height:36px;object-fit:contain;background:#f3f1ec;border-radius:6px}
+.o-next{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 14px 0;background:#faf9f6;border-top:1px solid var(--line)}.o-next+.o-foot{border-top:0}
+.o-next button{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:#222;font-weight:700;font-size:14.5px}.o-next button[aria-pressed=true]{background:#16703c;border-color:#16703c;color:#fff}
+.o-old{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;margin-bottom:12px;border:1.5px solid #e0b54a;border-radius:12px;background:#fff7df;color:#4a3700}
 .o-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#faf9f6;border-top:1px solid var(--line)}
 .o-foot select{border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font-weight:600}
 .o-foot input{flex:1;min-width:160px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px}

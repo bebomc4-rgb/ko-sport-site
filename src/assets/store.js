@@ -4922,7 +4922,9 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
   const myOrdOwner = () => { const p = ((acct() || {}).account || {}).phone || ""; if (p !== myOrdFor) { myOrdFor = p; myOrdCache = null; } };
   const ordDate = (t) => { try { return new Date(t).toLocaleDateString("ar-SY", { year: "numeric", month: "long", day: "numeric" }); } catch { return ""; } };
   // بلا حالة الدفع (التحويل): بانتظار التحويل ← استلمنا طلبك، وصلنا الدفع ← تم تأكيد الطلب
-  const ordSt = (o) => { const st = o.status === "pending_payment" ? "new" : o.status === "paid" ? "confirmed" : o.status || "new"; return `<span class="ord-st st-${esc(st)}">${esc(ST_NAMES[st] || ST_NAMES.new)}</span>`; };
+  // (v844) الطلبات الجديدة (o.pay) حالتها حقيقية: شام كاش بيبلّش «بانتظار التحويل»؛ القديمة بتضل متل قبل
+  const ordSteps = (o) => { if (o.status === "cancelled") return ""; const sc = !!(o.pay && o.pay.id === "shamcash"), lv = { new: 0, pending_payment: 0, paid: 1, confirmed: 1, shipped: 2, delivered: 3 }[o.status] ?? 0; return `<div class="trk ord-trk"><ol>${["استلمنا طلبك", sc ? "وصل التحويل" : "تأكّد", "انشحن", "وصل"].map((t, i) => `<li class="${i <= lv ? "on" : ""}"><i></i><span>${t}</span></li>`).join("")}</ol></div>`; };
+  const ordSt = (o) => { const st = !o.pay && o.status === "pending_payment" ? "new" : !o.pay && o.status === "paid" ? "confirmed" : o.status || "new"; return `<span class="ord-st st-${esc(st)}">${esc(ST_NAMES[st] || ST_NAMES.new)}</span>`; };
   async function myOrdersLoad() {
     myOrdOwner();
     try {
@@ -4957,7 +4959,9 @@ ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l
     const d = o.delivery || {}, ship = d.yg ? `${esc(d.carrier || "يلا غو")} · ${esc(d.yg.area)}` : `${esc(d.carrier || "")}${d.branch ? " · " + esc(d.branch) : ""}`;
     app.innerHTML = `<div class="ord-page"><a class="ord-back" href="#/account">› طلباتي</a>
       <div class="ord-head"><div><h1 dir="ltr">${esc(o.id)}</h1><small>${ordDate(o.createdAt)}</small></div>${ordSt(o)}</div>
+      ${ordSteps(o)}
       ${orderBox(o)}
+      ${o.pay ? `<div class="pay-info"><b>${esc(/^الدفع/.test(o.pay.name) ? o.pay.name : "الدفع: " + o.pay.name)}</b>${["new", "pending_payment"].includes(o.status) ? `\n${esc(o.pay.details)}` : ""}</div>` : ""}
       ${ship.trim() ? `<div class="pay-info"><b>الشحن:</b> ${ship}${o.governorate && !d.yg ? `<br><small>${esc(o.governorate)}</small>` : ""}</div>` : ""}
       <div class="buy-row" style="justify-content:center;margin-top:14px"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent("مرحبا، بسأل عن طلبي رقم " + o.id)}">اسأل عن هالطلب على واتساب</a><button type="button" class="btn btn-dark" data-inv>🧾 الفاتورة (PDF)</button></div></div>`;
     app.onclick = (e) => { if (e.target.closest("[data-inv]")) ordInvoice(o); }; app.onchange = null;
@@ -5232,6 +5236,10 @@ ${trustH()}
   // الملاحظة وكود الحسم مطويين، ملخص الطلب مطوي فوق عالموبايل، والمجموع جنب زر التأكيد. نفس الخانات والمنطق (ما في شي جديد بالطلب).
   // متل المرة الماضية: بتبيّن بس لرقم صاحب المتجر لحتى يأكّد. للتعميم: خلّي co3() ترجّع true.
   const co3 = () => true; // (v585) صاحب المتجر: «رفاع التنين» — صفحة الدفع الهادية وتصليح الشريط صارو للكل
+  const govFix = (g, L) => { g = String(g || "").trim(); if (!g || L.includes(g)) return g; if (/دمشق/.test(g)) return L.find((x) => /دمشق/.test(x)) || ""; const n = (x) => norm(x).replace(/\s+/g, " "); return L.find((x) => n(x) === n(g)) || ""; };
+  // (v844) قرار صاحب المتجر: دمشق (مندوب) عند الاستلام، وشركات الشحن شام كاش قبل الشحن، والجملة بالاتفاق. نفسها PAY_OF بالسيرفر
+  const PAYT = { door: ["الدفع عند الاستلام", "بتدفع للمندوب لما توصلك الغراض."], ship: ["الدفع شام كاش قبل الشحن", "منبعتلك رقم الحساب عالواتساب، وأول ما يوصل المبلغ منشحن طلبك."], ws: ["الدفع بالاتفاق", "منتفق على الدفع عالواتساب."] };
+  const PAY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12.5" rx="2.5"/><path d="M2.5 10.5h19M6.5 15h4"/></svg>';
   const CO3_CHEV = '<svg class="co3-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const CO3_IC = {
     door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17h7M15 6h2.5l2.5 6.5M4 12.5h8.5l2.5-4.5M18 14.5V12"/></svg>',
@@ -5259,6 +5267,7 @@ ${trustH()}
     const others = useCarriers ? C.carriers.filter((c) => c !== YG) : [];
     let govs = govList();
     if (!govs.length) govs = govList();
+    saved.governorate = govFix(saved.governorate, govs) || govFix(A.account.governorate, govs); // (v844) «دمشق» و«ريف دمشق» بالحساب = «دمشق وريفها» بالشحن: بتنختار لحالها
     const fullName = String(saved.name || "").trim();
     app.innerHTML = `<h1 class="page-title">${lines.some(isWsL) ? "إتمام طلب الجملة" : "إتمام الطلب"}</h1><div class="cart-wrap">
       <form class="form" data-checkout novalidate>
@@ -5291,6 +5300,8 @@ ${trustH()}
         ${CO.notePos !== "below" ? coNote : ""}
         <div class="field" data-pay-field><div class="pay-opts" data-pays></div><div class="msg"></div></div>
         ${CO.notePos === "below" ? coNote : ""}
+        <div class="co-pay" data-co-pay hidden></div>
+        <div class="note co-net" data-co-net role="alert" hidden></div>
         <button class="btn btn-red" data-submit>تأكيد الطلب</button>${trustH()}
         ${S.delivery.note ? `<div class="note">${esc(S.delivery.note)}</div>` : ""}
       </form>
@@ -5560,7 +5571,7 @@ ${trustH()}
         };
         const carRow = (c) => { const [fee, fn] = carFee(c); return { fee: fee ? `<em class="co-car-fee"><bdi>${esc(fee)}</bdi></em>` : "", fn: fn ? `<small class="co-car-eta co-car-fn">${esc(fn)}</small>` : "" }; };
         const isOn = (c, i) => (opts.some((x) => x.id === prev) ? prev === c.id : !twoWay && !multi && i === 0);
-        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${carRow(c).fn}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
+        box.innerHTML = opts.map((c, i) => `<label class="pay-opt co-car" data-cid="${esc(c.id)}"><input type="radio" name="carrier" value="${esc(c.id)}" ${isOn(c, i) ? "checked" : ""}><i class="co3-cic" aria-hidden="true">${c === YG || c.type === "door" ? CO3_IC.door : CO3_IC.branch}</i>${carRow(c).fee}<span><i class="co-car-ic" aria-hidden="true">${c === YG || c.type === "door" ? "🛵" : "🚚"}</i><b>${esc(c.name).replace(/\s*(\([^()]{1,24}\))\s*$/, ' <span class="nw">$1</span>')}</b><small class="co-car-eta">${c === YG ? "بيوصلك بنفس اليوم" : c.type === "door" ? "توصيل لباب البيت" : "استلام من الفرع خلال 2 لـ 4 أيام"}</small>${carRow(c).fn}${lines.some(isWsL) ? "" : `<small class="co-car-pay">${c === YG || c.type === "door" ? "بتدفع لما تستلم" : "الدفع شام كاش قبل الشحن"}</small>`}${places(c)}${c.note ? `<small>${esc(c.note)}</small>` : ""}</span></label>`).join("") || `<div class="note">ما في شحن لهالمحافظة حالياً</div>`;
         if (twoWay && f.yalla) { const ck1 = f.querySelector("[name=carrier]:checked"), want = !!ck1 && ck1.value === YG.id; if (f.yalla.checked !== want) { f.yalla.checked = want; return sync(); } }
         const c = curCarrier(), gv = curGov();
         door = !!c && c.type === "door"; // (no company picked yet: no address box)
@@ -5614,7 +5625,8 @@ ${trustH()}
       $("[data-fee]").textContent = feeTxt;
       const known = ready && fee > 0;
       $("[data-total]").innerHTML = known ? `${money(tot)}<small class="tot-split">${money(tot - fee)} + ${money(fee)} توصيل</small>` : money(tot);
-      $("[data-submit]").textContent = `تأكيد الطلب · ${money(tot)}`;
+      { const pb = f.querySelector("[data-co-pay]"), c = curCarrier(), k = !c || !ready ? "" : lines.some(isWsL) ? "ws" : c === YG || c.type === "door" ? "door" : "ship"; pb.hidden = !k; if (k && pb.dataset.k !== k) { pb.dataset.k = k; pb.innerHTML = `<i>${PAY_IC}</i><span><b>${PAYT[k][0]}</b><small>${PAYT[k][1]}</small></span>`; } }
+      if (!$("[data-submit]").disabled) $("[data-submit]").textContent = `تأكيد الطلب · \u2068${money(tot)}\u2069`; // (v844) \u2068: إشارة الدولار بتضل قبل الرقم
       co3Mini();
     };
     f.addEventListener("change", (e) => {
@@ -5727,14 +5739,32 @@ ${trustH()}
         nui: nui(), // (14/12/2026) معاينة صاحب المتجر: السيرفر بيطبّق الباقات بس إذا هو شايفها
         items: lines.map((l) => ({ id: l.id, opt: l.opt, qty: l.qty, ...(l.ws ? { c: l.ws.c, s: l.ws.s } : {}) }))
       };
+      { // (v844) رقم لهالسلة: نفس السلة ونفس التوصيل = نفس الرقم لحتى يوصل الطلب، فالسيرفر ما بيعملو مرتين مهما انبعت
+        const sg = JSON.stringify([body.items, body.customer, body.recv, body.carrier, body.branch, body.yg && body.yg.area, body.coupon]); let h = 5381; for (let i = 0; i < sg.length; i++) h = ((h * 33) ^ sg.charCodeAt(i)) >>> 0;
+        const s = h.toString(36) + "." + sg.length, o = store.get("ko_rid", null);
+        if (o && o.s === s && Date.now() - o.at < 864e5 && /^[a-f0-9]{24}$/.test(o.id)) body.rid = o.id;
+        else { body.rid = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join(""); store.set("ko_rid", { id: body.rid, s, at: Date.now() }); }
+      }
+      const net = f.querySelector("[data-co-net]"); net.hidden = true;
+      const send = async () => { // النت ضعيف؟ منعيد المحاولة لحالنا بنفس الرقم قبل ما نقول للزبون شي
+        for (let k = 0; ; k++) {
+          let r = null; const ac = new AbortController(), t = setTimeout(() => ac.abort(), 25000);
+          try { r = await fetch("/api/orders", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) }); } catch { r = null; } finally { clearTimeout(t); }
+          if (r && r.status < 500) return r;
+          if (k >= 3) { if (r) return r; const e = new Error("net"); e.net = 1; throw e; }
+          btn.textContent = k ? "لسا عم نحاول…" : "النت ضعيف، عم نتأكّد إذا وصل طلبك…";
+          await new Promise((z) => setTimeout(z, [1200, 3000, 6000][k]));
+        }
+      };
       try {
-        const r = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify(body) });
+        const r = await send();
         const j = await r.json().catch(() => ({}));
         if (r.status === 401 && j.needLogin) { fnEv("fail", "انتهت الجلسة وطلبنا يدخل من جديد"); if (j.logout || !acct()) acctOut(); authView(() => checkout(), "انتهت جلستك، ادخل على حسابك من جديد لتكمّل الطلب.", "login"); return; }
         if (j.needId) { fnEv("fail", "الاسم لسا ما تأكّد"); btn.disabled = false; btn.textContent = "تأكيد الطلب"; idRefresh(); return; } // (v829) حسابو انقفل لحتى يتأكّد اسمو
         if (!r.ok) throw new Error(j.error || "صار خطأ");
         { const sentK = new Set(lines.map((l) => cartKey(l.id, l.opt))); cart = cart.filter((l) => !sentK.has(cartKey(l.id, l.opt))); } // بس السلة يلي انطلبت
         if (cart.length) setCartMode(cart.some(isWsL) ? "w" : "r");
+        try { localStorage.removeItem("ko_rid"); } catch (e) {}
         saveCart(); store.set("ko_sid", ""); clearTimeout(draftT); try { localStorage.removeItem("ko_co_draft"); } catch (e) {} // (v570) الطلب انبعت: المسودة خلصت
         store.set("ko_last_order", j.order);
         if (j.shot) cartShot(j.order, j.shot).catch(() => {});
@@ -5743,6 +5773,7 @@ ${trustH()}
         navTo("#/done/" + encodeURIComponent(j.order.id));
       } catch (err) {
         btn.disabled = false; sync(); fnEv("fail", err && err.message);
+        if (err && err.net) { net.innerHTML = `<b>ما قدرنا نتأكّد إنو طلبك وصل، النت عم يقطع.</b> لا تعيدو من الأول: بس يتحسّن النت اكبس «تأكيد الطلب» مرة تانية، وبيضل طلب واحد.`; net.hidden = false; net.scrollIntoView({ block: "center" }); return; }
         toast("ما قدرنا نرسل الطلب: " + esc(err.message) + ` — <a target="_blank" href="https://wa.me/${C.whatsapp}">اطلب على واتساب</a>`);
       }
     });
@@ -5845,7 +5876,7 @@ ${trustH()}
       ${o && o.delivery && o.delivery.carrier ? `<div class="pay-info"><b>الشحن: ${esc(o.delivery.carrier)}</b>${o.delivery.branch ? `\nالفرع: ${esc(o.delivery.branch)}${o.delivery.branchAddress ? " — " + telLtr(o.delivery.branchAddress) : ""}` : ""}</div>` : ""}
       ${o && o.recv ? `<div class="pay-info"><b>📦 الشحن باسم: ${esc(o.recv.name)}</b> · <bdi dir="ltr">${esc(o.recv.phone)}</bdi></div>` : ""}
       ${o && o.loc ? `<div class="pay-info">📍 موقعك وصلنا مع الطلب</div>` : ""}
-      <div class="pay-info"><b>طريقة الدفع: لم يتم التحديد بعد</b></div>
+      ${o && o.payment && o.payment.v ? `<div class="pay-info"><b>${esc(/^الدفع/.test(o.payment.name) ? o.payment.name : "الدفع: " + o.payment.name)}</b>\n${esc(o.payment.details)}</div>` : ""}
       <div class="buy-row" style="justify-content:center"><a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}">أرسل الطلب على واتساب</a></div>
       <p class="hint" style="margin-top:16px">بعد ما يوصلك طلبك، رأيك بيفرق معنا كتير: <a href="/review" target="_blank" rel="noopener"><b>قيّمنا على جوجل ⭐</b></a></p></div>`;
     app.onclick = null; app.onchange = null;
@@ -6401,14 +6432,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=843"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=844"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=843"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=844"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

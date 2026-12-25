@@ -795,7 +795,7 @@ html:not([data-logo-round=off])[data-l-hdr=app] .logo img{width:calc(var(--logo-
 .trk ol{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);padding:0;margin:0 0 10px;text-align:center;font-size:12px}
 .trk li{position:relative;display:grid;justify-items:center;gap:6px;opacity:.5}
 .trk li i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;background:var(--c-card-bg);z-index:1}
-.trk li::before{content:"";position:absolute;top:7px;right:50%;width:100%;height:2px;background:currentColor;opacity:.4}
+.trk li::before{content:"";position:absolute;top:7px;left:50%;width:100%;height:2px;background:currentColor;opacity:.4}
 .trk li:first-child::before{display:none}
 .trk li.on{opacity:1}.trk li.on i{background:#16a34a;border-color:#16a34a}
 .trk small{opacity:.7}
@@ -2795,6 +2795,12 @@ small.addr-hint-on{color:var(--c-card-fg,var(--ink));font-weight:600}
 /* المجموع جنب زر التأكيد */
 .co3-mini{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px}
 .co3-r{display:flex;justify-content:space-between;gap:12px;font-size:14.5px;color:var(--muted)}
+.co-pay{display:flex;gap:12px;align-items:center;padding:13px 14px;border:1.5px solid var(--line);border-radius:var(--radius);background:color-mix(in srgb,var(--c-card-fg) 4%,var(--c-card-bg))}
+.co-pay[hidden]{display:none}.co-pay i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--c-card-fg) 9%,var(--c-card-bg))}.co-pay svg{width:21px;height:21px}
+.co-pay b{display:block;font-size:15.5px}.co-pay small{display:block;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.cart-wrap.co3 [data-carriers] .co-car small.co-car-pay{display:block;margin:0;font-size:13px;line-height:1.45;font-weight:700;color:var(--c-card-fg,var(--ink))}
+.co-net{border-color:#c62828;line-height:1.7}.co-net b{display:block}
+.ord-trk{margin:0 0 14px}.ord-trk ol{margin:0}
 .co3-r.disc bdi{color:#16a34a;font-weight:700}
 .co3-r.tot{margin-top:4px;color:var(--c-card-fg,var(--ink));font-weight:800;font-size:18px}
 .cart-wrap.co3 [data-submit]{min-height:54px;font-size:17px;border-radius:12px}

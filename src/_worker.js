@@ -573,7 +573,42 @@ function pickDiscount(list, items, subtotal, code, used) {
 }
 
 // ---------- /api/orders ----------
+// (v844) «طلب واحد بيصير طلبين»: إذا قطع النت بعد ما انحفظ الطلب، الصفحة بتبعتو مرة تانية بنفس rid (رقم لهالسلة) ومنرجّع نفس الطلب.
+// الذاكرة وكاش المنطقة بيشوفوه فوراً (KV ممكن يتأخر دقيقة)، و«wait» = لسا عم ينحفظ
+const ORDM = new Map(), ordCk = (rid) => new Request("https://limit.internal/ord/" + rid);
+async function ordPrev(env, rid, phone) {
+  for (let i = 0; i < 12; i++) {
+    let v = ORDM.get(rid) || "";
+    if (!v && typeof caches !== "undefined") { const h = await caches.default.match(ordCk(rid)).catch(() => null); if (h) v = await h.text(); }
+    if (!v) v = (await env.STORE.get("ordrid:" + rid).catch(() => null)) || "";
+    if (!v) return null;
+    if (v !== "wait") { const o = await env.STORE.get(v, "json").catch(() => null); if (o) return o.customer && o.customer.phone === phone ? o : null; }
+    await nap(500);
+  }
+  return null;
+}
+async function ordMark(env, ctx, rid, v) {
+  if (v) { ORDM.set(rid, v); if (ORDM.size > 500) ORDM.delete(ORDM.keys().next().value); } else ORDM.delete(rid);
+  if (typeof caches !== "undefined") try { if (v) await caches.default.put(ordCk(rid), new Response(v, { headers: { "cache-control": "max-age=" + (v === "wait" ? 20 : 86400) } })); else await caches.default.delete(ordCk(rid)); } catch {}
+  if (v && v !== "wait") later(ctx, env.STORE.put("ordrid:" + rid, v, { expirationTtl: 3 * 86400 }));
+}
 async function ordersPost(request, env, ctx) {
+  const peek = await request.clone().json().catch(() => null), rid = String((peek && peek.rid) || "");
+  if (!/^[a-z0-9]{16,40}$/.test(rid)) return ordersPost0(request, env, ctx);
+  const a = await acctFromReq(request, env).catch(() => null), prev = a ? await ordPrev(env, rid, a.phone) : null;
+  if (prev) return json({ ok: true, order: prev, again: true });
+  await ordMark(env, ctx, rid, "wait");
+  let key = "";
+  try { return await ordersPost0(request, env, ctx, (k) => { key = k; }); } finally { await ordMark(env, ctx, rid, key); }
+}
+// (v844) قرار صاحب المتجر (25/12/2026): دمشق (المندوب لباب البيت) الدفع عند الاستلام، وشركات الشحن شام كاش قبل ما ينشحن الطلب، والجملة بالاتفاق.
+// نفس الجمل بـ store.js (PAYT). v: 1 = طلب بالطريقة الجديدة (الطلبات القديمة كلها كانت «عند الاستلام» و«بانتظار التحويل» بالغلط)
+const PAY_OF = {
+  door: { id: "cod", name: "الدفع عند الاستلام", details: "بتدفع للمندوب لما توصلك الغراض.", manual: false, v: 1 },
+  ship: { id: "shamcash", name: "شام كاش قبل الشحن", details: "منبعتلك رقم الحساب عالواتساب، وأول ما يوصل المبلغ منشحن طلبك.", manual: true, v: 1 },
+  ws: { id: "deal", name: "بالاتفاق", details: "منتفق على الدفع عالواتساب.", manual: false, v: 1 },
+};
+async function ordersPost0(request, env, ctx, onSaved) {
   const body = await request.json().catch(() => null);
   if (!body || !Array.isArray(body.items) || !body.items.length || !body.customer) return json({ error: "الطلب ناقص" }, 400);
   if (body.items.length > 50) return json({ error: "عدد المنتجات كبير" }, 400);
@@ -584,6 +619,10 @@ async function ordersPost(request, env, ctx) {
   if (!acct) return acctWhy.reason === "missing" || acctWhy.reason === "busy"
     ? json({ error: "حسابك لسا عم يتجهّز، جرّب تكبس «اطلب» كمان مرة بعد ثواني" }, 503)
     : json({ error: "لازم تسجّل حساب أو تدخل على حسابك قبل ما تطلب", needLogin: true, logout: !!acctWhy.reason }, 401);
+  // (v844) حد للطلبات ورا بعض (كل طلب بيبعت رسائل وإشعارات): 8 بالساعة و25 باليوم لكل حساب
+  const nH = `ordn:${acct.phone}:${Math.floor(Date.now() / 3600e3)}`, nD = `ordn:${acct.phone}:d${new Date().toISOString().slice(0, 10)}`, ownO = PRED_TESTERS.includes(acct.phone);
+  const [cH, cD] = ownO ? [0, 0] : (await Promise.all([env.STORE.get(nH), env.STORE.get(nD)])).map((x) => +x || 0);
+  if (cH >= 8 || cD >= 25) return json({ error: "وصلتنا منك طلبات كتير ورا بعض. راسلنا عالواتساب ومنكمّلك ياهن" }, 429);
   body.customer = { ...body.customer, name: acct.name, phone: acct.phone };
   const c = body.customer;
   const customer = {
@@ -648,7 +687,7 @@ async function ordersPost(request, env, ctx) {
   const enabledPays = settings.payments.filter((p) => p.enabled);
   const allowed = carrier && (carrier.payments || []).length ? enabledPays.filter((p) => carrier.payments.includes(p.id)) : [];
   const usable = allowed.length ? allowed : enabledPays;
-  const pay = usable.find((p) => p.id === body.payment) || (!body.payment && usable[0]);
+  const pay = (carrier ? PAY_OF[body.items.some((it) => /^ws:/.test(String((it || {}).id || ""))) ? "ws" : carrier.type === "door" ? "door" : "ship"] : null) || usable.find((p) => p.id === body.payment) || (!body.payment && usable[0]);
   if (!pay) return json({ error: "اختار طريقة الدفع" }, 400);
 
   const products = await getProducts(env, request);
@@ -740,10 +779,13 @@ async function ordersPost(request, env, ctx) {
     id, createdAt: new Date(ts).toISOString(), status: pay.manual ? "pending_payment" : "new", customer, ...(recv ? { recv } : {}), ...(loc ? { loc } : {}), items, subtotal, total,
     discount: disc ? { name: disc.name, code: disc.code, amount: round(disc.amount - (bun ? bun.part : 0)), freeShip: disc.freeShip } : null, ...(bun ? { bundle: { name: bun.name, pct: bun.pct, amount: bun.full } } : {}), tax,
     delivery: { method: zone.method, fee, ...(fee == null && !heavy && zone.feeText ? { feeText: zone.feeText } : {}), carrier: carrier ? carrier.name : "", carrierId: carrier ? carrier.id : "", branch: branch ? branch.name : "", branchAddress: branch ? branch.address : "", ...(ygInfo ? { yg: ygInfo } : {}) },
-    payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual }, display,
+    payment: { id: pay.id, name: pay.name, details: pay.details || "", qr: "", manual: !!pay.manual, ...(pay.v ? { v: 1 } : {}) }, display,
   };
+  if (!ownO && memOver("ord|" + acct.phone, 10, 3600)) return json({ error: "وصلتنا منك طلبات كتير ورا بعض. راسلنا عالواتساب ومنكمّلك ياهن" }, 429);
   await env.STORE.put(orderKey(ts, id), JSON.stringify(order));
+  if (onSaved) onSaved(orderKey(ts, id));
   await env.STORE.put(`orderid:${id}`, orderKey(ts, id));
+  if (!ownO) later(ctx, Promise.all([env.STORE.put(nH, String(cH + 1), { expirationTtl: 3700 }), env.STORE.put(nD, String(cD + 1), { expirationTtl: 90000 })]));
   // طلبات الزبون بحسابو (متل المواقع العالمية): بتبيّن من أي جهاز
   ctx.waitUntil(acctOrdAdd(env, customer.phone, orderKey(ts, id)).catch(() => {}));
   if (items.some((i) => i.ws)) { // (15/12/2026) آخر طلب جملة (لخصم التاجر الدائم) + عدّاد «الأكثر طلباً» (كل منتج مرة بالطلب)
@@ -2482,6 +2524,7 @@ async function acctOrdKeys(env, ph) {
 }
 const ordPublic = (o) => ({
   id: o.id, createdAt: o.createdAt, status: o.status, total: o.total, subtotal: o.subtotal, display: o.display || null,
+  pay: o.payment && o.payment.v ? { id: o.payment.id, name: o.payment.name, details: o.payment.details || "" } : null, // (v844)
   items: (o.items || []).map(({ id, name, opt, qty, price, image }) => ({ id, name, opt, qty, price, image })),
   discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, bundle: o.bundle || null,
   delivery: o.delivery ? { carrier: o.delivery.carrier, carrierId: o.delivery.carrierId, branch: o.delivery.branch, fee: o.delivery.fee, feeText: o.delivery.feeText || "", yg: o.delivery.yg ? { area: o.delivery.yg.area, syp: o.delivery.yg.syp } : undefined } : null,
@@ -5570,6 +5613,7 @@ function orderText(o, origin, syp) {
   const rv = o.recv && o.recv.name ? `📦 الشحن باسم: ${o.recv.name} · ${o.recv.phone}` : ""; // (v552) المستلم إذا غير صاحب الحساب
   const ll = dl.yg && dl.yg.lat ? `اللوكيشن: https://maps.google.com/?q=${dl.yg.lat},${dl.yg.lng}` : o.loc && o.loc.lat ? `اللوكيشن: https://maps.google.com/?q=${o.loc.lat},${o.loc.lng}` : "";
   const head = [c.notes ? `📝 ${c.notes}` : "", c.name, whereLine, c.phone, rv, c.address ? "📍 " + c.address : "", dl.yg ? `🛵 ${dl.yg.area} · ~${dl.yg.km} كم من قدسيا` : "", ll, `الكود: ${o.id}`, `الطلب: ${origin}/ar/o/${encodeURIComponent(o.id)}`].filter(Boolean);
+  if (o.payment && o.payment.v) tot.push(`الدفع: ${o.payment.name}`); // (v844) لحتى مدير المبيعات يعرف إذا لازم يبعت رقم شام كاش
   const at = orderTime(o.createdAt);
   if (at) tot.push(`الوقت: ${at}`);
   const body = tot;

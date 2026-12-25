@@ -1771,6 +1771,10 @@
     cursor = j.cursor;
     renderOrders();
   }
+  // (v844) صاحب المتجر: «كل الطلبات واقفة على بانتظار التحويل»: 3 أزرار بكل طلب، والزبون بيشوف الحالة فوراً بـ«طلباتي»
+  const OLV = { new: 0, pending_payment: 0, paid: 1, confirmed: 1, shipped: 2, delivered: 3 };
+  const oldOpen = () => orders.filter((o) => ["new", "pending_payment"].includes(o.status) && Date.now() - Date.parse(o.createdAt) > 10 * 864e5);
+  async function orderSet(id, body) { const j = await api("/api/orders/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(body) }); orders = orders.map((o) => (o.id === id ? j.order : o)); }
   function renderOrders() {
     const q = $("[data-order-q]").value.trim().toLowerCase();
     const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, orders.filter((o) => o.status === k).length]));
@@ -1787,7 +1791,8 @@
     let list = orders;
     if (statusFilter) list = list.filter((o) => o.status === statusFilter);
     if (q) list = list.filter((o) => (o.id + " " + o.customer.name + " " + o.customer.phone).toLowerCase().includes(q));
-    $("[data-orders]").innerHTML = list.length ? list.map(orderCard).join("") : `<div class="empty"><b>ما في طلبات${statusFilter || q ? " بهالفلتر" : " لسا"}</b>${orders.length ? "" : "أول ما يطلب زبون من الموقع، بيطلع طلبه هون."}</div>`;
+    const od = oldOpen();
+    $("[data-orders]").innerHTML = (od.length > 2 && !q ? `<div class="o-old"><span><b>${od.length} طلب قديم</b> (قبل أكتر من 10 أيام) لسا ما تغيّرت حالتهن.</span><button type="button" class="btn btn-dark sm" data-oold>علّمهن كلهن «وصل»</button></div>` : "") + (list.length ? list.map(orderCard).join("") : `<div class="empty"><b>ما في طلبات${statusFilter || q ? " بهالفلتر" : " لسا"}</b>${orders.length ? "" : "أول ما يطلب زبون من الموقع، بيطلع طلبه هون."}</div>`);
     $("[data-more-orders]").hidden = !cursor;
   }
   function waNum(phone) {
@@ -1815,6 +1820,7 @@
         <div class="o-items">${o.items.map((i) => `<div><img src="${esc(img(i.image))}" alt="" loading="lazy"><span>${esc(i.name)}${i.opt ? ` · <b>${esc(i.opt)}</b>` : ""} × ${i.qty}</span><span style="margin-inline-start:auto">${money(i.price * i.qty)}</span></div>`).join("")}</div>
       </div>
       ${o.payment || o.delivery ? `<div class="o-meta">${o.payment ? `<span>💳 ${esc(o.payment.name)}</span>` : ""}${o.delivery ? `<span>🚚 ${o.delivery.carrier ? esc(o.delivery.carrier) : o.delivery.method === "door" ? "لباب البيت" : "القدموس"} · ${o.delivery.fee === null ? "التوصيل بيتحدد" : o.delivery.fee ? "توصيل " + money(o.delivery.fee) : "توصيل مجاني"}</span>` : ""}${o.subtotal !== undefined ? `<span>المنتجات ${money(o.subtotal)}</span>` : ""}</div>` : ""}
+      ${o.status === "cancelled" ? "" : `<div class="o-next" role="group" aria-label="حالة الطلب بكبسة">${(o.payment && o.payment.id === "shamcash" ? [["paid", "وصل التحويل"], ["shipped", "انشحن"], ["delivered", "وصل"]] : [["confirmed", "تأكّد"], ["shipped", "انشحن"], ["delivered", "وصل"]]).map(([k, t], i) => `<button type="button" data-onext="${k}" aria-pressed="${OLV[o.status] >= i + 1}">${OLV[o.status] >= i + 1 ? "✓ " : ""}${t}</button>`).join("")}</div>`}
       <div class="o-foot">
         <select data-ost aria-label="حالة الطلب">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>
         <input data-onote placeholder="ملاحظة داخلية (مثلاً رقم بوليصة القدموس)" value="${esc(o.adminNote)}">
@@ -1834,6 +1840,17 @@
     catch (err) { toast(err.message); }
   });
   $("[data-orders]").addEventListener("click", async (e) => {
+    const nx = e.target.closest("[data-onext]");
+    if (nx) { // كبسة على الحالة المفعّلة بترجّع خطوة لورا (إذا انكبست بالغلط)
+      const id = nx.closest("[data-oid]").dataset.oid, o = orders.find((x) => x.id === id), k = nx.dataset.onext, sc = o.payment && o.payment.id === "shamcash";
+      const to = o.status === k ? (k === "delivered" ? "shipped" : k === "shipped" ? (sc ? "paid" : "confirmed") : sc ? "pending_payment" : "new") : k;
+      nx.disabled = true; try { await orderSet(id, { status: to }); renderOrders(); toast("انحفظ: " + STATUS[to]); } catch (err) { nx.disabled = false; toast(err.message); } return;
+    }
+    const oo = e.target.closest("[data-oold]");
+    if (oo) {
+      const L = oldOpen(); if (!confirm(`علّم ${L.length} طلب قديم «انسلّم»؟ الزبون رح يشوف إنو طلبو وصل.`)) return;
+      oo.disabled = true; let n = 0; for (const o of L) { try { await orderSet(o.id, { status: "delivered" }); n++; oo.textContent = `${n} من ${L.length}…`; } catch {} } renderOrders(); toast(`تعلّم ${n} طلب`); return;
+    }
     if (!e.target.closest("[data-odel]")) return;
     const id = e.target.closest("[data-oid]").dataset.oid;
     if (!confirm(`أكيد بدك تحذف الطلب ${id}؟`)) return;
