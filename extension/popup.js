@@ -1,4 +1,7 @@
 const $ = (s) => document.querySelector(s);
+$("#ver").textContent = chrome.runtime.getManifest().version;
+// نسخة أجدد انكتبت بالمجلد، والشغّالة أقدم من 2.14 (ما كانت تتحدّث لحالها): فتح هالقائمة بيحمّل الجديدة، بلا ↻ من edge://extensions
+fetch("manifest.json", { cache: "no-store" }).then((r) => r.json()).then((m) => { const v = chrome.runtime.getManifest().version; if (m.version !== v && parseFloat(v) < 2.14) chrome.runtime.reload(); }).catch(() => {});
 // (2.7) كم باقي لينفتح الاستخدام: «1س 20د» أو «12د» أو «40ث»
 const left = (ms) => { const m = Math.ceil(ms / 60000); if (ms < 60000) return Math.ceil(ms / 1000) + "ث"; const h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}ي ${h % 24}س` : h ? `${h}س ${m % 60}د` : `${m}د`; };
 async function show() {
@@ -23,5 +26,5 @@ chrome.storage.local.get("par").then(({ par }) => { const mx = (navigator.device
 document.querySelector("#par").onchange = (e) => chrome.runtime.sendMessage({ t: "par", n: +e.target.value });
 chrome.storage.local.get("slot").then(({ slot }) => { document.querySelector("#slot").value = String(slot || 1); });
 document.querySelector("#slot").onchange = (e) => chrome.runtime.sendMessage({ t: "slot", n: +e.target.value });
-chrome.storage.local.get("doHard").then(({ doHard }) => { document.querySelector("#hard").checked = !!doHard; });
+chrome.storage.local.get("doHard").then(({ doHard }) => { document.querySelector("#hard").checked = doHard !== false; });
 document.querySelector("#hard").onchange = (e) => chrome.runtime.sendMessage({ t: "doHard", on: e.target.checked });

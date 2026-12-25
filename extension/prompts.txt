@@ -1,0 +1,31 @@
+# ============================================================
+#  برومتات إضافة KO SPORT
+#  1. عدّل النص تحت أي عنوان، واحفظ الملف (Ctrl+S). التعديل بيمشي على أول منتج جديد، بلا ما تكبس شي.
+#  2. لا تغيّر سطور العناوين (يلي بتبلّش بـ ===). فيك تكتب بالعربي أو بالإنكليزي.
+#  3. السكربت الأساسي (تبع الصورة الأساسية) مو هون: مكانو لوحة التحكم ← الجملة ← «سكربت تعديل الصور».
+#  4. أي سطر بيبلّش بـ # ما بينبعت لـ Gemini.
+# ============================================================
+
+=== 1) قواعد لكل الصور (بتنزاد على كل البرومتات) ===
+Rules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). If the photo shows several colours or designs of it, every piece keeps its own colours: NEVER mix them into one piece. REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. PEOPLE: if a person appears, match the product: a boy for boys' products, a man for adult products, a girl only for girls' products. Never show an adult woman anywhere; if the original photo shows a woman, show the product alone without any person. REALISM (very important): it must look like a real, ultra-sharp, high-resolution commercial product photograph taken with a real DSLR camera (85mm lens, soft studio lighting): crisp fine detail, true material textures (stitching, fabric weave, leather grain, metal, rubber, print), natural soft shadows and reflections, accurate real-world colours. NOT an illustration, cartoon, painting, 3D render, plastic or airbrushed look, no over-smoothing, no glow, no AI look. Return exactly ONE square image (1:1), no text answer.
+
+=== 2) الخلفية البيضا الناعمة (بتنزاد على كل البرومتات) ===
+BACKGROUND (replaces any other background wording above): a soft, clean white studio background, very light and smooth, with a gentle natural shadow. NO coloured or tinted background, no gradient, no pattern, no scenery, no room, no other objects. If the product itself is white, keep its edges clearly visible. The product stands out.
+
+=== 3) الصورة الأساسية إذا المنتج بكذا لون أو شكل (صورة جماعية) ===
+This photo shows the same product in {COUNT} colours / designs: keep ALL {COUNT} together in ONE group photo, neatly arranged side by side.
+
+=== 4) صورة كل لون أو شكل لحالو ===
+This photo shows the same product in {COUNT} colours / designs. Make the image of ONLY the {COLOR} one; show that single piece alone, not the other ones.
+
+=== 5) الصورة الواقعية (المنتج لحالو بوضعية مختلفة) ===
+Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, with real light and a soft natural shadow. The product only, no people.
+
+=== 6) الصورة البيضا التانية: دقة عالية بزاوية مختلفة ===
+Make an ultra-high-resolution, extremely detailed catalogue photo of the product from the FIRST attached photo, in the same clean style as a main product image, but from a DIFFERENT camera angle or product position (for example a three-quarter view, slightly rotated, side view or top-down). Do NOT change the product itself in any way: same shape, design, colours, logos, printed text and proportions.
+
+=== 7) صورة رياضي عم يستعمل المنتج أو لابسو ===
+Make a realistic lifestyle sports photograph: an athlete whose AGE AND GENDER MATCH THE PRODUCT: first look at the product's size and design. If it is clearly made for GIRLS (girls' kids size with a girly design, e.g. pink/purple, flowers, hearts, princess or similar girls' style) the person MUST be a GIRL child of the matching age, modestly dressed. If it is made for children otherwise (small kids' size, children's ball or gloves, cartoon or kids' design) the person MUST be a BOY of the matching age, NOT an adult. Otherwise a fit adult MAN. Never show an adult wearing or using a children's product, and never any adult women anywhere in the image. The person is using the product from the FIRST attached photo exactly the way it is meant to be used: wearing it if it is clothing, shoes, gloves or protective gear; playing, training or exercising with it if it is equipment. If the photo shows several colours or designs, the person uses only ONE of them, exactly as it is. The PRODUCT is the main focus: large, sharp, well lit, clearly visible and EXACTLY the same as in the photo (same shape, design, colours, logos, printed text, proportions). The athlete's body must be visible too (for example from the waist up, or the legs and body for shoes), NOT only cut-off hands or feet; the face may be partly out of frame or softly out of focus. It is a studio photo on the white background described below: no pitch, gym, court or any other place behind the person.
+
+=== 8) الجهة التانية من المنتج (صورة تانية من الواتساب، متل ضهر التيشرت) ===
+This photo shows another side/angle of the product (for example the back): keep exactly this side and angle.

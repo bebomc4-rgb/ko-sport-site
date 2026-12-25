@@ -1,5 +1,11 @@
 // على gemini.google.com: الصفحة بس بتنفّذ أوامر صغيرة، وكل الانتظار والخطوات بـ bg.js (مؤقّتات الإضافة ما بتتبطّأ)
-chrome.runtime.sendMessage({ t: "gready" }).catch(() => {});
+// (2.14) كل فتحة صفحة إلها مفتاح (DOC)، وكل أمر من bg.js معو مفتاح الصفحة يلي فتحها هو. إذا الصفحة تبدّلت بالنص، الأمر بينرفض،
+// فما عاد ممكن شغل منتج ينعمل أو صورة تنسحب من صفحة منتج تاني. KJ = رقم الفتحة من الرابط (بيعرف فيه bg.js إنو هي الصفحة يلي طلبها، مو القديمة)
+const DOC = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+const KJ = document.documentElement.dataset.koJ || new URLSearchParams(location.search).get("kj") || "";
+const mail = () => { const a = document.querySelector('a[href*="SignOutOptions"][aria-label*="@"]'); return ((a && a.getAttribute("aria-label").match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)) || [""])[0].toLowerCase(); };
+const hello = () => ({ ok: true, doc: DOC, kj: KJ, path: location.pathname, email: mail() });
+chrome.runtime.sendMessage({ t: "gready", ...hello() }).catch(() => {});
 const $ = (s) => document.querySelector(s);
 const editor = () => $("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
 const sendBtn = () => $('button.send-button, button[aria-label="إرسال رسالة"], button[aria-label*="Send" i]');
@@ -15,12 +21,15 @@ const editBtn = () => { const q = lastQuery(); return q && [...q.querySelectorAl
 // (2.12) لما النافذة مغطاية إيدج ما بيرسم، فالصورة المولّدة (loading=lazy) ما بتتحمّل أبداً وكنا نستنى للأبد.
 // هلق: منعرف الصورة المولّدة من عنوانها (googleusercontent / blob)، منجبرها تتحمّل (eager)، ومنسحبها من عنوانها بلا ما تنرسم
 const genSrc = (x) => /googleusercontent\.com|^blob:|^data:image/.test(x.currentSrc || x.src || "") && !/=s(?:[1-9]\d?|1\d\d)-|\/a\/|avatar|profile/i.test(x.src || "");
+const GEN = "generated-image, single-image";
 const bigImg = (r) => {
   if (!r) return null;
-  const L = [...r.querySelectorAll("img")];
+  const all = [...r.querySelectorAll("img")], L = r.querySelector(GEN) ? all.filter((x) => x.closest(GEN)) : all; // (2.14) في صورة مولّدة؟ بس هي: مو صور الاقتراحات يلي بيحطها Gemini تحتها
   for (const x of L) if (x.loading === "lazy" && genSrc(x)) x.loading = "eager";
-  return L.find((x) => x.complete && x.naturalWidth >= 400) || L.find((x) => genSrc(x) && (x.closest("generated-image, single-image, .generated-image, .image-container, button.image-button") || (x.width || +x.getAttribute("width") || 0) >= 200)) || null;
+  return L.find((x) => x.complete && x.naturalWidth >= 400) || L.find((x) => genSrc(x) && !/^blob:/.test(x.currentSrc || x.src) && (x.closest(GEN + ", .generated-image, .image-container, button.image-button") || (x.width || +x.getAttribute("width") || 0) >= 200)) || null;
 };
+// (2.14) الصورة انعملت بس لسا عم تنزل (نت بطيء): مكانها موجود بلا صورة. قبل كنا نقول «ما رجّع صورة» بعد 25 ثانية ونعيد المنتج، والصورة تضيع
+const pending = (r) => !!(r && r.querySelector(GEN) && !bigImg(r));
 
 // (2.6) شريط «بلغت سقف … / عرض بيانات الاستخدام» فوق خانة الكتابة = الحساب وصل للحد (حتى قبل ما نبعت شي)
 const LIM_RE = /بلغت سقف|بلغت الحد|تجاوزت? (?:ال)?حد|حد الاستخدام|عرض بيانات الاستخدام|reached your (?:\w+ )?limit|usage limit|view usage/i;
@@ -34,6 +43,16 @@ function limitText() {
   }
   return "";
 }
+// (2.14) جواب Gemini لما يخلص الحد (من محادثات حقيقية 25/12): «سأتمكن من إنشاء المزيد من الصور بمجرد إعادة ضبط الحد المسموح به لك» / «I can create more images as soon as your limit resets»
+const LIM_ANS = /إعادة ضبط الحد|الحد المسموح|إنشاء المزيد من الصور|بلغت (?:سقف|الحد)|تجاوزت? (?:ال)?حد|limit resets?|reached your (?:\w+ ){0,2}limit|(?:create|generate|make) more images|usage limit|quota/i;
+// نص رسالتنا الظاهرة بالمحادثة (بلا فراغات): منتأكد منو إنو الجواب لهالطلب، مو لطلب قبلو
+const qText = (q) => { if (!q) return ""; const L = [...q.querySelectorAll(".query-text-line")]; return (L.length ? L.map((x) => x.textContent).join("") : "").replace(/\s+/g, ""); };
+const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return t ? t.length + "." + h.toString(36) : ""; };
+// اسم الملف يلي حاطّو Gemini على كل صورة بخانة الكتابة (تلميح الماوس): منسمّي ملفاتنا باسم المحادثة، فمنعرف إذا في صورة مو إلنا
+const chipName = (c) => { for (const e of c.querySelectorAll("[aria-describedby]")) for (const id of e.getAttribute("aria-describedby").split(/\s+/)) { const t = ((document.getElementById(id) || {}).textContent || "").trim(); if (/\.(jpe?g|png|webp)$/i.test(t)) return t; } return ""; };
+const chipsOf = () => [...document.querySelectorAll("uploader-file-preview")];
+const chipX = (c) => c.querySelector(".gem-attachment-close-button button") || [...c.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && /^(close|cancel|delete)$/.test(i.getAttribute("fonticon") || i.textContent.trim())) || /إزالة|حذف|remove|delete/i.test(b.getAttribute("aria-label") || ""); });
+const setText = (ed, text) => { ed.focus(); document.execCommand("selectAll", false, null); if (text) document.execCommand("insertText", false, text); else document.execCommand("delete", false, null); return (ed.innerText || "").replace(/\s+/g, "").length; };
 // (2.9) صفحة gemini.google.com/u/N/usage: الاستخدام الحالي (٪ + «سيتجدّد عند الساعة 3:22 ص») والسقف الأسبوعي (٪ + «سيتجدّد في 8 ديسمبر عند الساعة 5:22 ص»)
 // بترجّع الأوقات كـ ms بتوقيت الكمبيوتر. انجرّبت على الصفحة الحقيقية (3/12/2026)
 function readUsage() {
@@ -83,32 +102,35 @@ async function scan() { // كل حساب مسجّل: منجيب /u/N/app ومن�
 }
 
 function state() {
-  const ed = editor(), b = sendBtn(), r = lastResp();
-  const chips = [...document.querySelectorAll("uploader-file-preview")]; // معاينات الصور بخانة الكتابة
+  const ed = editor(), b = sendBtn(), r = lastResp(), chips = chipsOf(); // chips = معاينات الصور بخانة الكتابة
   const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
+  const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
   return {
-    editor: !!ed, previews: chips.length, uploading,
+    doc: DOC, path: location.pathname, conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
+    editor: !!ed, typed: ed ? (ed.innerText || "").replace(/\s+/g, "").length : 0, previews: chips.length, names: chips.map(chipName), uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
-    resp: document.querySelectorAll("model-response").length, rid: rid(r),
+    queries: document.querySelectorAll("user-query").length, q: sig(qText(lastQuery())), resp: document.querySelectorAll("model-response").length, rid: rid(r),
     editing: !!editBox(), editSubmit: (() => { const b = editBox() && editSubmitBtn(); return !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"); })(),
-    busy: !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'),
-    awake: document.documentElement.dataset.koAwake === "1", img: !!bigImg(r), text: r ? (r.innerText || "").trim().slice(0, 300) : "", limit: limitText(),
+    busy, awake: document.documentElement.dataset.koAwake === "1", img: !!im, src: im ? im.currentSrc || im.src : "", pend: pending(r), text, limAns: !im && LIM_ANS.test(text), limit: busy ? "" : limitText(),
   };
 }
 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
+    if (m.t === "hello") return hello();
+    if (m.doc && m.doc !== DOC) return { ok: false, moved: true }; // أمر لصفحة قديمة
     if (m.t === "scan") return scan();
     if (m.t === "state") return state();
     if (m.t === "usage") return readUsage();
-    if (m.t === "type") { const ed = editor(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("insertText", false, m.text); return { ok: true }; }
+    if (m.t === "type") { const ed = editor(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }
+    if (m.t === "clear") { let n = 0; for (const c of chipsOf()) { const b = chipX(c); if (b) { b.click(); n++; } } const ed = editor(); if (ed && (ed.innerText || "").trim()) setText(ed, ""); return { ok: true, n }; }
     if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
     // «تعديل» على رسالتنا الأولى: الصور المرفوعة بتضل، ومنبدّل النص بس
     if (m.t === "editOpen") { const b = editBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
-    if (m.t === "editType") { const ed = editBox(); if (!ed) return { ok: false }; ed.focus(); document.execCommand("selectAll", false, null); document.execCommand("insertText", false, m.text); return { ok: true }; }
+    if (m.t === "editType") { const ed = editBox(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }
     if (m.t === "editSubmit") { const b = editBox() && editSubmitBtn(); if (!b || b.disabled) return { ok: false }; b.click(); return { ok: true }; }
     if (m.t === "grab") {
-      const im = bigImg(lastResp()); if (!im) return { ok: false };
+      const r = lastResp(), im = bigImg(r); if (!im || (m.rid && rid(r) !== m.rid) || (m.src && (im.currentSrc || im.src) !== m.src)) return { ok: false }; // نفس الجواب ونفس الصورة يلي شافها bg.js
       const d = await grab(im).catch(() => null);
       return d ? { ok: true, dataUrl: d } : { ok: true, src: im.currentSrc || im.src };
     }

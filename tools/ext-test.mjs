@@ -1,0 +1,101 @@
+// فحص إضافة Gemini (extension/bg.js) بلا متصفح: متصفح وموقع وGemini وهميين، والوقت أسرع 100 مرة.
+// بيتأكد إنو ولا صورة منتج بتروح لمنتج تاني، وولا منتج بينعمل مرتين، وولا صورة مورّد بتنحفظ كصورة معدّلة.
+// التشغيل قبل أي رفع للإضافة: node tools/ext-test.mjs   (حوالي دقيقتين) — إذا طلع «❌» ممنوع تنكتب عالكمبيوتر
+import vm from "node:vm";
+import fs from "node:fs";
+const DIR = process.argv[2] || new URL("../extension/", import.meta.url).pathname;
+const CODE = fs.readFileSync(DIR + "/bg.js", "utf8"), PROMPTS = fs.readFileSync(DIR + "/prompts.txt"), K = 100;
+const T0 = Date.now(), now = () => T0 + (Date.now() - T0) * K;
+class FDate extends Date { constructor(...a) { a.length ? super(...a) : super(now()); } static now() { return now(); } }
+const enc = (l) => "data:image/jpeg;base64," + Buffer.from(l).toString("base64");
+const rnd = () => Math.random().toString(36).slice(2, 10), real = (ms) => new Promise((r) => setTimeout(r, ms));
+const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return t ? t.length + "." + h.toString(36) : ""; };
+const kindOf = (t) => (/photo-like shot/.test(t) ? "img2" : /ultra-high-resolution/.test(t) ? "img4" : /lifestyle sports/.test(t) ? "img3" : /another side/.test(t) ? "side" : /ONLY the c(\d)/.test(t) ? "c" + t.match(/ONLY the c(\d)/)[1] : "img");
+const LIM = "سأتمكن من إنشاء المزيد من الصور بمجرد إعادة ضبط الحد المسموح به لك.";
+
+function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, slow = 0, wrong = () => false } = {}) {
+  const store = { local: { on: true, ek: "k", ekSite: "https://ko-sport.online", par: 2, doHard: true, accts: [{ u: 0, email: "u0@g.com", on: true }, { u: 1, email: "u1@g.com", on: true }] }, session: {} };
+  const items = Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "P" + i, img: "/img/SRC-p" + i, rd: 1, colors: Array.from({ length: colors }, (_, c) => ({ name: "c" + c, hex: "#111111" })), ...(sides && i === 0 ? { sides: ["/img/SRC-p0"] } : {}) }));
+  const site = { items, claims: {}, up: {}, rejected: 0 }, tabs = new Map(), convs = new Map(), cnt = {}, used = {}; let tid = 1, gens = 0, hang = false, limited = 0;
+  const L = { msg: [], alarm: [], startup: [], installed: [] };
+  const newDoc = (t, url) => { const U = new URL(url), u = +((U.pathname.match(/^\/u\/(\d+)\//) || [])[1] || 0), c = (U.pathname.match(/\/app\/(\w+)/) || [])[1];
+    Object.assign(t, { url, u, kj: U.searchParams.get("kj") || "", path: U.pathname, doc: rnd(), ready: false, previews: draft && !t.drafted ? [["old.jpg", "SRC-ghost"], ["old2.jpg", "logo"]] : [], typed: draft && !t.drafted ? "مسودة" : "", conv: c ? convs.get(c) : null, editing: false, rid: 0, shown: null }); if (draft) t.drafted = true;
+    if (t.conv) { t.rid = 1; if (t.conv.resp) t.conv.resp.pend = false; }
+    const d = t.doc; setTimeout(() => { if (t.doc === d) { t.ready = true; L.msg.forEach((f) => f({ t: "gready", doc: d, kj: t.kj, path: t.path, email: `u${u}@g.com` }, { tab: { id: t.id } }, () => {})); } }, 15); };
+  const gen = (t, text) => { let c = t.conv; if (!c) { c = t.conv = { id: rnd() + "00", src: t.files[0], u: t.u }; convs.set(c.id, c); used[c.src] = (used[c.src] || 0) + 1; } t.path = `/u/${t.u}/app/${c.id}`; t.rid = (t.rid || 0) + 1;
+    const me = (c.resp = { busy: true, text: "", img: null, pend: false }); c.text = text; c.queries = 1; cnt[c.u] = (cnt[c.u] || 0) + 1; const over = limit[c.u] != null && cnt[c.u] > limit[c.u], k = kindOf(text);
+    setTimeout(() => { me.busy = false; if (over) { limited++; me.text = LIM; return; } gens++; me.img = `GEN|${wrong(c.src, k) ? "SRC-pX" : c.src}|${k}|${gens}`; if (slow && gens % slow === 0) me.pend = true; }, 150 + Math.random() * 150); };
+  const onMsg = async (id, m) => {
+    const t = tabs.get(id); if (!t) throw new Error("No tab with id: " + id); if (!t.ready) throw new Error("Receiving end does not exist");
+    if (hang) await new Promise(() => {});
+    if (m.t === "hello") return { ok: true, doc: t.doc, kj: t.kj, path: t.path };
+    if (m.doc && m.doc !== t.doc) return { ok: false, moved: true };
+    const R = t.conv && t.conv.resp;
+    if (m.t === "usage") return { ok: true, pct: limit[t.u] != null && cnt[t.u] > limit[t.u] ? 92 : 10, wpct: 5, at: now() + 3 * 3600e3 };
+    if (m.t === "state") return { doc: t.doc, path: t.path, conv: t.conv ? t.conv.id : "", editor: true, typed: t.typed.length, previews: t.previews.length, names: t.previews.map((p) => p[0]), uploading: false, send: t.previews.length > 0 && !!t.typed, queries: t.conv ? 1 : 0, q: t.conv && !t.editing ? sig(t.conv.text) : "", rid: R ? t.rid : 0, busy: !!(R && R.busy), img: !!(R && R.img && !R.pend), src: R && R.img && !R.pend ? "blob:" + R.img + t.doc : "", pend: !!(R && R.img && R.pend), text: (R && R.text) || "", limAns: !!(R && R.text), editing: t.editing, editSubmit: t.editing && !!t.typed, awake: true, limit: "" };
+    if (m.t === "clear") { t.previews = []; t.typed = ""; return { ok: true }; }
+    if (m.t === "type" || m.t === "editType") { t.typed = m.text; return { ok: true, n: m.text.replace(/\s+/g, "").length }; }
+    if (m.t === "send") { t.files = t.previews.map((p) => p[1]); t.previews = []; const x = t.typed; t.typed = ""; gen(t, x); return { ok: true }; }
+    if (m.t === "editOpen") { t.editing = !!R; t.typed = ""; return { ok: true }; }
+    if (m.t === "editSubmit") { t.editing = false; const x = t.typed; t.typed = ""; gen(t, x); return { ok: true }; }
+    if (m.t === "grab") return R && R.img && !R.pend && (!m.rid || m.rid === t.rid) ? { ok: true, dataUrl: enc(R.img) } : { ok: false };
+    return { ok: false };
+  };
+  const area = (o) => ({ get: async (k) => { const out = {}; for (const x of [].concat(k)) if (o[x] !== undefined) out[x] = structuredClone(o[x]); return out; }, set: async (v) => { Object.assign(o, structuredClone(v)); }, remove: async (k) => { for (const x of [].concat(k)) delete o[x]; } });
+  const ev = (a) => ({ addListener: (f) => a.push(f) });
+  const chrome = {
+    storage: { local: area(store.local), session: area(store.session) },
+    runtime: { onMessage: ev(L.msg), onStartup: ev(L.startup), onInstalled: ev(L.installed), getManifest: () => ({ version: "t" }), getURL: (p) => "ext://" + p, reload() {} },
+    alarms: { create() {}, clear() {}, onAlarm: ev(L.alarm) }, system: { display: { getInfo: async () => [] } },
+    tabs: { get: async (id) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); return { id, windowId: id, url: t.url }; }, update: async (id, o) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); if (o.url) newDoc(t, o.url); return t; }, query: async () => [], reload: async () => {}, sendMessage: onMsg },
+    windows: { create: async (o) => { const t = { id: tid++ }; tabs.set(t.id, t); newDoc(t, o.url); return { id: t.id, tabs: [{ id: t.id }] }; }, update: async () => {}, remove: async (id) => { tabs.delete(id); }, getAll: async () => [] },
+    scripting: { executeScript: async ({ target, args }) => { const t = tabs.get(target.tabId); if (!t || !t.ready) return [{ result: "no-editor" }]; args[0].forEach((d, i) => t.previews.push([`${args[1]}-${i ? "logo" : "product"}.jpg`, Buffer.from(d.split(",")[1], "base64").toString()])); return [{ result: "taken" }]; } },
+  };
+  const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
+  // الموقع: نفس قواعد /api/wholesale/claim و set-ed بـ src/_worker.js (الحجز، وفحص الصورة، ومنع صورة المورّد)
+  const f = async (u, o = {}) => {
+    u = String(u); if (u.startsWith("data:")) return new Response(Buffer.from(u.split(",")[1], "base64"), { headers: { "content-type": "image/jpeg" } });
+    if (u.startsWith("ext://prompts")) return new Response(PROMPTS); if (u.startsWith("ext://manifest")) return J({ version: "t", background: {} });
+    await real(1 + Math.random() * 3);
+    if (u.startsWith("https://gemini")) return new Response("ok");
+    const p = new URL(u).pathname, b = o.body && typeof o.body === "string" ? JSON.parse(o.body) : null;
+    if (p.startsWith("/img/") || p.startsWith("/brand/")) return new Response(p.startsWith("/brand") ? "logo" : site.up[p] || p.slice(5), { headers: { "content-type": "image/jpeg" } });
+    if (p === "/api/images") { const k = "/img/u" + rnd(); site.up[k] = await o.body.text(); return J({ url: k }); }
+    if (p === "/api/wholesale") return J({ items: site.items, cfg: { prompt: "BASE" } });
+    if (p.endsWith("/claim")) { const k = b.id + (b.extra ? ":x" : ""), c = site.claims[k], x = site.items.find((i) => i.id === b.id); if (b.release) { if (c === b.nonce) delete site.claims[k]; return J({ ok: true }); } if (b.renew) return J(c === b.nonce ? { ok: true } : { ok: false, taken: true }); if ((b.extra ? !x.ed : x.ed) || (c && c !== b.nonce)) return J({ ok: false, taken: true }); site.claims[k] = b.nonce; return J({ ok: true }); }
+    if (p.endsWith("/set-ed")) {
+      const x = site.items.find((i) => i.id === b.id), good = (v) => site.up[v] && site.up[v].includes("SRC-" + x.id + "|"), bad = {};
+      if (!b.extra) { if (!good(b.img)) { site.rejected++; delete site.claims[b.id]; return J({ error: "منتج تاني" }, 422); } x.orig = x.orig || b.orig; x.img = b.img; x.ed = 1; x.saves = (x.saves || 0) + 1; if (b.more) site.claims[b.id + ":x"] = b.nonce; }
+      for (const k of ["img2", "img3", "img4", "img5", "img6", "img7"]) if (b[k]) { if (good(b[k])) x[k] = b[k]; else { bad[k] = "other"; site.rejected++; } }
+      for (const [i, v] of Object.entries(b.colors || {})) if (v) { if (good(v)) x.colors[i].img = v; else { bad["c" + i] = "other"; site.rejected++; } }
+      if (b.extra) delete site.claims[b.id + ":x"]; return J({ ok: true, bad });
+    }
+    return J({ ok: true });
+  };
+  class OC { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { drawImage: (b) => (this.l = b.l), getImageData: () => { let h = 7; for (const c of this.l) h = (h * 31 + c.charCodeAt(0)) >>> 0; const d = new Uint8Array(1024); for (let i = 0; i < 1024; i++) { h = (h * 1103515245 + 12345) >>> 0; d[i] = h >>> 16; } return { data: d }; } }; } async convertToBlob() { return new Blob([this.l], { type: "image/jpeg" }); } }
+  const boot = () => { for (const k of Object.keys(L)) L[k].length = 0; const g = { chrome, fetch: f, Date: FDate, setTimeout: (fn, ms, ...a) => setTimeout(fn, (ms || 0) / K, ...a), clearTimeout, setInterval: (fn, ms) => setInterval(fn, ms / K), clearInterval, crypto, Blob, Response, URL, AbortSignal: { timeout: () => undefined }, TextDecoder, OffscreenCanvas: OC, createImageBitmap: async (b) => ({ width: 1024, height: 1024, l: await b.text() }), navigator: { deviceMemory: 8 }, structuredClone, btoa, atob, console, queueMicrotask, Uint8Array }; g.self = g; vm.createContext(g); vm.runInContext(CODE, g); return g; };
+  return { store, site, tabs, boot, send: (m) => L.msg.forEach((h) => h(m, {}, () => {})), tick: (name) => L.alarm.forEach((h) => h({ name })), startup: () => L.startup.forEach((h) => h()), hang: (v) => (hang = v), closeAll: () => tabs.clear(), gens: () => gens, limited: () => limited, used };
+}
+function check(w) {
+  let mixed = 0, kind = 0, raw = 0; const U = w.site.up;
+  for (const x of w.site.items) for (const [k, u] of [["img", x.ed && x.img], ["img2", x.img2], ["img3", x.img3], ["img4", x.img4], ["side", x.img5], ...x.colors.map((c, i) => ["c" + i, c.img])]) { if (!u) continue; if (u === x.orig || !U[u]) raw++; else { if (!U[u].includes("SRC-" + x.id + "|")) mixed++; if (U[u].split("|")[2] !== k) kind++; } }
+  return { mixed, kind, raw, twice: w.site.items.filter((x) => x.saves > 1).length, ed: w.site.items.filter((x) => x.ed).length, full: w.site.items.filter((x) => x.img2 && x.img3 && x.img4 && x.colors.every((c) => c.img)).length, gens: w.gens(), uploads: Object.values(w.used).reduce((a, b) => a + b, 0), limited: w.limited(), rejected: w.site.rejected };
+}
+const settle = async (w, ms) => { const end = Date.now() + ms; while (Date.now() < end) { await real(100); if (w.site.items.every((x) => x.ed && x.img2 && x.img3 && x.img4 && x.colors.every((c) => c.img) && (!x.sides || x.img5))) break; } await real(300); };
+let bad = 0;
+const test = async (name, opt, act, want) => { const w = world(opt); w.boot(); await act(w); const r = check(w), ok = !r.mixed && !r.kind && !r.raw && !r.twice && want(r, w); if (!ok) bad++; console.log(ok ? "✅" : "❌", name, JSON.stringify(r)); w.store.local.on = false; };
+const all = (n, g) => (r) => r.ed === n && r.full === n && r.gens === g && r.uploads === n;
+await test("تشغيل عادي", {}, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, all(6, 24));
+await test("المنبّهات وفتح المتصفح و«ابدأ» سوا (سبب خلط الصور)", {}, async (w) => { w.tick("tick"); w.tick("wake"); w.startup(); w.send({ t: "start" }); w.send({ t: "start" }); w.tick("tick"); await settle(w, 25000); }, all(6, 24));
+await test("مسودة قديمة بخانة الكتابة", { draft: true, n: 3 }, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, all(3, 12));
+await test("ألوان", { n: 2, colors: 3 }, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, all(2, 14));
+await test("قدّام وورا", { n: 2, sides: true }, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, (r, w) => r.full === 2 && !!w.site.items[0].img5 && r.gens === 9);
+await test("الصورة ما بتنزل: بتنجاب من نفس المحادثة بلا رفع جديد", { n: 3, slow: 3 }, async (w) => { w.send({ t: "start" }); await settle(w, 40000); }, all(3, 12));
+await test("الحد خلص على حساب: رفعة وحدة بس على الفاضي", { n: 5, colors: 2, limit: { 0: 3 } }, async (w) => { w.send({ t: "start" }); for (let i = 0; i < 12; i++) { await settle(w, 2500); w.tick("tick"); } }, (r) => r.full === 5 && r.limited === 1);
+await test("الحد خلص على الكل: ولا صورة مورّد، والناقص بيستنى", { n: 2, colors: 4, limit: { 0: 3, 1: 3 } }, async (w) => { w.send({ t: "start" }); for (let i = 0; i < 6; i++) { await real(1000); w.tick("tick"); } }, (r) => r.ed === 2 && r.limited === 2);
+await test("Gemini رجّع منتج تاني: الموقع بيرميها وما بترتفع ورا بعض", { n: 1, wrong: (s, k) => k === "img" }, async (w) => { w.send({ t: "start" }); for (let i = 0; i < 6; i++) { await real(700); w.tick("tick"); } }, (r) => r.ed === 0 && r.uploads === 1 && r.rejected === 1);
+await test("صفحة Gemini علقت ثم «ابدأ»", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(700); w.hang(true); await real(2600); w.hang(false); w.send({ t: "start" }); for (let i = 0; i < 30; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
+await test("النوافذ تسكّرت بنص الشغل", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(900); w.closeAll(); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
+await test("الإضافة نامت بنص الشغل ورجعت", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(800); w.hang(true); await real(50); w.hang(false); w.site.claims = {}; w.boot(); w.tick("tick"); w.tick("wake"); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
+console.log(bad ? `❌ ${bad} فشلو` : "✅ كل فحوص الإضافة مرقت");
+process.exit(bad ? 1 : 0);

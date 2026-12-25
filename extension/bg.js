@@ -1,12 +1,18 @@
-// (2.12.6) هوية لكل نسخة شغّالة من الإضافة: القفل على المنتج بيكون إلها هي بس (بروفايلين بنفس الرقم ما عادو ياخدو نفس المنتج)
-const NONCE = (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
-// KO SPORT — تعديل صور الجملة بـ Gemini (2.0.0: انبنت من جديد)
+// KO SPORT — تعديل صور الجملة بـ Gemini
 // لكل منتج: محادثة Gemini وحدة، والصور بترتفع فيها مرة وحدة بس (صورة المنتج + الشعار = صورتين).
-// 1) أول رسالة: السكربت ← الصورة الأساسية بخلفية لون خفيف حسب المنتج (منسحبها)
-// 2) منكبس «تعديل» على نفس الرسالة، منشيل السكربت الأول ومنحط التاني ← صورة واقعية بوضعية تانية وخلفية بيضا (img2)
-//    (وإذا في كذا لون: تعديل لكل لون قبلها). التعديل بيضل على الصورتين المرفوعتين، فالصورة التانية من الأصلية
-// كل منتج بياخدو عامل واحد بس (حجز فوري بالذاكرة بلا انتظار بالنص + حجز بالموقع)، فما بيرتفع نفس المنتج على حسابين.
-// الإضافة بتكمّل لحالها طول ما المتصفح مفتوح، وإذا حساب وصل للحد بيرتاح 3 ساعات والشغل بيكمّل بغيرو.
+// 1) أول رسالة: السكربت ← الصورة الأساسية بخلفية بيضا ناعمة، وبتنحفظ بالموقع فوراً
+// 2) منكبس «تعديل» على نفس الرسالة ومنبدّل النص ← صورة لكل لون أو شكل، واقعية، دقة عالية، رياضي. كلهن بخلفية بيضا ناعمة (صاحب المتجر 25/12/2026).
+//    التعديل بيضل على الصورتين المرفوعتين، فكل صورة بتنعمل من الأصلية
+// نصوص البرومتات كلها بملف prompts.txt، والسكربت الأساسي بلوحة التحكم.
+//
+// (2.14) صاحب المتجر 25/12: «عم ترفع المنتج كذا مرة، وبكل منتج عم تحط صور لعدة منتجات! صلّحها من العمق». الأسباب، والقواعد يلي ما لازم تنكسر:
+//  - المنبّه و«ابدأ» وفتح المتصفح كانو ينادو run() بنفس اللحظة، والقفل كان ينحط بعد كم انتظار، فتبلّش تشغيلتين على نفس النوافذ:
+//    نفس المنتج مرتين، وكل وحدة بتسحب صورة التانية. هلق RUN بينحط قبل أي await: تشغيلة وحدة بس، دايماً.
+//  - كل محادثة مربوطة بمفتاح الصفحة (doc) ورقم المحادثة (conv) وأسماء الملفات يلي لزقناها. أي شي تبدّل = منترك المنتج، وما منسحب ولا صورة.
+//  - الصورة يلي انعملت ولسا عم تنزل (نت بطيء) مو فشل: منستناها، وإذا ما نزلت منفتح نفس المحادثة من جديد ومنجيبها.
+//  - الحساب يلي Gemini قلّو «خلص الحد» بيرتاح لوقت التجديد، حتى لو صفحة الاستخدام كاتبة أقل من 100%.
+//  - أي منتج ارتفع وما كمّل بيستنى (10 دقايق، ساعتين، يوم) قبل ما يرتفع مرة تانية.
+//  - الموقع بيفحص كل صورة مع الأصلية قبل ما يحفظها (set-ed)، واللون يلي ما خلص بيضل ناقص (ممنوع صورة المورّد مكانو) وبينعمل بعدين.
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const L = (k) => chrome.storage.local.get(k);
@@ -14,50 +20,68 @@ const SS = (k) => chrome.storage.session.get(k);
 // (2.4) كمبيوتر صاحب المتجر رام 8: كل نافذة Gemini بتاكل 300-500 ميغا، فعلى رام 8 أو أقل منفتح نافذتين بالأكتر
 const MEM = (typeof navigator !== "undefined" && navigator.deviceMemory) || 8;
 const MAXW = MEM <= 8 ? 2 : 6;
+// (2.12.6) هوية لكل نسخة شغّالة من الإضافة: القفل على المنتج بيكون إلها هي بس
+const NONCE = self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+// ما منستنى أي جواب للأبد
+const within = (p, ms, msg) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error(msg || "طوّل كتير")), ms); Promise.resolve(p).then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
+// نبضة: التشغيلة لسا عم تتحرّك (إذا ما في ولا نبضة 6 دقايق، المنبّه بيوقفها وبيبلّش غيرها)
+const beat = () => { if (RUN) RUN.beat = Date.now(); };
+// علامات الأعطال: acct = عطل بالحساب أو الصفحة (مو ذنب المنتج)، page = النافذة علقت، gone = الحساب مو مسجّل دخول، limit = خلص الحد، lost = المنتج صار عند متصفح تاني، dead = التشغيلة انلغت
+const E = (msg, o) => Object.assign(new Error(msg), o);
 
-// ===== الحالة والسجل (بيقراهن popup) =====
+// ===== الحالة والسجل (بيقراهن popup) — بالدور، لأنو كذا نافذة بتكتب سوا =====
+let stQ = Promise.resolve();
 const st = async () => (await L("st")).st || {};
-const setSt = async (p) => { const v = { ...(await st()), ...p, at: Date.now() }; await chrome.storage.local.set({ st: v }); return v; };
-const log = async (line) => { const v = await st(); await setSt({ log: [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 40) }); };
+const setSt = (p) => (stQ = stQ.then(async () => { const v = await st(); await chrome.storage.local.set({ st: { ...v, ...(typeof p === "function" ? p(v) : p), at: Date.now() } }); }).catch(() => {}));
+const log = (line) => setSt((v) => ({ log: [new Date().toLocaleTimeString("ar-SY") + " — " + line, ...(v.log || [])].slice(0, 40) }));
 
 let PROF = "";
 const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("prof"); PROF = p || Math.random().toString(36).slice(2, 10); if (!p) await chrome.storage.local.set({ prof: PROF }); return PROF; };
 
 // ===== رسائل popup وصفحة الموقع وصفحة Gemini =====
-const readyWait = new Map(); // tabId → دالة بتنادى لما صفحة Gemini تحمّل
+const readyWait = new Map(); // tabId → دالة بتوصلها رسالة «الصفحة جاهزة» من gemini.js
 chrome.runtime.onMessage.addListener((m, s, reply) => {
-  if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) { readyWait.delete(s.tab.id); f(); } return; }
+  if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) f(m); return; }
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site); return; }
-  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => chrome.storage.session.set({ lockAt: 0 })).then(() => run(true)); return; }
+  if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => run(true)); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
   if (m.t === "scan") { scanAccts().then(reply, () => reply([])); return true; }
   if (m.t === "times") { setSt({ msg: "⏱ عم شوف صفحة الاستخدام لكل حساب…" }).then(() => fixTimes(true)).then((n) => setSt({ msg: `⏱ حدّثت أوقات ${n} حساب من صفحة الاستخدام` }), (e) => setSt({ msg: "⏱ ما زبط تحديث الأوقات: " + String((e && e.message) || e) })).then(() => reply(1), () => reply(0)); return true; }
-  if (m.t === "slot") { chrome.storage.local.set({ slot: Math.max(1, Math.min(4, +m.n || 1)) }); closeWins(); return; }
+  if (m.t === "slot") { chrome.storage.local.set({ slot: Math.max(1, Math.min(4, +m.n || 1)) }).then(async () => { stopRun(); await closeWins(); run(); }); return; }
   if (m.t === "par") { chrome.storage.local.set({ par: Math.max(1, Math.min(MAXW, +m.n || 2)) }); return; }
   if (m.t === "doHard") { chrome.storage.local.set({ doHard: !!m.on }); return; }
-  if (m.t === "resetFails") { chrome.storage.local.set({ fails: {}, failAt: {}, xfails: {} }); return; }
+  if (m.t === "resetFails") { TRIES = {}; chrome.storage.local.set({ tries: {} }); return; }
   if (m.t === "use") { chrome.storage.local.set({ curU: +m.u }); return; }
   if (m.t === "hard" || m.t === "toggle") {
-    accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) { delete a.pauseUntil; delete a.limN; } } } })
+    accEdit((A) => { const a = A.find((x) => x.u === +m.u); if (a) { if (m.t === "hard") a.hard = !!m.on; else { a.on = !!m.on; if (m.on) for (const k of ["pauseUntil", "limN", "lim", "limPct"]) delete a[k]; } } })
       .then(() => (m.t === "toggle" && m.on ? setSt({ pauseUntil: 0 }).then(() => run()) : armWake()));
   }
 });
 chrome.alarms.create("tick", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(async (al) => {
   if (al && al.name === "wake") { const v = await st(); if (v.pauseUntil) await setSt({ pauseUntil: 0, msg: "⏰ رجع حساب — عم بلّش" }); } // رجع حساب: منشيل الانتظار العام ومنبلّش فوراً
+  if (RUN && Date.now() - RUN.beat > 6 * 60_000) { await log("⚠️ الشغل علق — عم بلّش من جديد"); stopRun(); } // ولا خطوة من 6 دقايق
+  if (await newVersion()) return;
   run();
 });
-chrome.runtime.onStartup.addListener(() => { armWake(); run(); });
+chrome.runtime.onStartup.addListener(() => { closeOrphans().then(() => { armWake(); run(); }); });
+// (2.14) نسخة أجدد انكتبت بمجلد الإضافة: منخلّص المنتج الحالي ومنعيد تحميل الإضافة لحالنا، بلا ↻ من edge://extensions
+let UPD = false;
+async function newVersion() {
+  try { const m = await (await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })).json(); UPD = !!(m.version && m.background && m.version !== chrome.runtime.getManifest().version); } catch { UPD = false; }
+  if (!UPD || RUN) return false;
+  chrome.runtime.reload(); return true;
+}
 // نوافذ الإضافة القديمة (من قبل ↻) بتضل مفتوحة ومنسية: منسكّرها (بس نوافذ popup فيها Gemini، مو نوافذك العادية)
 async function closeOrphans() {
   try { const ws = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
-    for (const w of ws) if ((w.tabs || []).every((t) => /^https:\/\/gemini\.google\.com\//.test(t.url || t.pendingUrl || ""))) await chrome.windows.remove(w.id).catch(() => {}); } catch {}
+    const mine = new Set(WIN.values());
+    for (const w of ws) if ((w.tabs || []).every((t) => !mine.has(t.id) && /^https:\/\/gemini\.google\.com\//.test(t.url || t.pendingUrl || ""))) await chrome.windows.remove(w.id).catch(() => {}); } catch {}
 }
-chrome.runtime.onInstalled.addListener(() => { closeOrphans(); chrome.storage.local.set({ fails: {}, failAt: {} }); chrome.storage.session.set({ lockAt: 0 }); setTimeout(() => { fixTimes(false).catch(() => {}); }, 4000); });
+chrome.runtime.onInstalled.addListener(() => { closeOrphans().then(() => run()); });
 
 // ===== الدخول (2.3) =====
-// قبل: الإضافة كانت تاخد كلمة سر اللوحة وتحفظها بذاكرة مؤقتة، فلما يتسكّر البروفايل أو المتصفح تنمسح وتوقف لحد ما تفتح اللوحة.
-// هلق: أول مرة بتفتح اللوحة، الإضافة بتطلب من الموقع «مفتاح إضافة» خاص (بيفتح شغل صور الجملة بس) وبتحفظو دايماً
+// أول مرة بتفتح اللوحة، الإضافة بتطلب من الموقع «مفتاح إضافة» خاص (بيفتح شغل صور الجملة بس) وبتحفظو دايماً
 async function getExtKey(tok, site) {
   const { ek, ekSite } = await L(["ek", "ekSite"]); if (ek && ekSite === site) return;
   try {
@@ -73,7 +97,7 @@ async function auth() { // مفتاح الإضافة أول، وإذا ما في
 
 // ===== أدوات صور =====
 function b64(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
-async function asDataUrl(url) { const r = await fetch(url); if (!r.ok) throw new Error("ما قدرت جيب الصورة من الموقع (" + r.status + ")"); return `data:${r.headers.get("content-type") || "image/jpeg"};base64,` + b64(await r.arrayBuffer()); }
+async function asDataUrl(url) { const r = await fetch(url, { signal: AbortSignal.timeout(120_000) }); if (!r.ok) throw new Error("ما قدرت جيب الصورة من الموقع (" + r.status + ")"); return `data:${r.headers.get("content-type") || "image/jpeg"};base64,` + b64(await r.arrayBuffer()); }
 async function shrink(dataUrl, max, q) {
   try {
     const b = await (await fetch(dataUrl)).blob(), bmp = await createImageBitmap(b);
@@ -83,14 +107,47 @@ async function shrink(dataUrl, max, q) {
   } catch { return dataUrl; }
 }
 const hash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
+// بصمة نص الرسالة (نفس sig بـ gemini.js): منعرف منها إنو الجواب لطلبنا نحنا
+const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return t ? t.length + "." + h.toString(36) : ""; };
 
 // ===== الموقع =====
 async function api(S, tok, path, opt = {}) {
-  const r = await fetch(S + path, { ...opt, headers: { authorization: "Bearer " + tok, ...(opt.body && typeof opt.body === "string" ? { "content-type": "application/json" } : {}), ...(opt.headers || {}) } });
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "الموقع رد " + r.status); return j;
+  const r = await fetch(S + path, { signal: AbortSignal.timeout(150_000), ...opt, headers: { authorization: "Bearer " + tok, ...(opt.body && typeof opt.body === "string" ? { "content-type": "application/json" } : {}), ...(opt.headers || {}) } });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw E(j.error || "الموقع رد " + r.status, { http: r.status, j }); return j;
 }
 const post = (S, tok, path, body) => api(S, tok, path, { method: "POST", body: JSON.stringify(body) });
-async function upload(S, tok, dataUrl) { const blob = await (await fetch(dataUrl)).blob(); return (await api(S, tok, "/api/images", { method: "POST", body: blob, headers: { "content-type": blob.type || "image/jpeg" } })).url; }
+// الصورة انعملت وانحسبت من الرصيد: إذا النت قطع وقت الرفع أو الحفظ، منعيد الرفع والحفظ بس، مو الصورة
+async function again(fn, n = 5) { for (let i = 1; ; i++) { beat(); try { return await fn(); } catch (e) { const no = e && (e.dead || e.lost || (e.http && e.http < 500 && e.http !== 409 && e.http !== 429)); if (no || i >= n) throw e; await sleep(2000 * i * i); } } }
+async function upload(S, tok, dataUrl) { const blob = await (await fetch(await shrink(dataUrl, 1600, 0.92))).blob(); return again(async () => (await api(S, tok, "/api/images", { method: "POST", body: blob, headers: { "content-type": blob.type || "image/jpeg" } })).url); }
+
+// ===== البرومتات =====
+// صاحب المتجر: «حطلي البرومت لأنو بدي عدّل عليهن». الملف بينقرا مع كل منتج، فالتعديل بيمشي بلا ↻.
+// إذا انمسح قسم بالغلط: منكمّل بآخر نسخة منيحة منو ومنكتب تنبيه بالسجل
+const P_KEYS = { 1: "rules", 2: "back", 3: "group", 4: "color", 5: "real", 6: "hires", 7: "athlete", 8: "side" };
+async function prompts() {
+  const { pOK = {} } = await L("pOK"), got = {}, P = {}, miss = [];
+  try {
+    const buf = await (await fetch(chrome.runtime.getURL("prompts.txt"), { cache: "no-store" })).arrayBuffer();
+    let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { t = new TextDecoder("windows-1256").decode(buf); } // المفكّرة ممكن تحفظو ANSI
+    let cur = "";
+    for (const ln of t.replace(/^\uFEFF/, "").split(/\r?\n/)) { const m = ln.match(/^\s*===\s*(\d)/); if (m) { cur = P_KEYS[m[1]] || ""; if (cur) got[cur] = ""; } else if (cur && !/^\s*#/.test(ln)) got[cur] += ln + "\n"; }
+  } catch {}
+  for (const k of Object.values(P_KEYS)) { P[k] = (got[k] || "").trim(); if (P[k].length < 15) { P[k] = pOK[k] || ""; miss.push(k); } }
+  if (Object.values(P).some((v) => !v)) throw new Error("ملف prompts.txt ناقص أو مو موجود بمجلد الإضافة");
+  if (!miss.length) await chrome.storage.local.set({ pOK: P }); else if (!prompts.warned) { prompts.warned = true; await log("⚠️ ملف prompts.txt ناقص فيه قسم — كمّلت بآخر نسخة منيحة منو"); }
+  return P;
+}
+// كل برومت بينبعت كامل لحالو (بالتعديل النص القديم بينشال كلو)
+const promptOf = (P, base, t, n) => {
+  const cnt = (s) => s.replaceAll("{COUNT}", String(n));
+  if (t.k === "img") return base + "\n\n" + P.rules + "\n" + P.back + (n > 1 ? "\n" + cnt(P.group) : "");
+  if (t.side) return base + "\n\n" + P.rules + "\n" + P.back + "\n" + P.side;
+  if (t.color) {
+    const c = t.color, box = Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : "", who = `${c.name} (colour ${c.hex || c.name}${box})`;
+    return base + "\n\n" + P.rules + "\n" + P.back + "\n" + (P.color.includes("{COLOR}") ? cnt(P.color).replaceAll("{COLOR}", who) : cnt(P.color) + `\nONLY this colour: ${who}.`);
+  }
+  return { img2: P.real, img4: P.hires, img3: P.athlete }[t.k] + "\n\n" + P.rules + "\n" + P.back;
+};
 
 // ===== حسابات Gemini =====
 const accts = async () => (await L("accts")).accts || [{ u: 0, email: "", on: true }];
@@ -108,7 +165,7 @@ function limitUntil(text, n) {
   m = t.match(/(\d+)\s*(minutes?|mins?|دقيقة|دقائق|دقايق)/i); if (m && +m[1] <= 600) return { at: now + +m[1] * 60e3 + 60e3, how: "Gemini قال" };
   return { at: now + Math.min(6, 2 ** Math.max(0, n - 1)) * 3600e3, how: "تجربة" };
 }
-// (2.8) «كل ما يخلص وقت حساب تفتح وتبلّش شغل»: منبرمج منبّه بالثانية على أقرب وقت بيرجع فيه حساب (مو بس فحص كل دقيقة)
+// (2.8) منبّه بالثانية على أقرب وقت بيرجع فيه حساب (مو بس فحص كل دقيقة)
 async function armWake() {
   const now = Date.now(), A = await accts(), T = A.filter((a) => a.on !== false && a.pauseUntil > now).map((a) => a.pauseUntil);
   if (T.length) chrome.alarms.create("wake", { when: Math.min(...T) + 3000 }); else chrome.alarms.clear("wake");
@@ -116,41 +173,46 @@ async function armWake() {
 async function pauseAcct(u, ms) { await accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.pauseUntil = Date.now() + ms; }); await armWake(); }
 async function limitAcct(u, text) {
   let r = null;
-  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); a.exact = r.how === "Gemini قال"; });
+  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.limN = (a.limN || 0) + 1; r = limitUntil(text, a.limN); a.pauseUntil = r.at; a.limitAt = Date.now(); a.exact = r.how === "Gemini قال"; a.lim = 1; delete a.limPct; });
   await armWake();
-  return r;
+  return r || { at: Date.now() + 3600e3, how: "تجربة" };
 }
 // (2.9) صاحب المتجر: «الإضافة عم تخمّن… فوت على كل حساب على سقف الاستخدام لتعرف الوقت الصحيح»:
 // منفتح gemini.google.com/u/N/usage ومنقرا «سيتجدّد عند الساعة…» (والأسبوعي إذا خالص) بدل التخمين
 async function readUsageOn(tabId, u) {
-  await openPage(tabId, `https://gemini.google.com/u/${u || 0}/usage?ko=1`).catch(() => {});
+  const g = await openPage(tabId, `https://gemini.google.com/u/${u || 0}/usage`); if (!isAcct(g.path, u)) return null;
   const t0 = Date.now();
-  while (Date.now() - t0 < 20000) { const r = await chrome.tabs.sendMessage(tabId, { t: "usage" }).catch(() => null); if (r && r.ok) return r; await sleep(700); }
+  while (Date.now() - t0 < 25000) { beat(); const r = await within(chrome.tabs.sendMessage(tabId, { t: "usage", doc: g.doc }), 8000).catch(() => null); if (r && r.ok && (r.pct != null || r.at)) return r; await sleep(700); }
   return null;
 }
+// (2.14) Gemini رفض يعمل صورة لأنو الحد خلص: الحساب بيرتاح لوقت التجديد، مهما كانت النسبة المكتوبة (بترفض بالـ 90% كمان لأنو الصورة الجاية ما بتوسع).
+// قبل: إذا الصفحة كاتبة أقل من 100% كان يرتاح ساعة بالتخمين، و fixTimes تفتحو فوراً، فترتفع عليه منتجات ورا بعض على الفاضي
 async function exactPause(u, k, text) {
-  const r = await readUsageOn(await geminiTab(k), u).catch(() => null);
-  const at = r && (r.wpct >= 100 && r.wat ? r.wat : r.pct >= 100 || !r.pct ? r.at : 0);
-  if (at) {
-    await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.pauseUntil = at + 60e3; a.exact = true; a.pct = r.pct; a.wpct = r.wpct; a.limitAt = Date.now(); delete a.limN; });
+  const r = await geminiTab(k).then((id) => readUsageOn(id, u)).catch(() => null), now = Date.now();
+  const at = r && (r.wpct >= 100 && r.wat ? r.wat : r.at);
+  if (at > now) {
+    await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; a.pauseUntil = at + 60e3; a.exact = true; a.pct = r.pct; a.wpct = r.wpct; a.limitAt = now; a.lim = 1; a.limPct = r.pct; delete a.limN; });
     await armWake(); return { at: at + 60e3, how: r.wpct >= 100 ? "صفحة الاستخدام — السقف الأسبوعي" : "صفحة الاستخدام" };
   }
-  return limitAcct(u, text); // ما قدرنا نقرا الصفحة: منرجع للوقت المكتوب بالشريط
+  return limitAcct(u, text); // ما قدرنا نقرا الصفحة: منرجع للوقت المكتوب بالجواب، أو تخمين
 }
-// بيصحّح كل الحسابات المرتاحة بالتخمين (أو كلها إذا all) من صفحة الاستخدام، بنافذة وحدة
+// بيصحّح كل الحسابات المرتاحة بالتخمين (أو كلها إذا all) من صفحة الاستخدام، بنافذة لحالها
 async function fixTimes(all) {
   const A = await accts(), now = Date.now(), L2 = A.filter((a) => a.on !== false && (all || (a.pauseUntil > now && !a.exact && !(now - (a.fixAt || 0) < 30 * 60_000))));
   if (!L2.length) return 0;
-  const tabId = await geminiTab(9); let n = 0;
-  for (const a of L2) {
-    await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (b) b.fixAt = Date.now(); });
-    const r = await readUsageOn(tabId, a.u).catch(() => null); if (!r) continue;
-    const full = r.pct >= 100 || r.wpct >= 100, at = r.wpct >= 100 && r.wat ? r.wat : r.at; n++;
-    await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (!b) return; b.pct = r.pct; b.wpct = r.wpct; b.exact = true;
-      if (full && at) b.pauseUntil = at + 60e3; else { delete b.pauseUntil; delete b.limN; } });
-  }
-  try { const t = await chrome.tabs.get(WIN.get(9)); await chrome.windows.remove(t.windowId); } catch {}
-  WIN.delete(9); await saveWins(); await armWake(); await syncPause();
+  const n = await helper(async (tabId) => {
+    let n = 0;
+    for (const a of L2) {
+      await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (b) b.fixAt = Date.now(); });
+      const r = await readUsageOn(tabId, a.u).catch(() => null); if (!r) continue;
+      const full = r.pct >= 100 || r.wpct >= 100, at = r.wpct >= 100 && r.wat ? r.wat : r.at; n++;
+      await accEdit((B) => { const b = B.find((x) => x.u === a.u); if (!b) return; b.pct = r.pct; b.wpct = r.wpct; b.exact = true;
+        const fresh = !b.lim || (b.limPct != null && r.pct != null && r.pct < b.limPct - 5); // ما في رفض من Gemini، أو العدّاد نزل = بلّشت حصة جديدة
+        if (at && (full || !fresh)) b.pauseUntil = at + 60e3; else for (const k of ["pauseUntil", "limN", "lim", "limPct"]) delete b[k]; });
+    }
+    return n;
+  });
+  await armWake(); await syncPause();
   return n;
 }
 // الانتظار العام = أقرب وقت بيرجع فيه حساب، بس إذا كل الحسابات مرتاحة
@@ -162,12 +224,12 @@ async function syncPause() {
 }
 async function okAcct(u) {
   const day = new Date().toDateString();
-  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; if (a.limN) delete a.limN; delete a.pauseUntil; if (a.okDay !== day) { a.okDay = day; a.okN = 0; } a.okN = (a.okN || 0) + 1; });
+  await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; for (const k of ["limN", "lim", "limPct", "pauseUntil"]) delete a[k]; if (a.okDay !== day) { a.okDay = day; a.okN = 0; } a.okN = (a.okN || 0) + 1; });
 }
+let scanAt = 0;
 async function scanAccts() {
-  const tabId = await geminiTab(0), old = await accts();
-  await openPage(tabId, "https://gemini.google.com/app").catch(() => {});
-  const r = await chrome.tabs.sendMessage(tabId, { t: "scan" }).catch(() => ({ list: [] }));
+  const old = await accts();
+  const r = await helper(async (tabId) => { const g = await openPage(tabId, "https://gemini.google.com/app"); return within(chrome.tabs.sendMessage(tabId, { t: "scan", doc: g.doc }), 120_000); }).catch(() => ({ list: [] }));
   const out = ((r && r.list) || []).map(({ u, email }) => { const p = old.find((a) => a.email === email); return { u, email, on: p ? p.on !== false : true, ...(p && p.hard ? { hard: true } : {}) }; });
   if (out.length) await accEdit((A) => { A.splice(0, A.length, ...out.map((n) => { const p = A.find((a) => a.email === n.email); return p ? { ...p, u: n.u } : n; })); });
   await setSt({ msg: `لقيت ${out.length} حساب` });
@@ -175,6 +237,7 @@ async function scanAccts() {
 }
 
 // ===== نوافذ Gemini: كل عامل إلو نافذة صغيرة لحالها (ظاهرة، فإيدج ما بينيّمها) =====
+const HELP = 9; // نافذة مساعدة للأوقات والحسابات: ممنوع تلمس نوافذ الشغل (زر «دوّر» كان يفتح صفحتو بنافذة عم تشتغل)
 const winMaking = new Map(), WIN = new Map(); // WIN = رقم النافذة → tabId (بالذاكرة أول، ومنسخة بالجلسة إذا الإضافة نامت)
 const saveWins = () => chrome.storage.session.set({ wins: Object.fromEntries(WIN) }).catch(() => {});
 function geminiTab(k) {
@@ -182,14 +245,13 @@ function geminiTab(k) {
   const p = (async () => {
     if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) if (!WIN.has(+kk)) WIN.set(+kk, id); }
     const old = WIN.get(k); if (old) { try { await chrome.tabs.get(old); return old; } catch {} }
-    // (2.11) صاحب المتجر: «تبويبات أول بروفايل بنفس مكان التاني وعم يصيرو فوق بعض، لازم شي عاليمين وشي عاليسار»:
-    // بروفايل 1 (و3) على يمين الشاشة، بروفايل 2 (و4) على يسارها، والنوافذ جنب بعض من الطرف لجوّا. ?ko=1 = علامة لـ awake.js
+    // (2.11) بروفايل 1 (و3) على يمين الشاشة، بروفايل 2 (و4) على يسارها، والنوافذ جنب بعض من الطرف لجوّا. ?ko=1 = علامة لـ awake.js
     const { slot = 1 } = await L("slot"), sl = Math.max(1, Math.min(4, +slot || 1));
     let wa = { left: 0, top: 0, width: 1366, height: 728 };
     try { const D = await chrome.system.display.getInfo(); const p = D.find((d) => d.isPrimary) || D[0]; if (p && p.workArea) wa = p.workArea; } catch {}
     const W0 = Math.max(340, Math.min(440, Math.floor(wa.width / 4))), H0 = Math.max(480, Math.min(720, wa.height - (sl > 2 ? 60 : 0)));
     const col = Math.min(k, 2), right = sl % 2 === 1;
-    const opt = { url: "https://gemini.google.com/app?ko=1", type: "popup", focused: false, width: W0, height: H0,
+    const opt = { url: "https://gemini.google.com/app?ko=1&kj=new", type: "popup", focused: false, width: W0, height: H0,
       left: right ? wa.left + wa.width - (col + 1) * W0 : wa.left + col * W0, top: wa.top + (sl > 2 ? 60 : 0) };
     const w = await chrome.windows.create(opt).catch(() => chrome.windows.create({ url: opt.url, type: "popup", focused: false, width: W0, height: H0 }));
     const id = w.tabs[0].id; try { await chrome.tabs.update(id, { autoDiscardable: false }); } catch {}
@@ -197,15 +259,33 @@ function geminiTab(k) {
   })().finally(() => winMaking.delete(k));
   winMaking.set(k, p); return p;
 }
+async function dropWin(k) { const id = WIN.get(k); WIN.delete(k); await saveWins(); if (id) { try { const t = await chrome.tabs.get(id); await chrome.windows.remove(t.windowId); } catch {} } }
 async function closeWins() {
   if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) WIN.set(+kk, id); }
-  for (const id of WIN.values()) { try { const t = await chrome.tabs.get(id); await chrome.windows.remove(t.windowId); } catch {} }
-  WIN.clear(); await saveWins();
+  for (const k of [...WIN.keys()]) await dropWin(k);
 }
-async function openPage(tabId, url) {
-  const p = new Promise((res, rej) => { readyWait.set(tabId, res); setTimeout(() => { readyWait.delete(tabId); rej(Object.assign(new Error("صفحة Gemini ما فتحت (النت أو الـ VPN؟)"), { acct: true })); }, 45000); });
-  await chrome.tabs.update(tabId, { url }); await p; await sleep(2000); // الصفحة بتبيّن قبل ما تجهز تستقبل اللزق
+let helperQ = Promise.resolve();
+const helper = (fn) => { const p = helperQ.then(async () => { try { return await fn(await geminiTab(HELP)); } finally { await dropWin(HELP); } }); helperQ = p.catch(() => {}); return p; };
+
+// بيفتح رابط Gemini وبيرجّع مفتاح الصفحة الجديدة. كل فتحة إلها رقم (kj) بالرابط، فرسالة متأخرة من الصفحة القديمة ما بتنحسب
+let pageN = 0;
+async function openPage(tabId, url, ms = 90_000) {
+  const kj = Date.now().toString(36) + "-" + ++pageN; let got = null;
+  const p = new Promise((res) => readyWait.set(tabId, (m) => { if (m.doc && (m.kj === kj || !m.kj)) res(m); })); // بلا رقم = Google حوّلنا لرابط تاني (الحساب مو موجود)
+  try {
+    await chrome.tabs.update(tabId, { url: `${url}?ko=1&kj=${kj}` }).catch(() => { throw E("نافذة Gemini تسكّرت", { acct: true, page: true }); });
+    for (const t0 = Date.now(); !got && Date.now() - t0 < ms; ) {
+      beat();
+      got = await Promise.race([p, sleep(3000).then(() => null)]);
+      if (!got) { const m = await within(chrome.tabs.sendMessage(tabId, { t: "hello" }), 4000).catch(() => null); if (m && m.doc && m.kj === kj) got = m; }
+    }
+  } finally { readyWait.delete(tabId); }
+  if (!got) throw E("صفحة Gemini ما فتحت (النت أو الـ VPN؟)", { acct: true, page: true });
+  await sleep(2000); // الصفحة بتبيّن قبل ما تجهز تستقبل اللزق
+  return got;
 }
+// الرابط لهالحساب؟ (إذا الحساب طلع من المتصفح، Google بترجّع /u/3 لأول حساب، وكنا نضل نرفع على حساب خالص)
+const isAcct = (path, u) => { const m = String(path || "").match(/^\/u\/(\d+)\//); return u > 0 ? !!m && +m[1] === u : !m || m[1] === "0"; };
 
 // (2.12) صورة Gemini المولّدة من عنوانها (lh3.googleusercontent.com…) بلا ما تنرسم بالصفحة
 async function fetchImg(src) {
@@ -213,289 +293,350 @@ async function fetchImg(src) {
     if (/^data:image/.test(src)) return src;
     const u = /googleusercontent\.com/.test(src) ? src.replace(/=[swh]\d+[^/?#]*$/, "") + "=s0" : src; // =s0 = الحجم الأصلي
     for (const url of u === src ? [src] : [u, src]) {
-      const r = await fetch(url, { credentials: "include" }).catch(() => null);
+      const r = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(120_000) }).catch(() => null);
       if (r && r.ok) { const b = await r.blob(); if (b.size > 5000 && /^image\//.test(b.type)) return `data:${b.type};base64,` + b64(await b.arrayBuffer()); }
     }
   } catch {}
   return "";
 }
-// (2.12.9) صاحب المتجر: «كل منتج من الواتس فيو صور لغير منتجات». السبب: Gemini أحياناً بيرجّع/منسحب صورة قديمة من منتج قبلو
-// (نفس الصورة بالزبط). هلق كل صورة بتنسحب إلها بصمة (dHash 8×8)، وإذا طلعت نفس صورة منتج تاني أو نفس صورة سحبناها قبل لنفس المنتج
-// منرفضها ومنستنى صورة جديدة، وإذا ما إجت منوقف بخطأ (والمنتج بيرجع ينعاد بعدين) بدل ما تنحط صورة غلط
+// (2.12.9) بصمة كل صورة انسحبت (16×16 بالألوان). إذا طلعت نفس صورة منتج تاني بالزبط، بتنرمى. بعد 2.14 ما لازم تصير أبداً، بس بتضل كحماية
 const SEEN_H = []; // [{h, pid}]
-// البصمة: الصورة مصغّرة 16×16 بالألوان؛ «نفس الصورة» = الفرق المتوسط أقل من 4 من 255 (صورتين لمنتجين متشابهين بلون مختلف بيطلع فرقهن أكبر بكتير)
 async function dHash(dataUrl) {
   try { const bm = await createImageBitmap(await (await fetch(dataUrl)).blob()); const c = new OffscreenCanvas(16, 16), x = c.getContext("2d"); x.drawImage(bm, 0, 0, 16, 16);
     const d = x.getImageData(0, 0, 16, 16).data, v = []; for (let i = 0; i < d.length; i += 4) v.push(d[i], d[i + 1], d[i + 2]); return v; } catch { return null; }
 }
-const hamH = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length < 4 ? 0 : 99; };
+const sameH = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length < 1.5; };
+async function usedBefore(d, pid) {
+  const h = await dHash(d); if (!h) return false;
+  if (SEEN_H.some((o) => sameH(o.h, h))) return true; // نفس الصورة بالزبط: لمنتج تاني، أو لطلب سابق لنفس المنتج
+  SEEN_H.push({ h, pid }); if (SEEN_H.length > 300) SEEN_H.splice(0, SEEN_H.length - 300); return false;
+}
+
 // ===== محادثة وحدة لكل منتج =====
-// بتفتح محادثة جديدة وبترفع الصور مرة وحدة، وبترجّع first(نص) للرسالة الأولى و edit(نص) لتعديلها
-async function openChat(tabId, u, images, beat, pid) {
-  const mine = []; // بصمات الصور يلي انسحبت لهالمنتج بهالمحادثة
-  const stale = async (d) => { const h = await dHash(d); if (!h) return false; // صورة منتج تاني، أو نفس صورة سحبناها قبل لهالمنتج = قديمة
-    if (SEEN_H.some((o) => o.pid !== pid && hamH(o.h, h) === 0) || mine.some((m) => hamH(m, h) === 0)) return true;
-    mine.push(h); SEEN_H.push({ h, pid }); if (SEEN_H.length > 300) SEEN_H.splice(0, SEEN_H.length - 300); return false; };
-  const ask = (m) => chrome.tabs.sendMessage(tabId, m).catch((e) => ({ ok: false, err: e.message }));
-  const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ask({ t: "state" }); if (v && v.editor !== undefined && fn(v)) return v; await sleep(300); } return null; };
+// بتفتح محادثة جديدة وبترفع الصور مرة وحدة، وبترجّع first(نص) للرسالة الأولى و edit(نص) لتعديلها. h.beat = نبضة (بتجدّد حجز المنتج)
+async function openChat(me, h, k, acct, images, pid) {
+  const u = acct.u || 0, n = images.length, tag = "ko" + Math.random().toString(36).slice(2, 10); // tag = اسم ملفات هالمحادثة
+  const C = { sent: false }, seen = new Set(); let tabId = 0, D = "", conv = "";
+  const ask = async (m) => { // كل أمر معو مفتاح الصفحة يلي فتحناها: إذا الصفحة تبدّلت، gemini.js بيرفضو
+    if (!live(me)) throw E("انلغت", { dead: true });
+    const r = (await within(chrome.tabs.sendMessage(tabId, { ...m, doc: D }), 20_000).catch(() => null)) || {};
+    if (r.moved) throw E("صفحة Gemini تبدّلت بنص الشغل", { acct: true, moved: true });
+    if (!r.doc && r.ok === undefined && !(await chrome.tabs.get(tabId).catch(() => null))) throw E("نافذة Gemini تسكّرت", { acct: true, page: true });
+    return r;
+  };
+  const until = async (fn, ms) => { for (const t0 = Date.now(); ; ) { const v = await ask({ t: "state" }); if (v.doc && fn(v)) return v; if (Date.now() - t0 > ms) return null; await h.beat(); await sleep(300); } };
+  const open = async (path) => {
+    tabId = await geminiTab(k); const g = await openPage(tabId, `https://gemini.google.com/u/${u}${path}`); D = g.doc;
+    if (g.email && acct.email && g.email !== acct.email.toLowerCase() && Date.now() - scanAt > 6 * 3600e3) { scanAt = Date.now(); scanAccts().catch(() => {}); } // ترتيب الحسابات تغيّر بالمتصفح: منحدّث القائمة لحالنا
+    if (!isAcct(g.path, u)) throw E("هالحساب ما عاد مسجّل دخول بهالمتصفح — سجّل دخولو واكبس «🔎 دوّر على الحسابات»", { acct: true, gone: true });
+  };
   const paste = async () => {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images], func: async (imgs) => {
+    const [r] = await within(chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images, tag], func: async (imgs, tag) => {
       const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); if (!ed) return "no-editor";
       const dt = new DataTransfer();
-      for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], i ? "logo.jpg" : "product.jpg", { type: b.type || "image/jpeg" })); }
+      for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], `${tag}-${i ? "logo" : "product"}.jpg`, { type: b.type || "image/jpeg" })); }
       ed.focus();
       return ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })) ? "not-ready" : "taken";
-    } }).catch((e) => [{ result: "err " + (e && e.message) }]);
+    } }), 30_000).catch((e) => [{ result: "err " + (e && e.message) }]);
     return r && r.result;
   };
-  const n = images.length;
-  for (let round = 0; round < 2; round++) { // إذا طلعت صور زيادة (مكررة)، منفتح محادثة جديدة مرة وحدة
-    await openPage(tabId, `https://gemini.google.com/u/${u || 0}/app?ko=1`);
-    const vr = await until((v) => v.editor, 30000);
-    if (!vr) throw Object.assign(new Error("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)"), { acct: true });
-    if (!vr.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
-    if (vr.limit) throw Object.assign(new Error("الحساب وصل للحد: " + vr.limit.slice(0, 120)), { limit: true, text: vr.limit }); // (2.6) من الشريط، قبل ما نرفع شي
+  const ours = (v) => v.previews === n && v.names.every((x) => !x || x.startsWith(tag)); // بس صورنا نحنا بخانة الكتابة
+  for (let round = 0; ; round++) { // إذا طلعت صور زيادة أو مو إلنا، منفتح محادثة جديدة
+    await open("/app");
+    const v0 = await until((v) => v.editor, 45_000);
+    if (!v0) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true });
+    if (!v0.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
+    if (v0.limit) throw E("الحساب وصل للحد: " + v0.limit.slice(0, 120), { limit: true, text: v0.limit }); // (2.6) من الشريط، قبل ما نرفع شي
+    if (v0.previews || v0.typed) { await ask({ t: "clear" }); if (!(await until((v) => !v.previews && !v.typed, 8000)) && round < 2) continue; } // مسودة قديمة: قبل كنا نفكّرها صورنا ونكمّل عليها
     let last = "";
     for (let a = 0; a < 6; a++) {
-      const v = await ask({ t: "state" });
-      if (v && v.previews > 0) break; // في صور وصلت: ما منلزق مرة تانية أبداً
+      if (a && (await ask({ t: "state" })).previews > 0) break; // في صور وصلت: ما منلزق مرة تانية أبداً
       if (a >= 2) { try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await sleep(300); } catch {} }
       last = await paste();
       if (last === "taken") break; // Gemini قبل اللزق: منستنى بس، بلا إعادة
       if (await until((w) => w.previews > 0, 3000)) break;
       await sleep(1500);
     }
-    if (!(await until((v) => v.previews >= n, 30000))) throw Object.assign(new Error("Gemini ما قبل الصور (" + last + ")"), { acct: true });
-    // منستنى الرفع يخلص فعلاً (لحد 3 دقايق)
-    const ready = await until((v) => !v.uploading, 180000); if (beat) beat();
-    if (!ready) throw Object.assign(new Error("رفع الصور لـ Gemini طوّل أكتر من 3 دقايق"), { acct: true });
-    if (ready.previews === n) break;
-    if (round) throw new Error(`Gemini صار فيه ${ready.previews} صور بدل ${n}`);
+    if (!(await until((v) => v.previews >= n, 45_000))) throw E("Gemini ما قبل الصور (" + last + ")", { acct: true });
+    const v1 = await until((v) => !v.uploading, 300_000); // منستنى الرفع يخلص فعلاً
+    if (!v1) throw E("رفع الصور لـ Gemini طوّل أكتر من 5 دقايق (النت؟)", { acct: true });
+    if (ours(v1)) break;
+    if (round >= 2) throw E(`خانة Gemini فيها ${v1.previews} صور بدل ${n}`, { acct: true, page: true });
   }
-  // منستنى جواب جديد (رقمو غير رقم الجواب القديم) فيه صورة، ومنسحبها
-  const result = async (oldRid) => {
-    // (2.12.4) «نفس الصورة كل مرة عم تتعمل وتاكل الرصيد»: كنا نوقف بعد 3 دقايق حتى لو Gemini لسا عم يرسم، فالصورة تنعمل وتضيع
-    // (ورصيدها راح)، وبعد نص ساعة نرجع نطلب نفس الصورة. هلق منستنى لحد 8 دقايق طالما Gemini شغّال، ومنوقف بكير بس إذا ما بلّش أبداً
-    const t0 = Date.now(); let started = false, staleN = 0;
-    while (Date.now() - t0 < 480000) {
-      await sleep(800); if (beat) beat();
-      const v = await ask({ t: "state" }); if (!v || !v.rid || v.rid === oldRid) { if (!started && Date.now() - t0 > 180000) break; continue; }
-      started = true;
-      if (v.img && !v.busy) {
-        await sleep(800); const g = await ask({ t: "grab" });
-        let d = g && g.ok && g.dataUrl ? g.dataUrl : g && g.ok && g.src ? await fetchImg(g.src) : null; // (2.12) الصورة ما انرسمت: منجيبها من عنوانها
-        if (d && (await stale(d))) { d = null; if (++staleN === 1) log("⚠️ Gemini رجّع صورة قديمة (لمنتج تاني) — عم استنى صورة جديدة"); if (staleN > 25) throw new Error("Gemini عم يرجّع صورة منتج تاني، بعيدو بعدين"); await sleep(2000); continue; }
-        if (d) return d;
+  const write = async (t, text) => { // منكتب النص ومنتأكد إنو وصل كلو
+    const len = text.replace(/\s+/g, "").length;
+    for (let i = 0; i < 3; i++) { const r = await ask({ t, text }); if (r.ok && r.n > len * 0.95 && r.n < len * 1.05) return; await sleep(800); }
+    throw E("النص ما انكتب كامل بـ Gemini", { acct: true });
+  };
+  // منستنى الجواب لهالطلب بالزات (رقم جواب جديد + نفس نص الرسالة + نفس المحادثة)، ومنسحب صورتو
+  const result = async (old, text) => {
+    const want = sig(text); let t0 = Date.now(), pend = 0, words = 0, lim = 0, miss = 0, mute = 0, back = 0;
+    const reopen = async (why) => { back++; await log(`🔄 ${why} — عم افتح نفس المحادثة من جديد`); await open("/app/" + conv); old = { rid: 0, q: old.q }; t0 = Date.now(); pend = words = lim = miss = 0; };
+    for (;;) {
+      await sleep(800); await h.beat();
+      let v; try { v = await ask({ t: "state" }); } catch (e) { if (!(e.page || e.moved) || !conv || back > 2) throw e; if (e.page) await dropWin(k); await reopen(e.message); continue; } // النافذة تسكّرت أو تحدّثت: الصورة محفوظة بالمحادثة، منرجع إلها بلا ما نرفع المنتج مرة تانية
+      const now = Date.now();
+      if (!v.doc) { if (++mute > 60) throw E("صفحة Gemini ما عم ترد", { acct: true, page: true }); continue; }
+      mute = 0;
+      if (v.conv && !conv) conv = v.conv;
+      if (v.conv && v.conv !== conv) throw E("المحادثة تبدّلت بنص الشغل", { acct: true });
+      if (!(v.rid && v.rid !== old.rid && (!v.q || v.q === want || v.q !== old.q))) { // لسا ما إجا جواب لهالطلب
+        if (now - t0 > (back ? 45_000 : 240_000)) { if (conv && back < 4) await reopen("الجواب لسا ما بيّن"); else throw E("Gemini ما جاوب على الرسالة", { acct: true }); } // بعد إعادة الفتح: الجواب ممكن يكون خلص بالخلفية وما بيّن بهالصفحة
+        continue;
       }
-      if (!v.busy && !v.img && v.limit && Date.now() - t0 > 3000) throw Object.assign(new Error("الحساب وصل للحد: " + v.limit.slice(0, 120)), { limit: true, text: v.limit + " " + (v.text || "") });
-      if (!v.busy && !v.img && Date.now() - t0 > 25000 && (v.text || "").length > 20) {
-        const e = new Error("Gemini ما رجّع صورة: " + v.text.slice(0, 160)); e.text = v.text;
-        e.limit = /limit|quota|reached|try again later|tomorrow|الحد|حد الاستخدام|سقف|تجاوز|وصلت|لاحق|غدا|غداً|بكرا/i.test(v.text); throw e;
+      if (v.busy) { if (now - t0 > 600_000) throw E("Gemini طوّل أكتر من 10 دقايق", { acct: true }); pend = words = lim = 0; continue; }
+      if (v.img && !seen.has(v.src)) {
+        await sleep(500);
+        const g = await ask({ t: "grab", rid: v.rid, src: v.src }), d = g.ok ? g.dataUrl || (await fetchImg(g.src || "")) : "";
+        if (d) { seen.add(v.src); if (await usedBefore(d, pid)) throw E("Gemini رجّع صورة انسحبت قبل"); return d; }
+        if (++miss > 8) { if (conv && back < 2) await reopen("ما قدرت اسحب الصورة"); else throw E("ما قدرت اسحب الصورة من Gemini", { acct: true }); }
+        continue;
       }
+      if (v.pend) { // انعملت ولسا عم تنزل من Google
+        pend = pend || now; if (now - pend > 75_000) { if (conv && back < 2) await reopen("الصورة انعملت بس ما نزلت"); else throw E("الصورة انعملت بس ما نزلت (النت بطيء؟)", { acct: true }); }
+        continue;
+      }
+      if (v.limAns || v.limit) { if (++lim >= 3) throw E("الحساب وصل للحد: " + (v.limit || v.text).replace(/\s+/g, " ").slice(0, 120), { limit: true, text: v.limit + " " + v.text }); continue; }
+      words = words || now;
+      if (now - words > (v.text.length > 20 ? 20_000 : 60_000)) throw E("Gemini ما رجّع صورة: " + v.text.replace(/\s+/g, " ").slice(0, 160));
     }
-    throw new Error(started ? "Gemini طوّل أكتر من 8 دقايق" : "Gemini ما بلّش يرسم خلال 3 دقايق");
   };
-  return {
-    // أول رسالة: السكربت مع الصورتين
-    first: async (text) => {
-      const v0 = await until((v) => v.editor && !v.busy, 60000); if (!v0) throw new Error("Gemini لسا مشغول");
-      await ask({ t: "type", text });
-      if (!(await until((v) => v.send && !v.uploading, 60000))) throw new Error("زر الإرسال ما اشتغل");
-      await ask({ t: "send" });
-      return result(v0.rid);
-    },
-    // الصور التانية: منكبس «تعديل» على نفس الرسالة، منشيل النص القديم ومنحط الجديد. الصورتين المرفوعتين بيضلّو،
-    // والجواب الجديد بينعمل من الصورة الأصلية (مو من الصورة المعدّلة)، وما بيرتفع ولا شي من جديد
-    edit: async (text) => {
-      const v0 = await until((v) => v.rid && !v.busy, 60000); if (!v0) throw new Error("Gemini لسا مشغول");
-      let open = false;
-      for (let a = 0; a < 3 && !open; a++) { await ask({ t: "editOpen" }); open = !!(await until((v) => v.editing, 5000)); }
-      if (!open) throw new Error("ما لقيت زر «تعديل» على الرسالة بـ Gemini");
-      await ask({ t: "editType", text });
-      if (!(await until((v) => v.editSubmit, 15000))) throw new Error("زر «تعديل» (الإرسال) ما اشتغل");
-      await ask({ t: "editSubmit" });
-      return result(v0.rid);
-    },
+  // أول رسالة: السكربت مع الصورتين
+  C.first = async (text) => {
+    await write("type", text);
+    const v0 = await until((v) => v.send && !v.uploading && !v.busy, 60_000); if (!v0) throw E("زر الإرسال ما اشتغل", { acct: true });
+    if (!ours(v0)) throw E("صور الرسالة مو صور هالمنتج", { acct: true });
+    for (let i = 0; ; i++) {
+      await ask({ t: "send" }); C.sent = true; // من هون ممكن ينصرف رصيد
+      if (await until((v) => v.queries > v0.queries || v.busy || !v.previews, 15_000)) break;
+      if (i >= 2) throw E("الرسالة ما انبعتت", { acct: true });
+    }
+    return result({ rid: 0, q: "" }, text);
   };
+  // الصور التانية: منكبس «تعديل» على نفس الرسالة، منشيل النص القديم ومنحط الجديد. الصورتين المرفوعتين بيضلّو،
+  // والجواب الجديد بينعمل من الصورة الأصلية (مو من الصورة المعدّلة)، وما بيرتفع ولا شي من جديد
+  C.edit = async (text) => {
+    const v0 = await until((v) => v.rid && !v.busy && v.conv === conv, 60_000); if (!v0) throw E("Gemini لسا مشغول", { acct: true });
+    let open = null;
+    for (let a = 0; a < 3 && !open; a++) { await ask({ t: "editOpen" }); open = await until((v) => v.editing, 6000); }
+    if (!open) throw new Error("ما لقيت زر «تعديل» على الرسالة بـ Gemini");
+    await write("editType", text);
+    if (!(await until((v) => v.editSubmit, 15_000))) throw new Error("زر «تعديل» (الإرسال) ما اشتغل");
+    for (let i = 0; ; i++) { await ask({ t: "editSubmit" }); if (await until((v) => !v.editing, 15_000)) break; if (i >= 2) throw E("التعديل ما انبعت", { acct: true }); }
+    return result({ rid: v0.rid, q: v0.q }, text);
+  };
+  return C;
 }
 
-// ===== التعليمات =====
-const RULES = "\n\nRules: keep the product itself exactly the same (shape, colours, logos, printed text, proportions). REMOVE any price, model/article number, size list or other text written ON THE PHOTO (stickers, captions, overlays) that is not printed on the product itself: the final image must show NO price and NO model number. The SECOND attached image is the shop logo (KO SPORT): put it small in the BOTTOM-LEFT corner, copied exactly (same letters, shape and colours) — never a dragon or any other logo. REALISM (very important): it must look like a real, ultra-sharp, high-resolution commercial product photograph taken with a real DSLR camera (85mm lens, soft studio lighting): crisp fine detail, true material textures (stitching, fabric weave, leather grain, metal, rubber, print), natural soft shadows and reflections, accurate real-world colours. NOT an illustration, cartoon, painting, 3D render, plastic or airbrushed look, no over-smoothing, no glow, no AI look. Return exactly ONE square image (1:1), no text answer.";
-const TINT = "\nBACKGROUND: a very light, soft, subtle pastel tint of a vivid colour that matches the product's main colour (red product = light red, green = light green, blue = light blue, orange = light orange, etc.). Clean and lively, not busy; the product stands out.";
-// بالتعديل النص القديم بينشال كلو، فكل تعليمة لازم تكون كاملة لحالها
-const COLOR = (c, n) => `\nThis photo shows the same product in ${n} colours. Make the image of ONLY the ${c.name} one${c.hex ? " (colour " + c.hex + ")" : ""}${Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : ""}; show that single piece alone, not the other colours.\nBACKGROUND: a very light, soft, subtle pastel tint matching THIS piece's colour. Clean and lively, not busy; the product stands out.`;
-// (2.5) صاحب المتجر: «لكل منتج صورة لشخص رياضي يستعمل المنتج (يلبسو أو يلعب فيه)، التركيز عالمنتج؛ وصورة بدقة عالية نفس الأساسية بس بزاوية أو وضعية تانية، بلا ما يتغيّر شكل المنتج»
-// قاعدة المتجر: ولا امرأة ولا بنت بالصور
-const ATHLETE = "Make a realistic lifestyle sports photograph: an athlete whose AGE AND GENDER MATCH THE PRODUCT: first look at the product's size and design. If it is clearly made for GIRLS (girls' kids size with a girly design, e.g. pink/purple, flowers, hearts, princess or similar girls' style) the person MUST be a GIRL child of the matching age, modestly dressed. If it is made for children otherwise (small kids' size, children's ball or gloves, cartoon or kids' design) the person MUST be a BOY of the matching age, NOT an adult. Otherwise a fit adult MAN. Never show an adult wearing or using a children's product, and never any adult women anywhere in the image. The person is using the product from the FIRST attached photo exactly the way it is meant to be used: wearing it if it is clothing, shoes, gloves or protective gear; playing, training or exercising with it if it is equipment. The PRODUCT is the main focus: large, sharp, well lit, clearly visible and EXACTLY the same as in the photo (same shape, design, colours, logos, printed text, proportions). The person and the background are secondary (the face may be partly out of frame or softly out of focus). Real sports setting that fits the product (pitch, gym, court, boxing ring, track…)." + RULES;
-const HIRES = "Make an ultra-high-resolution, extremely detailed catalogue photo of the product from the FIRST attached photo, in the same clean style as a main product image (background: a very light, soft pastel tint matching the product's main colour), but from a DIFFERENT camera angle or product position (for example a three-quarter view, slightly rotated, side view or top-down). Do NOT change the product itself in any way: same shape, design, colours, logos, printed text and proportions." + RULES;
-const REAL = "Make a realistic, photo-like shot of the product in the FIRST attached photo, in a DIFFERENT pose / angle from that photo, on a pure white (#FFFFFF) background with a soft natural shadow." + RULES;
-
-// ===== التشغيل =====
-let running = false, lastBeat = 0; // (2.12.2) آخر نبضة للتشغيلة الحالية: إذا علّقت (طلب ما رجع)، «ابدأ» بتفكّها بدل ما تنبلع بلا ولا كلمة
-async function run(force) {
-  if (running && !(force && Date.now() - lastBeat > 90_000)) { if (force) await setSt({ msg: "⏳ شغّالة هلق — ناطرة Gemini يخلص الصورة الحالية" }); return; }
-  running = false;
+// ===== التشغيل: تشغيلة وحدة بس =====
+let RUN = null, runN = 0; // RUN = التشغيلة الحالية {beat: آخر خطوة، free: حجوزات المنتجات يلي عم تشتغل}
+const live = (me) => RUN === me;
+function stopRun() { const r = RUN; RUN = null; if (r) for (const f of [...r.free]) f(); } // العمّال بيوقفو مع أول خطوة (live)، والمنتجات بتنفكّ لغيرهن
+function run(force) {
+  if (RUN && force && Date.now() - RUN.beat > 90_000) stopRun(); // علقت: «ابدأ» بتفكّها
+  if (RUN) { if (force) setSt({ msg: "⏳ شغّالة هلق — ناطرة Gemini يخلص الصورة الحالية" }); return RUN.p; }
+  const id = ++runN, me = (RUN = { id, nonce: NONCE + "-" + id, beat: Date.now(), free: new Set() }); // ⚠️ بينحط هون فوراً، بلا أي await قبلو: هيك مستحيل تبلّش تشغيلتين
+  const keep = setInterval(() => chrome.storage.session.set({ aliveAt: Date.now() }).catch(() => {}), 20_000); // بيخلّي الإضافة صاحية طول ما في شغل
+  me.p = runOnce(me, force).catch((e) => (live(me) ? setSt({ msg: "خطأ: " + String((e && e.message) || e) }) : null)).finally(() => { clearInterval(keep); if (RUN === me) RUN = null; });
+  return me.p;
+}
+async function runOnce(me, force) {
   if (!(await L("on")).on) { if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
   const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
-  const A0 = await auth(), tok = A0 && A0.tok, site = A0 && A0.site;
-  if (!tok) {
+  const A0 = await auth();
+  if (!A0) {
     const T = await chrome.tabs.query({ url: ["https://ko-sport.online/admin*", "https://www.ko-sport.online/admin*", "https://ko-sport.pages.dev/admin*"] }).catch(() => []);
     for (const t of T) { try { await chrome.tabs.reload(t.id); } catch {} }
-    await setSt({ msg: T.length ? "عم آخد الدخول من لوحة التحكم المفتوحة… اكبس «ابدأ» كمان مرة بعد ثواني" : "افتح لوحة التحكم (ko-sport.online/admin) مرة وحدة لحتى الإضافة تاخد الدخول" });
-    return;
+    return setSt({ msg: T.length ? "عم آخد الدخول من لوحة التحكم المفتوحة… اكبس «ابدأ» كمان مرة بعد ثواني" : "افتح لوحة التحكم (ko-sport.online/admin) مرة وحدة لحتى الإضافة تاخد الدخول" });
   }
-  // قفل بيضل حتى لو الإضافة نامت وصحيت (منشان ما يصير تشغيلتين سوا)
-  const { lockAt } = await SS("lockAt"); if (!force && lockAt && Date.now() - lockAt < 4 * 60_000) return;
-  running = true; lastBeat = Date.now(); await chrome.storage.session.set({ lockAt: Date.now() });
   if (force) await setSt({ msg: "▶️ بلّشت — عم دوّر على صور ناطرة تعديل…" });
-  const beat = () => { lastBeat = Date.now(); return chrome.storage.session.set({ lockAt: Date.now() }).catch(() => {}); };
-  const keep = setInterval(beat, 20000);
-  try { await runBatch(site || "https://ko-sport.online", tok, beat); }
+  try { await runBatch(me, A0.site || "https://ko-sport.online", A0.tok); }
   catch (e) {
-    const m = String((e && e.message) || e);
-    if (A0.ek && /كلمة السر غلط|401/.test(m)) { await chrome.storage.local.remove(["ek", "ekSite"]); await setSt({ msg: "مفتاح الإضافة انلغى — افتح لوحة التحكم مرة وحدة لتاخد مفتاح جديد" }); }
-    else await setSt({ msg: "خطأ: " + m });
+    if (A0.ek && e && (e.http === 401 || /كلمة السر غلط/.test(e.message))) { await chrome.storage.local.remove(["ek", "ekSite"]); await setSt({ msg: "مفتاح الإضافة انلغى — افتح لوحة التحكم مرة وحدة لتاخد مفتاح جديد" }); }
+    else throw e;
   }
-  finally { clearInterval(keep); running = false; await chrome.storage.session.set({ lockAt: 0 }); }
 }
 
-// (2.10) صاحب المتجر بيسكّر شاشة اللابتوب والـ VPN ممكن يفصل: قبل كل دفعة منتأكد إنو Gemini واصل، وإلا منستنى (الفحص كل دقيقة)
-// بلا ما نحسب ولا منتج فاشل
+// محاولات كل منتج: {المفتاح: {n, until}}. المفتاح = رقم المنتج، أو الرقم + ":x" للصور الزيادة. محفوظة، فما بتنتسى إذا تسكّر المتصفح
+let TRIES = null;
+const triesLoad = async () => { if (!TRIES) TRIES = (await L("tries")).tries || {}; for (const [k, v] of Object.entries(TRIES)) if (Date.now() - (v.at || 0) > 4 * 86400e3) delete TRIES[k]; };
+const triesSave = () => chrome.storage.local.set({ tries: TRIES });
+
+// (2.10) صاحب المتجر بيسكّر شاشة اللابتوب والـ VPN ممكن يفصل: قبل كل دفعة منتأكد إنو Gemini واصل، وإلا منستنى (الفحص كل دقيقة) بلا ما نحسب ولا منتج فاشل
 async function online() {
-  try { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); const r = await fetch("https://gemini.google.com/app", { method: "GET", cache: "no-store", credentials: "include", signal: c.signal }); clearTimeout(t); return r.ok || r.status < 500; } catch { return false; }
+  try { const r = await fetch("https://gemini.google.com/app", { method: "GET", cache: "no-store", credentials: "include", signal: AbortSignal.timeout(25_000) }); return r.ok || r.status < 500; } catch { return false; }
 }
-async function runBatch(S, tok, beat) {
-  if (!(await online())) { await setSt({ msg: "📡 Gemini مو واصل (النت أو الـ VPN مقطوع؟) — برجع جرّب لحالي كل دقيقة" }); return; }
-  const by = await prof(), ver = chrome.runtime.getManifest().version;
+async function runBatch(me, S, tok) {
+  if (!(await online())) return setSt({ msg: "📡 Gemini مو واصل (النت أو الـ VPN مقطوع؟) — برجع جرّب لحالي كل دقيقة" });
+  const by = await prof(), ver = chrome.runtime.getManifest().version, CLAIM = "/api/wholesale/claim", SAVE = "/api/wholesale/set-ed";
   const diag = (o) => post(S, tok, "/api/wholesale/extlog", { v: ver, ...o }).catch(() => {});
   // رسالة واتساب لصاحب المتجر (الموقع بيبعتها، ومرة وحدة كل نص ساعة لنفس النوع بالأكتر)
   const notify = async (kind, text) => { const { nAt = {} } = await L("nAt"); if (Date.now() - (nAt[kind] || 0) < 30 * 60_000) return; nAt[kind] = Date.now(); await chrome.storage.local.set({ nAt }); await post(S, tok, "/api/wholesale/notify", { kind, text }).catch(() => {}); };
-  const errN = new Map(); // أعطال متتالية لكل حساب (مو حد)
-  const { fails = {}, failAt = {}, par = 2, doHard = false } = await L(["fails", "failAt", "par", "doHard"]);
-  for (const id of Object.keys(fails)) if (Date.now() - (failAt[id] || 0) > 24 * 3600_000) { delete fails[id]; delete failAt[id]; } // (2.12.4) الفاشلة (مرتين) بترجع تنجرّب بعد يوم، مو كل نص ساعة: كل محاولة بتاكل رصيد
-  await chrome.storage.local.set({ fails, failAt });
+  // صاحب المتجر 25/12: «إذا فيه أشكال أو ألوان اعمل كل لون بصورة». كانت مطفية من الأول، فمنشغّلها مرة وحدة بكل بروفايل (وبيقدر يطفيها من القائمة)
+  if (!(await L("hardOn")).hardOn) await chrome.storage.local.set({ hardOn: 1, doHard: true });
+  const { par = 2, doHard = true } = await L(["par", "doHard"]);
+  await triesLoad(); await prompts(); // إذا الملف ناقص منوقف هون، قبل ما نرفع شي
 
-  let items = [], base = "", listAt = 0;
-  const refresh = async (force) => {
-    if (!force && Date.now() - listAt < 15000) return;
-    const j = await api(S, tok, "/api/wholesale"); items = j.items || []; listAt = Date.now();
-    const b = String((j.cfg || {}).prompt || "").trim();
-    if (b) { if (b !== base) chrome.storage.local.set({ base: b }); base = b; } else if (!base) base = (await L("base")).base || ""; // نسخة محفوظة إذا الموقع ما رجّع السكربت
+  // القائمة: بس المنتجات يلي بدها شغل (?work=1)، مو كل الجملة
+  let items = [], base = "", total = 0, edN = 0, listAt = 0, listP = null;
+  const refresh = (force) => {
+    if (listP) return listP; if (!force && Date.now() - listAt < 45_000) return null;
+    return (listP = (async () => {
+      const j = await api(S, tok, "/api/wholesale?work=1"); items = j.items || []; listAt = Date.now();
+      total = j.total != null ? j.total : items.length; edN = j.done != null ? j.done : items.filter((x) => x.ed).length;
+      const b = String((j.cfg || {}).prompt || "").trim();
+      if (b) { if (b !== base) chrome.storage.local.set({ base: b }); base = b; } else if (!base) base = (await L("base")).base || ""; // نسخة محفوظة إذا الموقع ما رجّع السكربت
+    })().finally(() => { listP = null; }));
   };
-  const cols = (x) => (x.colors || []).filter((c) => c && c.name);
+  const cols = (x) => (x.colors || []).map((c, i) => ({ ...c, i })).filter((c) => c.name);
   const multi = (x) => cols(x).length > 1;
-  const mine = new Set(), doneIds = new Set(), busyN = new Map(); // mine = عم ينشغل هلق، doneIds = خلص بهالتشغيلة (حتى لو القائمة لسا قديمة)
-  const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !mine.has(x.id) && !doneIds.has(x.id) && (fails[x.id] || 0) < 2 && (doHard || !multi(x)) && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
-  // (2.5) بعد ما يخلصو كل المنتجات: المنتجات المعدّلة يلي ناقصها صور زيادة (واقعية / دقة عالية / رياضي)
-  const { xfails = {} } = await L("xfails");
-  const need = (x) => [["img4", HIRES], ["img2", REAL], ["img3", ATHLETE], ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((u, i) => ["img" + (5 + i), null, u])].filter(([k]) => !x[k] && !(Array.isArray(x.nox) && x.nox.includes(k))); // (2.12.3) nox = صاحب المتجر حذف هالصورة: ما ترجع تنعمل. (2.13.0) img5–7 = الجهة التانية من الواتساب (sides): بتتعدّل بنفس سكربت الأساسية، كل وحدة بمحادثة
-  const extraOf = () => items.filter((x) => x.ed && !x.job && need(x).length && !mine.has(x.id) && !doneIds.has(x.id) && (xfails[x.id] || 0) < 2 && !(x.ecBy && x.ecBy !== by && Date.now() - (x.ecAt || 0) < 10 * 60_000));
+  const nm = (x) => x.name || x.id;
+  const work = new Set(), rest = new Map(), busyN = new Map(), errN = new Map(); // work = عم ينشغل هلق، rest = تأجيل قصير بالذاكرة، errN = أعطال متتالية لكل حساب
+  const snooze = (key, ms) => rest.set(key, Date.now() + ms);
+  const off = (key) => (rest.get(key) || 0) > Date.now() || ((TRIES[key] || {}).until || 0) > Date.now();
+  // منتج ارتفع وما كمّل: 10 دقايق، بعدها ساعتين، بعدها يوم. هيك ما بيرتفع نفس المنتج ورا بعض
+  const failed = async (key) => { const n = ((TRIES[key] || {}).n || 0) + 1; TRIES[key] = { n, at: Date.now(), until: Date.now() + [600e3, 7200e3, 86400e3][Math.min(n, 3) - 1] }; await triesSave(); };
+  const fine = async (key) => { if (TRIES[key]) { delete TRIES[key]; await triesSave(); } };
+  // الصور الناقصة لمنتج معدّل. nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل. اللون الناقص بس إذا «عدّل كمان الصور يلي فيها كذا لون» شغّال
+  const need = (x) => {
+    const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.hid) ? x.hid : [])]);
+    return [...(doHard && multi(x) ? cols(x).filter((c) => !c.img || c.img === x.orig).map((c) => ({ k: "c" + c.i, color: c })) : []), { k: "img2" }, { k: "img4" }, { k: "img3" }, ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((u, i) => ({ k: "img" + (5 + i), side: u }))]
+      .filter((t) => !no.has(t.k) && (t.color || !x[t.k]));
+  };
+  const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !work.has(x.id) && !off(x.id) && (doHard || !multi(x)));
+  const extraOf = () => items.filter((x) => x.ed && !x.job && !work.has(x.id) && !off(x.id + ":x") && need(x).length);
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
-  const isHard = (x) => multi(x) || (fails[x.id] || 0) > 0;
+  const isHard = (x) => multi(x) || !!TRIES[x.id];
 
   await fixTimes(false).catch(() => {}); // الحسابات المرتاحة بالتخمين: منجيب وقتها الصحيح
   await refresh(true);
-  if (!base) { await setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" }); return; }
+  if (!base) return setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" });
   const first = todoOf().length + extraOf().length;
-  if (!first) { const d = deferred(); await setSt({ left: 0, done: items.filter((x) => x.ed).length, total: items.length, msg: `✅ خلصو الصور السهلة${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` }); await closeWins(); return; }
+  if (!first) { const d = deferred(), w = items.filter((x) => off(x.id) || off(x.id + ":x")).length; await setSt({ left: 0, done: edN, total, msg: `✅ ما في صور ناطرة${w ? ` — ${w} منتج ما زبط، بيرجع ينعاد لحالو بعد شوي` : ""}${d ? ` — ${d} فيها كذا لون (مأجّلة)` : ""}` }); return closeWins(); }
+  if (!live(me)) return;
 
   const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
-  const NW = Math.max(1, Math.min(MAXW, +par || 3, first));
-  let doneNow = 0, stop = false;
-  await log(`⚡ بلّشت بـ ${NW} نوافذ`);
+  const NW = Math.max(1, Math.min(MAXW, +par || 2, first));
+  let doneNow = 0, stop = false, began = false;
 
-  // منتج معدّل ناقصو صور: محادثة وحدة، صورتين بس (الأصلية + الشعار)، أول صورة ناقصة برسالة والباقي بـ «تعديل»
-  const doExtra = async (x, acct, who, k) => {
-    const all = need(x), todo = all.filter((t) => t[1]), sides = all.filter((t) => !t[1]), got = {};
+  // حجز المنتج: بيتجدّد كل 3 دقايق طول ما عم نشتغل عليه، وبينفك إذا ما كمّلنا
+  const hold = (x, extra) => {
+    const h = { extra, at: Date.now() }, body = () => ({ id: x.id, by, nonce: me.nonce, ...(h.extra ? { extra: true } : {}) });
+    h.beat = async () => { me.beat = Date.now(); if (me.beat - h.at < 180_000) return; h.at = me.beat; const r = await post(S, tok, CLAIM, { ...body(), renew: true }).catch(() => null); if (r && r.taken) throw E("المنتج صار عند متصفح تاني", { lost: true }); };
+    h.free = () => { me.free.delete(h.free); return post(S, tok, CLAIM, { ...body(), release: true }).catch(() => {}); };
+    h.done = () => me.free.delete(h.free);
+    me.free.add(h.free); return h;
+  };
+  const claim = async (x, extra, key) => {
+    const r = await post(S, tok, CLAIM, { id: x.id, by, nonce: me.nonce, ...(extra ? { extra: true } : {}) }).catch(() => ({}));
+    if (r.ok) { if (!began) { began = true; log(`⚡ بلّشت بـ ${NW} نوافذ`); } return true; }
+    snooze(key, r.taken ? 6 * 60_000 : 60_000); return false; // متصفح تاني أخدو أو خلص قبل
+  };
+  const save = (body) => again(async () => {
+    if (!live(me)) throw E("انلغت", { dead: true });
+    try { return await post(S, tok, SAVE, { ...body, by, nonce: me.nonce }); } catch (e) { if (e.j && e.j.taken) e.lost = true; throw e; }
+  });
+  const NAMES = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية", img5: "الجهة التانية", img6: "الجهة التانية", img7: "الجهة التانية" };
+  const said = (ks) => { const c = ks.filter((k) => /^c\d/.test(k)).length, L2 = [...new Set(ks.map((k) => NAMES[k]).filter(Boolean))]; return [c ? `${c} ألوان` : "", ...L2].filter(Boolean).join(" + "); };
+  // حفظ الصور الزيادة (وصور الألوان). بيرجّع أسماء يلي انحفظ
+  const saveMore = async (x, got) => {
+    const ks = Object.keys(got); if (!ks.length) return [];
+    const colors = {}, pics = {}; for (const k of ks) if (/^c\d/.test(k)) colors[k.slice(1)] = got[k]; else pics[k] = got[k];
+    const r = await save({ id: x.id, extra: true, ...pics, colors }), bad = Object.keys(r.bad || {});
+    if (bad.length) { await log(`🚫 ${nm(x)}: ${said(bad)} طلعت لمنتج تاني أو فيها امرأة — رميتها، وبترجع تنعمل`); await diag({ step: "pic-rejected", id: x.id, err: JSON.stringify(r.bad).slice(0, 150) }); }
+    return ks.filter((k) => !bad.includes(k));
+  };
+  const onErr = async (e, x, key, acct, who, k, chat) => {
+    const m = String((e && e.message) || e), sent = !!(chat && chat.sent);
+    if (!live(me) || (e && e.dead)) return;
+    if (e && e.lost) { snooze(key, 6 * 60_000); return log(`↪ ${nm(x)}: ${m}`); }
+    if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
+    if (e && e.gone) { await pauseAcct(acct.u, 6 * 3600_000); return log(`⚠️ ${who}: ${m}`); }
+    if (e && e.page) await dropWin(k); // النافذة علقت: منفتح وحدة جديدة
+    if (sent || !(e && e.acct)) await failed(key); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
+    if (e && e.acct) { // عطل بالحساب أو بالصفحة: 3 مرات ورا بعض = الحساب بيرتاح نص ساعة
+      const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m} (${nm(x)})`);
+      if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق 3 مرات — بيرتاح نص ساعة`); }
+      await diag({ step: "acct-err", u: acct.u, id: x.id, err: m.slice(0, 200) });
+    } else { await log(`❗ ${nm(x)}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
+    await sleep(3000);
+  };
+  const srcOf = async (u) => { const s = await again(async () => shrink(await asDataUrl(S + u), 1536, 0.88), 3); return logo ? [s, logo] : [s]; };
+
+  // بيعمل قائمة صور ورا بعض وبيحطهن بـ got: كل يلي من الصورة الأصلية بمحادثة وحدة (أول رسالة وبعدها «تعديل»)،
+  // وكل جهة تانية (من الواتساب) بمحادثة لحالها من صورتها هي. j = {chat} المحادثة المفتوحة (إذا في)
+  const shoot = async (j, h, k, acct, x, list, got) => {
+    const n = cols(x).length;
+    for (const t of [...list.filter((t) => !t.side), ...list.filter((t) => t.side)]) {
+      const p = promptOf(await prompts(), base, t, n); let d;
+      if (t.side || !j.chat) { j.chat = await openChat(me, h, k, acct, await srcOf(t.side || x.orig || x.img), x.id); d = await j.chat.first(p); } else d = await j.chat.edit(p);
+      got[t.k] = await upload(S, tok, d);
+    }
+  };
+  // منتج جديد: الأساسية بتنحفظ فوراً، وبعدها باقي صورو
+  const doMain = async (x, acct, who, k) => {
+    if (!(await claim(x, false, x.id))) return;
+    const h = hold(x, false), from = x.orig || x.img, j = { chat: null }, got = {}; let saved = false, err = null;
     try {
-      const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE, extra: true }).catch(() => ({ ok: false }));
-      if (!cl.ok) { doneIds.add(x.id); return; }
-      try {
-        if (todo.length) { const src = await shrink(await asDataUrl(S + (x.orig || x.img)), 1536, 0.88); const chat = await openChat(await geminiTab(k), acct.u, logo ? [src, logo] : [src], beat, x.id);
-          for (let i = 0; i < todo.length; i++) { const [key, pr] = todo[i]; got[key] = await upload(S, tok, await (i ? chat.edit(pr) : chat.first(pr))); } }
-        for (const [key, , u] of sides) { // الجهة التانية: صورتها الأصلية بمحادثة جديدة، بنفس سكربت الأساسية
-          const s2 = await shrink(await asDataUrl(S + u), 1536, 0.88), c2 = await openChat(await geminiTab(k), acct.u, logo ? [s2, logo] : [s2], beat, x.id + ":" + key);
-          got[key] = await upload(S, tok, await c2.first(base + RULES + TINT + "\nThis photo shows another side/angle of the product (for example the back): keep exactly this side and angle.")); }
-      } catch (e) { if (!Object.keys(got).length) throw e; if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
-      await post(S, tok, "/api/wholesale/set-ed", { id: x.id, extra: true, ...got });
-      doneIds.add(x.id); doneNow++; errN.delete(acct.u);
-      const nm = { img2: "واقعية", img3: "رياضي", img4: "دقة عالية", img5: "الجهة التانية", img6: "الجهة التانية", img7: "الجهة التانية" };
-      await log(`➕ ${x.name || x.id}: ${Object.keys(got).map((k2) => nm[k2]).join(" و")} — ${who}`);
-    } catch (e) {
-      const m = String((e && e.message) || e);
-      if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
-      else if (e && e.acct) { const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`); if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); } await sleep(3000); }
-      else { xfails[x.id] = (xfails[x.id] || 0) + 1; await chrome.storage.local.set({ xfails }); await log(`❗ صور زيادة ${x.name || x.id}: ${m}`); await sleep(2000); }
-    } finally { mine.delete(x.id); busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
+      await shoot(j, h, k, acct, x, [{ k: "img" }], got);
+      await save({ id: x.id, img: got.img, orig: from, edp: hash(base), colors: {}, more: true }); // more = الصور الزيادة لسا عم تنعمل هون، ما حدا ياخدهن
+      delete got.img; saved = true; h.extra = true; h.at = Date.now(); doneNow++; edN++; snooze(x.id, 10 * 60_000); errN.delete(acct.u); await fine(x.id); await okAcct(acct.u);
+      const y = { ...x, orig: from, img2: "", img3: "", img4: "", img5: "", img6: "", img7: "", colors: (x.colors || []).map((c) => ({ ...c, img: "" })) }, todo = need(y);
+      try { await shoot(j, h, k, acct, y, todo, got); } catch (e) { err = e; if (e.dead || e.lost) throw e; } // يلي خلص بينحفظ، والناقص بيكمّل بعدين
+      const ok = await saveMore(x, got);
+      if (Object.keys(got).length) h.done(); else await h.free();
+      await log(`✅ ${nm(x)}${ok.length ? " + " + said(ok) : ""}${ok.length < todo.length ? ` (ناقص ${todo.length - ok.length}، بيكمّلو بعدين)` : ""} — ${who}`);
+      if (err) { await diag({ step: "extra-miss", id: x.id, err: String(err.message).slice(0, 160) }); await onErr(err, x, x.id + ":x", acct, who, k, j.chat); }
+      else if (ok.length < todo.length) await failed(x.id + ":x");
+      snooze(x.id + ":x", 3 * 60_000); // القائمة بتتأخر لتتحدّث
+    } catch (e) { await h.free(); await onErr(e, x, saved ? x.id + ":x" : x.id, acct, who, k, j.chat); }
+  };
+  // منتج معدّل ناقصو صور
+  const doExtra = async (x, acct, who, k) => {
+    const key = x.id + ":x"; if (!(await claim(x, true, key))) return;
+    const h = hold(x, true), todo = need(x), j = { chat: null }, got = {}; let err = null;
+    try {
+      try { await shoot(j, h, k, acct, x, todo, got); } catch (e) { err = e; if (e.dead || e.lost || !Object.keys(got).length) throw e; }
+      const ok = await saveMore(x, got); h.done();
+      if (ok.length) { doneNow++; errN.delete(acct.u); await okAcct(acct.u); await log(`➕ ${nm(x)}: ${said(ok)} — ${who}`); }
+      if (err) await onErr(err, x, key, acct, who, k, j.chat); else if (ok.length === todo.length) await fine(key); else await failed(key);
+      snooze(key, 3 * 60_000);
+    } catch (e) { await h.free(); await onErr(e, x, key, acct, who, k, j.chat); }
   };
   const worker = async (k) => {
-    while (!stop) {
-      if (!(await L("on")).on) { stop = true; break; }
-      await refresh(false).catch(() => {});
+    while (!stop && live(me)) {
+      me.beat = Date.now();
+      if (UPD || !(await L("on")).on) { stop = true; break; }
+      await Promise.resolve(refresh(false)).catch(() => {});
       const A = await accts(), now = Date.now(), anyHard = A.some((a) => a.on !== false && a.hard);
-      const free = (hard) => A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (!doHard || (hard ? (anyHard ? a.hard : true) : !a.hard)));
+      const free = (hard) => A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (!doHard || !anyHard || !!a.hard === !!hard));
       const pick = (hard) => free(hard).sort((a, b) => (busyN.get(a.u) || 0) - (busyN.get(b.u) || 0))[0] || null; // الأقل شغل أول
       // ⚠️ الاختيار والحجز بلا أي await بيناتهن: هيك ما في نافذتين بياخدو نفس المنتج
       let job = null;
       for (const x of todoOf()) { const a = pick(isHard(x)); if (a) { job = { x, a }; break; } }
-      if (!job && !todoOf().length) for (const x of extraOf()) { const a = pick(false); if (a) { job = { x, a, extra: true }; break; } } // كل المنتجات خلصت: منزيد الصور
-      if (job) { mine.add(job.x.id); busyN.set(job.a.u, (busyN.get(job.a.u) || 0) + 1); }
-      const ex = todoOf().length ? 0 : extraOf().length, left = todoOf().length + ex + mine.size, d = deferred();
-      await setSt({ left, done: items.filter((x) => x.ed || doneIds.has(x.id)).length, total: items.length, msg: left ? `⚡ شغّال بـ ${NW} نوافذ… ${ex ? "عم زيد صور (رياضي/دقة عالية/واقعية) — " : ""}باقي ${left}${d ? ` (و${d} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور السهلة${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` });
+      if (!job && !todoOf().length) for (const x of extraOf()) { const a = pick(false) || pick(true); if (a) { job = { x, a, extra: true }; break; } } // كل المنتجات خلصت: منزيد الصور
+      if (job) { work.add(job.x.id); busyN.set(job.a.u, (busyN.get(job.a.u) || 0) + 1); }
+      const ex = todoOf().length ? 0 : extraOf().length, left = todoOf().length + ex + work.size, d = deferred();
+      await setSt({ left, done: edN, total, msg: left ? `⚡ شغّال بـ ${NW} نوافذ… ${ex ? "عم زيد الصور الناقصة — " : ""}باقي ${left}${d ? ` (و${d} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` });
       if (!job) {
-        if (!todoOf().length && !extraOf().length) break;
-        if (!free(true).length && !free(false).length) {
-          const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity));
-          const back = isFinite(soon) ? soon : now + 3600_000;
+        if (!todoOf().length && !extraOf().length && !work.size) break;
+        if (!free(true).length && !free(false).length && !work.size) {
+          const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity)), back = isFinite(soon) ? soon : now + 3600_000;
           await setSt({ pauseUntil: back, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(back)}` });
-          await notify("limit", `⏸ إضافة صور الجملة: كل حسابات Gemini وصلت للحد. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + mine.size} منتج.`);
+          await notify("limit", `⏸ إضافة صور الجملة: كل حسابات Gemini وصلت للحد. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + extraOf().length} منتج.`);
           stop = true; await closeWins(); break; // كل الحسابات مرتاحة: منسكّر النوافذ لنريّح الرام، وبترجع تنفتح لحالها
         }
         await sleep(3000); continue;
       }
-      const { x, a: acct } = job, who = acct.email || "u/" + acct.u;
-      if (job.extra) { await doExtra(x, acct, who, k); continue; }
-      try {
-        const cl = await post(S, tok, "/api/wholesale/claim", { id: x.id, by, nonce: NONCE }).catch(() => ({ ok: false }));
-        if (!cl.ok) { doneIds.add(x.id); continue; } // متصفح تاني أخدو أو انعدّل
-        const from = x.orig || x.img, cs = cols(x);
-        const src = await shrink(await asDataUrl(S + from), 1536, 0.88);
-        const tabId = await geminiTab(k);
-        const chat = await openChat(tabId, acct.u, logo ? [src, logo] : [src], beat, x.id);
-        const save = (d) => upload(S, tok, d);
-        // 1) الأساسية (وإذا في كذا لون: جماعية)
-        const main = await save(await chat.first(base + RULES + TINT + (cs.length > 1 ? `\nThis photo shows the same product in ${cs.length} colours: keep ALL ${cs.length} together in ONE group photo, neatly arranged side by side.` : "")));
-        // 2) صورة لكل لون، 3) الواقعية: بزر «تعديل» على نفس الرسالة (بلا رفع جديد، ومن الصورة الأصلية)
-        const colors = [], miss = [];
-        let img2 = "", img3 = "", img4 = "", lim = false;
-        try {
-          for (const c of cs.length > 1 ? cs : []) colors.push(await save(await chat.edit(base + RULES + COLOR(c, cs.length))));
-          img2 = await save(await chat.edit(REAL));
-          img4 = await save(await chat.edit(HIRES));
-          img3 = await save(await chat.edit(ATHLETE));
-        } catch (e) { lim = !!(e && e.limit); if (lim) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } miss.push(String((e && e.message) || e).slice(0, 120)); }
-        // (2.12.5) «لسا عم تعيد الصور»: إذا صور الألوان ما كملت كنا نرمي الأساسية (يلي انعملت وانحسبت من الرصيد) ونعيد المنتج كلو من الأول.
-        // هلق منحفظ الأساسية وصور الألوان يلي خلصت، واللون يلي ما خلص بيضل بصورتو الأصلية. ولا صورة بتنعمل مرتين
-        if (cs.length > 1 && colors.length < cs.length) { for (let i = colors.length; i < cs.length; i++) colors.push(cs[i].img || cs[i].u || from); await diag({ step: "colors-partial", id: x.id, err: miss.join(" ").slice(0, 200) }); }
-        await post(S, tok, "/api/wholesale/set-ed", { id: x.id, img: main, orig: from, edp: hash(base), colors: cs.length > 1 ? colors : [], ...(img2 ? { img2 } : {}), ...(img3 ? { img3 } : {}), ...(img4 ? { img4 } : {}) });
-        doneIds.add(x.id); doneNow++; errN.delete(acct.u); if (!lim) await okAcct(acct.u); // إذا الحد وقع بالصورة التانية، الحساب بيضل مرتاح
-        await log(`✅ ${x.name || x.id}${cs.length > 1 ? ` (${cs.length} ألوان)` : ""}${[img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).length ? " + " + [img2 && "واقعية", img4 && "دقة عالية", img3 && "رياضي"].filter(Boolean).join(" و") : " (بلا الصور الزيادة)"} — ${who}`);
-        if (miss.length) await diag({ step: "img2-miss", id: x.id, err: miss[0] });
-      } catch (e) {
-        const m = String((e && e.message) || e);
-        if (e && e.limit) { if (!e.paused) { const r = await exactPause(acct.u, k, e.text); await log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); } }
-        else if (e && e.acct) { // عطل بالحساب أو بالصفحة (مو ذنب المنتج): ما منحسبو عالمنتج، و3 مرات ورا بعض = الحساب بيرتاح نص ساعة
-          const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m}`);
-          if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق 3 مرات — بيرتاح نص ساعة`); await diag({ step: "acct-err", u: acct.u, err: m.slice(0, 200) }); }
-          await sleep(3000);
-        }
-        else { fails[x.id] = (fails[x.id] || 0) + 1; failAt[x.id] = Date.now(); await chrome.storage.local.set({ fails, failAt }); await log(`❗ ${x.name || x.id}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); await sleep(2000); }
-      } finally { mine.delete(x.id); busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
+      const { x, a } = job, who = a.email || "u/" + a.u;
+      try { await (job.extra ? doExtra : doMain)(x, a, who, k); }
+      catch (e) { if (live(me)) await log("❗ " + String((e && e.message) || e)); await sleep(2000); }
+      finally { work.delete(x.id); busyN.set(a.u, Math.max(0, (busyN.get(a.u) || 1) - 1)); }
     }
   };
-  await Promise.all(Array.from({ length: NW }, (_, k) => geminiTab(k).catch(() => {})));
   await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
-  await refresh(true).catch(() => {});
+  if (!live(me)) return;
+  await Promise.resolve(refresh(true)).catch(() => {});
   if (!todoOf().length && !extraOf().length) await closeWins();
   if (doneNow) await log(`🏁 خلصت هالدفعة: ${doneNow} منتج`);
   if (doneNow && !todoOf().length && !extraOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
