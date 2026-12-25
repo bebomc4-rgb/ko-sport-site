@@ -3932,7 +3932,7 @@ function wsMarkItem(x, m, own) {
   return y;
 }
 // (v843) شو بيوصل للتاجر من المنتج. orig/sides/cmp/box = صور المورّد (عليها سعرو وموديلو)، والباقي شغل داخلي: ما بينبعت شي منهن لمتصفحو
-const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref"]);
+const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref"]);
 // (v845) صاحب المتجر اختار: منتج الجملة بلا سعر مخفي عن التاجر، وأول ما ينكتب سعرو بيطلع لحالو (هو لساتو بيشوفو بـ «بلا سعر»)
 const wsPriced = (x) => +x.price > 0 || (Array.isArray(x.vars) && x.vars.some((v) => v && +v.price > 0));
 function wsForTrader(x) {
@@ -3960,7 +3960,7 @@ Return ONLY JSON:
  "currency":"<USD | SYP | EUR | TRY | CNY | other>",
  "sizes":["<size>"],
  "vars":[{"size":"<size>","price":<number or null>,"model":"<model or empty>"}],
- "colors":[{"name":"<Arabic colour name>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
+ "colors":[{"name":"<Arabic colour or design name>","hex":"#rrggbb","box":[ymin,xmin,ymax,xmax]}]}
 NAME rules:
 - If a product name is written in Arabic (e.g. «جهاز التنفس», «دولاب سباحة»), copy it EXACTLY as written, letter by letter, and set named=true. Do not rephrase, shorten or correct it.
 - If the written Arabic word is only a sport or category (e.g. «مصارعة», «رجالي», «ملاكمة») and not the item itself, keep it exactly and put the item type before it from what you see (e.g. «حذاء مصارعة», «حذاء كرة قدم رجالي»).
@@ -3973,7 +3973,7 @@ MODEL rules:
 PRICE rules: read the number exactly; "$" = USD; "ل.س"/"SYP"/"ليرة" = SYP. A per-dozen/per-piece note does not change the number.
 SIZES: every size written or clearly shown (S, M, L, XL, 40, 41, 10oz, 12oz, 3-6 years…).
 VARS: only when the photo shows a DIFFERENT price and/or model for each size (one entry per size, size written exactly as in "sizes"); otherwise []. If vars exist, "price"/"model" = those of the first/smallest size.
-COLORS: only when the SAME product appears in more than one colour in this photo; box = where that coloured item is, on a 0-1000 scale.`;
+COLORS: only when the SAME kind of product appears in this photo as 2 or more separate choices that differ in colour, print or design (for example three gloves in three colours, or four caps with four different prints): one entry for each choice; box = where that item is, on a 0-1000 scale. "name" = its Arabic colour; if two choices have the same colour or differ only by their print or design, a short Arabic name that tells them apart (e.g. «أسود بخطوط حمراء», «رسمة نمر»): never the same name twice. Return [] for: the front and back or another angle of the same piece, the parts of one set (e.g. shirt with shorts), several identical pieces, different sizes or weights of the same colour, a close-up, the same piece worn by a person, and a mixed pile or bag with more than 12 different pieces.`; // (v847) صاحب المتجر: «إذا فيه أشكال أو ألوان اعمل كل لون بصورة». انجرّبت على 13 منتج حقيقي (own act:"read")
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
     if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
@@ -4007,7 +4007,7 @@ async function wholesaleApi(request, env, path, m) {
     const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v846) الإضافة كانت تنزّل القائمة كلها (400 ك.ب) كل ربع دقيقة على نت بطيء. ?work=1 = بس المنتجات يلي بدها شغل
-    if (staff && new URL(request.url).searchParams.get("work") === "1") return json({ items: items.filter((x) => !x.ed || wsMissing(x).length), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
+    if (staff && new URL(request.url).searchParams.get("work") === "1") return json({ items: items.filter((x) => !x.ed || wsMissing(x).length).sort((a, b) => (a.cmp ? 1 : 0) - (b.cmp ? 1 : 0)), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     // (15/12/2026) عروض الجملة، وآخر طلب جملة لهالتاجر (لعدّاد خصم التاجر الدائم)، وكم مرة انطلب كل منتج بآخر 60 يوم
     const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
@@ -4086,6 +4086,8 @@ async function wholesaleApi(request, env, path, m) {
     // (v646) صاحب المتجر: «وقّف إضافة Gemini». إضافة Flow بروفايلها بيبلّش بـ «flow-»؛ أي إضافة تانية (Gemini) ما بتاخد ولا منتج (إلا إذا cfg.editBy = "gemini")
     // (v652) صاحب المتجر 15/12: «رجّع Gemini لكلشي». إضافة Gemini رجعت تاخد المنتجات؛ الحصر على Flow بس إذا cfg.editBy = "flow"
     if (!/^flow-/.test(by) && ((await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {}).editBy === "flow") return json({ ok: false, taken: true, off: "gemini" });
+    // (v847) إضافة Gemini قبل 2.14 هي يلي كانت تكرّر المنتجات وتخلط الصور: ما بتاخد ولا منتج لتتحدّث (الجديدة بتبعت رقمها v)
+    if (!/^flow-/.test(by) && !(parseFloat(b.v) >= 2.14)) return json({ ok: false, taken: true, old: true });
     if (b.extra ? !x.ed : x.ed) return json({ ok: false, taken: true }); // (v515) extra = زيادة صور لمنتج معدّل
     // المنتج يلي خلص تعديلو بيضل مقفول (done) حتى لو القائمة لسا قديمة (KV بيتأخر لدقيقة)، إلا إذا صاحب المتجر طلب «أعد التصميم» بعدها
     const redoAt = Math.max(+((x.cmp || {}).at) || 0, +((await env.STORE.get("wholesale:redoAt").catch(() => null)) || 0)), sav = await env.STORE.get("wholesale:sav:" + id, "json").catch(() => null);
@@ -4264,6 +4266,7 @@ async function wholesaleApi(request, env, path, m) {
       if (act === "redesign") await env.STORE.delete("wholesale:claim:" + id).catch(() => {});
       if (act === "redesign" || act === "redopic") {
         await env.STORE.delete("wholesale:claim:" + id + ":x").catch(() => {});
+        await env.STORE.delete("wholesale:rej:" + id).catch(() => {}); if (act === "redesign") delete x.nog; else if (Array.isArray(x.nog)) x.nog = x.nog.filter((k) => k !== b.k);
         const sk = "wholesale:sav:" + id, sv = await env.STORE.get(sk, "json").catch(() => null), rk = String(b.k || ""); // (v846) الصورة يلي ما عجبتو ما لازم ترجع من النسخة المحفوظة
         if (sv && act === "redesign") await env.STORE.delete(sk).catch(() => {}); else if (sv && sv[rk]) { delete sv[rk]; await env.STORE.put(sk, JSON.stringify(sv), { expirationTtl: 7 * 86400 }).catch(() => {}); }
       }
@@ -4324,9 +4327,15 @@ async function wholesaleApi(request, env, path, m) {
     for (const [i, u] of Object.entries(col)) if (/^\d{1,2}$/.test(i) && okE(u) && Array.isArray(x0.colors) && x0.colors[+i]) P["c" + i] = u;
     // (v846) «عم تحط صور لعدة منتجات بنفس المنتج»: كل صورة بتنفحص مع الأصلية قبل ما تنحفظ. يلي طلعت لمنتج تاني (أو فيها امرأة) بتنرمى
     const bad = (await wsCheckPics(env, id, [src, ...(Array.isArray(x0.sides) ? x0.sides : [])], Object.entries(P)).catch(() => null)) || {};
+    // (v847) نفس الصورة انرفضت 3 مرات = Gemini ما عم يقدر يعملها متل الأصلية: الأساسية بتنقبل (أحسن ما يضل المنتج مخفي ونصرف عليه كل يوم)، والزيادة ما عاد تنعاد (nog). الامرأة ممنوعة دايماً
+    const jk = "wholesale:rej:" + id, rej = (await env.STORE.get(jk, "json").catch(() => null)) || {}, bk = Object.keys(bad);
+    if (bk.length) { for (const k of bk) rej[k] = (+rej[k] || 0) + 1; await env.STORE.put(jk, JSON.stringify(rej), { expirationTtl: 30 * 86400 }).catch(() => {}); }
+    if (bad.img === "other" && rej.img >= 3) delete bad.img;
+    const quit = bk.filter((k) => k !== "img" && rej[k] >= 3);
     if (bad.img) { await env.STORE.delete(ck).catch(() => {}); return json({ error: bad.img === "woman" ? "الصورة فيها امرأة — ما انحفظت" : "الصورة طلعت لمنتج تاني — ما انحفظت", bad }, 422); }
     for (const k of Object.keys(bad)) delete P[k];
     const cols = Object.keys(P).filter((k) => /^c\d/.test(k)), got = XK.filter((k) => P[k]);
+    if (quit.length && b.extra) await wsEdit(env, id, (x) => { x.nog = [...new Set([...(x.nog || []), ...quit])]; }, (x) => quit.every((k) => (x.nog || []).includes(k)));
     if (b.extra && !got.length && !cols.length) return json({ ok: true, bad, none: true });
     const apply = (x) => {
       for (const k of cols) if (Array.isArray(x.colors) && x.colors[+k.slice(1)]) x.colors[+k.slice(1)].img = P[k];
@@ -4416,7 +4425,7 @@ async function wholesaleApi(request, env, path, m) {
       }).filter((e) => e[1])),
       // (14/12/2026) «تم التأكيد» وترتيب الصور بيتغيّرو بس من الموقع (/api/wholesale/own)، فحفظ اللوحة ما بيمسحهن
       ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}), ...((srv.get(x.id) || {}).bx ? { bx: srv.get(x.id).bx } : {}), // (v833) bx = المنتج الجديد بالكاشير
-      ...Object.fromEntries(["sides", "waAt", "hid", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
+      ...Object.fromEntries(["sides", "waAt", "hid", "nog", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
@@ -4479,9 +4488,9 @@ const wsHeal = (env, id, sav) => wsEdit(env, id, (x) => {
   }
   for (const k of wsSaved(x, sav)) if (k[0] === "c") x.colors[+k.slice(1)].img = sav[k]; else x[k] = sav[k];
 }, (x) => !!x.ed && !wsSaved(x, sav).length, 3).catch(() => ({}));
-// الصور الناقصة لمنتج معدّل (نفس حساب need بالإضافة): nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل
+// الصور الناقصة لمنتج معدّل (نفس حساب need بالإضافة): nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل. (v847) nog = انرفضت 3 مرات بالفحص، ما عاد نصرف عليها رصيد
 function wsMissing(x) {
-  const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.hid) ? x.hid : [])]), cs = Array.isArray(x.colors) ? x.colors : [];
+  const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.nog) ? x.nog : []), ...(Array.isArray(x.hid) ? x.hid : [])]), cs = Array.isArray(x.colors) ? x.colors : [];
   const L = ["img2", "img3", "img4", ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((_, i) => "img" + (5 + i))].filter((k) => !x[k]);
   if (cs.filter((c) => c && c.name).length > 1) cs.forEach((c, i) => { if (c && c.name && (!c.img || c.img === x.orig)) L.push("c" + i); });
   return L.filter((k) => !no.has(k));
