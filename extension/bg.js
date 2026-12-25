@@ -388,7 +388,7 @@ async function openChat(me, h, k, acct, images, pid) {
       if (v.img && !seen.has(v.src)) {
         await sleep(500);
         const g = await ask({ t: "grab", rid: v.rid, src: v.src }), d = g.ok ? g.dataUrl || (await fetchImg(g.src || "")) : "";
-        if (d) { seen.add(v.src); if (await usedBefore(d, pid)) throw E("Gemini رجّع صورة انسحبت قبل"); return d; }
+        if (d) { seen.add(v.src); if (await usedBefore(d, pid)) throw E("Gemini رجّع صورة انسحبت قبل", { skip: true }); return d; }
         if (++miss > 8) { if (conv && back < 2) await reopen("ما قدرت اسحب الصورة"); else throw E("ما قدرت اسحب الصورة من Gemini", { acct: true }); }
         continue;
       }
@@ -398,7 +398,10 @@ async function openChat(me, h, k, acct, images, pid) {
       }
       if (v.limAns || v.limit) { if (++lim >= 3) throw E("الحساب وصل للحد: " + (v.limit || v.text).replace(/\s+/g, " ").slice(0, 120), { limit: true, text: v.limit + " " + v.text }); continue; }
       words = words || now;
-      if (now - words > (v.text.length > 20 ? 20_000 : 60_000)) throw E("Gemini ما رجّع صورة: " + v.text.replace(/\s+/g, " ").slice(0, 160));
+      if (now - words > (v.text.length > 20 ? 20_000 : 60_000)) {
+        if (conv && back < 1) { await reopen("الجواب طلع بلا صورة"); continue; } // على نت بطيء: ممكن الصورة انعملت وما لحقت تبيّن، فمنتأكد من نفس المحادثة قبل ما نحسبها فشل
+        throw E("Gemini ما رجّع صورة: " + v.text.replace(/\s+/g, " ").slice(0, 160), { skip: true });
+      }
     }
   };
   // أول رسالة: السكربت مع الصورتين
@@ -499,7 +502,7 @@ async function runBatch(me, S, tok) {
   const fine = async (key) => { if (TRIES[key]) { delete TRIES[key]; await triesSave(); } };
   // الصور الناقصة لمنتج معدّل. nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل. اللون الناقص بس إذا «عدّل كمان الصور يلي فيها كذا لون» شغّال
   const need = (x) => {
-    const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.hid) ? x.hid : [])]);
+    const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.nog) ? x.nog : []), ...(Array.isArray(x.hid) ? x.hid : [])]); // nog = الموقع رفضها 3 مرات
     return [...(doHard && multi(x) ? cols(x).filter((c) => !c.img || c.img === x.orig).map((c) => ({ k: "c" + c.i, color: c })) : []), { k: "img2" }, { k: "img4" }, { k: "img3" }, ...(Array.isArray(x.sides) ? x.sides : []).slice(0, 3).map((u, i) => ({ k: "img" + (5 + i), side: u }))]
       .filter((t) => !no.has(t.k) && (t.color || !x[t.k]));
   };
@@ -528,7 +531,7 @@ async function runBatch(me, S, tok) {
     me.free.add(h.free); return h;
   };
   const claim = async (x, extra, key) => {
-    const r = await post(S, tok, CLAIM, { id: x.id, by, nonce: me.nonce, ...(extra ? { extra: true } : {}) }).catch(() => ({}));
+    const r = await post(S, tok, CLAIM, { id: x.id, by, nonce: me.nonce, v: ver, ...(extra ? { extra: true } : {}) }).catch(() => ({})); // v: الموقع ما بيعطي شغل لنسخة قبل 2.14
     if (r.ok) { if (!began) { began = true; log(`⚡ بلّشت بـ ${NW} نوافذ`); } return true; }
     snooze(key, r.taken ? 6 * 60_000 : 60_000); return false; // متصفح تاني أخدو أو خلص قبل
   };
@@ -566,12 +569,15 @@ async function runBatch(me, S, tok) {
   // بيعمل قائمة صور ورا بعض وبيحطهن بـ got: كل يلي من الصورة الأصلية بمحادثة وحدة (أول رسالة وبعدها «تعديل»)،
   // وكل جهة تانية (من الواتساب) بمحادثة لحالها من صورتها هي. j = {chat} المحادثة المفتوحة (إذا في)
   const shoot = async (j, h, k, acct, x, list, got) => {
-    const n = cols(x).length;
+    const n = cols(x).length; let miss = null;
     for (const t of [...list.filter((t) => !t.side), ...list.filter((t) => t.side)]) {
       const p = promptOf(await prompts(), base, t, n); let d;
-      if (t.side || !j.chat) { j.chat = await openChat(me, h, k, acct, await srcOf(t.side || x.orig || x.img), x.id); d = await j.chat.first(p); } else d = await j.chat.edit(p);
+      try {
+        if (t.side || !j.chat) { j.chat = await openChat(me, h, k, acct, await srcOf(t.side || x.orig || x.img), x.id); d = await j.chat.first(p); } else d = await j.chat.edit(p);
+      } catch (e) { if (!e.skip || list.length < 2) throw e; miss = miss || e; continue; } // Gemini ما عمل هالصورة بالذات: منكمّل الباقي بنفس المحادثة، وهي بترجع تنعمل بعدين
       got[t.k] = await upload(S, tok, d);
     }
+    if (miss) throw miss;
   };
   // منتج جديد: الأساسية بتنحفظ فوراً، وبعدها باقي صورو
   const doMain = async (x, acct, who, k) => {
