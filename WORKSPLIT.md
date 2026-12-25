@@ -25,6 +25,9 @@
 | صفحات الإرجاع والشحن والخصوصية (مسودّات لموافقة صاحب المتجر) | ⏳ |
 | تقرير «بعد» بنفس القياسات | ⏳ |
 
+## شغل تالت: إضافة صور الجملة (محادثة لحالها، 25/12/2026) ✅ v846 وv847 والإضافة 2.14.1
+ملفاتو: `extension/`، `tools/ext-test.mjs`، وبقسم الجملة بـ `src/_worker.js` بس: `claim`، `set-ed`، `bot-add`، `wsWorkOne`، و`wsCheckPics` ويلي حواليها. التفاصيل بـ `HANDOFF.md` ← «إضافة إيدج».
+
 ## الحساب التاني
 ملفاتو: `src/assets/admin.js`، `src/assets/admin.css`، `src/admin.html`، `src/assets/gym.js`، `src/assets/exlib.js`، قسم التوقعات والتعليقات بـ `src/_worker.js` (`predApi`، `socialApi`، `reviews…`)، وريبو `raddad` كلو.
 
