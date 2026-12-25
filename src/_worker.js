@@ -549,6 +549,7 @@ async function productsPut(request, env) {
     let cut = 0;
     for (const p of list) { const o = p && byId.get(p.id); if (!o) continue; if (o.description && p.description === undefined) cut++; for (const k of KEEP) if (p[k] === undefined && o[k] !== undefined) p[k] = o[k]; }
     namesKeep(list, old);
+    await nmKeep(env, list, old, "r");
     if (cut > Math.max(5, byId.size * 0.2)) return json({ error: "لوحة التحكم فاتحة نسخة ناقصة من المنتجات، فما حفظنا شي حتى ما ينمحى شي. حدّث الصفحة وجرّب كمان مرة." }, 409);
   }
   for (const p of list) {
@@ -4560,7 +4561,7 @@ async function wholesaleApi(request, env, path, m) {
       ...Object.fromEntries(["sides", "waAt", "hid", "nog", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
-    await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
+    await nmKeep(env, clean, [...srv.values()], "w"); await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
     if (b.cfg && typeof b.cfg === "object") await env.STORE.put("wholesale:cfg", JSON.stringify({ prompt: String(b.cfg.prompt || "").trim().slice(0, 2000), auto: b.cfg.auto !== false, at: new Date().toISOString() }));
     if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));
     return json({ ok: true, n: clean.length });
@@ -7125,6 +7126,39 @@ async function namesOnce(env, request) {
   await ownerNotify(env, request, `✅ تغيّرت الأسماء: ${n} منتج صار إلهن أسماء بتفرّقهن${hid ? `، وتخبّى ${hid} مكرر` : ""}.${miss.length ? ` (${miss.length} كنت مغيّرهن إنت قبل، فما لمستهن)` : ""}\nإذا لوحة التحكم مفتوحة عندك، سكّرها وافتحها من جديد.`).catch(() => {});
 }
 // </names-once>
+// ---------- (v856) تصليح أسماء منتجات دفعة وحدة، بعد موافقة صاحب المتجر ----------
+// اللائحة بتنبعت من حسابو هوي بس وممنوع تنكتب بالكود: الريبو عام، وأسماء الجملة مو للناس. التجربة: tools/names/test-api.mjs
+// POST /api/names { id, r: [[رابط المنتج، الاسم هلق، الاسم الجديد]] للمفرق، w: [[رقم المنتج، الاسم هلق، الاسم الجديد]] للجملة }
+// أول طلب فحص بس. التاني (نفس اللائحة مع go: 1) بعد 100 ثانية: إذا القائمتين ضلو نفسهن بيكتب مرة وحدة، بعد نسخة احتياطية. للرجعة: نفس اللائحة بالقلب
+const nmWas = (x) => String((x && x.name) || "").trim(), nmKey = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+async function namesApi(request, env) {
+  if (!(await ownReq(request, env))) return denied();
+  const b = (await request.json().catch(() => null)) || {}, id = String(b.id || ""), rows = (L) => (Array.isArray(L) ? L : []).slice(0, 500).map((x) => { const r = Array.isArray(x) ? x : []; return [String(r[0] || ""), String(r[1] || "").trim(), String(r[2] || "").replace(/\s+/g, " ").trim()]; });
+  const R = rows(b.r), W = rows(b.w), bad = [...R, ...W].filter((x) => !x[0] || !x[1] || x[1] === x[2] || x[2].length < 3 || x[2].length > 110);
+  if (!/^[a-z0-9-]{2,30}$/.test(id) || !(R.length + W.length) || bad.length) return json({ error: "لائحة غلط", bad }, 400);
+  const raw = await env.STORE.get("products"), rw = (await env.STORE.get("wholesale:items")) || "[]"; if (!raw) return json({ error: "ما في منتجات" }, 409);
+  const list = JSON.parse(raw), ws = JSON.parse(rw), miss = [], cnt = new Map();
+  const fix = (X, L) => { let n = 0; for (const [i, a, c] of L) { const p = X.find((x) => x && x.id === i && nmWas(x) === a); if (p) { p.name = c; n++; } else miss.push(i); } return n; };
+  const n = fix(list, R), w = fix(ws, W); for (const p of list) if (p && !p.hidden) cnt.set(nmKey(p.name), (cnt.get(nmKey(p.name)) || 0) + 1);
+  const dup = R.map((r) => r[2]).filter((t) => cnt.get(nmKey(t)) > 1); if (dup.length) return json({ error: "رح يصير في منتجين بنفس الاسم", dup }, 409);
+  if (!n && !w) return json({ ok: true, n, w, miss });
+  const h = await sha([id, raw, rw, JSON.stringify([R, W])].join("|")), C = (await env.STORE.get("names:chk", "json")) || {}, now = Date.now();
+  if (!b.go || C.h !== h) { await env.STORE.put("names:chk", JSON.stringify({ h, at: now }), { expirationTtl: 86400 }); return b.go ? json({ error: "القائمة تغيّرت بعد الفحص. عيد بعد دقيقتين", n, w, miss }, 409) : json({ ok: true, dry: 1, n, w, miss }); }
+  if (now - C.at < 100e3) return json({ error: "استنى دقيقتين بعد الفحص" }, 409);
+  const meta = { metadata: { ts: new Date().toISOString() } }; if (n) await env.STORE.put(`bak:pre-${id}:products`, raw, meta); if (w) await env.STORE.put(`bak:pre-${id}:wholesale`, rw, meta);
+  if ((await env.STORE.get("products")) !== raw || ((await env.STORE.get("wholesale:items")) || "[]") !== rw) return json({ error: "حدا حفظ هلق. عيد بعد دقيقتين" }, 409);
+  if (n) await saveProducts(env, list); if (w) await env.STORE.put("wholesale:items", JSON.stringify(ws));
+  const K = (await env.STORE.get("names:keep", "json")) || {}, add = (o, L) => [...(o || []).filter((x) => !L.some((y) => y[0] === x[0])), ...L].slice(-1000);
+  await env.STORE.put("names:keep", JSON.stringify({ r: add(K.r, R), w: add(K.w, W) }), { expirationTtl: 14 * 86400 }); await env.STORE.put("names:done:" + id, JSON.stringify({ at: now, n, w, miss }));
+  await ownerNotify(env, request, `✅ تصلّحت الأسماء: ${n} بالمتجر و${w} بالجملة.\nإذا لوحة التحكم مفتوحة عندك، سكّرها وافتحها من جديد.`).catch(() => {});
+  return json({ ok: true, done: 1, n, w, miss });
+}
+// لوحة تحكم كانت مفتوحة من قبل التغيير بتحفظ كل الأسماء القديمة سوا: منخلّي الجديدة لأسبوعين (تغيير اسم أو كذا اسم بالإيد بينحفظ عادي)
+async function nmKeep(env, list, old, k) {
+  const K = await env.STORE.get("names:keep", "json").catch(() => null), L = (K && K[k]) || []; if (!L.length) return;
+  const M = new Map(L.map((r) => [r[0], r])), S = new Map((Array.isArray(old) ? old : []).map((o) => [o && o.id, nmWas(o)])), back = list.filter((p) => { const r = p && M.get(p.id); return r && nmWas(p) === r[1] && S.get(p.id) === r[2]; });
+  if (back.length >= 5) for (const p of back) p.name = M.get(p.id)[2];
+}
 // <pages-once> (v853) تقرير الفحص رقم 24: صفحات الإرجاع والشحن والخصوصية. وافق عليهن صاحب المتجر بـ 25/12/2026 بشروطو (3 أيام، تبديل أو ترجيع المصاري، الشحن على الزبون إذا غيّر رأيو، والمدة).
 // بتنضاف مرة وحدة على الإعدادات، وبعدها التعديل من لوحة التحكم ← الصفحات. (wa) = رابط واتساب المتجر
 const PG_K = "mig:pages1", PG_NEW = [
@@ -9059,6 +9093,7 @@ const koMain = {
       }
       if (path === "/api/bot/job" && m === "POST") return botJob(request, env);
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
+      if (path === "/api/names" && m === "POST") return namesApi(request, env); // (v856)
       if (path === "/api/pred-pics" && m === "GET") { if (!(await ownReq(request, env))) return denied(); const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
       if ((path === "/api/studies" || path === "/api/studies/tick" || path === "/api/studies/logo") && m === "GET") {
         if (path !== "/api/studies/tick" && !(await ownReq(request, env))) return json({ error: "قريباً" }, 403, { "cache-control": "no-store" }); // (v853) الدراسات لحساب صاحب المتجر بس. tick = دقّة البوت

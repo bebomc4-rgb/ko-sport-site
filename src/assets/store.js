@@ -4223,9 +4223,9 @@
     ["racket_tt", /تنس (ال)?طاولة|طاولة تنس|بين ?بونغ|بينغ|بينج|شبك طاولة|stiga/i], ["racket_badm", /ريشة|بادمنتون|badminton/i], ["racket_tennis", new RegExp(WS_B + "(تنس|بيكل|بادل|padel)", "i")],
     ["swim_fins", /زعانف|[كک]ف(وف)? سباحة/], ["swim_goggles", /نظار|طاقية سباحة|طواقي|ملقط (ال)?[أا]نف|سدادات/], ["swim_float", /دولاب سباحة|عوام|بلالين|بوري|لوح سباحة|فرشة سباحة|حزام (سباحة|تعلم)|كرت سباحة|سترة نجاة/], ["swim_wear", /سباحة|مايو|بوركيني|شرعي/],
     ["martial_gear", /ننشا|نونشا|مضرب تاي|[كک]ف [كک]ار|واقي (تاي|كار)/], ["martial_suits", /تايكو|تايكوا|كاراتي|[كک]ارتي|جودو|مصارعة|بدلة (تاي|كار|جود)|لباس كار/],
-    ["box_wraps", /لفاف|بنداج|بنادج|[أا]ربطة ملاكمة|رباط ملاكمة/], ["box_wear", /شورت (مواي|كيك|ملاكمة)|شروال|بنطال كيك|مواي/],
+    ["box_wraps", /لفاف|بنداج|باندج|بنادج|[أا]ربطة ملاكمة|رباط ملاكمة/], ["box_wear", /شورت (مواي|كيك|ملاكمة)|شروال|بنطال كيك|مواي/],
     ["box_guards", /واقي(ة)? (ال)?[أا]?سنان|واقية سنان|ميوث|خوذة|واقية (را|ر[أا])س|واق(ي)? فخذ|واقي قصبة قدم|^حمايات$/],
-    ["box_bags", /كيس|[أا]كياس|نجاصة|كرة سرعة|طابة (ملاكمة|سرعة)|كرات ملاكمة|كربة|بوكس|جهاز ملاكمة|تيكيت|مخدة|وسادة ركل|ركلات|مطاطة ملاكمة/],
+    ["box_bags", /كيس|[أا]كياس|نجاصة|كرة سرعة|كرة ملاكمة|طابة (ملاكمة|سرعة)|كرات ملاكمة|كربة|بوكس|جهاز ملاكمة|تيكي?ت|ميتس|مخدة|وسادة ركل|ركلات|مطاطة? ملاكمة/],
     ["box_gloves", /(^|\s)[كک]ف(\s|$)|[كک]فوف ملاكمة|قفاز(ات)? (ملاكمة|قتال|mma)/i],
     ["bags_bags", /حقيب|شنت|شنط/], ["bags_towels", /منشف|مناشف|بشكير/], ["bags_bottles", /مطرة|زمزمية|شيكر|شكر بروتين|قنينة|غرشة/], ["bags_tools", /ساعة|ميزان|شريط قياس|^منفاخ/],
     ["basket_balls", /^(كرة|طابة|كرات)( كرة)? (ال)?سلة/], ["basket_hoops", /سلة/], ["volley_all", /طائرة|هاند|(كرة|طابة) (ال)?يد/],
@@ -4234,7 +4234,7 @@
     ["foot_kits", new RegExp(`(قميص|قمصان|كنزة|طقم|شورت|بدلة|جاكيت|جوارب).*(${WS_CLUB})|طقم (تدريب|[إا]حماء)|جوارب كرة`)], ["foot_acc", /شارة|صفار|حكم|واقي (ال)?ساق|قصبة|كفات حماية|شبك طابة|للكر|كيس كرات|مشبك/],
     ["wear_shoes", /حذاء|[أا]حذية|جزمة|بوط/], ["wear_socks", /جوارب|جرابات|جراب|عصاب|عصبة/], ["wear_sets", /طقم|بدلة|بيجام|جاكيت|سترة|مجموعة (فيزون|صاندو|seamless|ثلاث|رياضية)/i], ["wear_bottoms", /شورت|فيزون|سكليس|بنطال|ليغنز/], ["wear_tops", /قميص|قمصان|كنزة|بلوزة|تيشرت|تي شيرت|بضي|علاقي/],
     ["fit_yoga", /يوغا|يوجا|بلاتيس|بيلاتس|بلوك|حلقات (لياقة|تمارين)/], ["fit_recovery", /(^|\s)رول(\s|$)|رولر|فوم|معالجة|مساج|جهاز تنفس/], ["fit_balance", /توازن|تويست|قرص (تمارين|تدريب)|حاجز قفز|عصا (تمارين|تدريب)/],
-    ["gym_weights", /دمبل|دامبل|دنبل|منخل|بار (حديد|وزن|رفع)|^بار|[أا]قراص|طارة|كيتل|[أا]ثقال معصم|تقالة|وصلة|كرة طبية|مجموعة التدريب/], ["gym_bands", /مقاومة|مطاط|trx|عازل/i], ["gym_gloves", /قفاز/], ["gym_ropes", /حبل (قفز|نط|لياقة|نلعب)|حبلة/],
+    ["gym_weights", /دمبل|دامبل|دنبل|منخل|بار (حديد|وزن|رفع)|^بار|[أا]قراص|طارة|كيتل|[أا]ثقال معصم|تقالة|وصلة|كرة طبية|مجموعة التدريب/], ["gym_bands", /مقاومة|مطاط|trx|عازل/i], ["gym_gloves", /قفاز|كفوف جيم/], ["gym_ropes", /حبل (قفز|نط|لياقة|نلعب)|حبلة/],
     ["gym_grip", /قبض|مقبض|مقابض|مقبيض|حلقة تقوية|جهاز (ذراع|توسيع)|twister|توسيع|[أا]صابع/i], ["gym_machines", /جهاز|حهاز|عقلة|عقبة|بنش|بنص|دولاب|عجل|لوحة تمارين|قضبان|[أا]داة|بكرة|ترايسيبس|حمالة تمارين/],
     ["gym_supports", /حزام|حزمة|مشد|دعم (ال)?ركبة|كوع|حمالة|حمالات|[أا]ربطة|[أا]حزمة|سترابس/],
   ];
@@ -6643,14 +6643,14 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=855"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=856"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=855"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=856"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");
