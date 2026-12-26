@@ -4189,10 +4189,10 @@ function dcdScan(P, W, C, net) {
   for (const L of G.values()) if (L.length > 1 && L.length < 9) add("dup", L.map((p) => p.id).sort().join("|"), L.map((p) => "r:" + p.id));
   // بالجملة: المورّد بيحط نفس رقم الموديل لكم تصميم (طابات، أطقم سباحة)، فالرقم لحالو مو دليل: أول يوم 13 من 15 طلعو تصاميم مختلفة (26/12/2026).
   // الدليل بصمة الصورة الأصلية (ph): نفس الصورة تقريباً (فرق 6 وتحت)، أو نفس الموديل وصورة قريبة (16 وتحت)
-  const WB = new Map(), WJ = new Map(), dif = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
-  for (const x of W || []) if (x && x.id && !x.inbox && !x.job && /^[0-9a-f]{16}$/.test(x.ph || "")) { const m = String(x.model || "").replace(/\s+/g, "").toLowerCase(); for (const k of [m.length > 2 && /\d/.test(m) ? "m" + m : "", ...[0, 4, 8, 12].map((i) => i + ":" + x.ph.slice(i, i + 4))]) if (k) { if (!WB.has(k)) WB.set(k, []); WB.get(k).push(x); } }
+  const mdl = (x) => String(x.model || "").replace(/\s+/g, "").toLowerCase(), WB = new Map(), WJ = new Map(), dif = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+  for (const x of W || []) if (x && x.id && !x.inbox && !x.job && /^[0-9a-f]{16}$/.test(x.ph || "")) { const m = mdl(x); for (const k of [m.length > 2 && /\d/.test(m) ? "m" + m : "", ...[0, 4, 8, 12].map((i) => i + ":" + x.ph.slice(i, i + 4))]) if (k) { if (!WB.has(k)) WB.set(k, []); WB.get(k).push(x); } }
   for (const [k, L] of WB) if (L.length < 60) for (let i = 1; i < L.length; i++) for (let j = 0; j < i; j++) if (dif(L[i].ph, L[j].ph) <= (k[0] === "m" ? 16 : 6)) { const S = new Set([...(WJ.get(L[i]) || [L[i]]), ...(WJ.get(L[j]) || [L[j]])]); for (const x of S) WJ.set(x, S); }
-  for (const S of new Set(WJ.values())) if (S.size < 9) { const L = (W || []).filter((x) => S.has(x)), m = String(L[0].model || "").trim(); add("dup", "w|" + L.map((x) => x.id).sort().join("|"), L.map((x) => "w:" + x.id), { m: L.every((x) => String(x.model || "").replace(/\s+/g, "").toLowerCase() === m.replace(/\s+/g, "").toLowerCase()) ? m : "" }); }
+  for (const S of new Set(WJ.values())) if (S.size < 9) { const L = (W || []).filter((x) => S.has(x)), m = String(L[0].model || "").trim(); add("dup", "w|" + L.map((x) => x.id).sort().join("|"), L.map((x) => "w:" + x.id), { m: L.every((x) => mdl(x) === mdl(L[0])) ? m : "" }); out[out.length - 1].alt = "dup:" + dcdH("w|" + (W || []).filter((x) => x && x.id && !x.inbox && !x.job && mdl(x) === mdl(L[0])).map((x) => x.id).sort().join("|")); } // alt: قرارو على كل المجموعة وقت كان الدليل رقم الموديل (v864)
   // السعر: بلا سعر، أقل من كلفتو، التاجر بيدفع أكتر من الزبون، أو بعيد كتير عن يلي متلو
   const wb = new Map(); for (const x of W || []) if (x && x.bx) wb.set(x.bx, x);
   const wp = (x) => { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0); return L.length ? Math.min(...L) : null; };
@@ -4213,11 +4213,13 @@ function dcdScan(P, W, C, net) {
   for (const p of vis) if (DCD_REST.test(normAr(p.category))) { const k = K2.get(p), a = k[1] ? c2[k.join(" ")] : null, one = top(c1[k[0]], 1, 0.75); add("cat", p.id + "|" + p.category, ["r:" + p.id], { c: p.category || "", s: (a && (top(a, 2, 0.6) || (one && top(a, 1, 1) === one ? one : ""))) || top(c1[k[0]], 2, 0.75) }); }
   return out;
 }
+// «هدول مختلفين» على مجموعة = كل اتنين منها مختلفين: ما منرجع نسألو عنهن إذا تغيّرت المجموعة
+const dcdPairs = (x) => { const w = x.p[0][0] === "w" ? "w|" : "", I = x.p.map((q) => q.slice(2)).sort(), L = []; for (let i = 0; i < I.length; i++) for (let j = i + 1; j < I.length; j++) L.push("dup:" + dcdH(w + I[i] + "|" + I[j])); return L; };
 async function dcdLoad(env, request) {
   const [P, W, C, S, mk, ask, dn] = await Promise.all([env.STORE.get("products", "json"), env.STORE.get("wholesale:items", "json"), brCostGet(env).catch(() => ({})), getSettings(env, request), wsMarkup(env).catch(() => 0), env.STORE.get("dcd:ask", "json"), env.STORE.get("dcd:done", "json")]);
   const list = Array.isArray(P) ? P : await getProducts(env, request), D = { d: (dn && dn.d) || [], no: (dn && dn.no) || {} }, said = new Set(D.d.map((x) => x.k));
   const asks = [...DCD_ASK.map((x) => ({ ...x, k: "ask:" + dcdH(x.h + "|" + (x.x || "")) })), ...(Array.isArray(ask) ? ask : [])];
-  const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S))].filter((x) => !D.no[x.k]);
+  const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S))].filter((x) => !D.no[x.k] && !(x.alt && D.no[x.alt]) && !(x.t === "dup" && dcdPairs(x).every((k) => D.no[k])));
   return { P: list, W: Array.isArray(W) ? W : [], C, S, mk, D, open };
 }
 const DCD_T = { ask: "سؤال إلك", dup: "نفس المنتج نازل مرتين", price: "سعر بدو نظرة", opt: "خيارات مكررة أو ملزّقة", name: "اسم بدو نظرة", img: "منتج بلا صورة", cat: "منتج بلا قسم واضح" };
@@ -4283,8 +4285,8 @@ async function decideApi(request, env, path, m, ctx) {
     for (const [i, q] of (Array.isArray(b.L) ? b.L : []).slice(0, 200).entries()) {
       const x = by.get(String((q && q.k) || "")), A = String((q && q.act) || ""), v = q && q.v, U = []; let t = ""; if (!x) { res.push({ k: q && q.k, gone: 1, t: "انحلّت من قبل" }); continue; }
       const one = x.p[0] || "", p = one[0] === "w" ? byW.get(one.slice(2)) : byP.get(one.slice(2)), nm = (o) => `«${clip(o && o.name, 70)}»`;
-      if (A === "no") { D.no[x.k] = now; t = x.t === "ask" ? "تركت السؤال" : `تركنا ${nm(p)} متل ما هوي`; }
-      else if (x.t === "ask" && A === "ans") { const s = clip(v, 500); if (!s) return bad("اكتب جواب"); t = `«${clip(x.o.h, 90)}» جوابك: ${s}`; } // السؤال معو: هوي وأي حساب Claude بيعرفو الجواب على شو
+      if (A === "no") { D.no[x.k] = now; if (x.t === "dup") for (const k of dcdPairs(x)) D.no[k] = now; t = x.t === "ask" ? "تركت السؤال" : `تركنا ${nm(p)} متل ما هوي`; }
+      else if (x.t === "ask" && A === "ans") { const s = clip(v, 500); if (!s) return bad("اكتب جواب"); D.no[x.k] = now; t = `«${clip(x.o.h, 90)}» جوابك: ${s}`; } // السؤال معو: هوي وأي حساب Claude بيعرفو الجواب على شو
       else if (x.t === "dup" && A === "keep" && one[0] === "w") { const w = x.p.includes(v) && byW.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byW.get(k.slice(2))).filter((o) => o && o !== w); for (const o of off) { U.push(["x", String(o.id), "", 0, 1]); DR.push(o); } t = `خلّينا ${nm(w)} بالجملة، وحذفنا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "dup" && A === "keep") { const w = x.p.includes(v) && byP.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byP.get(k.slice(2))).filter((o) => o && o !== w); set(U, "r", w, "aliases", [...new Set([...(w.aliases || []), ...off.flatMap((o) => [o.id, ...(o.aliases || [])])])]); for (const o of off) set(U, "r", o, "hidden", true); t = `خلّينا ${nm(w)}، وخبّينا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "opt" && A === "fix") { set(U, "r", p, "options", x.o.s); t = `صلّحنا خيارات ${nm(p)}`; }
@@ -4293,14 +4295,14 @@ async function decideApi(request, env, path, m, ctx) {
       else if (x.t === "name" && A === "name") { const s = clip(String(v || "").replace(/\s+/g, " "), 110); if (s.length < 3) return bad("اكتب الاسم"); if (s === p.name) { D.no[x.k] = now; t = `تركنا ${nm(p)} متل ما هوي`; } else { const o = nm(p); set(U, one[0], p, "name", s); t = `${o} صار «${s}»`; } }
       else if ((x.t === "img" || x.t === "price") && A === "hide") { set(U, "r", p, "hidden", true); t = `خبّينا ${nm(p)} عن الزباين`; }
       else return bad("قرار مو معروف");
-      const r = { id: id + i, k: x.k, at: now, t, ...(x.t === "ask" ? { v: clip(v, 500) } : {}), u: U }; D.d.unshift(r); by.delete(x.k); res.push({ k: x.k, id: r.id, t });
+      const r = { id: id + i, k: x.k, at: now, t, ...(x.t === "ask" ? { v: clip(v, 500) } : {}), ...(x.t === "dup" ? { p: x.p } : {}), u: U }; D.d.unshift(r); by.delete(x.k); res.push({ k: x.k, id: r.id, t });
     }
     if (!res.length) return bad("ما في شي ينحفظ");
   } else if (act === "undo") {
     const r = D.d.find((x) => x.id === b.id); if (!r) return bad("هالقرار مو موجود", 404); const del = (r.u || []).filter((e) => e[0] === "x").map((e) => e[1]);
     if (del.length && !(await dcdBack(env, del))) return bad("مرّ أكتر من يومين عالحذف، ما عاد في رجعة", 409); if (del.length) r.u = []; const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null), L = (r.u || []).map(([s, i, f, o, v]) => [s, (s === "w" ? byW : byP).get(i), f, o, v]);
     if (L.some(([, p, f, , v]) => !p || !same(p[f], v))) return bad("المنتج تغيّر من بعد هالقرار، فما رجّعنا شي", 409);
-    for (const [s, p, f, o] of L) set([], s, p, f, o); D.d = D.d.filter((x) => x !== r); delete D.no[r.k]; res.push({ k: r.k, id: r.id, t: "رجعت متل ما كانت" });
+    for (const [s, p, f, o] of L) set([], s, p, f, o); D.d = D.d.filter((x) => x !== r); for (const k of [r.k, ...(r.p ? dcdPairs(r) : [])]) delete D.no[k]; res.push({ k: r.k, id: r.id, t: "رجعت متل ما كانت" });
   } else if (act === "add") {
     const old = (await env.STORE.get("dcd:ask", "json")) || [], add = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((x) => ({ h: clip(x && x.h, 90), x: clip(x && x.x, 600), p: (Array.isArray(x && x.p) ? x.p : []).map(String).filter((q) => /^[rw]:/.test(q) && (q[0] === "w" ? byW : byP).has(q.slice(2))).slice(0, 6), ans: (Array.isArray(x && x.ans) ? x.ans : []).map((s) => clip(s, 60)).filter(Boolean).slice(0, 5), at: now })).filter((x) => x.h).map((x) => ({ k: "ask:" + dcdH(x.h + "|" + x.x + "|" + x.p.join()), ...x })).filter((x) => !old.some((o) => o.k === x.k));
     if (!add.length) return bad("ما في سؤال جديد"); await dcdSave(() => env.STORE.put("dcd:ask", JSON.stringify([...add, ...old].slice(0, 200)))); const told = (await env.STORE.get("dcd:told", "json")) || {}, sent = b.quiet ? false : await dcdTell(env, R.S, add.map((x) => ({ ...x, t: "ask" })));
