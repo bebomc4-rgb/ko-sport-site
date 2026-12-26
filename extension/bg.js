@@ -413,7 +413,8 @@ async function openChat(me, h, k, acct, images, pid) {
   const ours = (v) => v.previews === n && v.names.every((x) => !x || x.startsWith(tag)); // بس صورنا نحنا بخانة الكتابة
   for (let round = 0; ; round++) { // إذا طلعت صور زيادة أو مو إلنا، منفتح محادثة جديدة
     await open("/app");
-    const v0 = await until((v) => v.editor, round ? 60_000 : 120_000);
+    let v0 = await until((v) => v.editor, 15_000);
+    for (let i = 0; !v0 && i < (round ? 4 : 8); i++) { await ask({ t: "poke" }); v0 = await until((v) => v.editor, 12_000); } // (2.14.7) واجهة تانية: الخانة بتنفتح بكبسة
     if (!v0 && round < 1) { await log("🔄 صفحة Gemini طوّلت لتحمّل (النت بطيء؟) — عم حدّثها"); continue; }
     if (!v0) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true, stuck: true });
     if (!v0.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
