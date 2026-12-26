@@ -22,9 +22,9 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
     Object.assign(t, { url, u, kj: U.searchParams.get("kj") || "", path: U.pathname, doc: rnd(), ready: false, previews: draft && !t.drafted ? [["old.jpg", "SRC-ghost"], ["old2.jpg", "logo"]] : [], typed: draft && !t.drafted ? "مسودة" : "", conv: c ? convs.get(c) : null, editing: false, rid: 0, shown: null }); if (draft) t.drafted = true;
     if (t.conv) { t.rid = 1; if (t.conv.resp) t.conv.resp.pend = false; }
     const d = t.doc; setTimeout(() => { if (t.doc === d) { t.ready = true; L.msg.forEach((f) => f({ t: "gready", doc: d, kj: t.kj, path: t.path, email: `u${u}@g.com` }, { tab: { id: t.id } }, () => {})); } }, 15); };
-  const gen = (t, text) => { let c = t.conv; if (!c) { c = t.conv = { id: rnd() + "00", src: t.files[0], u: t.u }; convs.set(c.id, c); used[c.src] = (used[c.src] || 0) + 1; } t.path = `/u/${t.u}/app/${c.id}`; t.rid = (t.rid || 0) + 1;
+  const gen = (t, text) => { let c = t.conv; if (!c) { c = t.conv = { id: rnd() + "00", src: (t.files[0].match(/SRC-[^|]+/) || [t.files[0]])[0], from: t.files[0].startsWith("GEN|") ? "clean" : "raw", u: t.u }; convs.set(c.id, c); used[c.src] = (used[c.src] || 0) + 1; } t.path = `/u/${t.u}/app/${c.id}`; t.rid = (t.rid || 0) + 1;
     const me = (c.resp = { busy: true, text: "", img: null, pend: false }); c.text = text; c.queries = 1; cnt[c.u] = (cnt[c.u] || 0) + 1; const over = limit[c.u] != null && cnt[c.u] > limit[c.u], k = kindOf(text);
-    setTimeout(() => { me.busy = false; if (over) { limited++; me.text = LIM; return; } gens++; me.img = `GEN|${wrong(c.src, k) ? "SRC-pX" : c.src}|${k}|${gens}`; if (slow && gens % slow === 0) me.pend = true; }, 150 + Math.random() * 150); };
+    setTimeout(() => { me.busy = false; if (over) { limited++; me.text = LIM; return; } gens++; me.img = `GEN|${wrong(c.src, k) ? "SRC-pX" : c.src}|${k}|${gens}|${c.from}`; if (slow && gens % slow === 0) me.pend = true; }, 150 + Math.random() * 150); };
   const onMsg = async (id, m) => {
     const t = tabs.get(id); if (!t) throw new Error("No tab with id: " + id); if (!t.ready) throw new Error("Receiving end does not exist");
     if (hang) await new Promise(() => {});
@@ -100,5 +100,9 @@ await test("النوافذ تسكّرت بنص الشغل", { n: 3 }, async (w) 
 await test("الإضافة نامت بنص الشغل ورجعت", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(800); w.hang(true); await real(50); w.hang(false); w.site.claims = {}; w.boot(); w.tick("tick"); w.tick("wake"); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
 await test("تنزيل من أول وجديد: بتلاقي الحسابات لحالها وبتقلب بيناتهن لما يخلص الحد", { n: 5, fresh: true, accounts: 3, limit: { 0: 5, 1: 5 } }, async (w) => { w.tick("tick"); for (let i = 0; i < 25; i++) { await settle(w, 1000); w.tick("tick"); } }, (r, w) => r.full === 5 && r.limited === 2 && w.store.local.accts.map((a) => a.email).join() === "u0@g.com,u1@g.com,u2@g.com");
 await test("كل الحسابات خلصت وانضاف حساب جديد: «ابدأ» بتلاقيه وبتكمّل فوراً", { n: 3, fresh: true, accounts: 1, limit: { 0: 5 } }, async (w) => { w.tick("tick"); await real(6000); w.signIn(2); w.send({ t: "start" }); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r, w) => r.full === 3 && w.store.local.accts.length === 2 && w.store.local.accts[0].pauseUntil > now());
+// (2.14.11) صورة ناقصة لمنتج خالص: من صورتنا النضيفة (بلا سعر وكرتونة وامرأة). اللون الناقص: من صورة المورّد (مكان الألوان محسوب عليها)
+await test("صورة ناقصة لمنتج خالص: من صورتنا النضيفة، واللون من صورة المورّد", { n: 2, colors: 2 }, async (w) => {
+  w.send({ t: "start" }); await settle(w, 25000); await real(400); const [a, b] = w.site.items; delete a.img4; delete a.img3; delete b.colors[1].img; delete b.img2; w.gone = [a, b]; for (let i = 0; i < 25; i++) { w.tick("tick"); await settle(w, 1000); if (a.img4 && a.img3 && b.colors[1].img && b.img2) break; } },
+(r, w) => { const [a, b] = w.site.items, from = (u) => String(w.site.up[u] || "").split("|").pop(); return r.full === 2 && [a.img4, a.img3, b.img2].every((u) => from(u) === "clean") && from(b.colors[1].img) === "raw" && from(a.img2) === "raw"; });
 console.log(bad ? `❌ ${bad} فشلو` : "✅ كل فحوص الإضافة مرقت");
 process.exit(bad ? 1 : 0);

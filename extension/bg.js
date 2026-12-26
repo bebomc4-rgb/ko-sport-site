@@ -676,12 +676,15 @@ async function runBatch(me, S, tok) {
 
   // بيعمل قائمة صور ورا بعض وبيحطهن بـ got: كل يلي من الصورة الأصلية بمحادثة وحدة (أول رسالة وبعدها «تعديل»)،
   // وكل جهة تانية (من الواتساب) بمحادثة لحالها من صورتها هي. j = {chat} المحادثة المفتوحة (إذا في)
+  // (2.14.11) منتج خلصت صورتو الأساسية وناقصو واقعية أو دقة عالية أو رياضي: منشتغل على صورتنا النضيفة، مو على صورة المورّد.
+  // صورة المورّد معتمة وعليها سعر وكرتونة وأوقات امرأة، فكان Gemini يخترع قطعة تانية من نفس النوع أو يرجّع الامرأة. الألوان من صورة المورّد (مكان كل لون محسوب عليها)
+  const clean = (x) => (x.ed && x.img && x.orig && x.img !== x.orig ? x.img : "");
   const shoot = async (j, h, k, acct, x, list, got) => {
     const n = cols(x).length; let miss = null;
     for (const t of [...list.filter((t) => !t.side), ...list.filter((t) => t.side)]) {
-      const p = promptOf(await prompts(), base, t, n, x); let d;
+      const p = promptOf(await prompts(), base, t, n, x), from = t.side || (!t.color && clean(x)) || x.orig || x.img; let d;
       try {
-        if (t.side || !j.chat) { j.chat = await openChat(me, h, k, acct, await srcOf(t.side || x.orig || x.img), x.id); d = await j.chat.first(p); } else d = await j.chat.edit(p);
+        if (!j.chat || j.from !== from) { j.chat = null; j.chat = await openChat(me, h, k, acct, await srcOf(from), x.id); j.from = from; d = await j.chat.first(p); } else d = await j.chat.edit(p);
       } catch (e) { if (!e.skip || list.length < 2) throw e; miss = miss || e; continue; } // Gemini ما عمل هالصورة بالذات: منكمّل الباقي بنفس المحادثة، وهي بترجع تنعمل بعدين
       got[t.k] = await upload(S, tok, d);
     }
