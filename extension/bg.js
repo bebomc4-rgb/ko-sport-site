@@ -244,20 +244,49 @@ async function syncPause() {
   const A = (await accts()).filter((a) => a.on !== false), now = Date.now();
   if (!A.length) return;
   const all = A.every((a) => a.pauseUntil > now), soon = Math.min(...A.map((a) => a.pauseUntil || 0));
-  const v = await st(); if (!all) { if (v.pauseUntil) { await setSt({ pauseUntil: 0 }); run(); } } else await setSt({ pauseUntil: soon, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(soon)}` });
+  const v = await st(); if (!all) { if (v.pauseUntil) { await setSt({ pauseUntil: 0 }); run(); } } else await setSt({ pauseUntil: soon, msg: limMsg(A.length, soon) });
 }
 async function okAcct(u) {
   const day = new Date().toDateString();
   await accEdit((A) => { const a = A.find((x) => x.u === u); if (!a) return; for (const k of ["limN", "lim", "limPct", "pauseUntil"]) delete a[k]; if (a.okDay !== day) { a.okDay = day; a.okN = 0; } a.okN = (a.okN || 0) + 1; });
 }
-let scanAt = 0;
-async function scanAccts() {
-  const old = await accts();
-  const r = await helper(async (tabId) => { const g = await openPage(tabId, "https://gemini.google.com/app"); return within(chrome.tabs.sendMessage(tabId, { t: "scan", doc: g.doc }), 120_000); }).catch(() => ({ list: [] }));
-  const out = ((r && r.list) || []).map(({ u, email }) => { const p = old.find((a) => a.email === email); return { u, email, on: p ? p.on !== false : true, ...(p && p.hard ? { hard: true } : {}) }; });
-  if (out.length) await accEdit((A) => { A.splice(0, A.length, ...out.map((n) => { const p = A.find((a) => a.email === n.email); return p ? { ...p, u: n.u } : n; })); });
-  await setSt({ msg: `لقيت ${out.length} حساب` });
-  return out.length ? out : old;
+// (2.14.3) صاحب المتجر: «ليش ما عم تقلب بين الحسابات بس يخلص الحد؟»: بعد التنزيل من جديد كانت تعرف أول حساب بس، لحد ما ينكبس «دوّر» و«ابدأ» بالإيد.
+// هلق بتدوّر لحالها: أول تشغيل، ولما كل الحسابات يلي بتعرفها توصل للحد (يمكن انضاف حساب جديد)، ومع «ابدأ» إذا الكل مرتاح
+const nAcc = (n) => (n === 1 ? "حساب واحد" : n === 2 ? "حسابين" : n <= 10 ? `${n} حسابات` : `${n} حساب`);
+const limMsg = (n, t) => `${n === 1 ? "حساب Gemini الوحيد بهالمتصفح وصل" : `كل حسابات Gemini (${n}) وصلت`} للحد — برجع لحالي الساعة ${hhmm(t)}`;
+let scanAt = 0, scanP = null;
+const scanAccts = () => scanP || (scanP = lookAccts().finally(() => { scanP = null; }));
+async function lookAccts() {
+  scanAt = Date.now(); await chrome.storage.local.set({ acctTry: scanAt }); await setSt({ msg: "🔎 عم دوّر على حساباتك بـ Gemini…" });
+  const out = [], n0 = ((await L("accts")).accts || []).length; let clean = true;
+  // حساب حساب (مو كلهن بطلب واحد): النت البطيء ما عاد يضيّع يلي انلقى. 4 أرقام ورا بعض بلا حساب = خلصو
+  await helper(async (tabId) => {
+    const g = await openPage(tabId, "https://gemini.google.com/app");
+    for (let u = 0, miss = 0; u < 15 && miss < 4; u++) {
+      let r = null; for (let i = 0; i < 2 && !(r && r.ok); i++) { beat(); r = await within(chrome.tabs.sendMessage(tabId, { t: "acct", u, doc: g.doc }), 40_000).catch(() => null); }
+      if (!r || !r.ok) clean = false;
+      if (r && r.ok && r.here && !out.some((a) => a.email && a.email === r.email)) { out.push({ u, email: r.email || "" }); miss = 0; } else miss++;
+    }
+  }).catch(() => { clean = false; });
+  if (out.length) {
+    await accEdit((A) => {
+      // نفس الحساب بيضل محتفظ بوقتو وبإعداداتو (مطفي، للصعب)، حتى لو تغيّر رقمو، أو كنا ما منعرف إيميلو
+      const B = out.map((n) => { const p = (n.email && A.find((a) => a.email === n.email)) || A.find((a) => a.u === n.u && !(a.email && n.email)); return { on: true, ...p, u: n.u, email: n.email || (p && p.email) || "" }; });
+      if (!clean) for (const a of A) if (a.email && !B.some((b) => b.email === a.email || b.u === a.u)) B.push(a); // في رقم ما قدرنا نقراه: منخلّي يلي منعرفهن
+      A.splice(0, A.length, ...B);
+    });
+    await chrome.storage.local.set({ acctAt: Date.now() });
+  }
+  const A = await accts();
+  if (out.length && A.length !== n0) await log(A.length > 1 ? `👥 لقيت ${nAcc(A.length)} Gemini — لما يخلص حد حساب بنتقل للتاني لحالي` : "👤 لقيت حساب Gemini واحد بس بهالمتصفح — سجّل دخول بحسابات تانية بـ gemini.google.com لحتى انتقل بيناتهن");
+  await setSt({ msg: out.length ? `لقيت ${nAcc(out.length)}` : "ما قدرت شوف حسابات Gemini (النت أو الـ VPN؟)" });
+  await armWake(); await syncPause(); // لقينا حساب فاضي: منشيل الانتظار ومنكمّل فوراً
+  return A;
+}
+async function scanDue(force) {
+  const { acctAt = 0, acctTry = 0 } = await L(["acctAt", "acctTry"]), now = Date.now();
+  if (now - acctTry < (force ? 20_000 : 600_000)) return false;
+  return !acctAt || (!!force && (await accts()).filter((a) => a.on !== false).every((a) => a.pauseUntil > now));
 }
 
 // ===== نوافذ Gemini: كل عامل إلو نافذة صغيرة لحالها (ظاهرة، فإيدج ما بينيّمها) =====
@@ -469,11 +498,13 @@ function run(force) {
 }
 async function runOnce(me, force) {
   if (!(await L("on")).on) { if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
-  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
   const A0 = await auth();
   if (!A0) {
     return setSt({ msg: (await askPanel()) ? "سجّل دخول بلوحة التحكم المفتوحة، وببلّش لحالي" : "افتح لوحة التحكم (ko-sport.online/admin) وسجّل دخول مرة وحدة، وببلّش لحالي" });
   }
+  if ((await scanDue(force)) && (await online())) await scanAccts(); // قبل فحص الانتظار: حساب جديد = منكمّل فوراً
+  if (!live(me)) return;
+  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
   if (force) await setSt({ msg: "▶️ بلّشت — عم دوّر على صور ناطرة تعديل…" });
   try { await runBatch(me, A0.site || "https://ko-sport.online", A0.tok); }
   catch (e) {
@@ -576,7 +607,7 @@ async function runBatch(me, S, tok) {
     if (!live(me) || (e && e.dead)) return;
     if (e && e.lost) { snooze(key, 6 * 60_000); return log(`↪ ${nm(x)}: ${m}`); }
     if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
-    if (e && e.gone) { await pauseAcct(acct.u, 6 * 3600_000); return log(`⚠️ ${who}: ${m}`); }
+    if (e && e.gone) { await pauseAcct(acct.u, 6 * 3600_000); if (Date.now() - scanAt > 3600_000) scanAccts().catch(() => {}); return log(`⚠️ ${who}: ${m}`); } // طلع من المتصفح: منحدّث القائمة
     if (e && e.page) await dropWin(k); // النافذة علقت: منفتح وحدة جديدة
     if (sent || !(e && e.acct)) await failed(key); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
     if (e && e.acct) { // عطل بالحساب أو بالصفحة: 3 مرات ورا بعض = الحساب بيرتاح نص ساعة
@@ -649,9 +680,11 @@ async function runBatch(me, S, tok) {
       if (!job) {
         if (!todoOf().length && !extraOf().length && !work.size) break;
         if (!free(true).length && !free(false).length && !work.size) {
+          if (scanP || Date.now() - Math.max(scanAt, (await L("acctAt")).acctAt || 0) > 15 * 60_000) { await scanAccts(); continue; } // قبل ما نقول «الكل خلص»: في حساب جديد، أو حساب ما قدرنا نقراه أول مرة؟
           const soon = Math.min(...A.filter((a) => a.on !== false).map((a) => a.pauseUntil || Infinity)), back = isFinite(soon) ? soon : now + 3600_000;
-          await setSt({ pauseUntil: back, msg: `كل حسابات Gemini وصلت للحد — برجع لحالي الساعة ${hhmm(back)}` });
-          await notify("limit", `⏸ إضافة صور الجملة: كل حسابات Gemini وصلت للحد. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + extraOf().length} منتج.`);
+          const nA = A.filter((a) => a.on !== false).length;
+          await setSt({ pauseUntil: back, msg: limMsg(nA, back) });
+          await notify("limit", `⏸ إضافة صور الجملة: ${nA === 1 ? "حساب Gemini وصل للحد، وهو الوحيد المسجّل بهالمتصفح (سجّل دخول بحسابات تانية لحتى انتقل بيناتهن)" : `كل حسابات Gemini (${nA}) وصلت للحد`}. خلصت ${doneNow} منتج بهالدفعة، وبترجع تكمّل لحالها الساعة ${hhmm(back)}. باقي ${todoOf().length + extraOf().length} منتج.`);
           stop = true; await closeWins(); break; // كل الحسابات مرتاحة: منسكّر النوافذ لنريّح الرام، وبترجع تنفتح لحالها
         }
         await sleep(3000); continue;

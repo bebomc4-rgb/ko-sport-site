@@ -85,20 +85,13 @@ async function grab(im) {
   }
 }
 
-async function scan() { // كل حساب مسجّل: منجيب /u/N/app ومنشوف لوين بتوصل وإيميل مين فيها
-  const out = [], seen = new Set();
-  for (let u = 0; u < 15; u++) {
-    try {
-      const r = await fetch(`/u/${u}/app`, { credentials: "include", cache: "no-store" });
-      const t = await r.text(), path = new URL(r.url).pathname;
-      if (!new RegExp(`^/u/${u}/`).test(path) && !(u === 0 && /^\/app/.test(path))) continue; // رجع على حساب تاني = ما في حساب بهالرقم
-      const cnt = {};
-      for (const e of t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []) if (!/(google|gstatic|googleapis|example|sentry|w3)\./i.test(e)) cnt[e.toLowerCase()] = (cnt[e.toLowerCase()] || 0) + 1;
-      const em = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-      if (em && !seen.has(em)) { seen.add(em); out.push({ u, email: em }); }
-    } catch {}
-  }
-  return { list: out };
+async function acctAt(u) { // مين الحساب رقم u بهالمتصفح؟ منجيب /u/N/app ومنشوف لوين بتوصل وإيميل مين فيها. here:false = ما في حساب بهالرقم (Google رجّعتنا على حساب تاني)
+  const r = await fetch(`/u/${u}/app`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(35_000) }), path = new URL(r.url).pathname;
+  if (!r.ok) return { ok: false };
+  if (!new RegExp(`^/u/${u}/`).test(path) && !(u === 0 && /^\/app/.test(path))) { r.body.cancel().catch(() => {}); return { ok: true, here: false }; }
+  const cnt = {};
+  for (const e of (await r.text()).match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []) if (!/(google|gstatic|googleapis|example|sentry|w3)\./i.test(e)) cnt[e.toLowerCase()] = (cnt[e.toLowerCase()] || 0) + 1;
+  return { ok: true, here: true, email: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "" };
 }
 
 function state() {
@@ -119,7 +112,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   (async () => {
     if (m.t === "hello") return hello();
     if (m.doc && m.doc !== DOC) return { ok: false, moved: true }; // أمر لصفحة قديمة
-    if (m.t === "scan") return scan();
+    if (m.t === "acct") return acctAt(+m.u).catch(() => ({ ok: false }));
     if (m.t === "state") return state();
     if (m.t === "usage") return readUsage();
     if (m.t === "type") { const ed = editor(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }

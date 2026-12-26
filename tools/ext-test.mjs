@@ -13,8 +13,8 @@ const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for 
 const kindOf = (t) => (/photo-like shot/.test(t) ? "img2" : /ultra-high-resolution/.test(t) ? "img4" : /lifestyle sports/.test(t) ? "img3" : /another side/.test(t) ? "side" : /ONLY the c(\d)/.test(t) ? "c" + t.match(/ONLY the c(\d)/)[1] : "img");
 const LIM = "سأتمكن من إنشاء المزيد من الصور بمجرد إعادة ضبط الحد المسموح به لك.";
 
-function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, slow = 0, wrong = () => false } = {}) {
-  const store = { local: { on: true, ek: "k", ekSite: "https://ko-sport.online", par: 2, doHard: true, accts: [{ u: 0, email: "u0@g.com", on: true }, { u: 1, email: "u1@g.com", on: true }] }, session: {} };
+function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, slow = 0, wrong = () => false, accounts = 2, fresh = false } = {}) {
+  const store = { local: { on: true, ek: "k", ekSite: "https://ko-sport.online", par: 2, doHard: true, ...(fresh ? {} : { acctAt: now(), accts: Array.from({ length: accounts }, (_, u) => ({ u, email: `u${u}@g.com`, on: true })) }) }, session: {} }; // fresh = الإضافة نازلة من أول وجديد: ما بتعرف ولا حساب
   const items = Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "P" + i, img: "/img/SRC-p" + i, rd: 1, colors: Array.from({ length: colors }, (_, c) => ({ name: "c" + c, hex: "#111111" })), ...(sides && i === 0 ? { sides: ["/img/SRC-p0"] } : {}) }));
   const site = { items, claims: {}, up: {}, rejected: 0 }, tabs = new Map(), convs = new Map(), cnt = {}, used = {}; let tid = 1, gens = 0, hang = false, limited = 0;
   const L = { msg: [], alarm: [], startup: [], installed: [] };
@@ -31,6 +31,7 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
     if (m.t === "hello") return { ok: true, doc: t.doc, kj: t.kj, path: t.path };
     if (m.doc && m.doc !== t.doc) return { ok: false, moved: true };
     const R = t.conv && t.conv.resp;
+    if (m.t === "acct") return { ok: true, here: m.u < accounts, email: m.u < accounts ? `u${m.u}@g.com` : "" };
     if (m.t === "usage") return { ok: true, pct: limit[t.u] != null && cnt[t.u] > limit[t.u] ? 92 : 10, wpct: 5, at: now() + 3 * 3600e3 };
     if (m.t === "state") return { doc: t.doc, path: t.path, conv: t.conv ? t.conv.id : "", editor: true, typed: t.typed.length, previews: t.previews.length, names: t.previews.map((p) => p[0]), uploading: false, send: t.previews.length > 0 && !!t.typed, queries: t.conv ? 1 : 0, q: t.conv && !t.editing ? sig(t.conv.text) : "", rid: R ? t.rid : 0, busy: !!(R && R.busy), img: !!(R && R.img && !R.pend), src: R && R.img && !R.pend ? "blob:" + R.img + t.doc : "", pend: !!(R && R.img && R.pend), text: (R && R.text) || "", limAns: !!(R && R.text), editing: t.editing, editSubmit: t.editing && !!t.typed, awake: true, limit: "" };
     if (m.t === "clear") { t.previews = []; t.typed = ""; return { ok: true }; }
@@ -74,7 +75,7 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
   };
   class OC { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { drawImage: (b) => (this.l = b.l), getImageData: () => { let h = 7; for (const c of this.l) h = (h * 31 + c.charCodeAt(0)) >>> 0; const d = new Uint8Array(1024); for (let i = 0; i < 1024; i++) { h = (h * 1103515245 + 12345) >>> 0; d[i] = h >>> 16; } return { data: d }; } }; } async convertToBlob() { return new Blob([this.l], { type: "image/jpeg" }); } }
   const boot = () => { for (const k of Object.keys(L)) L[k].length = 0; const g = { chrome, fetch: f, Date: FDate, setTimeout: (fn, ms, ...a) => setTimeout(fn, (ms || 0) / K, ...a), clearTimeout, setInterval: (fn, ms) => setInterval(fn, ms / K), clearInterval, crypto, Blob, Response, URL, AbortSignal: { timeout: () => undefined }, TextDecoder, OffscreenCanvas: OC, createImageBitmap: async (b) => ({ width: 1024, height: 1024, l: await b.text() }), navigator: { deviceMemory: 8 }, structuredClone, btoa, atob, console, queueMicrotask, Uint8Array }; g.self = g; vm.createContext(g); vm.runInContext(CODE, g); return g; };
-  return { store, site, tabs, boot, send: (m) => L.msg.forEach((h) => h(m, {}, () => {})), tick: (name) => L.alarm.forEach((h) => h({ name })), startup: () => L.startup.forEach((h) => h()), hang: (v) => (hang = v), closeAll: () => tabs.clear(), gens: () => gens, limited: () => limited, used };
+  return { store, site, tabs, boot, send: (m) => L.msg.forEach((h) => h(m, {}, () => {})), tick: (name) => L.alarm.forEach((h) => h({ name })), startup: () => L.startup.forEach((h) => h()), hang: (v) => (hang = v), signIn: (n) => (accounts = n), closeAll: () => tabs.clear(), gens: () => gens, limited: () => limited, used };
 }
 function check(w) {
   let mixed = 0, kind = 0, raw = 0; const U = w.site.up;
@@ -97,5 +98,7 @@ await test("Gemini رجّع منتج تاني: الموقع بيرميها وم�
 await test("صفحة Gemini علقت ثم «ابدأ»", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(700); w.hang(true); await real(2600); w.hang(false); w.send({ t: "start" }); for (let i = 0; i < 30; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
 await test("النوافذ تسكّرت بنص الشغل", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(900); w.closeAll(); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
 await test("الإضافة نامت بنص الشغل ورجعت", { n: 3 }, async (w) => { w.send({ t: "start" }); await real(800); w.hang(true); await real(50); w.hang(false); w.site.claims = {}; w.boot(); w.tick("tick"); w.tick("wake"); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r) => r.ed === 3);
+await test("تنزيل من أول وجديد: بتلاقي الحسابات لحالها وبتقلب بيناتهن لما يخلص الحد", { n: 5, fresh: true, accounts: 3, limit: { 0: 5, 1: 5 } }, async (w) => { w.tick("tick"); for (let i = 0; i < 25; i++) { await settle(w, 1000); w.tick("tick"); } }, (r, w) => r.full === 5 && r.limited === 2 && w.store.local.accts.map((a) => a.email).join() === "u0@g.com,u1@g.com,u2@g.com");
+await test("كل الحسابات خلصت وانضاف حساب جديد: «ابدأ» بتلاقيه وبتكمّل فوراً", { n: 3, fresh: true, accounts: 1, limit: { 0: 5 } }, async (w) => { w.tick("tick"); await real(6000); w.signIn(2); w.send({ t: "start" }); for (let i = 0; i < 20; i++) { await settle(w, 1000); w.tick("tick"); } }, (r, w) => r.full === 3 && w.store.local.accts.length === 2 && w.store.local.accts[0].pauseUntil > now());
 console.log(bad ? `❌ ${bad} فشلو` : "✅ كل فحوص الإضافة مرقت");
 process.exit(bad ? 1 : 0);
