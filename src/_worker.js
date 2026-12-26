@@ -7514,7 +7514,9 @@ async function qdSync(env) {
 // الملفات (فيديو mp4 مصغّر + صورة jpg) شاريها صاحب المتجر، فممنوع تنحط بالريبو (عام) أو تنعرض لغير حسابو.
 // التخزين: exlib:f:<id>.mp4|jpg و exlib:index (لائحة التمارين). الرفع من /exlib-up.html بكلمة سر لوحة التحكم.
 // pcNNN.webp = أغلفة برامج التمرين (قسم «البرامج» بالمكتبة، 21/11/2026) بنفس مخزن الملفات ونفس صلاحية المالك
-const EXLIB_NAME = /^([a-f0-9]{10}\.(mp4|jpg)|pc\d{3}\.webp)$/;
+const EXLIB_NAME = /^([a-f0-9]{10}\.(mp4|jpg)|pc\d{3}(n\d{1,2})?\.webp)$/; // pc104.webp = غلاف البرنامج 104 الأصلي، pc104n1.webp = الصورة الجديدة بدالو
+// أغلفة البرامج الأصلية يلي فيها بنت (انشافت الـ169 كلها بالعين، 26/12/2026): ما بتطلع لحالها. صاحب المتجر بيختار لكل وحدة من #/exlib/covers: ترجع، أو غلاف KO، أو تتبدّل بـ Gemini. آخر 8: رسم أو ظل أو مجسّم
+const EXL_PCW = [104, 193, 183, 439, 141, 47, 281, 186, 106, 381, 240, 62, 16, 7, 105, 150, 48, 99, 236, 26, 205, 296, 337, 155, 194, 285, 440, 395, 72, 138, 329], EXL_PCW_DRAWN = 8;
 async function exlibOwner(request, env) {
   const a = await acctFromReq(request, env).catch(() => null);
   return !!(a && PRED_TESTERS.includes(a.phone));
@@ -8859,12 +8861,12 @@ async function exlibApi(request, env, path, m) {
   if (path === "/api/exlib/translation/tick" && m === "POST") return exlTranslationTick(request, env);
   // صفحة «صور النساء» بحساب صاحب المتجر: القائمة والبدائل المقترحة والاختيارات ({رقم تمرين المرا: رقم البديل | "-"})
   if (path === "/api/exlib/wsw" && m === "GET") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let S = {}; try { S = (await env.STORE.get("exlib:wsw", "json")) || {}; } catch {}
     return json({ W: exlWomen(), S: exlWswEff(S), A: exlWswAuto() }, 200, nos);
   }
   if (path === "/api/exlib/wsw" && m === "POST") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let b = {}; try { b = await request.json(); } catch {}
     const W = exlWomen(), ok = (a) => !a || a === "-" || /^[a-f0-9]{6,16}$/.test(a);
     // تمرين واحد {i, a} أو دفعة {many: {رقم: بديل}} (زر «بدّل كل يلي نفس الاسم»)
@@ -8876,9 +8878,29 @@ async function exlibApi(request, env, path, m) {
     await env.STORE.put("exlib:wsw", JSON.stringify(S));
     return json({ ok: true, S: exlWswEff(S) }, 200, nos);
   }
+  // أغلفة البرامج يلي فيها بنات: اللائحة، واختيار صاحب المتجر (exlib:pcov = {رقم الغلاف: {s: "o" الأصلية | "k" غلاف KO | "g" بدها Gemini، t: السكربت، n: ملف الصورة الجديدة، a: رقم التعديل}})
+  // الصفحة بتبعت كل الاختيارات مع كل حفظ (c = يلي تغيّرو هلق): يلي تغيّر بياخد من الصفحة، والباقي الأجدد (a)، فما بيضيع شي لا من كبسات ورا بعض ولا من جهازين مفتوحين سوا
+  if (path === "/api/exlib/pcov" && (m === "GET" || m === "POST")) {
+    const own = await ownReq(request, env); if (!own && (m === "POST" || !(await exlibOwner(request, env)))) return json({ error: "forbidden" }, 403, nos); // الاختيار لصاحب المتجر بس، حتى لو انفتح القسم للزباين
+    let S = {}; try { S = (await env.STORE.get("exlib:pcov", "json")) || {}; } catch {}
+    if (m === "POST") {
+      let b = {}; try { b = await request.json(); } catch {}
+      if (!b.S || typeof b.S !== "object" || Array.isArray(b.S)) return json({ error: "ما وصل الاختيار" }, 400, nos);
+      const ch = new Set((Array.isArray(b.c) ? b.c : []).map(Number)), N = {};
+      for (const c of EXL_PCW) {
+        const x = b.S[c], old = S[c], oa = (old && +old.a) || 0, xa = Math.min(1e6, Math.max(0, Math.floor(+(x && x.a) || 0)));
+        if (!x || !["o", "k", "g"].includes(x.s) || (!ch.has(c) && old && oa >= xa)) { if (old) N[c] = old; continue; }
+        const n = x.n === "" ? "" : new RegExp("^pc" + String(c).padStart(3, "0") + "n\\d{1,2}\\.webp$").test(String(x.n || "")) ? x.n : (old && old.n) || "";
+        N[c] = { s: x.s, a: Math.max(xa, ch.has(c) ? oa + 1 : 1), ...(x.t ? { t: clip(x.t, 1500) } : {}), ...(n ? { n } : {}) };
+      }
+      await env.STORE.put("exlib:pcov", JSON.stringify(N)); S = N;
+    }
+    if (!own) for (const c in S) S[c] = { s: S[c].s, ...(S[c].n ? { n: S[c].n } : {}) }; // السكربت ما بيطلع لغيرو
+    return json({ W: EXL_PCW, D: EXL_PCW_DRAWN, S }, 200, nos);
+  }
   // تعديل اسم تمرين من حساب صاحب المتجر (صفحة صور النساء، 23/11/2026): {i, a: بالعربي, n: بالإنكليزي}. الاسم العربي بيصير arv=9 (الترجمة ما بتلمسو)
   if (path === "/api/exlib/oname" && m === "POST") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let b = {}; try { b = await request.json(); } catch {}
     const id = String(b.i || ""); if (!/^[a-f0-9]{10}$/.test(id)) return json({ error: "رقم التمرين غلط" }, 400, nos);
     const { L, ed, ar } = await exlibAll(env), base = L.find((x) => x.i === id);
@@ -8902,7 +8924,7 @@ async function exlibApi(request, env, path, m) {
   // حذف تمرين من حساب صاحب المتجر (صفحة صور النساء): بيخبّيه بكل مكان (exlib:edits h=1)، الملفات ما بتنمسح وبيرجع من لوحة التحكم ← «المخفية بس»
   // نقل تمرين لعضلة/جزء وأداة تانية (زر «نقل» بحساب صاحب المتجر 24/11/2026): بيتحفظ بـ exlib:edits (m و e)، وبيربح على التوزيع التلقائي EXL_SUB
   if (path === "/api/exlib/omove" && m === "POST") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let b = {}; try { b = await request.json(); } catch {}
     // تمرين واحد {i} أو دفعة {ids: [...]} (تحديد أكتر من تمرين). الأداة فاضية = بتضل متل ما هي
     const ids = (Array.isArray(b.ids) ? b.ids : [b.i]).map(String).slice(0, 1000);
@@ -8918,7 +8940,7 @@ async function exlibApi(request, env, path, m) {
     return json({ ok: true, n, m: mm, e: ee }, 200, nos);
   }
   if (path === "/api/exlib/ohide" && m === "POST") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let b = {}; try { b = await request.json(); } catch {}
     const ids = (Array.isArray(b.ids) ? b.ids : [b.i]).map(String).slice(0, 1000); // تمرين واحد أو دفعة
     if (!ids.length || ids.some((id) => !/^[a-f0-9]{10}$/.test(id))) return json({ error: "رقم التمرين غلط" }, 400, nos);
@@ -8930,7 +8952,7 @@ async function exlibApi(request, env, path, m) {
   // دمج تمرينين (صورتين لنفس التمرين، مثلاً فتح وسكّر): {p: الأساسي, s: التاني} ← الأساسي بيطلع صورة متحرّكة (الصورتين بالتناوب)،
   // والتاني بينشال من التصفّح ويتحوّل للأساسي بالبرامج. s فاضي = فك الدمج. KV `exlib:merge` ({أساسي: تاني})
   if (path === "/api/exlib/merge" && m === "POST") {
-    if (!(await exlibOwner(request, env))) return json({ error: "forbidden" }, 403, nos);
+    if (!(await ownReq(request, env))) return json({ error: "forbidden" }, 403, nos);
     let b = {}; try { b = await request.json(); } catch {}
     const p2 = String(b.p || ""), s2 = String(b.s || ""), ok = (x) => /^[a-f0-9]{10}$/.test(x);
     if (!ok(p2) || (s2 && (!ok(s2) || s2 === p2))) return json({ error: "الطلب غلط" }, 400, nos);
