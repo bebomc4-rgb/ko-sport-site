@@ -122,6 +122,7 @@ function state() {
   const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
   return {
     doc: DOC, hid: document.hidden, path: location.pathname, conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
+    alt: !ed && [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea')].some((e) => !e.closest("user-query") && ASK.test(e.getAttribute("aria-label") || e.getAttribute("aria-placeholder") || e.getAttribute("data-placeholder") || e.getAttribute("placeholder") || "")), // (2.14.8) واجهة Gemini الجديدة: خانة كتابة تانية تماماً
     editor: !!ed, typed: ed ? (ed.innerText || "").replace(/\s+/g, "").length : 0, previews: chips.length, names: chips.map(chipName), uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
     queries: document.querySelectorAll("user-query").length, q: sig(qText(lastQuery())), resp: document.querySelectorAll("model-response").length, rid: rid(r),

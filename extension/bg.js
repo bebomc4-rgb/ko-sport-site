@@ -414,7 +414,10 @@ async function openChat(me, h, k, acct, images, pid) {
   for (let round = 0; ; round++) { // إذا طلعت صور زيادة أو مو إلنا، منفتح محادثة جديدة
     await open("/app");
     let v0 = await until((v) => v.editor, 15_000);
-    for (let i = 0; !v0 && i < (round ? 4 : 8); i++) { await ask({ t: "poke" }); v0 = await until((v) => v.editor, 12_000); } // (2.14.7) واجهة تانية: الخانة بتنفتح بكبسة
+    for (let i = 0; !v0 && i < (round ? 4 : 8); i++) { // (2.14.7) واجهة تانية: الخانة بتنفتح بكبسة
+      await ask({ t: "poke" }); v0 = await until((v) => v.editor, 12_000);
+      if (!v0 && i > 1 && (await ask({ t: "state" })).alt) throw E("Google حوّلت هالحساب على واجهة Gemini الجديدة، والإضافة لسا ما بتعرفها", { acct: true, newui: true });
+    }
     if (!v0 && round < 1) { await log("🔄 صفحة Gemini طوّلت لتحمّل (النت بطيء؟) — عم حدّثها"); continue; }
     if (!v0) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true, stuck: true });
     if (!v0.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
@@ -644,6 +647,7 @@ async function runBatch(me, S, tok) {
     if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
     if (e && e.gone) { await pauseAcct(acct.u, 6 * 3600_000); if (Date.now() - scanAt > 3600_000) scanAccts().catch(() => {}); return log(`⚠️ ${who}: ${m}`); } // طلع من المتصفح: منحدّث القائمة
     if (e && e.acct && !(await online())) { stop = true; return log("📡 النت أو الـ VPN انقطع — ناطر ليرجع، وبكمّل لحالي"); } // الفحص كل دقيقة، وولا حساب ولا منتج بينحسب عليه شي
+    if (e && e.newui) { await pauseAcct(acct.u, 24 * 3600_000); await log(`⚠️ ${who}: ${m} — بيرتاح يوم`); return diag({ step: "newui", u: acct.u, id: x.id, err: `u${acct.u} واجهة Gemini الجديدة` }); } // (2.14.8) كان يتجرّب كل نص ساعة على الفاضي، ومع كل مرة رسالة «وصلت للحد»
     if (e && e.page) await dropWin(k); // النافذة علقت: منفتح وحدة جديدة
     if (sent || !(e && e.acct)) await failed(key); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
     if (e && e.acct) { // عطل بالحساب أو بالصفحة: 3 مرات ورا بعض = الحساب بيرتاح نص ساعة
