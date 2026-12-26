@@ -179,23 +179,28 @@ async function prompts() {
 }
 // (2.14.9) مين بيلبس المنتج أو بيستعملو: اسمو ومقاساتو بيوصلو لـ Gemini مع برومت الرياضي، والاسم الواضح (بناتي، نسائي، ولادي، محير، مايو) بيحسم.
 // قبل كان يخمّن من الصورة بس، فطلعو بصور قديمة رجال لابسين فساتين بنات ومايوهات ولاد. مايوهات وأغراض سباحة الولاد والبنات: القطعة لحالها بلا ولا شخص
-const whoFor = (x) => {
-  const n = String((x && x.name) || "").replace(/\s+/g, " ").trim().slice(0, 120), z = (Array.isArray(x && x.sizes) ? x.sizes : []).join(", ").slice(0, 120), is = (r) => r.test(n); if (!n) return "";
+const whoIs = (x) => {
+  const n = String((x && x.name) || "").replace(/\s+/g, " ").trim().slice(0, 120), z = (Array.isArray(x && x.sizes) ? x.sizes : []).join(", ").slice(0, 120), is = (r) => r.test(n);
   const man = is(/رجال|شباب/), girl = !man && is(/بنات|بنوت|[أا]ميرات/), lady = !man && !girl && is(/نسائ|نسوان|حريم|سيدات|ستات|حجاب|محجب|شرعي|بوركين|فيزون|لي[قغج]ن/), kid = !man && !lady && (girl || is(/ولاد|[أا]طفال|طفل|محير|صبيان/) || /سن[ةوي]|عمر/.test(z)); // المقاسات بالعمر (3-8 سنوات) = للولاد
-  const alone = "show NO person at all, only the product itself (clothing: in its worn shape, as if on an invisible mannequin).";
-  return `PRODUCT INFO from the shop, only to decide who may wear or use it (never write it on the image): Arabic name «${n}»${z ? `, sizes: ${z}` : ""}.`
-    + (lady ? ` This is a WOMEN'S product: ${alone}` : kid && is(/مايو|سباح/) ? ` This is a CHILDREN'S swimming product: ${alone}` : girl ? " This is a GIRLS' product: the person MUST be a girl child, modestly dressed, never a man and never a boy." : kid ? " This is a product for BOYS («محير» means sizes for about 10 to 16 years old): the person MUST be a boy of that age, never an adult." : man ? " This is a MEN'S product: the person is an adult man." : "");
+  return { n, z, k: lady ? "lady" : kid && is(/مايو|سباح/) ? "swim" : girl ? "girl" : kid ? "kid" : man ? "man" : "" };
+};
+// (2.14.10) النسواني ومايوهات الولاد: بلا ولا شخص بكل الصور (الأساسية والألوان والواقعية كمان)، مو بس صورة الرياضي. الصورة الأصلية فيها ولد، فكان يضل
+const soloFor = (x) => { const { k } = whoIs(x); return k === "lady" || k === "swim" ? `This is a ${k === "lady" ? "WOMEN'S product" : "CHILDREN'S swimming product"}: show NO person at all, even if the attached photo shows one: only the product itself (clothing: in its worn shape, as if on an invisible mannequin).` : ""; };
+const whoFor = (x) => {
+  const { n, z, k } = whoIs(x); if (!n) return "";
+  return `PRODUCT INFO from the shop, only to decide who may wear or use it (never write it on the image): Arabic name «${n}»${z ? `, sizes: ${z}` : ""}. The photo is always right: if this name does not fit what the photo shows, ignore the name.`
+    + (soloFor(x) ? " " + soloFor(x) : { girl: " This is a GIRLS' product: the person MUST be a girl child, modestly dressed, never a man and never a boy.", kid: " This is a product for BOYS («محير» means sizes for about 10 to 16 years old): the person MUST be a boy of that age, never an adult.", man: " This is a MEN'S product: the person is an adult man." }[k] || "");
 };
 // كل برومت بينبعت كامل لحالو (بالتعديل النص القديم بينشال كلو)
 const promptOf = (P, base, t, n, x) => {
-  const cnt = (s) => s.replaceAll("{COUNT}", String(n));
-  if (t.k === "img") return base + "\n\n" + P.rules + "\n" + P.back + (n > 1 ? "\n" + cnt(P.group) : "");
-  if (t.side) return base + "\n\n" + P.rules + "\n" + P.back + "\n" + P.side;
+  const cnt = (s) => s.replaceAll("{COUNT}", String(n)), solo = soloFor(x) ? "\n" + soloFor(x) : "", rules = "\n\n" + P.rules + "\n" + P.back;
+  if (t.k === "img") return base + rules + solo + (n > 1 ? "\n" + cnt(P.group) : "");
+  if (t.side) return base + rules + solo + "\n" + P.side;
   if (t.color) {
     const c = t.color, box = Array.isArray(c.box) && c.box.length === 4 ? `, around this area [ymin,xmin,ymax,xmax] on a 0-1000 scale: [${c.box.join(",")}]` : "", who = `${c.name} (colour ${c.hex || c.name}${box})`;
-    return base + "\n\n" + P.rules + "\n" + P.back + "\n" + (P.color.includes("{COLOR}") ? cnt(P.color).replaceAll("{COLOR}", who) : cnt(P.color) + `\nONLY this colour: ${who}.`);
+    return base + rules + solo + "\n" + (P.color.includes("{COLOR}") ? cnt(P.color).replaceAll("{COLOR}", who) : cnt(P.color) + `\nONLY this colour: ${who}.`);
   }
-  return { img2: P.real, img4: P.hires, img3: P.athlete }[t.k] + (t.k === "img3" && whoFor(x) ? "\n" + whoFor(x) : "") + "\n\n" + P.rules + "\n" + P.back;
+  return { img2: P.real, img4: P.hires, img3: P.athlete }[t.k] + (t.k === "img3" ? whoFor(x) && "\n" + whoFor(x) : solo) + rules;
 };
 
 // ===== حسابات Gemini =====
