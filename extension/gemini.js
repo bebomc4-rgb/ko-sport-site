@@ -87,8 +87,9 @@ async function grab(im) {
 }
 
 async function acctAt(u) { // مين الحساب رقم u بهالمتصفح؟ منجيب /u/N/app ومنشوف لوين بتوصل وإيميل مين فيها. here:false = ما في حساب بهالرقم (Google رجّعتنا على حساب تاني)
-  const r = await fetch(`/u/${u}/app`, { credentials: "include", cache: "no-store", signal: AbortSignal.timeout(35_000) }), path = new URL(r.url).pathname;
-  if (!r.ok) return { ok: false };
+  const r = await fetch(`/u/${u}/app`, { credentials: "include", cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(35_000) });
+  if (r.type === "opaqueredirect") return { ok: true, here: false }; // تحويل: ما في حساب بهالرقم، أو طلع من تسجيل الدخول (قبل 2.15 التحويل لصفحة الدخول كان ينحسب «نت مقطوع»)
+  if (!r.ok) return { ok: false }; const path = new URL(r.url).pathname;
   if (!new RegExp(`^/u/${u}/`).test(path) && !(u === 0 && /^\/app/.test(path))) { r.body.cancel().catch(() => {}); return { ok: true, here: false }; }
   const cnt = {};
   for (const e of (await r.text()).match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []) if (!/(google|gstatic|googleapis|example|sentry|w3)\./i.test(e)) cnt[e.toLowerCase()] = (cnt[e.toLowerCase()] || 0) + 1;
@@ -121,7 +122,7 @@ function state() {
   const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
   const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
   return {
-    doc: DOC, hid: document.hidden, path: location.pathname, conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
+    doc: DOC, hid: document.hidden, path: location.pathname, out: !mail() && !!document.querySelector('a[href*="accounts.google.com/ServiceLogin"], a[href*="accounts.google.com/v3/signin"], a[href*="accounts.google.com/AccountChooser"]'), conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
     alt: !ed && [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea')].some((e) => !e.closest("user-query") && ASK.test(e.getAttribute("aria-label") || e.getAttribute("aria-placeholder") || e.getAttribute("data-placeholder") || e.getAttribute("placeholder") || "")), // (2.14.8) واجهة Gemini الجديدة: خانة كتابة تانية تماماً
     editor: !!ed, typed: ed ? (ed.innerText || "").replace(/\s+/g, "").length : 0, previews: chips.length, names: chips.map(chipName), uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
