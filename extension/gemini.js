@@ -94,6 +94,18 @@ async function acctAt(u) { // مين الحساب رقم u بهالمتصفح؟ 
   return { ok: true, here: true, email: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "" };
 }
 
+// (2.14.4) ليش ما مشي الحال؟ وصف قصير للصفحة بينحفظ بسجل الموقع (بلا إيميلات). هون (عالم الإضافة) visibilityState والـ raf حقيقيين، مو يلي بيغيّرهن awake.js
+async function why() {
+  let raf = 0, on = true; const f = () => { raf++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 1000)); on = false;
+  const ed = editor(), one = (s) => String(s || "").replace(/[\w.+-]+@[\w.-]+/g, "@").replace(/\s+/g, " ").trim(), all = (q) => [...document.querySelectorAll(q)];
+  const R = performance.getEntriesByType("resource"), c = navigator.connection || {};
+  return { ok: true, L: [
+    `${document.visibilityState} raf${raf} ce=${ed ? ed.getAttribute("contenteditable") : "-"} ${document.readyState} ${Math.round(performance.now() / 1000)}s res${R.length} ${c.effectiveType || ""} ${c.downlink || ""} ${location.pathname.slice(0, 8)}`,
+    "مربع: " + one(all('[role="dialog"], mat-dialog-container, [role="alert"], simple-snack-bar').map((d) => d.innerText).join(" | ")).slice(0, 130),
+    "صفحة: " + one((document.querySelector("main") || document.body).innerText).slice(0, 190),
+  ] };
+}
+
 function state() {
   const ed = editor(), b = sendBtn(), r = lastResp(), chips = chipsOf(); // chips = معاينات الصور بخانة الكتابة
   const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
@@ -114,6 +126,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.doc && m.doc !== DOC) return { ok: false, moved: true }; // أمر لصفحة قديمة
     if (m.t === "acct") return acctAt(+m.u).catch(() => ({ ok: false }));
     if (m.t === "state") return state();
+    if (m.t === "why") return why();
     if (m.t === "usage") return readUsage();
     if (m.t === "type") { const ed = editor(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }
     if (m.t === "clear") { let n = 0; for (const c of chipsOf()) { const b = chipX(c); if (b) { b.click(); n++; } } const ed = editor(); if (ed && (ed.innerText || "").trim()) setText(ed, ""); return { ok: true, n }; }

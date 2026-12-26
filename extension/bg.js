@@ -396,21 +396,28 @@ async function openChat(me, h, k, acct, images, pid) {
   const ours = (v) => v.previews === n && v.names.every((x) => !x || x.startsWith(tag)); // بس صورنا نحنا بخانة الكتابة
   for (let round = 0; ; round++) { // إذا طلعت صور زيادة أو مو إلنا، منفتح محادثة جديدة
     await open("/app");
-    const v0 = await until((v) => v.editor, 45_000);
-    if (!v0) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true });
+    const v0 = await until((v) => v.editor, round ? 60_000 : 120_000);
+    if (!v0 && round < 1) { await log("🔄 صفحة Gemini طوّلت لتحمّل (النت بطيء؟) — عم حدّثها"); continue; }
+    if (!v0) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true, stuck: true });
     if (!v0.awake && !openChat.warned) { openChat.warned = true; log("⚠️ نافذة Gemini ممكن توقف إذا تغطّت — شغّل إيدج من ملف KO-Edge.bat"); }
     if (v0.limit) throw E("الحساب وصل للحد: " + v0.limit.slice(0, 120), { limit: true, text: v0.limit }); // (2.6) من الشريط، قبل ما نرفع شي
     if (v0.previews || v0.typed) { await ask({ t: "clear" }); if (!(await until((v) => !v.previews && !v.typed, 8000)) && round < 2) continue; } // مسودة قديمة: قبل كنا نفكّرها صورنا ونكمّل عليها
+    // «not-ready» = خانة الكتابة بيّنت، بس Gemini لسا عم يحمّل باقي الصفحة وما حدا استلم اللزق. على نت بطيء (3g) هالشي بياخد دقايق،
+    // وقبل 2.14.4 كنا نستسلم بعد دقيقة ونحسبها عطل بالحساب. هلق: لحد 3 دقايق، بعدها منحدّث الصفحة مرة، وبعدها بس الحساب بيرتاح
     let last = "";
-    for (let a = 0; a < 6; a++) {
+    for (let a = 0, t1 = Date.now(); ; a++) {
       if (a && (await ask({ t: "state" })).previews > 0) break; // في صور وصلت: ما منلزق مرة تانية أبداً
-      if (a >= 2) { try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await sleep(300); } catch {} }
+      if (a === 2 || a === 12) { try { const t = await chrome.tabs.get(tabId); await chrome.windows.update(t.windowId, { focused: true }); await sleep(300); } catch {} }
       last = await paste();
       if (last === "taken") break; // Gemini قبل اللزق: منستنى بس، بلا إعادة
       if (await until((w) => w.previews > 0, 3000)) break;
-      await sleep(1500);
+      if (Date.now() - t1 > (round ? 90_000 : 180_000)) break;
+      await sleep(a < 6 ? 1500 : 4000);
     }
-    if (!(await until((v) => v.previews >= n, 45_000))) throw E("Gemini ما قبل الصور (" + last + ")", { acct: true });
+    if (!(await until((v) => v.previews >= n, last === "taken" ? 45_000 : 3000))) {
+      if (last !== "taken" && round < 1) { await log("🔄 صفحة Gemini ما خلصت تحميل (النت بطيء؟) — عم حدّثها"); continue; }
+      throw E("Gemini ما قبل الصور (" + last + ")", { acct: true, stuck: last !== "taken" });
+    }
     const v1 = await until((v) => !v.uploading, 300_000); // منستنى الرفع يخلص فعلاً
     if (!v1) throw E("رفع الصور لـ Gemini طوّل أكتر من 5 دقايق (النت؟)", { acct: true });
     if (ours(v1)) break;
@@ -496,15 +503,18 @@ function run(force) {
   me.p = runOnce(me, force).catch((e) => (live(me) ? setSt({ msg: "خطأ: " + String((e && e.message) || e) }) : null)).finally(() => { clearInterval(keep); if (RUN === me) RUN = null; });
   return me.p;
 }
+// (2.14.4) «كمّل بأي وقت بس يرجع الليمت»: طول ما في شغل أو ناطرين حساب يرجع، اللابتوب ما بينام من قلة الحركة (الشاشة بتنطفي عادي).
+// لما يخلصو الصور أو ينكبس «وقّف» بيرجع ينام متل العادة
+const keepAwake = (on) => { try { if (on) chrome.power.requestKeepAwake("system"); else chrome.power.releaseKeepAwake(); } catch {} };
 async function runOnce(me, force) {
-  if (!(await L("on")).on) { if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
+  if (!(await L("on")).on) { keepAwake(false); if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
   const A0 = await auth();
   if (!A0) {
     return setSt({ msg: (await askPanel()) ? "سجّل دخول بلوحة التحكم المفتوحة، وببلّش لحالي" : "افتح لوحة التحكم (ko-sport.online/admin) وسجّل دخول مرة وحدة، وببلّش لحالي" });
   }
   if ((await scanDue(force)) && (await online())) await scanAccts(); // قبل فحص الانتظار: حساب جديد = منكمّل فوراً
   if (!live(me)) return;
-  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
+  const s0 = await st(); if (s0.pauseUntil && Date.now() < s0.pauseUntil) { keepAwake(true); if (force) await setSt({ msg: s0.msg || "ناطرة رصيد Gemini" }); return; }
   if (force) await setSt({ msg: "▶️ بلّشت — عم دوّر على صور ناطرة تعديل…" });
   try { await runBatch(me, A0.site || "https://ko-sport.online", A0.tok); }
   catch (e) {
@@ -563,11 +573,13 @@ async function runBatch(me, S, tok) {
   const extraOf = () => items.filter((x) => x.ed && !x.job && !work.has(x.id) && !off(x.id + ":x") && need(x).length);
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || !!TRIES[x.id];
+  const backSoon = () => items.some((x) => [x.id, x.id + ":x"].some((k) => { const u = Math.max(rest.get(k) || 0, (TRIES[k] || {}).until || 0) - Date.now(); return u > 0 && u < 3 * 3600_000; })); // منتج مؤجّل وبيرجع قريب: ما منخلّي اللابتوب ينام قبلو
 
   await fixTimes(false).catch(() => {}); // الحسابات المرتاحة بالتخمين: منجيب وقتها الصحيح
   await refresh(true);
   if (!base) return setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" });
   const first = todoOf().length + extraOf().length;
+  keepAwake(!!first || backSoon());
   if (!first) { const d = deferred(), w = items.filter((x) => off(x.id) || off(x.id + ":x")).length; await setSt({ left: 0, done: edN, total, msg: `✅ ما في صور ناطرة${w ? ` — ${w} منتج ما زبط، بيرجع ينعاد لحالو بعد شوي` : ""}${d ? ` — ${d} فيها كذا لون (مأجّلة)` : ""}` }); return closeWins(); }
   if (!live(me)) return;
 
@@ -602,18 +614,21 @@ async function runBatch(me, S, tok) {
     if (bad.length) { await log(`🚫 ${nm(x)}: ${said(bad)} طلعت لمنتج تاني أو فيها امرأة — رميتها، وبترجع تنعمل`); await diag({ step: "pic-rejected", id: x.id, err: JSON.stringify(r.bad).slice(0, 150) }); }
     return ks.filter((k) => !bad.includes(k));
   };
+  let whyN = 0; // (2.14.4) وصف الصفحة لأول 4 أعطال بكل تشغيلة: لنعرف السبب من السجل بلا ما نشوف الشاشة
   const onErr = async (e, x, key, acct, who, k, chat) => {
     const m = String((e && e.message) || e), sent = !!(chat && chat.sent);
     if (!live(me) || (e && e.dead)) return;
     if (e && e.lost) { snooze(key, 6 * 60_000); return log(`↪ ${nm(x)}: ${m}`); }
     if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
     if (e && e.gone) { await pauseAcct(acct.u, 6 * 3600_000); if (Date.now() - scanAt > 3600_000) scanAccts().catch(() => {}); return log(`⚠️ ${who}: ${m}`); } // طلع من المتصفح: منحدّث القائمة
+    if (e && e.acct && !(await online())) { stop = true; return log("📡 النت أو الـ VPN انقطع — ناطر ليرجع، وبكمّل لحالي"); } // الفحص كل دقيقة، وولا حساب ولا منتج بينحسب عليه شي
     if (e && e.page) await dropWin(k); // النافذة علقت: منفتح وحدة جديدة
     if (sent || !(e && e.acct)) await failed(key); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
     if (e && e.acct) { // عطل بالحساب أو بالصفحة: 3 مرات ورا بعض = الحساب بيرتاح نص ساعة
       const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m} (${nm(x)})`);
-      if (n >= 3) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق 3 مرات — بيرتاح نص ساعة`); }
-      await diag({ step: "acct-err", u: acct.u, id: x.id, err: m.slice(0, 200) });
+      if (n >= 3 || e.stuck) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق — بيرتاح نص ساعة`); }
+      await diag({ step: "acct-err", u: acct.u, id: x.id, err: `u${acct.u} ${m}`.slice(0, 200) });
+      if (whyN < 4 && !e.page) { whyN++; const w = await within(chrome.tabs.sendMessage(WIN.get(k), { t: "why" }), 8000).catch(() => null); for (const s of (w && w.L) || ["الصفحة ما جاوبت"]) for (let i = 0; i < s.length; i += 66) await diag({ step: "page", id: "u" + acct.u, err: s.slice(i, i + 66) }); }
     } else { await log(`❗ ${nm(x)}: ${m}`); await diag({ step: "fail", id: x.id, err: m.slice(0, 200) }); }
     await sleep(3000);
   };
@@ -698,7 +713,7 @@ async function runBatch(me, S, tok) {
   await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
   if (!live(me)) return;
   await Promise.resolve(refresh(true)).catch(() => {});
-  if (!todoOf().length && !extraOf().length) await closeWins();
+  if (!todoOf().length && !extraOf().length) { keepAwake(backSoon()); await closeWins(); }
   if (doneNow) await log(`🏁 خلصت هالدفعة: ${doneNow} منتج`);
   if (doneNow && !todoOf().length && !extraOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
 }
