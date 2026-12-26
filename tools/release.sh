@@ -13,6 +13,7 @@ sed -i "s/ko-v$O/ko-v$N/" src/sw.js; sed -i "s/?v=$O\"/?v=$N\"/g" src/index.html
 for f in src/_worker.js src/sw.js src/assets/*.js; do node --check "$f"; done
 node build.mjs | grep '✓'; T=$(mktemp); node smoke.mjs | tail -2 | tee "$T"; grep -q "كل الفحوص مرقت" "$T" || { echo "❌ ما مرق الفحص، ما انرفع شي"; exit 1; }
 git checkout -q dist
+node tools/map.mjs > /dev/null || echo "⚠️ خريطة الكود ما تحدّثت (tools/map.mjs)"
 D=$(TZ=Asia/Damascus date +%Y-%m-%d); printf '%s\n' "- $D (v$N): $2" >> HANDOFF.md
 git add -A src *.md smoke.mjs build.mjs critical.mjs embed-runtime.js tools flow-extension .github; git -c user.name="${GIT_NAME:-Claude}" -c user.email="${GIT_EMAIL:-noreply@anthropic.com}" commit -q -m "v$N: $1"
 git push -q origin HEAD:master && echo "انرفع v$N $(git log --oneline -1)"
