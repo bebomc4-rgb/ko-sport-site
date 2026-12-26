@@ -62,8 +62,20 @@ chrome.alarms.onAlarm.addListener(async (al) => {
   if (al && al.name === "wake") { const v = await st(); if (v.pauseUntil) await setSt({ pauseUntil: 0, msg: "⏰ رجع حساب — عم بلّش" }); } // رجع حساب: منشيل الانتظار العام ومنبلّش فوراً
   if (RUN && Date.now() - RUN.beat > 6 * 60_000) { await log("⚠️ الشغل علق — عم بلّش من جديد"); stopRun(); } // ولا خطوة من 6 دقايق
   if (await newVersion()) return;
-  run();
+  run(); report().catch(() => {});
 });
+// (2.14.5) تقرير عن بعد: صاحب المتجر نايم وما حدا شايف الشاشة. Claude بيكتب رقم جديد بملف diag.txt بمجلد الإضافة، وهي بتبعت حالتها مرة وحدة
+// لسجل الموقع (بلا إيميلات): شغّالة ولا ناطرة، الحسابات، نوافذ Gemini، وآخر سطور السجل. بيبيّن بـ /api/wholesale/stats ← extDiag (خطوة rep)
+async function report() {
+  const r = await fetch(chrome.runtime.getURL("diag.txt"), { cache: "no-store" }).catch(() => null); if (!r || !r.ok) return;
+  const n = (await r.text()).trim().slice(0, 20), { repN, on, slot = 1, par = 2 } = await L(["repN", "on", "slot", "par"]); if (!n || n === "0" || n === repN) return;
+  const A0 = await auth(); if (!A0) return; await chrome.storage.local.set({ repN: n });
+  const now = Date.now(), v = await st(), id = (await prof()).slice(0, 4) + "#" + n, W = [];
+  for (const [k, tab] of WIN) { const w = await chrome.tabs.get(tab).then((t) => chrome.windows.get(t.windowId)).catch(() => null), p = await within(chrome.tabs.sendMessage(tab, { t: "why" }), 6000).catch(() => null); W.push(`w${k}:${w ? w.state : "راحت"} ${p ? p.L[0] : "ما بترد"}`); }
+  const X = [`on=${on ? 1 : 0} RUN=${RUN ? Math.round((now - RUN.beat) / 1000) + "s" : "-"} wait=${v.pauseUntil > now ? hhmm(v.pauseUntil) : "-"} slot${slot} par${par}`,
+    (await accts()).map((a) => a.u + (a.on === false ? "✗" : "") + (a.pauseUntil > now ? "⏳" + hhmm(a.pauseUntil).replace(/\s/g, "") : "✔") + (a.okN || 0)).join(" "), ...W, ...(v.log || []).slice(0, 4).map((s) => s.replace(/[\w.+-]+@[\w.-]+/g, "@"))];
+  for (const s of X.reverse()) await post(A0.site || "https://ko-sport.online", A0.tok, "/api/wholesale/extlog", { v: chrome.runtime.getManifest().version, step: "rep", id, err: s.slice(0, 200) }).catch(() => {});
+}
 chrome.runtime.onStartup.addListener(() => { closeOrphans().then(() => { armWake(); run(); }); });
 // (2.14) نسخة أجدد انكتبت بمجلد الإضافة: منخلّص المنتج الحالي ومنعيد تحميل الإضافة لحالنا، بلا ↻ من edge://extensions
 // (2.14.2) ملف ناقص وقت إعادة التحميل = إيدج بيطفي الإضافة وبتختفي. فمنستنى لحد ما تكون كل الملفات موجودة ونفس الرقم من دقيقة

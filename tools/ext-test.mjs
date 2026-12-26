@@ -56,7 +56,7 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
   // الموقع: نفس قواعد /api/wholesale/claim و set-ed بـ src/_worker.js (الحجز، وفحص الصورة، ومنع صورة المورّد)
   const f = async (u, o = {}) => {
     u = String(u); if (u.startsWith("data:")) return new Response(Buffer.from(u.split(",")[1], "base64"), { headers: { "content-type": "image/jpeg" } });
-    if (u.startsWith("ext://prompts")) return new Response(PROMPTS); if (u.startsWith("ext://manifest")) return J({ version: "t", background: {} });
+    if (u.startsWith("ext://prompts")) return new Response(PROMPTS); if (u.startsWith("ext://diag")) return new Response("0"); if (u.startsWith("ext://manifest")) return J({ version: "t", background: {} });
     await real(1 + Math.random() * 3);
     if (u.startsWith("https://gemini")) return new Response("ok");
     const p = new URL(u).pathname, b = o.body && typeof o.body === "string" ? JSON.parse(o.body) : null;
