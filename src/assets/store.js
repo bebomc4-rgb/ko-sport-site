@@ -3042,7 +3042,7 @@
     b.classList.toggle("on", fin); b.textContent = fin ? "⭐ النهائي ⇄" : "الحالي ⇄"; kfinHide();
     b.setAttribute("aria-label", fin ? "إنت عالنسخة النهائية، اكبس لترجع عالحالي" : "إنت عالشكل الحالي، اكبس لتشوف النهائي");
   }
-  function kfinHide() { const b = document.querySelector("[data-kfin]"); if (b) b.hidden = /^\/(branch|goods)(\/|$)/.test(curRoute()); } // (v831) بصفحات الفرعين كان يغطّي زر «+» تبع العدد، وبالفرز بيغطّي أزرار الأقسام
+  function kfinHide() { const b = document.querySelector("[data-kfin]"); if (b) b.hidden = /^\/(branch|goods|decide)(\/|$)/.test(curRoute()); } // (v831) بصفحات الفرعين كان يغطّي زر «+» تبع العدد، وبالفرز بيغطّي أزرار الأقسام
   function kfinToggle() {
     const to = kthId() === "final" ? "" : "final";
     try { if (to) localStorage.setItem("ko_kth", to); else localStorage.removeItem("ko_kth"); localStorage.removeItem("ko_kpk"); } catch {}
@@ -3202,12 +3202,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=863"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=864"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=863"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=864"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4025,7 +4025,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=863";
+    const url = "/exlib-print.html?v=864";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -5073,6 +5073,7 @@ ${koOwn() ? "" : myOrdSec()}
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/branch"><span class="apr-l"><b>🏪 مبيعات الفرعين</b><small>فرع قدسيا وفرع المرجة: شو انباع، المصاري، الربح والمخزون</small></span><span class="apr-go">افتح ›</span></a>` : brMine() && !koOwnRaw() ? `<a class="acc-card acc-pred" href="#/branch/${brMine()}"><span class="apr-l"><b>🧾 كاشير ${BR_N[brMine()]}</b><small>اقرا الباركود وسجّل المبيعات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/goods"><span class="apr-l"><b>🗂 فرز البضاعة</b><small>الجملة والمفرق سوا، مقسومين متل ما بدك. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwn() ? `<a class="acc-card acc-pred" href="#/decide"><span class="apr-l"><b>👀 بدها نظرتك</b><small data-dcdn>كل خربطة أو شي مو واضح بينزل هون. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 <!-- v789: بطاقة تزبيط العملة والليلي انشالت بطلب صاحب المتجر -->
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النسخة النهائية</h2><small>معاينة لحسابك بس، والزباين ما بيشوفو شي. اكبس الزر تشغّلها، واكبسو مرة تانية تطفيها.</small><div class="kth-btns"><button type="button" data-kth-set="final" class="${kthId() === "final" ? "on" : ""}">${kthId() === "final" ? "⭐ شغّالة، اكبس لتطفي" : "⭐ شغّل النسخة النهائية"}</button></div>${stPicked().length ? `<p class="kth-picked">من ستوديو: ${stPicked().map((k) => esc(STP[k])).join("، ")}</p>` : ""}</section>` : ""}
 
@@ -5081,6 +5082,7 @@ ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر �
 ${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? myOrdSec() : ""}
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
+    if (koOwn()) decideTile();
     app.onclick = (e) => {
       if (e.target.closest("[data-ord-all]")) { myOrdAll = true; const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdersHtml(myOrdCache); return; }
       if (e.target.closest("[data-relog]")) { acctOut(); route(null, false); return; }
@@ -6340,7 +6342,7 @@ ${trustH()}
   }
   // (v845) الصفحات المفتوحة للزائر، وكل صفحات الموقع (غيرها = رابط غلط). نفس القائمة بـ pageSeo بالسيرفر
   const R_OPEN = new Set(["", "all", "browse", "c", "g", "grp", "p", "search", "page"]);
-  const R_KNOWN = new Set([...R_OPEN, "login", "cart", "checkout", "done", "account", "games", "train", "workout", "exercises", "predict", "me", "rank", "u", "exlib", "goods", "wholesale", "build", "branch", "o", "idcard"]);
+  const R_KNOWN = new Set([...R_OPEN, "login", "cart", "checkout", "done", "account", "games", "train", "workout", "exercises", "predict", "me", "rank", "u", "exlib", "goods", "decide", "wholesale", "build", "branch", "o", "idcard"]);
   function route(e, keepScroll) {
     try { if (RAW) kthSync(); } catch {} // (v678) كاربون الجملة بينطبق/بينشال لما تفوت/تطلع من الجملة
     // تحديث خلفي (أسعار/بيانات) وقت ما الزبون عم يكتب بأي مربع بحث: ما منعيد رسم الصفحة (كان يمسح المربع ويسكّر الكيبورد)
@@ -6406,7 +6408,7 @@ ${trustH()}
     else if (a === "page") page(b || "");
     else if (a === "games" && gamesOn()) gamesPage();
     else if (["train", "workout", "exercises"].includes(a)) { location.replace("#/account"); return; } // انحذفت (20/11/2026)
-    else if (["predict", "me", "rank", "u", "exlib", "goods", "build"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
+    else if (["predict", "me", "rank", "u", "exlib", "goods", "decide", "build"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!wsVis()) {
       if (!wsAsked && !asCust()) { wsAsked = true; app.innerHTML = '<div class="loading">لحظة…</div>'; acctRestore().then(() => { if (/^\/wholesale/.test(curRoute())) route(null, true); }); return finishRoute(hs, keepScroll, keepY, revisit); } // (v845) يمكن صار تاجر من بعد آخر دخول
       location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
@@ -6417,6 +6419,7 @@ ${trustH()}
     else if (a === "build") buildPage();
     else if (a === "branch") { if (!brOk(b)) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector("[data-brx]")) return finishRoute(hs, keepScroll, keepY, revisit); branchPage(b || ""); }
     else if (a === "goods") { if (keepScroll === true && route.n > 1 && app.querySelector("[data-gds]")) return finishRoute(hs, keepScroll, keepY, revisit); goodsPage(); }
+    else if (a === "decide") { if (keepScroll === true && route.n > 1 && app.querySelector("[data-dcd]")) return finishRoute(hs, keepScroll, keepY, revisit); decidePage(); }
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
@@ -6714,14 +6717,25 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=863"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=864"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=863"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=864"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+  }
+  // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
+  function decidePage() {
+    document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
+    const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
+    if (window.KODecide) return go();
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=864"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+  }
+  async function decideTile() { // العدد على بطاقة «حسابي»
+    const el = app.querySelector("[data-dcdn]"); if (!el) return;
+    try { const r = await fetch("/api/decide/n", { headers: { authorization: "Bearer " + ((acct() || {}).token || "") }, cache: "no-store" }), j = await r.json(); if (r.ok && j.n > 0 && el.isConnected) el.innerHTML = `${j.n === 1 ? "شغلة وحدة ناطرة" : j.n === 2 ? "شغلتين ناطرين" : `<bdi>${j.n}</bdi> ${j.n <= 10 ? "شغلات ناطرين" : "شغلة ناطرة"}`} قرارك. إلك بس`; } catch {}
   }
   function gamesPage() {
     document.title = ((S.design.games || {}).title || "ألعاب") + " | " + (C.name || "");

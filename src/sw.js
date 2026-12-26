@@ -1,6 +1,6 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v863";
+const V = "ko-v864";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 // (v838) كاشير الفروع: صفحتو الخفيفة (cash.html) وقارئ الباركود محفوظين لحالهن، فبيفتح فوراً بلا نت. ما بينوجد هالمخزن إلا بجهاز فتح الكاشير (الزباين ما بيتأثّرو)
@@ -10,7 +10,7 @@ const offline = () => new Response("<!doctype html><html lang=ar dir=rtl><meta c
 // (v850) فتح فوري للي فات قبل (صاحب المتجر اختار 25/12/2026: «بيفتحلو الموقع من موبايلو فوراً وبعدها بيتحدّث لحالو»).
 // منحفظ نسختين بس: الرئيسية (/ar) وقالب فاضي لباقي الصفحات (/ar/~shell). الصفحة بترسم حالها حسب الرابط من بيانات الجهاز، والأسعار بتتحدّث بعدها بلحظة.
 // النسخة بتتجدّد بالخلفية بعد كل فتحة، فالمرة الجاي بتكون جديدة. حفظ من لوحة التحكم بنفس الجهاز بيمسحها (admin.js)
-const PAGES = /^\/ar(\/?|\/(all|browse|c|g|grp|p|page|search|login|cart|checkout|done|account|o|wholesale|games|exlib|goods|me|rank|u|predict|build)(\/.*)?)$/;
+const PAGES = /^\/ar(\/?|\/(all|browse|c|g|grp|p|page|search|login|cart|checkout|done|account|o|wholesale|games|exlib|goods|decide|me|rank|u|predict|build)(\/.*)?)$/;
 const ROOT = "/ar", TPL = "/ar/~shell", shellOf = (p) => (/^\/ar\/?$/.test(p) ? ROOT : TPL), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function shellPut(key) {
   const r = await fetch(key, { cache: "no-cache", credentials: "same-origin" });

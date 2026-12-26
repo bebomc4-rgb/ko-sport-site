@@ -32,6 +32,7 @@ const checks = [
   ["/ar/branch/m", /x-ko|KOBranch[\s\S]*serviceWorker/], ["/ar/branch/q/tags", /KOBranch/], ["/go.html", /go-sw\.js/], ["/go-sw.js", /Response\.redirect/],
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
+  ["/assets/decide.js?v=" + ver, /KODecide/], ["/api/decide/list", /^(?![\s\S]*"items")[\s\S]*سجّل دخول/, 401], ["/api/decide/n", /سجّل دخول/, 401], // «بدها نظرتك» (v864): لصاحب المتجر بس
   // (v853) النسختين: الخفيفة للزبون بلا كود الجملة والتمارين، والكاملة فيها كلشي. وملفات /assets/x ما بتنفتح مباشرة
   [`/assets/store.js?v=${ver}`, /^(?![\s\S]*data-wsown)[\s\S]*__koS[\s\S]*ko_full/], [`/assets/store.full.js?v=${ver}`, /^window\.__koS=1[\s\S]*data-wsown/], [`/assets/store.full.css?v=${ver}`, /\.exl-|\.wsx-/], ["/assets/x/index.bin", /./, 404],
   ["/assets/leaflet/leaflet.js", /Leaflet/], ["/manifest.webmanifest", /KO/], ["/assets/brand/icon-512.png", /./],

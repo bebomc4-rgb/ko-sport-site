@@ -4140,6 +4140,174 @@ async function goodsApi(request, env, path, m, ctx) {
   return bad("Method not allowed", 405);
 }
 
+// ---------- «بدها نظرتك» (v864، صاحب المتجر 26/12/2026: «كلشي هيك خربطة أو ما عرفتو حطو بقائمة مخصصة بالموقع وعطيني تنبيه واتس وأنا بشوف… وأنا باخد القرار بالموقع») ----------
+// صفحة #/decide لحسابو بس (decide.js). الخربطات بتنحسب من المنتجات نفسها كل ما يفتح الصفحة (dcdScan)، فيلي انحل بيختفي لحالو. قرارو بيتنفّذ فوراً، وإلو رجعة.
+//   dcd:ask  = [{k, h, x, p: ["r:<مفرق>" أو "w:<جملة>"], ans: [أجوبة جاهزة], at}]  أسئلة منكتبلو ياها (POST /api/decide/add من حسابو)، وجوابو بينقرا من dcd:done
+//   dcd:done = {d: [{id, k, at, t: شو صار، v, u: [[r|w، المنتج، الحقل، القديم، الجديد]]}], no: {k: وقت}}  آخر 150 قرار، ويلي قال عنو «اتركو»
+//   dcd:told = {k: وقت} يلي انبعت عنو واتساب · dcd:at = آخر فحص تلقائي · dcd:n = العدد المفتوح (لبطاقة «حسابي»)
+// ممنوع تنكتب أسماء منتجات الجملة هون (الريبو عام).
+const DCD_SYN = Object.fromEntries("فينوم=venum فنوم=venum ايفرلاست=everlast افرلاست=everlast اديداس=adidas فايرتكس=fairtex هوتزو=hotzo نايك=nike نايكي=nike بوما=puma بوكا=buka بينك=زهري وردي=زهري pink=زهري زهر=زهري اورانج=برتقالي orange=برتقالي purple=بنفسجي بنداج=باندج".split(" ").map((x) => x.split("=")));
+const DCD_STOP = new Set("من مع او و في على ل نوع".split(" ")), DCD_REST = /^(منتجات( اخري)?|اخري|بدون قسم|غير مصنف)?$/, DCD_SZ = "XXS XS S M L XL XXL 2XL XXXL 3XL 4XL 5XL 6XL".split(" ");
+const dcdTok = (t) => normAr(t).split(" ").map((w) => (w.length > 4 && w.startsWith("ال") ? w.slice(2) : w)).map((w) => DCD_SYN[w] || w).filter((w) => w && !DCD_STOP.has(w));
+const dcdH = (s) => { let a = 2166136261, b = 5381; for (const c of String(s)) { const x = c.codePointAt(0); a = Math.imul(a ^ x, 16777619); b = (Math.imul(b, 33) + x) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const dcdN = (v) => (v != null && v !== "" && isFinite(+v) ? +v : null), dcdUsd = (v) => "$" + +(+v).toFixed(2);
+// أغلاط كتابة بترجع كل فترة (كلمات عامة، مو أسماء منتجات)
+// أسئلة لصاحب المتجر منكتبها هون إذا متصفحو مو مفتوح معنا: {h: السؤال، x: شرح قصير، p: ["r:<رقم منتج مفرق>"]، ans: [أجوبة جاهزة]}. الريبو عام: بلا أسماء جملة ولا أرقام ولا معلومات زباين.
+// بتنزل بالقائمة وبيوصلو واتساب بعد الرفع، وبتختفي بس يجاوب. جوابو بحسابو بس (dcd:done)، فمنسألو أو منقراه من متصفحو
+const DCD_ASK = [
+  { h: "مباريات منتخب وأندية إسرائيل بقسم التوقعات: بتضل ولا بتنخفى؟", x: "بتوصل لحالها مع بطولات أوروبا. القسم لسا لحسابك بس، والجواب لازم قبل ما ينفتح للزباين.", ans: ["خفيها", "خلّيها"] },
+];
+let dcdFx = null; const dcdFixes = () => dcdFx || (dcdFx = [["باكس تاني|بااكستاني|باكستانى|باكستني", "باكستاني"], ["بنداج|بندج|باندح", "باندج"], ["حهاز", "جهاز"], ["سلكون|سليكون|سيلكون", "سيليكون"], ["تايكوندو|تيكواندو", "تايكواندو"], ["تماريين|تارين|تمارن", "تمارين"], ["بلاتيس|بيلاطس|بلاتس", "بيلاتس"], ["برادتور|بريدتور", "بريداتور"], ["بروتيين", "بروتين"], ["صصفارة", "صفارة"], ["درتس", "دارتس"], ["ننشاكو", "نونشاكو"]].map(([a, b]) => [MIG_WORD("(?:" + a + ")"), "$1" + b])); // MIG_WORD تحت بالملف: منبنيها وقت الحاجة
+function dcdFix(n) { let s = migName(String(n || "").replace(/([ء-ي])ـ+(?=[ء-ي])/g, "$1").replace(/ک/g, "ك").replace(/ی/g, "ي")); for (const [re, to] of dcdFixes()) s = s.replace(re, to); return s; }
+// اسم فيه شي مو طبيعي: [السبب، الاقتراح]، أو null
+function dcdName(n0) {
+  const n = String(n0 || "").replace(/\s+/g, " ").trim(), f = dcdFix(n), bare = (t) => t.replace(/\s+/g, ""), w = n.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/);
+  if (!n) return ["بلا اسم", ""];
+  if (bare(f) !== bare(n)) return ["فيه غلط بالكتابة", f];
+  if (/([ء-ي])\1\1/.test(n) || /(^|\s)([ءآأؤإئاةثجحخدذرزسشصضطظعغفقكهى])\2/.test(n)) return ["فيه حرف مكرر", n.replace(/([ء-غف-ي])\1\1+/g, "$1").replace(/(^|\s)([ء-غف-ي])\2/g, "$1$2")];
+  if (/[ء-غف-ي][A-Za-z]|[A-Za-z][ء-غف-ي]/.test(n)) return ["العربي والإنكليزي ملزّقين", n.replace(/([ء-غف-ي])(?=[A-Za-z])|([A-Za-z])(?=[ء-غف-ي])/g, "$1$2 ")];
+  if (w.length === 1 && (n.length < 4 || /^(منتج|غرض|قطعة|قطع|أداة|اداة|جهاز|طقم|مجموعة|شي)$/.test(n))) return ["الاسم ناقص، ما بيوضّح شو المنتج", n];
+  if (/\d\s*(\$|دولار|ل\.?س|ليرة)|\$\s*\d|\d{9,}/.test(n)) return ["فيه سعر أو رقم بالاسم", n];
+  for (let i = 1; i < w.length; i++) if (w[i].length > 2 && w[i] === w[i - 1]) return ["فيه كلمة مكررة", n.replace(/(^|\s)(\S{3,})(?:\s+\2)+(?=\s|$)/g, "$1$2")];
+  return null;
+}
+// الخيارات (قياس/لون) بعد التصليح، أو null إذا سليمة: خيار مكتوب مرتين، أو كم قياس بزر واحد («القياس : S-M-L»)
+function dcdOpts(O) {
+  const L = [], seen = new Set(), U = [], key = (o) => o.replace(/^\s*(ال)?(قياس|مقاس|لون)(ات)?\s*[:：]?\s*/, "").replace(/\s+/g, "").toLowerCase(); let cut = 0;
+  for (const o of Array.isArray(O) ? O : []) { const t = String(o).trim(), q = t.replace(/^\s*(ال)?(قياس|مقاس|لون)(ات)?\s*[:：]?\s*/, "").split(/\s*[-–،,/|]\s*/).filter(Boolean); if (O.length === 1 && q.length > 1 && q.every((x) => DCD_SZ.includes(x.toUpperCase()))) { L.push(...q.map((x) => x.toUpperCase())); cut = 1; } else L.push(t); }
+  for (const o of L) { const k = key(o) || o; if (seen.has(k)) continue; seen.add(k); U.push(o); }
+  if (!L.length || (!cut && U.length === L.length)) return null;
+  const at = (o) => DCD_SZ.indexOf(o.toUpperCase()); if (U.every((o) => at(o) >= 0)) U.sort((a, b) => at(a) - at(b)); else if (U.every((o) => /^\d+(\.\d+)?$/.test(o))) U.sort((a, b) => a - b);
+  return U;
+}
+// كل الخربطات يلي بتبيّن من البيانات. P مفرق، W جملة، C كلفة المفرق {رقم: دولار}، net = السعر بعد الخصم يلي بينطبق لحالو
+function dcdScan(P, W, C, net) {
+  const out = [], vis = (P || []).filter((p) => p && p.id && !p.hidden), T = new Map(vis.map((p) => [p, dcdTok(p.name)])), add = (t, id, p, o) => out.push({ k: t + ":" + dcdH(id), t, p, o: o || {} });
+  // نفس المنتج مرتين: نفس الكلمات بالاسم، حتى لو الماركة مرة بالعربي ومرة بالإنكليزي أو الترتيب غير
+  const G = new Map(); for (const p of vis) { const u = [...new Set(T.get(p))].sort(); if (u.length < 2) continue; const k = u.join(" "); if (!G.has(k)) G.set(k, []); G.get(k).push(p); }
+  for (const L of G.values()) if (L.length > 1 && L.length < 9) add("dup", L.map((p) => p.id).sort().join("|"), L.map((p) => "r:" + p.id));
+  // بالجملة: نفس رقم الموديل بمنتجين، ومعو يا إما نفس الاسم يا إما علامة «تأكّد إنو مو مكرر» من قراءة الصورة (x.dup)
+  const WG = new Map(); for (const x of W || []) { const k = x && x.id && !x.inbox && !x.job ? String(x.model || "").replace(/\s+/g, "").toLowerCase() : ""; if (k.length < 3 || !/\d/.test(k)) continue; if (!WG.has(k)) WG.set(k, []); WG.get(k).push(x); }
+  for (const L of WG.values()) if (L.length > 1 && L.length < 9) { const u = (x) => [...new Set(dcdTok(x.name))].sort().join(" "), a = u(L[0]); if (L.some((x) => x.dup) || (a && L.every((x) => u(x) === a))) add("dup", "w|" + L.map((x) => x.id).sort().join("|"), L.map((x) => "w:" + x.id), { m: String(L[0].model).trim() }); }
+  // السعر: بلا سعر، أقل من كلفتو، التاجر بيدفع أكتر من الزبون، أو بعيد كتير عن يلي متلو
+  const wb = new Map(); for (const x of W || []) if (x && x.bx) wb.set(x.bx, x);
+  const wp = (x) => { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0); return L.length ? Math.min(...L) : null; };
+  const kw = (p) => T.get(p).filter((w) => /[؀-ۿ]/.test(w) || w === "mma" || w === "trx").slice(0, 2), K2 = new Map(vis.map((p) => [p, kw(p)])), PG = new Map();
+  for (const p of vis) { const k = K2.get(p); if (k.length < 2 || !(+p.price > 0)) continue; const g = k.join(" "); if (!PG.has(g)) PG.set(g, []); PG.get(g).push(+p.price); }
+  for (const p of vis) {
+    const pr = +p.price || 0, n = pr > 0 ? net(p) : 0, x = p.bx && wb.get(p.bx), c = dcdN(C[p.bx ? "x:" + p.bx : p.id]) ?? (x ? wp(x) : null), L = PG.get(K2.get(p).join(" ")) || [], m = L.length > 5 ? L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)] : 0, off = n < pr ? " بعد الخصم" : "";
+    if (!(pr > 0)) add("price", p.id + "|0", ["r:" + p.id], { x: "نازل عالموقع بلا سعر" });
+    else if (c > 0 && n < c) add("price", `${p.id}|c${pr}|${c}`, ["r:" + p.id], { x: `بينباع بـ ${dcdUsd(n)}${off}، وكلفتو عليك ${dcdUsd(c)}` });
+    else if (m && (pr > m * 4 || pr < m / 4)) add("price", `${p.id}|m${pr}`, ["r:" + p.id], { x: `سعرو ${dcdUsd(pr)}، ويلي متلو حوالي ${dcdUsd(m)}` });
+  }
+  for (const p of vis) { const u = dcdOpts(p.options); if (u) add("opt", p.id + "|" + p.options.join("|"), ["r:" + p.id], { was: p.options, s: u }); }
+  for (const [L, s] of [[vis, "r:"], [(W || []).filter((x) => x && x.id && !x.inbox), "w:"]]) for (const p of L) { const y = dcdName(p.name); if (y) add("name", s + p.id + "|" + p.name, [s + p.id], { x: y[0], s: y[1] }); }
+  for (const p of vis) if (!p.image && !(p.images || []).length) add("img", p.id, ["r:" + p.id]);
+  // القسم: يلي ضايعين بـ«منتجات أخرى» أو بلا قسم، مع اقتراح من المنتجات يلي بتشبهو
+  const c1 = {}, c2 = {}, up = (O, k, c) => { const o = O[k] || (O[k] = {}); o[c] = (o[c] || 0) + 1; }, top = (o, min, sh) => { const L = Object.entries(o || {}).sort((a, b) => b[1] - a[1]), n = L.reduce((a, x) => a + x[1], 0); return n >= min && L[0][1] / n >= sh ? L[0][0] : ""; };
+  for (const p of vis) { const k = K2.get(p); if (DCD_REST.test(normAr(p.category)) || !k.length) continue; up(c1, k[0], p.category); if (k[1]) up(c2, k.join(" "), p.category); }
+  for (const p of vis) if (DCD_REST.test(normAr(p.category))) { const k = K2.get(p), a = k[1] ? c2[k.join(" ")] : null, one = top(c1[k[0]], 1, 0.75); add("cat", p.id + "|" + p.category, ["r:" + p.id], { c: p.category || "", s: (a && (top(a, 2, 0.6) || (one && top(a, 1, 1) === one ? one : ""))) || top(c1[k[0]], 2, 0.75) }); }
+  return out;
+}
+async function dcdLoad(env, request) {
+  const [P, W, C, S, mk, ask, dn] = await Promise.all([env.STORE.get("products", "json"), env.STORE.get("wholesale:items", "json"), brCostGet(env).catch(() => ({})), getSettings(env, request), wsMarkup(env).catch(() => 0), env.STORE.get("dcd:ask", "json"), env.STORE.get("dcd:done", "json")]);
+  const list = Array.isArray(P) ? P : await getProducts(env, request), D = { d: (dn && dn.d) || [], no: (dn && dn.no) || {} }, said = new Set(D.d.map((x) => x.k));
+  const asks = [...DCD_ASK.map((x) => ({ ...x, k: "ask:" + dcdH(x.h + "|" + (x.x || "")) })), ...(Array.isArray(ask) ? ask : [])];
+  const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S))].filter((x) => !D.no[x.k]);
+  return { P: list, W: Array.isArray(W) ? W : [], C, S, mk, D, open };
+}
+const DCD_T = { ask: "سؤال إلك", dup: "نفس المنتج نازل مرتين", price: "سعر بدو نظرة", opt: "خيارات مكررة أو ملزّقة", name: "اسم بدو نظرة", img: "منتج بلا صورة", cat: "منتج بلا قسم واضح" };
+const dcdCnt = (n) => (n === 1 ? "شغلة وحدة" : n === 2 ? "شغلتين" : `${n} ${n <= 10 ? "شغلات" : "شغلة"}`);
+// رسالة وحدة لكل الجديد. بترجّع true إذا وصلت للبوت
+async function dcdTell(env, S, L) {
+  const c = {}; for (const x of L) c[x.t] = (c[x.t] || 0) + 1;
+  const text = `👀 ${dcdCnt(L.length)} بدها نظرتك بالموقع:\n\n${Object.keys(DCD_T).filter((t) => c[t]).map((t) => `• ${DCD_T[t]}${c[t] > 1 ? ` (${c[t]})` : ""}`).join("\n")}\n\nالصور والأزرار جاهزة، والقرار إلك:\n${SITE}/ar/decide`;
+  let ok = false; for (const to of ((S.notify && S.notify.whatsapp) || ["963938986875"]).slice(0, 5)) ok = (await botSign(env, "notify", to, text).catch(() => false)) || ok; return !!ok;
+}
+// حذف مكرر من الجملة: نفس زر «احذف» بصفحة الجملة (بيروح عالمحذوف يومين)، بس لكم منتج سوا وبكتابة وحدة لكل مفتاح. dcdBack بترجّعهن
+async function dcdDrop(env, L) {
+  const t = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}, at = Date.now(); for (const x of L) t[x.id] = at; await env.STORE.put("wholesale:tomb", JSON.stringify(t));
+  const ph = L.map((x) => x.ph).filter((h) => /^[0-9a-f]{16}$/.test(h || "")); if (ph.length) await env.STORE.put("wholesale:delph", JSON.stringify([...((await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []).filter((h) => !ph.includes(h)), ...ph].slice(-20000)));
+  const tr = await wsTrashGet(env), add = L.filter((x) => !tr.some((o) => o.x.id === x.id)).map((x) => ({ x, at })); if (add.length) await env.STORE.put("wholesale:trash", JSON.stringify([...add, ...tr].slice(0, 300)));
+}
+async function dcdBack(env, ids) {
+  const tr = await wsTrashGet(env), L = ids.map((i) => (tr.find((o) => o.x.id === i) || {}).x); if (L.some((x) => !x)) return false;
+  const t = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}; for (const i of ids) delete t[i]; await env.STORE.put("wholesale:tomb", JSON.stringify(t));
+  const ph = L.map((x) => x.ph).filter(Boolean), dl = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []; if (dl.some((h) => ph.includes(h))) await env.STORE.put("wholesale:delph", JSON.stringify(dl.filter((h) => !ph.includes(h))));
+  for (let n = 0; n < 4; n++) {
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], miss = L.filter((x) => !all.some((o) => o.id === x.id)); if (!miss.length) { await env.STORE.put("wholesale:trash", JSON.stringify((await wsTrashGet(env)).filter((o) => !ids.includes(o.x.id)))); return true; }
+    if (all.length || n) await env.STORE.put("wholesale:items", JSON.stringify([...miss.map((x) => ({ ...x, edAt: Date.now() })), ...all])).catch(() => {}); await new Promise((ok) => setTimeout(ok, 1050));
+  }
+  return false;
+}
+// تعديلات الجملة [[رقم، حقل، قيمة]]: منقرا القائمة هلق ومنغيّر هالحقول بس (البوت ممكن يكون ضاف منتج بنفس اللحظة)، ومنتأكد إنها انحفظت
+async function dcdWs(env, E) {
+  const read = async () => (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], has = (A) => A.length && E.every(([i, f, v]) => { const x = A.find((o) => o.id === i); return !x || x[f] === v; });
+  for (let t = 0; t < 4; t++) {
+    const A = await read(); if (A.length) { for (const [i, f, v] of E) { const x = A.find((o) => o.id === i); if (x) x[f] = v; } await dcdSave(() => env.STORE.put("wholesale:items", JSON.stringify(A))); }
+    await new Promise((ok) => setTimeout(ok, 300 + t * 500)); if (has(await read())) return true;
+  }
+  return false;
+}
+let dcdAt = 0;
+async function dcdTick(env, request) { // من heartbeat: كل 3 ساعات بين 9 الصبح و11 المسا، وأول مرة فوراً
+  const now = Date.now(); if (now - dcdAt < 20 * 60e3) return; const at = +(await env.STORE.get("dcd:at")) || 0; dcdAt = now;
+  const h = +new Date(now + 3 * 3600e3).toISOString().slice(11, 13); if (at && (now - at < 3 * 3600e3 || h < 9 || h >= 23)) return;
+  await env.STORE.put("dcd:at", String(now));
+  const R = await dcdLoad(env, request), told = (await env.STORE.get("dcd:told", "json")) || {}, fresh = R.open.filter((x) => !told[x.k]); await env.STORE.put("dcd:n", String(R.open.length));
+  if (!fresh.length || !(await dcdTell(env, R.S, fresh))) return; // البوت ما ردّ: منجرّب بالفحص الجاي
+  for (const x of fresh) told[x.k] = now; await env.STORE.put("dcd:told", JSON.stringify(Object.fromEntries(Object.entries(told).sort((a, b) => b[1] - a[1]).slice(0, 3000))));
+}
+const dcdSave = async (fn) => { for (let t = 0; ; t++) try { return await fn(); } catch (e) { if (t > 2) throw e; await new Promise((ok) => setTimeout(ok, 1100)); } }; // KV: كتابة وحدة بالثانية لنفس المفتاح، وهو ممكن يكبس على قرارين ورا بعض
+async function decideApi(request, env, path, m, ctx) {
+  const no = { "cache-control": "private, no-store" }, bad = (error, st) => json({ error }, st || 400, no), a = await acctFromReq(request, env).catch(() => null);
+  if (!isAdmin(request, env, "owner") && !(a && PRED_TESTERS.includes(a.phone))) return bad(a ? "هالصفحة مو متاحة لحسابك" : "سجّل دخول من جديد", a ? 403 : 401);
+  const act = path.slice("/api/decide/".length), now = Date.now(); if (act === "n" && m === "GET") { let n = await env.STORE.get("dcd:n"); if (n == null) { n = (await dcdLoad(env, request)).open.length; await env.STORE.put("dcd:n", String(n)); } return json({ n: +n || 0 }, 200, no); }
+  if (act !== "list" && m !== "POST") return bad("Method not allowed", 405);
+  const b = m === "POST" ? (await request.json().catch(() => null)) || {} : {}, R = await dcdLoad(env, request), byP = new Map(R.P.map((p) => [String(p.id), p])), byW = new Map(R.W.map((x) => [String(x.id), x]));
+  if (act === "list" && m === "GET") {
+    const ser = (q) => { const id = q.slice(2), p = q[0] === "w" ? byW.get(id) : byP.get(id); if (!p) return null; const L = q[0] === "w" ? [p.price, ...(p.vars || []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0) : [+p.price || 0]; return { q, n: p.name || "", im: (q[0] === "w" ? p.img : p.image || (p.images || [])[0]) || "", pr: L.length && Math.min(...L) > 0 ? Math.min(...L) : null, ni: q[0] === "w" ? 0 : (p.images || []).length || (p.image ? 1 : 0), op: q[0] === "w" ? [] : p.options || [], c: q[0] === "w" ? "" : p.category || "", st: q[0] === "w" ? 1 : p.inStock ? 1 : 0, sd: p.sold || 0 }; };
+    const items = R.open.map((x) => ({ ...x, p: x.p.map(ser).filter(Boolean) })), cats = [...new Set(R.P.filter((p) => !p.hidden && !DCD_REST.test(normAr(p.category))).map((p) => p.category))].sort((x, y) => x.localeCompare(y, "ar"));
+    later(ctx, env.STORE.put("dcd:n", String(R.open.length)));
+    const W = R.W.filter((x) => x && x.id), pc = (await env.STORE.get("exlib:pcov", "json").catch(() => null)) || {}, np = W.filter((x) => !x.inbox && ![x.price, ...(x.vars || []).map((v) => v && v.price)].some((v) => dcdN(v) != null)).length;
+    return json({ items, cats, done: R.D.d.slice(0, 30).map(({ id, at, t }) => ({ id, at, t })), ws: { np, wa: W.filter((x) => x.inbox).length, cv: EXL_PCW.filter((c) => !(pc[c] || {}).s).length } }, 200, no);
+  }
+  const D = R.D, id = now.toString(36) + dcdH(String(Math.random())).slice(0, 5); let pd = 0; const res = [], WE = [], DR = []; // WE = تعديل بالجملة، DR = حذف من الجملة
+  const set = (U, s, p, f, v) => { U.push([s, String(p.id), f, p[f] === undefined ? null : p[f], v]); if (v === null) delete p[f]; else p[f] = v; if (s === "r") pd = 1; else WE.push([String(p.id), f, v]); };
+  if (act === "do") {
+    const by = new Map(R.open.map((x) => [x.k, x])), cats = new Set(R.P.map((p) => p.category));
+    for (const [i, q] of (Array.isArray(b.L) ? b.L : []).slice(0, 200).entries()) {
+      const x = by.get(String((q && q.k) || "")), A = String((q && q.act) || ""), v = q && q.v, U = []; let t = ""; if (!x) { res.push({ k: q && q.k, gone: 1, t: "انحلّت من قبل" }); continue; }
+      const one = x.p[0] || "", p = one[0] === "w" ? byW.get(one.slice(2)) : byP.get(one.slice(2)), nm = (o) => `«${clip(o && o.name, 70)}»`;
+      if (A === "no") { D.no[x.k] = now; t = x.t === "ask" ? "تركت السؤال" : `تركنا ${nm(p)} متل ما هوي`; }
+      else if (x.t === "ask" && A === "ans") { const s = clip(v, 500); if (!s) return bad("اكتب جواب"); t = `جوابك: ${s}`; }
+      else if (x.t === "dup" && A === "keep" && one[0] === "w") { const w = x.p.includes(v) && byW.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byW.get(k.slice(2))).filter((o) => o && o !== w); for (const o of off) { U.push(["x", String(o.id), "", 0, 1]); DR.push(o); } t = `خلّينا ${nm(w)} بالجملة، وحذفنا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
+      else if (x.t === "dup" && A === "keep") { const w = x.p.includes(v) && byP.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byP.get(k.slice(2))).filter((o) => o && o !== w); set(U, "r", w, "aliases", [...new Set([...(w.aliases || []), ...off.flatMap((o) => [o.id, ...(o.aliases || [])])])]); for (const o of off) set(U, "r", o, "hidden", true); t = `خلّينا ${nm(w)}، وخبّينا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
+      else if (x.t === "opt" && A === "fix") { set(U, "r", p, "options", x.o.s); t = `صلّحنا خيارات ${nm(p)}`; }
+      else if (x.t === "cat" && A === "cat") { if (!cats.has(v) || DCD_REST.test(normAr(v))) return bad("اختار قسم"); set(U, "r", p, "category", v); t = `نقلنا ${nm(p)} لـ«${v}»`; }
+      else if (x.t === "price" && A === "price") { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; if (!(n > 0 && n < 100000)) return bad("اكتب السعر بالدولار"); set(U, "r", p, "price", n); t = `سعر ${nm(p)} صار ${dcdUsd(n)}`; }
+      else if (x.t === "name" && A === "name") { const s = clip(String(v || "").replace(/\s+/g, " "), 110); if (s.length < 3) return bad("اكتب الاسم"); if (s === p.name) { D.no[x.k] = now; t = `تركنا ${nm(p)} متل ما هوي`; } else { const o = nm(p); set(U, one[0], p, "name", s); t = `${o} صار «${s}»`; } }
+      else if ((x.t === "img" || x.t === "price") && A === "hide") { set(U, "r", p, "hidden", true); t = `خبّينا ${nm(p)} عن الزباين`; }
+      else return bad("قرار مو معروف");
+      const r = { id: id + i, k: x.k, at: now, t, ...(x.t === "ask" ? { v: clip(v, 500) } : {}), u: U }; D.d.unshift(r); by.delete(x.k); res.push({ k: x.k, id: r.id, t });
+    }
+    if (!res.length) return bad("ما في شي ينحفظ");
+  } else if (act === "undo") {
+    const r = D.d.find((x) => x.id === b.id); if (!r) return bad("هالقرار مو موجود", 404); const del = (r.u || []).filter((e) => e[0] === "x").map((e) => e[1]);
+    if (del.length && !(await dcdBack(env, del))) return bad("مرّ أكتر من يومين عالحذف، ما عاد في رجعة", 409); if (del.length) r.u = []; const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null), L = (r.u || []).map(([s, i, f, o, v]) => [s, (s === "w" ? byW : byP).get(i), f, o, v]);
+    if (L.some(([, p, f, , v]) => !p || !same(p[f], v))) return bad("المنتج تغيّر من بعد هالقرار، فما رجّعنا شي", 409);
+    for (const [s, p, f, o] of L) set([], s, p, f, o); D.d = D.d.filter((x) => x !== r); delete D.no[r.k]; res.push({ k: r.k, id: r.id, t: "رجعت متل ما كانت" });
+  } else if (act === "add") {
+    const old = (await env.STORE.get("dcd:ask", "json")) || [], add = (Array.isArray(b.items) ? b.items : []).slice(0, 30).map((x) => ({ h: clip(x && x.h, 90), x: clip(x && x.x, 600), p: (Array.isArray(x && x.p) ? x.p : []).map(String).filter((q) => /^[rw]:/.test(q) && (q[0] === "w" ? byW : byP).has(q.slice(2))).slice(0, 6), ans: (Array.isArray(x && x.ans) ? x.ans : []).map((s) => clip(s, 60)).filter(Boolean).slice(0, 5), at: now })).filter((x) => x.h).map((x) => ({ k: "ask:" + dcdH(x.h + "|" + x.x + "|" + x.p.join()), ...x })).filter((x) => !old.some((o) => o.k === x.k));
+    if (!add.length) return bad("ما في سؤال جديد"); await dcdSave(() => env.STORE.put("dcd:ask", JSON.stringify([...add, ...old].slice(0, 200)))); const told = (await env.STORE.get("dcd:told", "json")) || {}, sent = b.quiet ? false : await dcdTell(env, R.S, add.map((x) => ({ ...x, t: "ask" })));
+    if (sent) { for (const x of add) told[x.k] = now; await env.STORE.put("dcd:told", JSON.stringify(told)); } return json({ ok: true, n: add.length, sent }, 200, no);
+  } else return bad("Method not allowed", 405);
+  if (WE.length && !(await dcdWs(env, WE))) return bad("ما انحفظ، جرّب كمان مرة", 409);
+  if (pd) await dcdSave(() => saveProducts(env, R.P)); if (DR.length) await dcdSave(() => dcdDrop(env, DR));
+  D.d = D.d.slice(0, 150); D.no = Object.fromEntries(Object.entries(D.no).sort((x, y) => y[1] - x[1]).slice(0, 4000)); await dcdSave(() => env.STORE.put("dcd:done", JSON.stringify(D)));
+  const n = (act === "do" ? R.open.length - res.filter((x) => !x.gone).length : R.open.length + 1); later(ctx, dcdSave(() => env.STORE.put("dcd:n", String(Math.max(0, n))))); return json({ ok: true, res, n: Math.max(0, n) }, 200, no);
+}
+
 // ---------- الجملة (1/12/2026، صاحب المتجر: «صفحة خاصة للجملة… هلق ما بدي ياها تظهر غير لرقم 0938986875») ----------
 // المنتجات: KV wholesale:items = [{id, img, name, model, price (دولار), sizes[], colors:[{name, hex, box:[y0,x0,y1,x1] من 1000}], at}]
 // مين بيشوفها: wholesale:phones (افتراضياً رقم صاحب المتجر)، وصاحب اللوحة. السيرفر بيتأكّد، مو بس الواجهة.
@@ -6628,7 +6796,7 @@ ${same.length ? `<h2>منتجات مشابهة</h2><ul>${same.map(cardHtml).join
     return { title: seoCut(`${t}`.includes(name) ? t : `${t} | ${name}`, 70), desc: seoCut(seoPlain(txt.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1") || t), 158), canon: cu, type: "article", ld, body: `<div class="ssr"><nav><a href="/ar">الرئيسية</a></nav><h1>${seoEsc(t)}</h1>${html}</div>`, first: `<div class="ssr-v"><article class="page-doc"><h1 class="page-title">${seoEsc(t)}</h1>${html}</article></div>` };
   }
   // أقسام الموقع يلي بترسمها الواجهة (متل R_KNOWN بـ store.js): برّا غوغل، بس مو «رابط غلط»
-  if (["grp", "train", "workout", "exercises", "me", "rank", "u", "exlib", "goods", "build", "idcard"].includes(a)) return { noindex: true, title: name };
+  if (["grp", "train", "workout", "exercises", "me", "rank", "u", "exlib", "goods", "decide", "build", "idcard"].includes(a)) return { noindex: true, title: name };
   return { nf: 1, noindex: true, title: `ما لقينا الصفحة | ${name}` }; // any other deep page stays out of Google, so Google's extra links always lead to real pages
 }
 
@@ -6674,7 +6842,7 @@ const BK_G = {
   wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph"], p: ["wsl:"], n: "wholesale:items" },
   orders: { t: "الطلبات", u: "طلب", k: ["sales"], p: ["order:", "orderid:", "acctord2:"], n: "order:" },
   accounts: { t: "الزباين", u: "حساب", k: ["customers", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
-  branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "gds:cfg", "gds:map"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
+  branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
   site: { t: "المنتجات والإعدادات", u: "منتج", k: ["products", "settings"], p: [], n: "products" },
 };
 const BK_META = new Set(["bre:", "brb:"]); // كل معلوماتها بالـ metadata، والقائمة بتجيبها بلا ما نقرا كل مفتاح لحالو
@@ -7464,6 +7632,7 @@ async function heartbeat(request, env, ctx) {
   await pagesDel(env).catch(() => {});
   if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
   await brLinkTell(env, request).catch(() => {}); // باركودات ربطوها الموظفين من شوي
+  await dcdTick(env, request).catch(() => {}); // «بدها نظرتك»: خربطات جديدة ← واتساب لصاحب المتجر
   await bkTick(env).catch((e) => env.STORE.put("bk:err", new Date().toISOString() + " " + String((e && e.message) || e).slice(0, 200)).catch(() => {})); // (v853) النسخة اليومية
   if (mig6Done) await qdSync(env).catch(() => {});
   await subsTick(env, false).catch(() => {});
@@ -9282,6 +9451,7 @@ const koMain = {
       }
       if (path.startsWith("/api/exlib/")) return exlibApi(request, env, path, m);
       if (path.startsWith("/api/branch/")) return branchApi(request, env, path, m, ctx); // مبيعات الفرعين (v827)
+      if (path.startsWith("/api/decide/")) return decideApi(request, env, path, m, ctx); // «بدها نظرتك» لصاحب المتجر بس (v862)
       if (path.startsWith("/api/goods/")) return goodsApi(request, env, path, m, ctx); // فرز البضاعة لصاحب المتجر بس (v839)
       // شبكة الأمان: البوت بيسحب كل كم دقيقة أسماء الحسابات الجديدة (آخر 3 أيام)، فلو ضاع إرسال اسم ما بيضل الرقم «زبون»
       if (path === "/api/acct/recent-names" && m === "GET") {
