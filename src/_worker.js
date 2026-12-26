@@ -1916,6 +1916,9 @@ async function teamsAi(env, L) {
 }
 const PRED_FEM = /women|woman|womens|female|féminin|femenin|femmin|frauen|ladies|girls|\(w\)|\bW\b(?= *$)|سيدات|نسائي|بنات/i;
 const predFem = (mt) => PRED_FEM.test([mt.league, mt.ev, mt.a, mt.b].join(" "));
+// صاحب المتجر (26/12/2026، جوابو بقائمة «بدها نظرتك»: «خفيها»): ولا مباراة لمنتخب إسرائيل أو أنديتها (بتجي لحالها مع بطولات أوروبا). للقدم والسلة بس: Israel اسم أول عند مقاتلين
+const PRED_IL = /\b(israel|israeli|maccabi|hapoel|beitar|ironi|ashdod)\b|\bbnei (sakhnin|yehuda|reineh)\b|kiryat shmona|[إا]سرائيل|ما?كابي|ها?بوعيل|بيتار (القدس|تل)|سخنين|بني يهودا|[أا]شدود|كريات شمونة/i;
+const predNo = (mt) => predFem(mt) || (/^(football|basketball)$/.test(mt.sport) && PRED_IL.test([mt.a, mt.b, mt.ae, mt.be].join(" | "))); // يلي ما منعرضو ولا منخزّنو
 const PRED_TBA = /\b(TBA|TBD)\b|^\s*$/i; // نزال لسا ما انعرف أطرافو (ESPN بيحط «TBA» و«Opponent TBA»): ما منعرضو
 const predTba = (mt) => PRED_TBA.test(String(mt.a || "")) || PRED_TBA.test(String(mt.b || ""));
 // صاحب المتجر (16 تشرين التاني 2026): «بكرة القدم أهم المباريات فقط، والسلة كمان، والملاكمة كمان».
@@ -2453,7 +2456,7 @@ async function predSync(env, force) {
     for (let j = 0; j < D.length; j++) boardDirty = (await predSettle(env, B, ...D[j], PK[j])) || boardDirty;
   }
   // منشيل يلي خلص من أكتر من 3 أيام (النقاط بتضل محفوظة بالترتيب)
-  const keep = [...byId.values()].filter((x) => !predFem(x)).filter((x) => !(x.src && predTba(x))).filter((x) => x.dOnly ? !((x.aid && ATH[x.aid] && ATH[x.aid].g === "F") || (x.bid && ATH[x.bid] && ATH[x.bid].g === "F")) : !(x.sport === "ufc" && x.src && x.aid && (ATH[x.aid] ? ATH[x.aid].g !== "M" : true) || x.sport === "ufc" && x.src && x.bid && (ATH[x.bid] ? ATH[x.bid].g !== "M" : true))).filter((x) => !(x.src === "mma-other" && /\bPFL\b/i.test((x.org || "") + " " + (x.league || "") + " " + (x.ev || "")))).filter((x) => !(x.at < now - 3 * 864e5 && ((x.res && !x.xa) || x.at < now - 7 * 864e5))).sort((x, y) => x.at - y.at).slice(0, 1500); // كان 600 وصار يقصّ نزالات القتال البعيدة
+  const keep = [...byId.values()].filter((x) => !predNo(x)).filter((x) => !(x.src && predTba(x))).filter((x) => x.dOnly ? !((x.aid && ATH[x.aid] && ATH[x.aid].g === "F") || (x.bid && ATH[x.bid] && ATH[x.bid].g === "F")) : !(x.sport === "ufc" && x.src && x.aid && (ATH[x.aid] ? ATH[x.aid].g !== "M" : true) || x.sport === "ufc" && x.src && x.bid && (ATH[x.bid] ? ATH[x.bid].g !== "M" : true))).filter((x) => !(x.src === "mma-other" && /\bPFL\b/i.test((x.org || "") + " " + (x.league || "") + " " + (x.ev || "")))).filter((x) => !(x.at < now - 3 * 864e5 && ((x.res && !x.xa) || x.at < now - 7 * 864e5))).sort((x, y) => x.at - y.at).slice(0, 1500); // كان 600 وصار يقصّ نزالات القتال البعيدة
   await env.STORE.put("pred:matches", JSON.stringify(keep));
   if (boardDirty) await env.STORE.put("pred:board", JSON.stringify(B));
   await env.STORE.put("pred:errs", JSON.stringify(errs.slice(0, 20))).catch(() => {});
@@ -2490,8 +2493,8 @@ async function predApi(request, env, path, m, ctx) {
     const boxAll = cfg.impAll !== false || !L.some((mt) => mt.sport === "boxing" && mt.imp), impOk = (mt) => cfg.impAll !== false || !!mine[mt.id] || predImp(mt, boxAll); // بالملاكمة: إذا المصدر ما عطى ولا إشارة لقب، منعرض الكل أحسن ما يفضى القسم
     return json({ owner, live, now: Date.now(), sync: last, tiers: PRED_TIERS, cpDays: PRED_CP_DAYS, sports: PRED_SPORTS, leagues: (() => { const on = predOn(cfg); return PRED_LEAGUES.map((x) => ({ k: x.k, n: x.n || "MMA (منظمات تانية)", sp: x.sp, on: on.has(x.k) })); })(),
       me: acct ? { name: acct.name, ...predMe(predRow(B, P, acct.phone), ME) } : null,
-      orgsAll: owner ? [...new Map(L.filter((mt) => !predFem(mt)).map((mt) => { const o = predOut(mt); return [o.sport + "|" + o.org, { k: o.sport + "|" + o.org, sp: o.sport, n: o.org, hid: hideO.has(o.sport + "|" + o.org) }]; })).values()] : undefined,
-      matches: L.filter((mt) => !predFem(mt) && !(mt.src && predTba(mt)) && (!mt.xa || mine[mt.id])).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, nOf(mt.id), mine[mt.id]))), board });
+      orgsAll: owner ? [...new Map(L.filter((mt) => !predNo(mt)).map((mt) => { const o = predOut(mt); return [o.sport + "|" + o.org, { k: o.sport + "|" + o.org, sp: o.sport, n: o.org, hid: hideO.has(o.sport + "|" + o.org) }]; })).values()] : undefined,
+      matches: L.filter((mt) => !predNo(mt) && !(mt.src && predTba(mt)) && (!mt.xa || mine[mt.id])).filter(impOk).filter((mt) => !hideO.has(mt.sport + "|" + (mt.org || (mt.league || "").split(" · ")[0] || ""))).filter((mt) => !/^(ufc|boxing|football|basketball)$/.test(mt.sport) || mt.ai || mt.bi || mine[mt.id]).map((mt) => predPic(cfg, predOut(mt, nOf(mt.id), mine[mt.id]))), board });
   }
   if (path === "/api/pred/info" && m === "GET") {
     const id = clip(new URL(request.url).searchParams.get("id"), 80);
@@ -4154,9 +4157,7 @@ const dcdN = (v) => (v != null && v !== "" && isFinite(+v) ? +v : null), dcdUsd 
 // أغلاط كتابة بترجع كل فترة (كلمات عامة، مو أسماء منتجات)
 // أسئلة لصاحب المتجر منكتبها هون إذا متصفحو مو مفتوح معنا: {h: السؤال، x: شرح قصير، p: ["r:<رقم منتج مفرق>"]، ans: [أجوبة جاهزة]}. الريبو عام: بلا أسماء جملة ولا أرقام ولا معلومات زباين.
 // بتنزل بالقائمة وبيوصلو واتساب بعد الرفع، وبتختفي بس يجاوب. جوابو بحسابو بس (dcd:done)، فمنسألو أو منقراه من متصفحو
-const DCD_ASK = [
-  { h: "مباريات منتخب وأندية إسرائيل بقسم التوقعات: بتضل ولا بتنخفى؟", x: "بتوصل لحالها مع بطولات أوروبا. القسم لسا لحسابك بس، والجواب لازم قبل ما ينفتح للزباين.", ans: ["خفيها", "خلّيها"] },
-];
+const DCD_ASK = [];
 let dcdFx = null; const dcdFixes = () => dcdFx || (dcdFx = [["باكس تاني|بااكستاني|باكستانى|باكستني", "باكستاني"], ["بنداج|بندج|باندح", "باندج"], ["حهاز", "جهاز"], ["سلكون|سليكون|سيلكون", "سيليكون"], ["تايكوندو|تيكواندو", "تايكواندو"], ["تماريين|تارين|تمارن", "تمارين"], ["بلاتيس|بيلاطس|بلاتس", "بيلاتس"], ["برادتور|بريدتور", "بريداتور"], ["بروتيين", "بروتين"], ["صصفارة", "صفارة"], ["درتس", "دارتس"], ["ننشاكو", "نونشاكو"]].map(([a, b]) => [MIG_WORD("(?:" + a + ")"), "$1" + b])); // MIG_WORD تحت بالملف: منبنيها وقت الحاجة
 function dcdFix(n) { let s = migName(String(n || "").replace(/([ء-ي])ـ+(?=[ء-ي])/g, "$1").replace(/ک/g, "ك").replace(/ی/g, "ي")); for (const [re, to] of dcdFixes()) s = s.replace(re, to); return s; }
 // اسم فيه شي مو طبيعي: [السبب، الاقتراح]، أو null
@@ -4186,9 +4187,12 @@ function dcdScan(P, W, C, net) {
   // نفس المنتج مرتين: نفس الكلمات بالاسم، حتى لو الماركة مرة بالعربي ومرة بالإنكليزي أو الترتيب غير
   const G = new Map(); for (const p of vis) { const u = [...new Set(T.get(p))].sort(); if (u.length < 2) continue; const k = u.join(" "); if (!G.has(k)) G.set(k, []); G.get(k).push(p); }
   for (const L of G.values()) if (L.length > 1 && L.length < 9) add("dup", L.map((p) => p.id).sort().join("|"), L.map((p) => "r:" + p.id));
-  // بالجملة: نفس رقم الموديل بمنتجين، ومعو يا إما نفس الاسم يا إما علامة «تأكّد إنو مو مكرر» من قراءة الصورة (x.dup)
-  const WG = new Map(); for (const x of W || []) { const k = x && x.id && !x.inbox && !x.job ? String(x.model || "").replace(/\s+/g, "").toLowerCase() : ""; if (k.length < 3 || !/\d/.test(k)) continue; if (!WG.has(k)) WG.set(k, []); WG.get(k).push(x); }
-  for (const L of WG.values()) if (L.length > 1 && L.length < 9) { const u = (x) => [...new Set(dcdTok(x.name))].sort().join(" "), a = u(L[0]); if (L.some((x) => x.dup) || (a && L.every((x) => u(x) === a))) add("dup", "w|" + L.map((x) => x.id).sort().join("|"), L.map((x) => "w:" + x.id), { m: String(L[0].model).trim() }); }
+  // بالجملة: المورّد بيحط نفس رقم الموديل لكم تصميم (طابات، أطقم سباحة)، فالرقم لحالو مو دليل: أول يوم 13 من 15 طلعو تصاميم مختلفة (26/12/2026).
+  // الدليل بصمة الصورة الأصلية (ph): نفس الصورة تقريباً (فرق 6 وتحت)، أو نفس الموديل وصورة قريبة (16 وتحت)
+  const WB = new Map(), WJ = new Map(), dif = (a, b) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+  for (const x of W || []) if (x && x.id && !x.inbox && !x.job && /^[0-9a-f]{16}$/.test(x.ph || "")) { const m = String(x.model || "").replace(/\s+/g, "").toLowerCase(); for (const k of [m.length > 2 && /\d/.test(m) ? "m" + m : "", ...[0, 4, 8, 12].map((i) => i + ":" + x.ph.slice(i, i + 4))]) if (k) { if (!WB.has(k)) WB.set(k, []); WB.get(k).push(x); } }
+  for (const [k, L] of WB) if (L.length < 60) for (let i = 1; i < L.length; i++) for (let j = 0; j < i; j++) if (dif(L[i].ph, L[j].ph) <= (k[0] === "m" ? 16 : 6)) { const S = new Set([...(WJ.get(L[i]) || [L[i]]), ...(WJ.get(L[j]) || [L[j]])]); for (const x of S) WJ.set(x, S); }
+  for (const S of new Set(WJ.values())) if (S.size < 9) { const L = (W || []).filter((x) => S.has(x)), m = String(L[0].model || "").trim(); add("dup", "w|" + L.map((x) => x.id).sort().join("|"), L.map((x) => "w:" + x.id), { m: L.every((x) => String(x.model || "").replace(/\s+/g, "").toLowerCase() === m.replace(/\s+/g, "").toLowerCase()) ? m : "" }); }
   // السعر: بلا سعر، أقل من كلفتو، التاجر بيدفع أكتر من الزبون، أو بعيد كتير عن يلي متلو
   const wb = new Map(); for (const x of W || []) if (x && x.bx) wb.set(x.bx, x);
   const wp = (x) => { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0); return L.length ? Math.min(...L) : null; };
@@ -4280,7 +4284,7 @@ async function decideApi(request, env, path, m, ctx) {
       const x = by.get(String((q && q.k) || "")), A = String((q && q.act) || ""), v = q && q.v, U = []; let t = ""; if (!x) { res.push({ k: q && q.k, gone: 1, t: "انحلّت من قبل" }); continue; }
       const one = x.p[0] || "", p = one[0] === "w" ? byW.get(one.slice(2)) : byP.get(one.slice(2)), nm = (o) => `«${clip(o && o.name, 70)}»`;
       if (A === "no") { D.no[x.k] = now; t = x.t === "ask" ? "تركت السؤال" : `تركنا ${nm(p)} متل ما هوي`; }
-      else if (x.t === "ask" && A === "ans") { const s = clip(v, 500); if (!s) return bad("اكتب جواب"); t = `جوابك: ${s}`; }
+      else if (x.t === "ask" && A === "ans") { const s = clip(v, 500); if (!s) return bad("اكتب جواب"); t = `«${clip(x.o.h, 90)}» جوابك: ${s}`; } // السؤال معو: هوي وأي حساب Claude بيعرفو الجواب على شو
       else if (x.t === "dup" && A === "keep" && one[0] === "w") { const w = x.p.includes(v) && byW.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byW.get(k.slice(2))).filter((o) => o && o !== w); for (const o of off) { U.push(["x", String(o.id), "", 0, 1]); DR.push(o); } t = `خلّينا ${nm(w)} بالجملة، وحذفنا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "dup" && A === "keep") { const w = x.p.includes(v) && byP.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byP.get(k.slice(2))).filter((o) => o && o !== w); set(U, "r", w, "aliases", [...new Set([...(w.aliases || []), ...off.flatMap((o) => [o.id, ...(o.aliases || [])])])]); for (const o of off) set(U, "r", o, "hidden", true); t = `خلّينا ${nm(w)}، وخبّينا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "opt" && A === "fix") { set(U, "r", p, "options", x.o.s); t = `صلّحنا خيارات ${nm(p)}`; }
