@@ -4533,7 +4533,8 @@ async function wholesaleApi(request, env, path, m) {
     const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v846) الإضافة كانت تنزّل القائمة كلها (400 ك.ب) كل ربع دقيقة على نت بطيء. ?work=1 = بس المنتجات يلي بدها شغل
-    if (staff && new URL(request.url).searchParams.get("work") === "1") return json({ items: items.filter((x) => !x.ed || wsMissing(x).length).sort((a, b) => (a.cmp ? 1 : 0) - (b.cmp ? 1 : 0)), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
+    const WQ = new URL(request.url).searchParams, live = isExt && WQ.get("work") === "1" && WQ.get("p") ? await wsLive(WQ.get("p"), +WQ.get("t0") || 0) : undefined; // (v870) مين شغّال من بروفايلات الإضافة
+    if (staff && WQ.get("work") === "1") return json({ ...(live ? { live } : {}), items: items.filter((x) => !x.ed || wsMissing(x).length).sort((a, b) => (a.cmp ? 1 : 0) - (b.cmp ? 1 : 0)), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     // (15/12/2026) عروض الجملة، وآخر طلب جملة لهالتاجر (لعدّاد خصم التاجر الدائم)، وكم مرة انطلب كل منتج بآخر 60 يوم
     const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
@@ -4574,7 +4575,15 @@ async function wholesaleApi(request, env, path, m) {
   // (v510) إضافة صور الجملة بتبعت لصاحب المتجر واتساب: «خلصت» أو «كل الحسابات وصلت للحد وبترجع الساعة…». مرة كل 20 دقيقة بالأكتر
   if (path === "/api/wholesale/notify" && m === "POST") {
     if (!isAdmin(request, env, "wsext")) return denied();
-    const b = await request.json().catch(() => ({})), text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
+    const b = await request.json().catch(() => ({}));
+    // (v870) صاحب المتجر 27/12: «بدي الحساب الجيميل يلي بيوقف فوراً تبعت واتس إنو وقف، مشان أنا صلحو»: بلا ما تستنى الـ 20 دقيقة تبع باقي الرسايل.
+    // الإضافة بتجمّع يلي وقفو سوا برسالة وحدة وما بتعيد نفس الحساب. skipped أو ok:false = ما انبعتت، والإضافة بتعيدها بعد دقيقة
+    if (b.kind === "acct") {
+      const t = String(b.text || "").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 1500); if (!t) return json({ ok: false }, 400);
+      if (await throttle(request, "wsacct", 12, 3600)) return json({ ok: true, skipped: true });
+      return json({ ok: await botSign(env, "notify", "963938986875", t).catch(() => false) }); // لرقمو هوي بس (فيها إيميلاتو)، مو لكل أرقام إشعارات الطلبات
+    }
+    const text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
     if (!text) return json({ ok: false }, 400);
     const last = +(await env.STORE.get("wholesale:notifyAt").catch(() => 0)) || 0;
     if (Date.now() - last < 20 * 60_000) return json({ ok: true, skipped: true });
@@ -4689,7 +4698,7 @@ async function wholesaleApi(request, env, path, m) {
     const sameInside = all.filter((x) => { const v = ["img", "img2", "img3", "img4"].map((k) => x[k]).filter(Boolean); return new Set(v).size < v.length; }).length;
     const XL = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || [], day = Date.now() - 864e5;
     const perId = {}; for (const e of XL) if (e.id && Date.parse(e.at) > day) { const k = e.id + "|" + (e.step || ""); perId[k] = (perId[k] || 0) + 1; }
-    const extDiag = { logN: XL.length, last: XL.slice(0, 12).map((e) => ({ at: e.at, step: e.step, id: e.id, err: String(e.err || e.m || "").slice(0, 70), v: e.v })), top: Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 10) };
+    const extDiag = { logN: XL.length, live: await wsLive("", 0), last: XL.slice(0, 30).map((e) => ({ at: e.at, step: e.step, id: e.id, err: String(e.err || e.m || "").slice(0, 200), v: e.v })), top: Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 10) };
     return json({ chk: await env.STORE.get("wholesale:chk", "json").catch(() => null), extDiag, dupDiag: { phItems: phs.length, phPairs, waPhPairs, sharedUrls: Object.values(urls).filter((n) => n > 1).length, sameInside, modelDup: all.filter((x) => x.dup).length }, mig533: await env.STORE.get("wholesale:mig533"), total: all.length, wa: wa.length, inbox: c((x) => x.inbox), waUnread: c((x) => x.wa && !x.rd), waJob: c((x) => x.wa && x.job), waJw: c((x) => x.wa && x.jw), waEdw: c((x) => x.wa && x.edw), waEd: c((x) => x.wa && x.ed), waNoEdNoJob: c((x) => x.wa && !x.ed && !x.job), jobAll: c((x) => x.job), jobRd: c((x) => x.job && x.rd), jobE: c((x) => x.job && x.jobE), jobEd: c((x) => x.job && x.ed), jobJw: c((x) => x.job && x.jw), jobErr: c((x) => x.job && x.err2), jobAt: c((x) => x.job && x.jobAt), edw: c((x) => x.edw), edwOrig: c((x) => x.edw && x.orig), edwImgIsOrig: c((x) => x.edw && x.orig && x.img === x.orig), edwName: c((x) => x.edw && x.name), edwRd: c((x) => x.edw && x.rd), edNeedX: c((x) => x.ed && !x.job && (!x.img2 || !x.img3 || !x.img4)), edAll: c((x) => x.ed), edwSample: all.filter((x) => x.edw && !x.wa).slice(0, 3).map((x) => ({ id: x.id, keys: Object.keys(x).filter((k) => !/^(name|price|desc|sizes|colors|model)$/.test(k)), ed: x.ed, jt: x.jt })), jobErrs: Object.entries(all.filter((x) => x.job && x.err2).reduce((o, x) => { const k = String(x.err2).slice(0, 80); o[k] = (o[k] || 0) + 1; return o; }, {})).slice(0, 5), pend: await env.STORE.get("wholesale:pend"), work: await env.STORE.get("wholesale:lastwork").catch(() => null), errs }, 200, { "cache-control": "no-store" });
   }
   if (path === "/api/wholesale/wait" && m === "POST") { // (v689) التاجر: «خبّرني لما يرجع» لمنتج جملة خالص
@@ -4886,37 +4895,6 @@ async function wholesaleApi(request, env, path, m) {
     else if (b.more && nonce) await put(ck + ":x", { by: String(b.by || "").slice(0, 20), nonce, at: stamp }, 900); // الإضافة لسا عم تكمّل صورو الزيادة: ما حدا ياخدهن
     return json({ ok: true, ...(r.x ? { tries: r.tries } : { later: true }), ...(Object.keys(bad).length ? { bad } : {}) });
   }
-  // (v499) إضافة إيدج «تعديل صور الجملة ببلاش»: بتعدّل الصورة بـ Gemini بالمتصفح، بترفعها (/api/images)، وبتحطها هون بمكانها
-  // (v501) حجز منتج للإضافة (لما تكون شغّالة بأكتر من بروفايل إيدج): الحجز 10 دقايق
-  // (v504) سجل تشخيص من إضافة إيدج (شو شايفة بصفحة Gemini لما بتفشل) — للأدمن بس، آخر 30
-  if (path === "/api/wholesale/extlog") {
-    if (!isAdmin(request, env, "wsext")) return denied();
-    if (m === "POST") { const b = await request.json().catch(() => ({})); const L = (await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []; L.unshift({ at: new Date().toISOString(), ...b }); await env.STORE.put("wholesale:extlog", JSON.stringify(L.slice(0, 30)).slice(0, 200000)); return json({ ok: true }); }
-    return json((await env.STORE.get("wholesale:extlog", "json").catch(() => null)) || []);
-  }
-  // (v510) إضافة صور الجملة بتبعت لصاحب المتجر واتساب: «خلصت» أو «كل الحسابات وصلت للحد وبترجع الساعة…». مرة كل 20 دقيقة بالأكتر
-  if (path === "/api/wholesale/notify" && m === "POST") {
-    if (!isAdmin(request, env, "wsext")) return denied();
-    const b = await request.json().catch(() => ({})), text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 400);
-    if (!text) return json({ ok: false }, 400);
-    const last = +(await env.STORE.get("wholesale:notifyAt").catch(() => 0)) || 0;
-    if (Date.now() - last < 20 * 60_000) return json({ ok: true, skipped: true });
-    await env.STORE.put("wholesale:notifyAt", String(Date.now()));
-    await ownerNotify(env, request, text).catch(() => {});
-    return json({ ok: true });
-  }
-  // (v513) مفتاح للإضافة: اللوحة بتعطيه للإضافة مرة وحدة، والإضافة بتحفظو دايماً (حتى لو تسكّر البروفايل أو المتصفح).
-  // بيفتح بس: قائمة الجملة، الحجز، حفظ التعديل، رفع الصور، السجل، والواتساب. {revoke:true} بيلغي كل المفاتيح
-  if (path === "/api/wholesale/extkey" && m === "POST") {
-    if (!isAdmin(request, env, "owner")) return denied();
-    const b = await request.json().catch(() => ({}));
-    if (b.revoke) { await env.STORE.delete("wholesale:extkeys"); return json({ ok: true }); }
-    const key = "wsx_" + crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-    const K = (await env.STORE.get("wholesale:extkeys", "json").catch(() => null)) || [];
-    K.unshift({ hash: await sha("wsx:" + key), at: Date.now(), name: clip(b.name, 40) });
-    await env.STORE.put("wholesale:extkeys", JSON.stringify(K.slice(0, 10)));
-    return json({ ok: true, key });
-  }
   if (path === "/api/wholesale/work" && m === "POST") {
     const b = await request.json().catch(() => ({}));
     const ok = isAdmin(request, env) || (await botVerify(env, `wswork|${+b.ts || 0}`, b.sig, +b.ts));
@@ -5014,6 +4992,17 @@ const wsHeal = (env, id, sav) => wsEdit(env, id, (x) => {
   }
   for (const k of wsSaved(x, sav)) if (k[0] === "c") x.colors[+k.slice(1)].img = sav[k]; else x[k] = sav[k];
 }, (x) => !!x.ed && !wsSaved(x, sav).length, 3).catch(() => ({}));
+// (v870) بروفايلات الإضافة يلي شغّالة هلق سوا (آخر دقيقتين ونص)، بترتيب مين بلّش أول: كل واحد بيعرف مكان نوافذو وكم نافذة إلو. بالكاش مو بـ KV (كتابة كل دقيقة)
+let WSLIVE = [];
+async function wsLive(p, t0) {
+  p = String(p).replace(/[^\w-]/g, "").slice(0, 20); const K = new Request("https://limit.internal/wslive"), now = Date.now(), C = typeof caches !== "undefined" ? caches.default : null;
+  let L = WSLIVE; try { const h = C && (await C.match(K)); if (h) L = await h.json(); } catch {}
+  L = (Array.isArray(L) ? L : []).filter((e) => e && e.p !== p && now - e.at < 150_000); if (!p) return L.map((e) => e.p + " " + Math.round((now - e.at) / 1000) + "s"); // بلا p = قراءة بس (stats)
+  L.push({ p, t0: t0 > now - 30 * 86400e3 && t0 <= now + 60_000 ? t0 : now, at: now });
+  L.sort((a, b) => a.t0 - b.t0 || (a.p < b.p ? -1 : 1)); WSLIVE = L;
+  if (C) await C.put(K, new Response(JSON.stringify(L), { headers: { "cache-control": "max-age=300" } })).catch(() => {});
+  return L.map((e) => e.p);
+}
 // الصور الناقصة لمنتج معدّل (نفس حساب need بالإضافة): nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل. (v847) nog = انرفضت 3 مرات بالفحص، ما عاد نصرف عليها رصيد
 function wsMissing(x) {
   const no = new Set([...(Array.isArray(x.nox) ? x.nox : []), ...(Array.isArray(x.nog) ? x.nog : []), ...(Array.isArray(x.hid) ? x.hid : [])]), cs = Array.isArray(x.colors) ? x.colors : [];

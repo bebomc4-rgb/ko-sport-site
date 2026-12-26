@@ -13,7 +13,8 @@ const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for 
 const kindOf = (t) => (/photo-like shot/.test(t) ? "img2" : /ultra-high-resolution/.test(t) ? "img4" : /lifestyle sports/.test(t) ? "img3" : /another side/.test(t) ? "side" : /ONLY the c(\d)/.test(t) ? "c" + t.match(/ONLY the c(\d)/)[1] : "img");
 const LIM = "سأتمكن من إنشاء المزيد من الصور بمجرد إعادة ضبط الحد المسموح به لك.";
 
-function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, slow = 0, wrong = () => false, accounts = 2, fresh = false } = {}) {
+function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, slow = 0, wrong = () => false, accounts = 2, fresh = false, out = [], newui = [], stuck = [], deny = [], noPeek = false, others = [] } = {}) {
+  out = new Set(out); newui = new Set(newui); stuck = new Set(stuck); deny = new Set(deny); const notes = [], live = { others }; let maxW = 0; // out = حسابات طالعة من تسجيل الدخول، others = بروفايلات تانية شغّالة
   const store = { local: { on: true, ek: "k", ekSite: "https://ko-sport.online", par: 2, doHard: true, ...(fresh ? {} : { acctAt: now(), accts: Array.from({ length: accounts }, (_, u) => ({ u, email: `u${u}@g.com`, on: true })) }) }, session: {} }; // fresh = الإضافة نازلة من أول وجديد: ما بتعرف ولا حساب
   const items = Array.from({ length: n }, (_, i) => ({ id: "p" + i, name: "P" + i, img: "/img/SRC-p" + i, rd: 1, colors: Array.from({ length: colors }, (_, c) => ({ name: "c" + c, hex: "#111111" })), ...(sides && i === 0 ? { sides: ["/img/SRC-p0"] } : {}) }));
   const site = { items, claims: {}, up: {}, rejected: 0 }, tabs = new Map(), convs = new Map(), cnt = {}, used = {}; let tid = 1, gens = 0, hang = false, limited = 0;
@@ -21,19 +22,21 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
   const newDoc = (t, url) => { const U = new URL(url), u = +((U.pathname.match(/^\/u\/(\d+)\//) || [])[1] || 0), c = (U.pathname.match(/\/app\/(\w+)/) || [])[1];
     Object.assign(t, { url, u, kj: U.searchParams.get("kj") || "", path: U.pathname, doc: rnd(), ready: false, previews: draft && !t.drafted ? [["old.jpg", "SRC-ghost"], ["old2.jpg", "logo"]] : [], typed: draft && !t.drafted ? "مسودة" : "", conv: c ? convs.get(c) : null, editing: false, rid: 0, shown: null }); if (draft) t.drafted = true;
     if (t.conv) { t.rid = 1; if (t.conv.resp) t.conv.resp.pend = false; }
+    if (out.has(u) || u >= accounts) { if (out.has(u)) { t.url = "https://accounts.google.com/v3/signin/identifier?continue=x"; return; } } // Google بيحوّل على صفحة الدخول: ما في سكربت هونيك
     const d = t.doc; setTimeout(() => { if (t.doc === d) { t.ready = true; L.msg.forEach((f) => f({ t: "gready", doc: d, kj: t.kj, path: t.path, email: `u${u}@g.com` }, { tab: { id: t.id } }, () => {})); } }, 15); };
   const gen = (t, text) => { let c = t.conv; if (!c) { c = t.conv = { id: rnd() + "00", src: (t.files[0].match(/SRC-[^|]+/) || [t.files[0]])[0], from: t.files[0].startsWith("GEN|") ? "clean" : "raw", u: t.u }; convs.set(c.id, c); used[c.src] = (used[c.src] || 0) + 1; } t.path = `/u/${t.u}/app/${c.id}`; t.rid = (t.rid || 0) + 1;
     const me = (c.resp = { busy: true, text: "", img: null, pend: false }); c.text = text; c.queries = 1; cnt[c.u] = (cnt[c.u] || 0) + 1; const over = limit[c.u] != null && cnt[c.u] > limit[c.u], k = kindOf(text);
-    setTimeout(() => { me.busy = false; if (over) { limited++; me.text = LIM; return; } gens++; me.img = `GEN|${wrong(c.src, k) ? "SRC-pX" : c.src}|${k}|${gens}|${c.from}`; if (slow && gens % slow === 0) me.pend = true; }, 150 + Math.random() * 150); };
+    setTimeout(() => { me.busy = false; if (over) { limited++; me.text = LIM; return; } if (deny.has(c.u)) { me.text = "I can't generate images for you right now, sorry about that."; return; } gens++; me.img = `GEN|${wrong(c.src, k) ? "SRC-pX" : c.src}|${k}|${gens}|${c.from}`; if (slow && gens % slow === 0) me.pend = true; }, 150 + Math.random() * 150); };
   const onMsg = async (id, m) => {
     const t = tabs.get(id); if (!t) throw new Error("No tab with id: " + id); if (!t.ready) throw new Error("Receiving end does not exist");
     if (hang) await new Promise(() => {});
     if (m.t === "hello") return { ok: true, doc: t.doc, kj: t.kj, path: t.path };
     if (m.doc && m.doc !== t.doc) return { ok: false, moved: true };
     const R = t.conv && t.conv.resp;
-    if (m.t === "acct") return { ok: true, here: m.u < accounts, email: m.u < accounts ? `u${m.u}@g.com` : "" };
+    if (m.t === "acct") return { ok: true, here: m.u < accounts && !out.has(m.u), email: m.u < accounts && !out.has(m.u) ? `u${m.u}@g.com` : "" };
+    if (m.t === "why") return { ok: true, L: ["visible raf60", "صفحة: Something went wrong (1060)"] };
     if (m.t === "usage") return { ok: true, pct: limit[t.u] != null && cnt[t.u] > limit[t.u] ? 92 : 10, wpct: 5, at: now() + 3 * 3600e3 };
-    if (m.t === "state") return { doc: t.doc, path: t.path, conv: t.conv ? t.conv.id : "", editor: true, typed: t.typed.length, previews: t.previews.length, names: t.previews.map((p) => p[0]), uploading: false, send: t.previews.length > 0 && !!t.typed, queries: t.conv ? 1 : 0, q: t.conv && !t.editing ? sig(t.conv.text) : "", rid: R ? t.rid : 0, busy: !!(R && R.busy), img: !!(R && R.img && !R.pend), src: R && R.img && !R.pend ? "blob:" + R.img + t.doc : "", pend: !!(R && R.img && R.pend), text: (R && R.text) || "", limAns: !!(R && R.text), editing: t.editing, editSubmit: t.editing && !!t.typed, awake: true, limit: "" };
+    if (m.t === "state") return { doc: t.doc, path: t.path, alt: newui.has(t.u), conv: t.conv ? t.conv.id : "", editor: !newui.has(t.u) && !stuck.has(t.u), typed: t.typed.length, previews: t.previews.length, names: t.previews.map((p) => p[0]), uploading: false, send: t.previews.length > 0 && !!t.typed, queries: t.conv ? 1 : 0, q: t.conv && !t.editing ? sig(t.conv.text) : "", rid: R ? t.rid : 0, busy: !!(R && R.busy), img: !!(R && R.img && !R.pend), src: R && R.img && !R.pend ? "blob:" + R.img + t.doc : "", pend: !!(R && R.img && R.pend), text: (R && R.text) || "", limAns: !!(R && !R.busy && R.text === LIM), editing: t.editing, editSubmit: t.editing && !!t.typed, awake: true, limit: "" };
     if (m.t === "clear") { t.previews = []; t.typed = ""; return { ok: true }; }
     if (m.t === "type" || m.t === "editType") { t.typed = m.text; return { ok: true, n: m.text.replace(/\s+/g, "").length }; }
     if (m.t === "send") { t.files = t.previews.map((p) => p[1]); t.previews = []; const x = t.typed; t.typed = ""; gen(t, x); return { ok: true }; }
@@ -48,8 +51,8 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
     storage: { local: area(store.local), session: area(store.session) },
     runtime: { onMessage: ev(L.msg), onStartup: ev(L.startup), onInstalled: ev(L.installed), getManifest: () => ({ version: "t" }), getURL: (p) => "ext://" + p, reload() {} },
     alarms: { create() {}, clear() {}, onAlarm: ev(L.alarm) }, system: { display: { getInfo: async () => [] } },
-    tabs: { get: async (id) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); return { id, windowId: id, url: t.url }; }, update: async (id, o) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); if (o.url) newDoc(t, o.url); return t; }, query: async () => [], reload: async () => {}, sendMessage: onMsg },
-    windows: { create: async (o) => { const t = { id: tid++ }; tabs.set(t.id, t); newDoc(t, o.url); return { id: t.id, tabs: [{ id: t.id }] }; }, update: async () => {}, remove: async (id) => { tabs.delete(id); }, getAll: async () => [] },
+    tabs: { get: async (id) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); return { id, windowId: id, url: t.url, status: "complete" }; }, update: async (id, o) => { const t = tabs.get(id); if (!t) throw new Error("No tab with id"); if (o.url) newDoc(t, o.url); return t; }, query: async () => [], reload: async () => {}, sendMessage: onMsg },
+    windows: { create: async (o) => { const t = { id: tid++ }; tabs.set(t.id, t); maxW = Math.max(maxW, tabs.size); newDoc(t, o.url); return { id: t.id, tabs: [{ id: t.id }] }; }, update: async () => {}, remove: async (id) => { tabs.delete(id); }, getAll: async () => [] },
     scripting: { executeScript: async ({ target, args }) => { const t = tabs.get(target.tabId); if (!t || !t.ready) return [{ result: "no-editor" }]; args[0].forEach((d, i) => t.previews.push([`${args[1]}-${i ? "logo" : "product"}.jpg`, Buffer.from(d.split(",")[1], "base64").toString()])); return [{ result: "taken" }]; } },
   };
   const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
@@ -58,11 +61,12 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
     u = String(u); if (u.startsWith("data:")) return new Response(Buffer.from(u.split(",")[1], "base64"), { headers: { "content-type": "image/jpeg" } });
     if (u.startsWith("ext://prompts")) return new Response(PROMPTS); if (u.startsWith("ext://diag")) return new Response("0"); if (u.startsWith("ext://manifest")) return J({ version: "t", background: {} });
     await real(1 + Math.random() * 3);
-    if (u.startsWith("https://gemini")) return new Response("ok");
+    if (u.startsWith("https://gemini")) { const n = (u.match(/\/u\/(\d+)\/app/) || [])[1]; if (n == null) return new Response("ok"); if (noPeek) return new Response("no", { status: 403 }); return +n < accounts && !out.has(+n) ? new Response(`x u${n}@g.com y u${n}@g.com https://www.google.com/a@google.com`) : { type: "opaqueredirect", status: 0, ok: false }; }
     const p = new URL(u).pathname, b = o.body && typeof o.body === "string" ? JSON.parse(o.body) : null;
     if (p.startsWith("/img/") || p.startsWith("/brand/")) return new Response(p.startsWith("/brand") ? "logo" : site.up[p] || p.slice(5), { headers: { "content-type": "image/jpeg" } });
     if (p === "/api/images") { const k = "/img/u" + rnd(); site.up[k] = await o.body.text(); return J({ url: k }); }
-    if (p === "/api/wholesale") return J({ items: site.items, cfg: { prompt: "BASE" } });
+    if (p === "/api/wholesale") return J({ items: site.items, cfg: { prompt: "BASE" }, live: [new URL(u).searchParams.get("p"), ...live.others] });
+    if (p === "/api/wholesale/notify") { notes.push(b); return J({ ok: true }); }
     if (p.endsWith("/claim")) { const k = b.id + (b.extra ? ":x" : ""), c = site.claims[k], x = site.items.find((i) => i.id === b.id); if (b.release) { if (c === b.nonce) delete site.claims[k]; return J({ ok: true }); } if (b.renew) return J(c === b.nonce ? { ok: true } : { ok: false, taken: true }); if ((b.extra ? !x.ed : x.ed) || (c && c !== b.nonce)) return J({ ok: false, taken: true }); site.claims[k] = b.nonce; return J({ ok: true }); }
     if (p.endsWith("/set-ed")) {
       const x = site.items.find((i) => i.id === b.id), good = (v) => site.up[v] && site.up[v].includes("SRC-" + x.id + "|"), bad = {};
@@ -75,7 +79,7 @@ function world({ n = 6, draft = false, colors = 0, limit = {}, sides = false, sl
   };
   class OC { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { drawImage: (b) => (this.l = b.l), getImageData: () => { let h = 7; for (const c of this.l) h = (h * 31 + c.charCodeAt(0)) >>> 0; const d = new Uint8Array(1024); for (let i = 0; i < 1024; i++) { h = (h * 1103515245 + 12345) >>> 0; d[i] = h >>> 16; } return { data: d }; } }; } async convertToBlob() { return new Blob([this.l], { type: "image/jpeg" }); } }
   const boot = () => { for (const k of Object.keys(L)) L[k].length = 0; const g = { chrome, fetch: f, Date: FDate, setTimeout: (fn, ms, ...a) => setTimeout(fn, (ms || 0) / K, ...a), clearTimeout, setInterval: (fn, ms) => setInterval(fn, ms / K), clearInterval, crypto, Blob, Response, URL, AbortSignal: { timeout: () => undefined }, TextDecoder, OffscreenCanvas: OC, createImageBitmap: async (b) => ({ width: 1024, height: 1024, l: await b.text() }), navigator: { deviceMemory: 8 }, structuredClone, btoa, atob, console, queueMicrotask, Uint8Array }; g.self = g; vm.createContext(g); vm.runInContext(CODE, g); return g; };
-  return { store, site, tabs, boot, send: (m) => L.msg.forEach((h) => h(m, {}, () => {})), tick: (name) => L.alarm.forEach((h) => h({ name })), startup: () => L.startup.forEach((h) => h()), hang: (v) => (hang = v), signIn: (n) => (accounts = n), closeAll: () => tabs.clear(), gens: () => gens, limited: () => limited, used };
+  return { store, site, tabs, boot, send: (m) => L.msg.forEach((h) => h(m, {}, () => {})), tick: (name) => L.alarm.forEach((h) => h({ name })), startup: () => L.startup.forEach((h) => h()), hang: (v) => (hang = v), signIn: (n) => (accounts = n), closeAll: () => tabs.clear(), gens: () => gens, limited: () => limited, used, notes, out, live, byAcct: cnt, maxW: (r) => { const v = maxW; if (r) maxW = tabs.size; return v; }, acctNotes: () => notes.filter((n) => n.kind === "acct").map((n) => n.text) };
 }
 function check(w) {
   let mixed = 0, kind = 0, raw = 0; const U = w.site.up;
@@ -84,7 +88,7 @@ function check(w) {
 }
 const settle = async (w, ms) => { const end = Date.now() + ms; while (Date.now() < end) { await real(100); if (w.site.items.every((x) => x.ed && x.img2 && x.img3 && x.img4 && x.colors.every((c) => c.img) && (!x.sides || x.img5))) break; } await real(300); };
 let bad = 0;
-const test = async (name, opt, act, want) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const w = world(opt); w.boot(); await act(w); const r = check(w), ok = !r.mixed && !r.kind && !r.raw && !r.twice && want(r, w); if (!ok) bad++; console.log(ok ? "✅" : "❌", name, JSON.stringify(r)); w.store.local.on = false; };
+const test = async (name, opt, act, want) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const w = world(opt); w.boot(); await act(w); const r = check(w), quiet = [opt.out, opt.newui, opt.stuck, opt.deny].every((x) => !x) && w.acctNotes().length, ok = !r.mixed && !r.kind && !r.raw && !r.twice && !quiet && want(r, w); if (quiet) console.log("  رسالة «حساب وقف» بلا سبب:", w.acctNotes()); if (!ok && process.env.DBG) console.log((w.store.local.st || {}).log, JSON.stringify(w.store.local.accts), JSON.stringify(w.store.local.lost), w.notes); if (!ok) bad++; console.log(ok ? "✅" : "❌", name, JSON.stringify(r)); w.store.local.on = false; };
 const all = (n, g) => (r) => r.ed === n && r.full === n && r.gens === g && r.uploads === n;
 await test("تشغيل عادي", {}, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, all(6, 24));
 await test("المنبّهات وفتح المتصفح و«ابدأ» سوا (سبب خلط الصور)", {}, async (w) => { w.tick("tick"); w.tick("wake"); w.startup(); w.send({ t: "start" }); w.send({ t: "start" }); w.tick("tick"); await settle(w, 25000); }, all(6, 24));
@@ -110,5 +114,16 @@ await test("«أعد تصميم» والمنتج ناطر بسبب صورة تا
 (r, w) => { const [a] = w.site.items; return w.n2 === 2 && !!a.img2 && !a.img4 && w.gens() === w.g0 + 1 && (w.store.local.tries["p0:x"] || {}).n === 2; });
 // نسخة جديدة من الإضافة: المنتجات يلي كانت ناطرة يوم بتنعاد فوراً
 await test("نسخة جديدة: الانتظار القديم بينلغى", { n: 2 }, async (w) => { w.store.local.tries = { p0: { n: 3, at: now(), until: now() + 86400e3, v: "old" }, p1: { n: 3, at: now(), until: now() + 86400e3 } }; w.send({ t: "start" }); await settle(w, 15000); }, all(2, 8));
+// (2.15) صاحب المتجر 27/12: «بدي الحساب الجيميل يلي بيوقف فوراً تبعت واتس إنو وقف مشان أنا صلحو» + «بدي الإضافة تعدّل من المتصفحين وما تنتظر»
+const ticks = async (w, sec, stop) => { for (let i = 0; i < sec * 2; i++) { w.tick("tick"); await real(500); if (stop && stop()) break; } };
+await test("حساب طلع من تسجيل الدخول: واتس مرة وحدة بإيميلو، والباقي بيكمّل، ولما يسجّل دخول بيرجع لحالو", { n: 4, accounts: 3, out: [1] }, async (w) => {
+  w.send({ t: "start" }); await ticks(w, 30, () => w.site.items.every((x) => x.ed && x.img2 && x.img3 && x.img4) && w.acctNotes().length); await ticks(w, 4); w.n1 = w.acctNotes().length; w.used1 = w.byAcct[1] || 0; w.txt = w.acctNotes()[0] || ""; w.out.delete(1);
+  await ticks(w, 25, () => (w.store.local.accts || []).some((a) => a.u === 1 && !a.bad && !(a.pauseUntil > now()))); }, (r, w) => r.full === 4 && w.n1 === 1 && w.used1 === 0 && /وقف: u1@g\.com/.test(w.txt) && /طلع من تسجيل الدخول/.test(w.txt) && /u0@g\.com/.test(w.txt) && w.acctNotes().length === 1 && w.store.local.accts.length === 3 && !(w.store.local.lost || []).length && w.store.local.accts.every((a) => !a.bad && !(a.pauseUntil > now())));
+await test("حسابين طلعو سوا: رسالة وحدة فيها التنين", { n: 4, accounts: 4, out: [1, 3] }, async (w) => { w.send({ t: "start" }); await ticks(w, 30, () => w.site.items.every((x) => x.ed && x.img4) && w.acctNotes().length); await ticks(w, 5); }, (r, w) => r.full === 4 && w.acctNotes().length === 1 && /u1@g\.com[\s\S]*u3@g\.com/.test(w.acctNotes()[0]) && /حسابين/.test(w.acctNotes()[0]));
+await test("نفس الشي إذا الإضافة ما بتقدر تقرا الحسابات بلا نافذة", { n: 3, accounts: 3, out: [1], noPeek: true }, async (w) => { w.send({ t: "start" }); await ticks(w, 30, () => w.site.items.every((x) => x.ed && x.img4) && w.acctNotes().length); await ticks(w, 4); }, (r, w) => r.full === 3 && w.acctNotes().length === 1 && /u1@g\.com/.test(w.acctNotes()[0]));
+await test("واجهة Gemini الجديدة: رسالة وحدة", { n: 4, newui: [1] }, async (w) => { w.send({ t: "start" }); await ticks(w, 40, () => w.site.items.every((x) => x.ed && x.img4) && w.acctNotes().length); await ticks(w, 4); }, (r, w) => r.full === 4 && w.acctNotes().length === 1 && /شكل Gemini الجديد/.test(w.acctNotes()[0]));
+await test("صفحة الحساب علقانة: رسالة وحدة ومعها شو مكتوب", { n: 4, stuck: [1] }, async (w) => { w.send({ t: "start" }); await ticks(w, 45, () => w.site.items.every((x) => x.ed && x.img4) && w.acctNotes().length); await ticks(w, 3); }, (r, w) => r.full === 4 && w.acctNotes().length === 1 && /ما عم تشتغل/.test(w.acctNotes()[0]) && /1060/.test(w.acctNotes()[0]));
+await test("حساب Gemini عم يرفضلو كل الصور: بيرتاح وبتنبعت رسالة", { n: 9, deny: [1] }, async (w) => { w.send({ t: "start" }); await ticks(w, 60, () => w.site.items.every((x) => x.ed && x.img4) && w.acctNotes().length); }, (r, w) => r.full === 9 && w.acctNotes().length === 1 && /يرفض/.test(w.acctNotes()[0]) && (w.byAcct[1] || 0) <= 6);
+await test("بروفايل تاني شغّال: نافذة وحدة لهاد، ولما التاني يخلص بيرجع لنافذتين", { n: 8, others: ["zz"] }, async (w) => { w.send({ t: "start" }); await real(3500); w.w1 = w.maxW(true); w.live.others = []; await settle(w, 25000); }, (r, w) => r.full === 8 && w.w1 === 1 && w.maxW() === 2);
 console.log(bad ? `❌ ${bad} فشلو` : "✅ كل فحوص الإضافة مرقت");
 process.exit(bad ? 1 : 0);
