@@ -4,7 +4,8 @@
 const DOC = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
 const KJ = document.documentElement.dataset.koJ || new URLSearchParams(location.search).get("kj") || "";
 const mail = () => { const a = document.querySelector('a[href*="SignOutOptions"][aria-label*="@"]'); return ((a && a.getAttribute("aria-label").match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)) || [""])[0].toLowerCase(); };
-const hello = () => ({ ok: true, doc: DOC, kj: KJ, path: location.pathname, email: mail() });
+const hello = () => ({ ok: true, doc: DOC, kj: KJ, path: location.pathname, email: mail(), hid: document.hidden }); // hid = مخفية عن جد (awake.js بيغيّرها بعالم الصفحة بس، مو هون)
+const tick = () => document.dispatchEvent(new CustomEvent("ko-tick")); // (2.14.6) نبضة لـ awake.js: بتشغّل يلي أخّرو المتصفح لأنو النافذة مخفية
 chrome.runtime.sendMessage({ t: "gready", ...hello() }).catch(() => {});
 const $ = (s) => document.querySelector(s);
 const editor = () => $("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
@@ -111,7 +112,7 @@ function state() {
   const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
   const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
   return {
-    doc: DOC, path: location.pathname, conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
+    doc: DOC, hid: document.hidden, path: location.pathname, conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
     editor: !!ed, typed: ed ? (ed.innerText || "").replace(/\s+/g, "").length : 0, previews: chips.length, names: chips.map(chipName), uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
     queries: document.querySelectorAll("user-query").length, q: sig(qText(lastQuery())), resp: document.querySelectorAll("model-response").length, rid: rid(r),
@@ -121,6 +122,8 @@ function state() {
 }
 
 chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (document.hidden) tick();
+  if (m.t === "tick") { reply({ hid: document.hidden }); return; }
   (async () => {
     if (m.t === "hello") return hello();
     if (m.doc && m.doc !== DOC) return { ok: false, moved: true }; // أمر لصفحة قديمة

@@ -40,8 +40,12 @@ const prof = async () => { if (PROF) return PROF; const { prof: p } = await L("p
 
 // ===== رسائل popup وصفحة الموقع وصفحة Gemini =====
 const readyWait = new Map(); // tabId → دالة بتوصلها رسالة «الصفحة جاهزة» من gemini.js
+// (2.14.6) النوافذ المخفية عن جد (الشاشة مطفية، أو منزّلة، أو نافذة فوقها): إيدج بيبطّئ مؤقّتاتها لحد مرة بالدقيقة، بس مؤقّتات الإضافة لأ.
+// فطول ما في شغل منبعتلها نبضة 7 مرات بالثانية، و awake.js بيشغّل فيها كل يلي تأخّر. لما ترجع ظاهرة بتوقف النبضة
+const HID = new Set(), seeHid = (id, h) => { if (h) HID.add(id); else HID.delete(id); };
+setInterval(() => { if (RUN) for (const id of HID) chrome.tabs.sendMessage(id, { t: "tick" }).then((r) => { if (r && !r.hid) HID.delete(id); }, () => {}); }, 150);
 chrome.runtime.onMessage.addListener((m, s, reply) => {
-  if (m.t === "gready") { const f = s.tab && readyWait.get(s.tab.id); if (f) f(m); return; }
+  if (m.t === "gready") { if (s.tab) seeHid(s.tab.id, m.hid); const f = s.tab && readyWait.get(s.tab.id); if (f) f(m); return; }
   if (m.t === "token") { chrome.storage.session.set({ tok: m.token, site: m.site }); getExtKey(m.token, m.site).then((ok) => reply({ ok }), () => reply({ ok: false })); return true; }
   if (m.t === "start") { chrome.storage.local.set({ on: true }).then(() => setSt({ pauseUntil: 0 })).then(() => run(true)); return; }
   if (m.t === "stop") { chrome.storage.local.set({ on: false }); return; }
@@ -324,7 +328,7 @@ function geminiTab(k) {
   })().finally(() => winMaking.delete(k));
   winMaking.set(k, p); return p;
 }
-async function dropWin(k) { const id = WIN.get(k); WIN.delete(k); await saveWins(); if (id) { try { const t = await chrome.tabs.get(id); await chrome.windows.remove(t.windowId); } catch {} } }
+async function dropWin(k) { const id = WIN.get(k); WIN.delete(k); HID.delete(id); await saveWins(); if (id) { try { const t = await chrome.tabs.get(id); await chrome.windows.remove(t.windowId); } catch {} } }
 async function closeWins() {
   if (!WIN.size) { const { wins = {} } = await SS("wins"); for (const [kk, id] of Object.entries(wins)) WIN.set(+kk, id); }
   for (const k of [...WIN.keys()]) await dropWin(k);
@@ -387,6 +391,7 @@ async function openChat(me, h, k, acct, images, pid) {
     const r = (await within(chrome.tabs.sendMessage(tabId, { ...m, doc: D }), 20_000).catch(() => null)) || {};
     if (r.moved) throw E("صفحة Gemini تبدّلت بنص الشغل", { acct: true, moved: true });
     if (!r.doc && r.ok === undefined && !(await chrome.tabs.get(tabId).catch(() => null))) throw E("نافذة Gemini تسكّرت", { acct: true, page: true });
+    if (r.doc && r.hid !== undefined) seeHid(tabId, r.hid);
     return r;
   };
   const until = async (fn, ms) => { for (const t0 = Date.now(); ; ) { const v = await ask({ t: "state" }); if (v.doc && fn(v)) return v; if (Date.now() - t0 > ms) return null; await h.beat(); await sleep(300); } };
@@ -442,14 +447,18 @@ async function openChat(me, h, k, acct, images, pid) {
   };
   // منستنى الجواب لهالطلب بالزات (رقم جواب جديد + نفس نص الرسالة + نفس المحادثة)، ومنسحب صورتو
   const result = async (old, text) => {
-    const want = sig(text); let t0 = Date.now(), pend = 0, words = 0, lim = 0, miss = 0, mute = 0, back = 0;
+    const want = sig(text); let t0 = Date.now(), pend = 0, words = 0, lim = 0, miss = 0, dead = 0, back = 0;
     const reopen = async (why) => { back++; await log(`🔄 ${why} — عم افتح نفس المحادثة من جديد`); await open("/app/" + conv); old = { rid: 0, q: old.q }; t0 = Date.now(); pend = words = lim = miss = 0; };
     for (;;) {
       await sleep(800); await h.beat();
       let v; try { v = await ask({ t: "state" }); } catch (e) { if (!(e.page || e.moved) || !conv || back > 2) throw e; if (e.page) await dropWin(k); await reopen(e.message); continue; } // النافذة تسكّرت أو تحدّثت: الصورة محفوظة بالمحادثة، منرجع إلها بلا ما نرفع المنتج مرة تانية
       const now = Date.now();
-      if (!v.doc) { if (++mute > 60) throw E("صفحة Gemini ما عم ترد", { acct: true, page: true }); continue; }
-      mute = 0;
+      if (!v.doc) { // الصفحة ما عم ترد (المتصفح نيّمها؟): دقيقة وربع، وبعدها نافذة جديدة على نفس المحادثة. قبل 2.14.6 كانت تستنى لحد 20 دقيقة
+        dead = dead || now; if (now - dead < 75_000) continue;
+        dead = 0; if (!conv || back > 2) throw E("صفحة Gemini ما عم ترد", { acct: true, page: true });
+        await dropWin(k); await reopen("صفحة Gemini نايمة"); continue;
+      }
+      dead = 0;
       if (v.conv && !conv) conv = v.conv;
       if (v.conv && v.conv !== conv) throw E("المحادثة تبدّلت بنص الشغل", { acct: true });
       if (!(v.rid && v.rid !== old.rid && (!v.q || v.q === want || v.q !== old.q))) { // لسا ما إجا جواب لهالطلب
