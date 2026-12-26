@@ -84,7 +84,7 @@ function check(w) {
 }
 const settle = async (w, ms) => { const end = Date.now() + ms; while (Date.now() < end) { await real(100); if (w.site.items.every((x) => x.ed && x.img2 && x.img3 && x.img4 && x.colors.every((c) => c.img) && (!x.sides || x.img5))) break; } await real(300); };
 let bad = 0;
-const test = async (name, opt, act, want) => { const w = world(opt); w.boot(); await act(w); const r = check(w), ok = !r.mixed && !r.kind && !r.raw && !r.twice && want(r, w); if (!ok) bad++; console.log(ok ? "✅" : "❌", name, JSON.stringify(r)); w.store.local.on = false; };
+const test = async (name, opt, act, want) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const w = world(opt); w.boot(); await act(w); const r = check(w), ok = !r.mixed && !r.kind && !r.raw && !r.twice && want(r, w); if (!ok) bad++; console.log(ok ? "✅" : "❌", name, JSON.stringify(r)); w.store.local.on = false; };
 const all = (n, g) => (r) => r.ed === n && r.full === n && r.gens === g && r.uploads === n;
 await test("تشغيل عادي", {}, async (w) => { w.send({ t: "start" }); await settle(w, 25000); }, all(6, 24));
 await test("المنبّهات وفتح المتصفح و«ابدأ» سوا (سبب خلط الصور)", {}, async (w) => { w.tick("tick"); w.tick("wake"); w.startup(); w.send({ t: "start" }); w.send({ t: "start" }); w.tick("tick"); await settle(w, 25000); }, all(6, 24));
@@ -104,5 +104,11 @@ await test("كل الحسابات خلصت وانضاف حساب جديد: «ا�
 await test("صورة ناقصة لمنتج خالص: من صورتنا النضيفة، واللون من صورة المورّد", { n: 2, colors: 2 }, async (w) => {
   w.send({ t: "start" }); await settle(w, 25000); await real(400); const [a, b] = w.site.items; delete a.img4; delete a.img3; delete b.colors[1].img; delete b.img2; w.gone = [a, b]; for (let i = 0; i < 25; i++) { w.tick("tick"); await settle(w, 1000); if (a.img4 && a.img3 && b.colors[1].img && b.img2) break; } },
 (r, w) => { const [a, b] = w.site.items, from = (u) => String(w.site.up[u] || "").split("|").pop(); return r.full === 2 && [a.img4, a.img3, b.img2].every((u) => from(u) === "clean") && from(b.colors[1].img) === "raw" && from(a.img2) === "raw"; });
+// (2.14.12) صورة عالقة (الموقع عم يرفضها) وناطرة ساعتين، وصاحب المتجر كبس «أعد تصميم» على صورة تانية: الجديدة بتنعمل فوراً، والعالقة ما بتنعاد معها
+await test("«أعد تصميم» والمنتج ناطر بسبب صورة تانية: بتبلّش فوراً", { n: 1, wrong: (s, k) => k === "img4" }, async (w) => {
+  const T = () => ((w.store.local.tries || {})["p0:x"] || {}); w.send({ t: "start" }); for (let i = 0; i < 40 && !(T().n >= 2); i++) { await real(500); w.tick("tick"); } const [a] = w.site.items; w.n2 = T().n; w.g0 = w.gens(); await real(2200); delete a.img2; for (let i = 0; i < 20 && !a.img2; i++) { w.tick("tick"); await real(500); } await real(600); },
+(r, w) => { const [a] = w.site.items; return w.n2 === 2 && !!a.img2 && !a.img4 && w.gens() === w.g0 + 1 && (w.store.local.tries["p0:x"] || {}).n === 2; });
+// نسخة جديدة من الإضافة: المنتجات يلي كانت ناطرة يوم بتنعاد فوراً
+await test("نسخة جديدة: الانتظار القديم بينلغى", { n: 2 }, async (w) => { w.store.local.tries = { p0: { n: 3, at: now(), until: now() + 86400e3, v: "old" }, p1: { n: 3, at: now(), until: now() + 86400e3 } }; w.send({ t: "start" }); await settle(w, 15000); }, all(2, 8));
 console.log(bad ? `❌ ${bad} فشلو` : "✅ كل فحوص الإضافة مرقت");
 process.exit(bad ? 1 : 0);

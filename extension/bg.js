@@ -562,9 +562,11 @@ async function runOnce(me, force) {
   }
 }
 
-// محاولات كل منتج: {المفتاح: {n, until}}. المفتاح = رقم المنتج، أو الرقم + ":x" للصور الزيادة. محفوظة، فما بتنتسى إذا تسكّر المتصفح
+// محاولات كل منتج: {المفتاح: {n, until, v, miss}}. المفتاح = رقم المنتج، أو الرقم + ":x" للصور الزيادة. محفوظة، فما بتنتسى إذا تسكّر المتصفح
+// (2.14.12) v = نسخة الإضافة: نسخة جديدة يعني العطل ممكن يكون تصلّح، فالانتظار القديم بينلغى والمنتج بينعاد فوراً. miss = الصور يلي كانت ناقصة وقتها
 let TRIES = null;
-const triesLoad = async () => { if (!TRIES) TRIES = (await L("tries")).tries || {}; for (const [k, v] of Object.entries(TRIES)) if (Date.now() - (v.at || 0) > 4 * 86400e3) delete TRIES[k]; };
+const VER = chrome.runtime.getManifest().version;
+const triesLoad = async () => { if (!TRIES) TRIES = (await L("tries")).tries || {}; for (const [k, v] of Object.entries(TRIES)) if (v.v !== VER || Date.now() - (v.at || 0) > 4 * 86400e3) delete TRIES[k]; };
 const triesSave = () => chrome.storage.local.set({ tries: TRIES });
 
 // (2.10) صاحب المتجر بيسكّر شاشة اللابتوب والـ VPN ممكن يفصل: قبل كل دفعة منتأكد إنو Gemini واصل، وإلا منستنى (الفحص كل دقيقة) بلا ما نحسب ولا منتج فاشل
@@ -600,7 +602,7 @@ async function runBatch(me, S, tok) {
   const snooze = (key, ms) => rest.set(key, Date.now() + ms);
   const off = (key) => (rest.get(key) || 0) > Date.now() || ((TRIES[key] || {}).until || 0) > Date.now();
   // منتج ارتفع وما كمّل: 10 دقايق، بعدها ساعتين، بعدها يوم. هيك ما بيرتفع نفس المنتج ورا بعض
-  const failed = async (key) => { const n = ((TRIES[key] || {}).n || 0) + 1; TRIES[key] = { n, at: Date.now(), until: Date.now() + [600e3, 7200e3, 86400e3][Math.min(n, 3) - 1] }; await triesSave(); };
+  const failed = async (key, x) => { const n = ((TRIES[key] || {}).n || 0) + 1; TRIES[key] = { n, v: VER, at: Date.now(), until: Date.now() + [600e3, 7200e3, 86400e3][Math.min(n, 3) - 1], ...(key.endsWith(":x") ? { miss: need(x).map((q) => q.k) } : {}) }; await triesSave(); };
   const fine = async (key) => { if (TRIES[key]) { delete TRIES[key]; await triesSave(); } };
   // الصور الناقصة لمنتج معدّل. nox وhid = صاحب المتجر حذفها، ما ترجع تنعمل. اللون الناقص بس إذا «عدّل كمان الصور يلي فيها كذا لون» شغّال
   const need = (x) => {
@@ -609,7 +611,9 @@ async function runBatch(me, S, tok) {
       .filter((t) => !no.has(t.k) && (t.color || !x[t.k]));
   };
   const todoOf = () => items.filter((x) => !x.ed && !x.job && (x.name || x.rd) && !work.has(x.id) && !off(x.id) && (doHard || !multi(x)));
-  const extraOf = () => items.filter((x) => x.ed && !x.job && !work.has(x.id) && !off(x.id + ":x") && need(x).length);
+  // (2.14.12) شو لازم ينعمل هلق: صاحب المتجر كبس «أعد تصميم» على صورة ومعها صورة تانية من نفس المنتج عم تستنى (لحد يوم)؟ الجديدة بتبلّش فوراً، والعالقة بتضل ناطرة
+  const due = (x) => { const t = TRIES[x.id + ":x"], N = need(x); return t && t.until > Date.now() ? N.filter((q) => !(t.miss || [q.k]).includes(q.k)) : N; };
+  const extraOf = () => items.filter((x) => x.ed && !x.job && !work.has(x.id) && !((rest.get(x.id + ":x") || 0) > Date.now()) && due(x).length);
   const deferred = () => (doHard ? 0 : items.filter((x) => !x.ed && multi(x)).length);
   const isHard = (x) => multi(x) || !!TRIES[x.id];
   const backSoon = () => items.some((x) => [x.id, x.id + ":x"].some((k) => { const u = Math.max(rest.get(k) || 0, (TRIES[k] || {}).until || 0) - Date.now(); return u > 0 && u < 3 * 3600_000; })); // منتج مؤجّل وبيرجع قريب: ما منخلّي اللابتوب ينام قبلو
@@ -651,7 +655,8 @@ async function runBatch(me, S, tok) {
     const colors = {}, pics = {}; for (const k of ks) if (/^c\d/.test(k)) colors[k.slice(1)] = got[k]; else pics[k] = got[k];
     const r = await save({ id: x.id, extra: true, ...pics, colors }), bad = Object.keys(r.bad || {});
     if (bad.length) { await log(`🚫 ${nm(x)}: ${bad.map((k) => `${said([k])} ${{ other: "طلعت لمنتج تاني", woman: "فيها امرأة", price: "عليها سعر", person: "الشخص مو مناسب للمنتج" }[r.bad[k]] || "ما مرقت بالفحص"}`).join("، ")} — رميتها، وبترجع تنعمل`); await diag({ step: "pic-rejected", id: x.id, err: JSON.stringify(r.bad).slice(0, 150) }); }
-    return ks.filter((k) => !bad.includes(k));
+    const ok = ks.filter((k) => !bad.includes(k)); for (const k of ok) if (/^c\d/.test(k)) { const c = (x.colors || [])[+k.slice(1)]; if (c) c.img = got[k]; } else x[k] = got[k]; // يلي انحفظ ما عاد ناقص، بلا ما نستنى القائمة تتحدّث
+    return ok;
   };
   let whyN = 0; // (2.14.4) وصف الصفحة لأول 4 أعطال بكل تشغيلة: لنعرف السبب من السجل بلا ما نشوف الشاشة
   const onErr = async (e, x, key, acct, who, k, chat) => {
@@ -663,7 +668,7 @@ async function runBatch(me, S, tok) {
     if (e && e.acct && !(await online())) { stop = true; return log("📡 النت أو الـ VPN انقطع — ناطر ليرجع، وبكمّل لحالي"); } // الفحص كل دقيقة، وولا حساب ولا منتج بينحسب عليه شي
     if (e && e.newui) { await pauseAcct(acct.u, 24 * 3600_000); await log(`⚠️ ${who}: ${m} — بيرتاح يوم`); return diag({ step: "newui", u: acct.u, id: x.id, err: `u${acct.u} واجهة Gemini الجديدة` }); } // (2.14.8) كان يتجرّب كل نص ساعة على الفاضي، ومع كل مرة رسالة «وصلت للحد»
     if (e && e.page) await dropWin(k); // النافذة علقت: منفتح وحدة جديدة
-    if (sent || !(e && e.acct)) await failed(key); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
+    if (sent || !(e && e.acct)) await failed(key, x); // انبعتت الرسالة (انصرف رصيد) أو العطل بالمنتج: بيستنى دورو
     if (e && e.acct) { // عطل بالحساب أو بالصفحة: 3 مرات ورا بعض = الحساب بيرتاح نص ساعة
       const n = (errN.get(acct.u) || 0) + 1; errN.set(acct.u, n); await log(`⚠️ ${who}: ${m} (${nm(x)})`);
       if (n >= 3 || e.stuck) { errN.delete(acct.u); await pauseAcct(acct.u, 30 * 60_000); await log(`⏸ ${who} علق — بيرتاح نص ساعة`); }
@@ -700,23 +705,23 @@ async function runBatch(me, S, tok) {
       delete got.img; saved = true; h.extra = true; h.at = Date.now(); doneNow++; edN++; snooze(x.id, 10 * 60_000); errN.delete(acct.u); await fine(x.id); await okAcct(acct.u);
       const y = { ...x, orig: from, img2: "", img3: "", img4: "", img5: "", img6: "", img7: "", colors: (x.colors || []).map((c) => ({ ...c, img: "" })) }, todo = need(y);
       try { await shoot(j, h, k, acct, y, todo, got); } catch (e) { err = e; if (e.dead || e.lost) throw e; } // يلي خلص بينحفظ، والناقص بيكمّل بعدين
-      const ok = await saveMore(x, got);
+      const ok = await saveMore(y, got);
       if (Object.keys(got).length) h.done(); else await h.free();
       await log(`✅ ${nm(x)}${ok.length ? " + " + said(ok) : ""}${ok.length < todo.length ? ` (ناقص ${todo.length - ok.length}، بيكمّلو بعدين)` : ""} — ${who}`);
-      if (err) { await diag({ step: "extra-miss", id: x.id, err: String(err.message).slice(0, 160) }); await onErr(err, x, x.id + ":x", acct, who, k, j.chat); }
-      else if (ok.length < todo.length) await failed(x.id + ":x");
+      if (err) { await diag({ step: "extra-miss", id: x.id, err: String(err.message).slice(0, 160) }); await onErr(err, y, x.id + ":x", acct, who, k, j.chat); }
+      else if (ok.length < todo.length) await failed(x.id + ":x", y); else await fine(x.id + ":x");
       snooze(x.id + ":x", 3 * 60_000); // القائمة بتتأخر لتتحدّث
     } catch (e) { await h.free(); await onErr(e, x, saved ? x.id + ":x" : x.id, acct, who, k, j.chat); }
   };
   // منتج معدّل ناقصو صور
   const doExtra = async (x, acct, who, k) => {
     const key = x.id + ":x"; if (!(await claim(x, true, key))) return;
-    const h = hold(x, true), todo = need(x), j = { chat: null }, got = {}; let err = null;
+    const h = hold(x, true), todo = due(x), j = { chat: null }, got = {}; let err = null;
     try {
       try { await shoot(j, h, k, acct, x, todo, got); } catch (e) { err = e; if (e.dead || e.lost || !Object.keys(got).length) throw e; }
       const ok = await saveMore(x, got); h.done();
       if (ok.length) { doneNow++; errN.delete(acct.u); await okAcct(acct.u); await log(`➕ ${nm(x)}: ${said(ok)} — ${who}`); }
-      if (err) await onErr(err, x, key, acct, who, k, j.chat); else if (ok.length === todo.length) await fine(key); else await failed(key);
+      if (err) await onErr(err, x, key, acct, who, k, j.chat); else if (ok.length < todo.length) await failed(key, x); else if (!need(x).length) await fine(key); // ضل صورة عالقة؟ بتضل ناطرة دورها
       snooze(key, 3 * 60_000);
     } catch (e) { await h.free(); await onErr(e, x, key, acct, who, k, j.chat); }
   };
