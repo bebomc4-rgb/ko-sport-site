@@ -4694,7 +4694,7 @@ async function wholesaleApi(request, env, path, m) {
     if (act === "check") { // (v846) فحص صور منتج واحد مع صورتو الأصلية، بلا أي تغيير: bad = الصور يلي لمنتج تاني أو فيها امرأة، null = الفحص ما اشتغل
       const x = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).map(wsNoRaw).find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
       const P = [...["img", "img2", "img3", "img4", "img5", "img6", "img7"].map((k) => [k, x[k]]), ...(x.colors || []).map((c, i) => ["c" + i, c && c.img])].filter((e) => e[1] && e[1] !== x.orig);
-      return json({ ok: true, n: P.length, bad: x.orig ? await wsCheckPics(env, id, [x.orig, ...(x.sides || [])], P) : null });
+      return json({ ok: true, n: P.length, bad: x.orig ? await wsCheckPics(env, id, [x.orig, ...(x.sides || [])], P, x.name) : null });
     }
     if (act === "read") { // (v846) قراءة معلومات منتج من صورتو بلا أي حفظ. b.colors = تعليمة ألوان جديدة منجرّبها قبل ما تتغيّر بـ WS_SYS
       const x = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
@@ -4769,13 +4769,13 @@ async function wholesaleApi(request, env, path, m) {
     const col = Array.isArray(b.colors) ? Object.fromEntries(b.colors.map((u, i) => [i, u])) : b.colors && typeof b.colors === "object" ? b.colors : {};
     for (const [i, u] of Object.entries(col)) if (/^\d{1,2}$/.test(i) && okE(u) && Array.isArray(x0.colors) && x0.colors[+i]) P["c" + i] = u;
     // (v846) «عم تحط صور لعدة منتجات بنفس المنتج»: كل صورة بتنفحص مع الأصلية قبل ما تنحفظ. يلي طلعت لمنتج تاني (أو فيها امرأة) بتنرمى
-    const bad = (await wsCheckPics(env, id, [src, ...(Array.isArray(x0.sides) ? x0.sides : [])], Object.entries(P)).catch(() => null)) || {};
+    const bad = (await wsCheckPics(env, id, [src, ...(Array.isArray(x0.sides) ? x0.sides : [])], Object.entries(P), x0.name).catch(() => null)) || {};
     // (v847) نفس الصورة انرفضت 3 مرات = Gemini ما عم يقدر يعملها متل الأصلية: الأساسية بتنقبل (أحسن ما يضل المنتج مخفي ونصرف عليه كل يوم)، والزيادة ما عاد تنعاد (nog). الامرأة ممنوعة دايماً
     const jk = "wholesale:rej:" + id, rej = (await env.STORE.get(jk, "json").catch(() => null)) || {}, bk = Object.keys(bad);
     if (bk.length) { for (const k of bk) rej[k] = (+rej[k] || 0) + 1; await env.STORE.put(jk, JSON.stringify(rej), { expirationTtl: 30 * 86400 }).catch(() => {}); }
-    if (bad.img === "other" && rej.img >= 3) delete bad.img;
+    if (bad.img && bad.img !== "woman" && rej.img >= 3) delete bad.img;
     const quit = bk.filter((k) => k !== "img" && rej[k] >= 3);
-    if (bad.img) { await env.STORE.delete(ck).catch(() => {}); return json({ error: bad.img === "woman" ? "الصورة فيها امرأة — ما انحفظت" : "الصورة طلعت لمنتج تاني — ما انحفظت", bad }, 422); }
+    if (bad.img) { await env.STORE.delete(ck).catch(() => {}); return json({ error: ({ woman: "الصورة فيها امرأة", price: "الصورة عليها سعر المورّد", person: "الشخص بالصورة مو مناسب للمنتج" }[bad.img] || "الصورة طلعت لمنتج تاني") + " — ما انحفظت", bad }, 422); }
     for (const k of Object.keys(bad)) delete P[k];
     const cols = Object.keys(P).filter((k) => /^c\d/.test(k)), got = XK.filter((k) => P[k]);
     if (quit.length && b.extra) await wsEdit(env, id, (x) => { x.nog = [...new Set([...(x.nog || []), ...quit])]; }, (x) => quit.every((k) => (x.nog || []).includes(k)));
@@ -8543,14 +8543,15 @@ async function wsTwin(env, x, all) {
 }
 // (v846) صاحب المتجر: «بكل منتج عم تحط صور لعدة منتجات». الصور المعدّلة بتنفحص مع صورة المورّد قبل ما تنحفظ.
 // pics = [[اسم الصورة, /img/…]]. بيرجّع بس المرفوضة: {img2: "other"} (منتج تاني) أو "woman"، و null إذا الفحص ما اشتغل (الحد المجاني خلص): ساعتها الصور بتنقبل
-async function wsCheckPics(env, id, refs, pics) {
+// (v865) وكمان "price" (سعر المورّد أو رقم موديلو مكتوب عالصورة) و"person" (رجال لابس لبس بنات أو نسوان، أو كبير لابس لبس ولاد). name = اسم المنتج
+async function wsCheckPics(env, id, refs, pics, name) {
   if (!gemKeys(env).length || !pics.length) return null;
   const R = (await Promise.all([...new Set(refs)].slice(0, 4).map((u) => wsPicOf(env, u)))).filter(Boolean), P = (await Promise.all(pics.slice(0, 16).map(async ([k, u]) => [k, await wsPicOf(env, u)]))).filter((e) => e[1]);
   if (!R.length || !P.length) return null;
-  const o = await wsAskPics(env, [{ text: "The REF photos are a supplier's photos of ONE product of a sports shop (they may show several colours of it, and carry price text). Every numbered PHOTO should be an edited catalogue picture of that same product." }, ...R.flatMap((b, i) => [{ text: `REF ${i + 1}:` }, wsPart(b)]), ...P.flatMap(([, b], i) => [{ text: `PHOTO ${i + 1}:` }, wsPart(b)]),
-    { text: 'For EVERY numbered PHOTO answer: "item" = "other" ONLY if it clearly shows a different kind of item, or a clearly different design, than the REF photos (for example a jump rope instead of dumbbells, a ball instead of a shirt, the shirt of another team); otherwise "item" = "same". Still the same: another angle or background, only one of the colours, one piece of the set, the product worn or used by a person, price text removed, a small KO SPORT logo in the corner. "woman" = true only if a real adult woman (face or body) can be seen in that PHOTO. Answer ONLY JSON, one key per PHOTO, like {"1":{"item":"same","woman":false},"2":{"item":"other","woman":false}}' }], 60 + 40 * P.length);
+  const o = await wsAskPics(env, [{ text: "The REF photos are a supplier's photos of ONE product of a sports shop (they may show several colours of it, and carry price text). Every numbered PHOTO should be an edited catalogue picture of that same product." + (name ? ` The product's Arabic name: «${clip(name, 120)}».` : "") }, ...R.flatMap((b, i) => [{ text: `REF ${i + 1}:` }, wsPart(b)]), ...P.flatMap(([, b], i) => [{ text: `PHOTO ${i + 1}:` }, wsPart(b)]),
+    { text: 'For EVERY numbered PHOTO answer: "item" = "other" ONLY if it clearly shows a different kind of item, or a clearly different design, than the REF photos (for example a jump rope instead of dumbbells, a ball instead of a shirt, the shirt of another team); otherwise "item" = "same". Still the same: another angle or background, only one of the colours, one piece of the set, the product worn or used by a person, price text removed, a small KO SPORT logo in the corner. "woman" = true only if a real adult woman (face or body) can be seen in that PHOTO, also when she is printed on a box, card or label. "price" = true only if a price (a number with a currency sign, like 6.4$) or a supplier item code (like 1-437) is written OVER the picture as added text; text printed on the product itself, on its box or label, sizes, weights and the KO SPORT logo do not count. "person" = "wrong" only if somebody in that PHOTO clearly does not fit the product: a man or a boy wearing women\'s or girls\' clothing (dress, skirt, girls\' swimsuit, sports bra, burkini), or an adult wearing clothing made for children; otherwise, and when nobody is in the photo, "person" = "ok". Answer ONLY JSON, one key per PHOTO, like {"1":{"item":"same","woman":false,"price":false,"person":"ok"},"2":{"item":"other","woman":false,"price":false,"person":"ok"}}' }], 60 + 70 * P.length);
   const st = (await env.STORE.get("wholesale:chk", "json").catch(() => null)) || { ok: 0, bad: 0, na: 0, last: [] }, out = {};
-  if (o) P.forEach(([k], i) => { const v = o[i + 1]; if (v && typeof v === "object") { if (v.item === "other") out[k] = "other"; else if (v.woman === true) out[k] = "woman"; } });
+  if (o) P.forEach(([k], i) => { const v = o[i + 1]; if (v && typeof v === "object") { if (v.item === "other") out[k] = "other"; else if (v.woman === true) out[k] = "woman"; else if (v.price === true) out[k] = "price"; else if (v.person === "wrong") out[k] = "person"; } });
   const n = Object.keys(out).length; if (!o) st.na++; else if (n) { st.bad++; st.last = [{ at: new Date().toISOString(), id, bad: out }, ...(st.last || [])].slice(0, 20); } else st.ok++;
   await env.STORE.put("wholesale:chk", JSON.stringify(st)).catch(() => {});
   return o ? out : null;
