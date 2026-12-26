@@ -9,6 +9,7 @@
   const cnt = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : `<bdi>${n}</bdi> ${n >= 3 && n <= 10 ? few : many}`);
   const T = {
     ask: ["سؤال إلك", "جوابك بينحفظ هون، ونحنا مننفّذو."],
+    lira: ["أسعار مكتوبة بالليرة", "الموقع عم يحسبها دولار، وهيك بيشوفها التاجر. المقترح بالدولار جاهز بالخانة: عدّلو إذا بدك، واحفظ."],
     dup: ["نفس المنتج نازل مرتين", "اختار يلي بدك يضل. التاني بينخفى عن الزباين، ورابطو بيفتح يلي ضل."],
     price: ["سعر بدو نظرة", ""],
     opt: ["خيارات مكررة أو ملزّقة", "الزبون عم يشوف نفس الزر أكتر من مرة، أو كم قياس بزر واحد."],
@@ -19,7 +20,7 @@
 
   const CSS = `.dcd{max-width:820px;margin:0 auto}.dcd-note{color:var(--muted);font-size:14.5px;line-height:1.65;margin:0 0 18px;max-width:62ch}
 .dcd-s{margin:0 0 30px}.dcd-h{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 4px}.dcd-h h2{margin:0;font-size:20px;line-height:1.4}.dcd-h h2 i{font-style:normal;font-weight:600;color:var(--muted);font-size:17px;margin-inline-start:7px}.dcd-s>p{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.6;max-width:62ch}
-.dcd-l{display:grid;gap:10px;margin-top:10px}.dcd-c{min-width:0;padding:14px;border-radius:16px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));box-shadow:0 0 0 1px var(--line)}
+.dcd-lb{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px}.dcd-l{display:grid;gap:10px;margin-top:10px}.dcd-c{min-width:0;padding:14px;border-radius:16px;background:var(--c-card-bg,var(--card));color:var(--c-card-fg,var(--ink));box-shadow:0 0 0 1px var(--line)}
 .dcd-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(min-width:701px){.dcd-two{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}}.dcd-p{display:flex;flex-direction:column;min-width:0}
 .dcd-im{position:relative;display:block;width:100%;padding:100% 0 0;border:0;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line);cursor:zoom-in}.dcd-im img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain}
 .dcd-n{display:block;margin:9px 0 2px;color:inherit;font-size:15px;font-weight:700;line-height:1.45;overflow-wrap:anywhere;text-decoration:none}a.dcd-n:hover{text-decoration:underline}.dcd-m{display:block;margin:0 0 10px;color:var(--muted);font-size:13.5px;line-height:1.55}
@@ -50,6 +51,7 @@
   const V = {
     ask: (x) => `<article class="dcd-c" data-k="${esc(x.k)}"><p class="dcd-q">${esc(x.o.h)}</p>${x.o.x ? `<p class="dcd-qx">${esc(x.o.x)}</p>` : ""}${x.p.length ? `<div class="dcd-qp">${x.p.map((p) => `<div class="dcd-p">${im(p, 240)}${name(p)}<small class="dcd-m">${info(p)}</small></div>`).join("")}</div>` : ""}${x.o.ans.length ? `<div class="dcd-f">${x.o.ans.map((s) => btn("ans", esc(s), "", s)).join("")}</div>` : ""}<div class="dcd-f"><input type="text" maxlength="500" aria-label="جوابك" placeholder="${x.o.ans.length ? "أو اكتب جواب تاني" : "اكتب جوابك"}">${btn("ans", "ابعت", "btn btn-ghost")}</div><p class="dcd-er" role="alert"></p></article>`,
     dup: (x) => `<article class="dcd-c" data-k="${esc(x.k)}">${x.p[0].q[0] === "w" ? `<p class="dcd-w">بالجملة، ${x.o.m ? `ونفس رقم الموديل: <bdi>${esc(x.o.m)}</bdi>` : "وصورهن متل بعض"}. يلي ما بتختارو بينحذف، وفيك ترجّعو خلال يومين.</p>` : ""}<div class="dcd-two">${x.p.map((p) => `<div class="dcd-p">${im(p, 540)}${name(p)}<small class="dcd-m">${info(p, 1)}</small>${btn("keep", x.p.length > 2 ? "خلّي هاد بس" : "خلّي هاد", "", p.q)}</div>`).join("")}</div>${btn("no", x.p.length > 2 ? "هدول مختلفين، خلّيهن كلهن" : "هدول مختلفين، خلّي التنين", "dcd-no")}<p class="dcd-er" role="alert"></p></article>`,
+    lira: (x) => row(x, x.p[0], `<p class="dcd-w">مكتوب <bdi dir="ltr">${(+x.o.c).toLocaleString("en-US")}</bdi> ليرة${x.o.n > 1 ? `، وإلو <bdi>${x.o.n}</bdi> أسعار: كلهن بيتصلّحو بنفس النسبة` : ""}</p><div class="dcd-f"><label class="dcd-lb">بالدولار <input class="pr" type="text" inputmode="decimal" dir="ltr" aria-label="السعر بالدولار" placeholder="$" value="${esc(x.o.s || "")}"></label>${btn("price", "احفظ")}${btn("no", "لأ، هوي بالدولار", "dcd-no")}</div>`),
     price: (x) => row(x, x.p[0], `<p class="dcd-w">${esc(x.o.x).replace(/\$[\d.,]*\d/g, (m) => `<bdi dir="ltr">${m}</bdi>`)}</p><div class="dcd-f"><input class="pr" type="text" inputmode="decimal" aria-label="السعر الجديد بالدولار" placeholder="$ السعر" value="${esc(x.o.s || "")}">${btn("price", "احفظ السعر")}${x.p[0].pr != null ? btn("no", "السعر صح", "dcd-no") : btn("hide", "خبّيه هلق", "dcd-no")}</div>`),
     opt: (x) => row(x, x.p[0], `${chips("هلق", x.o.was)}${chips("بيصيرو", x.o.s, "new")}<div class="dcd-f">${btn("fix", "صلّحها هيك")}${btn("no", "اتركها", "dcd-no")}</div>`),
     name: (x) => row(x, x.p[0], `<p class="dcd-w">${esc(x.o.x)}</p><div class="dcd-f"><input type="text" maxlength="110" aria-label="الاسم الصح" value="${esc(x.o.s)}">${btn("name", "احفظ الاسم")}${btn("no", "الاسم صح", "dcd-no")}</div>`),
@@ -58,17 +60,18 @@
   };
   const okRow = (id, t, when) => `<div class="dcd-ok" data-ok="${esc(id)}"><span>${esc(t)}${when ? `<small>${esc(when)}</small>` : ""}</span><button type="button" class="dcd-no" data-undo="${esc(id)}">رجّعها</button></div>`;
   const view = (x) => { const d = said.get(x.k); try { return d ? okRow(d[0], d[1]) : (x.t === "ask" || x.p.length) && V[x.t] ? V[x.t](x) : ""; } catch (e) { return ""; } };
-  const left = () => S.items.filter((x) => !said.has(x.k)), many = { opt: (L) => [L, `صلّحهن كلهن (${L.length})`], cat: (L) => { const Q = L.filter((x) => x.o.s); return [Q, `انقل المقترح (${Q.length})`]; }, name: (L) => { const Q = L.filter((x) => x.o.s && x.p[0] && x.o.s !== x.p[0].n); return [Q, `احفظ المقترح (${Q.length})`]; }, price: (L) => { const Q = L.filter((x) => x.o.s); return [Q, `احفظ المقترح (${Q.length})`]; } };
+  const left = () => S.items.filter((x) => !said.has(x.k)), many = { opt: (L) => [L, `صلّحهن كلهن (${L.length})`], cat: (L) => { const Q = L.filter((x) => x.o.s); return [Q, `انقل المقترح (${Q.length})`]; }, name: (L) => { const Q = L.filter((x) => x.o.s && x.p[0] && x.o.s !== x.p[0].n); return [Q, `احفظ المقترح (${Q.length})`]; }, lira: (L) => { const Q = L.filter((x) => x.o.s); return [Q, `احفظهن كلهن (${Q.length})`]; } };
   const head = (t) => { const L = left().filter((x) => x.t === t), [Q, lb] = many[t] ? many[t](L) : [[], ""]; return `<h2>${T[t][0]}<i>${L.length ? `<bdi>${L.length}</bdi>` : "خلصو"}</i></h2>${Q.length > 1 ? `<button type="button" class="btn btn-ghost sm" data-all="${t}">${lb}</button>` : ""}`; };
   const foot = (t) => { const n = t === "ask" ? 0 : left().filter((x) => x.t === t).length; return n > 3 ? `<button type="button" class="dcd-no" data-none="${t}">اتركهن كلهن متل ما هنن (${n})</button>` : ""; };
   const day = (ms) => { try { return new Date(ms).toLocaleDateString("ar-SY-u-nu-latn", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+  const only = () => { const t = decodeURIComponent((location.pathname + location.hash).split("/decide/")[1] || ""); return T[t] ? t : ""; }; // #/decide/lira = هالقائمة لحالها
   function paint() {
-    const n = left().length, on = new Set(S.items.map((x) => x.t)), old = S.done.filter((d) => ![...said.values()].some((v) => v[0] === d.id));
+    const one = only(), n = left().length, on = new Set(S.items.map((x) => x.t)), old = S.done.filter((d) => ![...said.values()].some((v) => v[0] === d.id));
     const go = (k, h, a, t) => (k ? `<a href="${h}"><span>${cnt(k, ...a)} ${t}</span></a>` : ""), PR = ["منتج واحد", "منتجين", "منتجات", "منتج"], more = go(S.ws.np, "#/wholesale/~np", PR, "بالجملة بلا سعر") + go(S.ws.wa, "#/wholesale/~wa", PR, "من الواتساب") + go(S.ws.cv, "#/exlib/covers", ["صورة وحدة", "صورتين", "صور", "صورة"], "بالبرامج فيها بنات"); // قوائم إلها صفحاتها
-    app.innerHTML = `<div class="dcd" data-dcd><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">بدها نظرتك</h1>
-<p class="dcd-note">${n ? "كل خربطة أو شي مو واضح بينزل هون. قرارك بيتنفّذ عالموقع فوراً، وفيك ترجع عنو. هالصفحة إلك بس." : "ما في شي ناطر قرارك هلق. منفحص المنتجات لحالنا كل كم ساعة، وإذا لقينا شي بيوصلك واتساب."}</p>
-${Object.keys(T).filter((t) => on.has(t)).map((t) => `<section class="dcd-s" data-t="${t}"><header class="dcd-h">${head(t)}</header>${T[t][1] ? `<p>${T[t][1]}</p>` : ""}<div class="dcd-l">${S.items.filter((x) => x.t === t).map((x) => `<div data-slot="${esc(x.k)}">${view(x)}</div>`).join("")}</div><footer>${foot(t)}</footer></section>`).join("")}
-${more ? `<nav class="dcd-ws" aria-label="قوائم تانية ناطرة قرارك"><b>وكمان ناطرين قرارك:</b>${more}</nav>` : ""}
+    app.innerHTML = `<div class="dcd" data-dcd><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/account">حسابي</a></div><h1 class="page-title">${one ? T[one][0] : "بدها نظرتك"}</h1>
+<p class="dcd-note">${one ? (on.has(one) ? "عدّل واحفظ. كلشي بيتغيّر عالموقع فوراً، وفيك ترجع عنو. هالصفحة إلك بس." : "ما ضل ولا شي بهالقائمة ✓") : n ? "كل خربطة أو شي مو واضح بينزل هون. قرارك بيتنفّذ عالموقع فوراً، وفيك ترجع عنو. هالصفحة إلك بس." : "ما في شي ناطر قرارك هلق. منفحص المنتجات لحالنا كل كم ساعة، وإذا لقينا شي بيوصلك واتساب."}</p>
+${Object.keys(T).filter((t) => on.has(t) && (!one || t === one)).map((t) => `<section class="dcd-s" data-t="${t}"><header class="dcd-h">${head(t)}</header>${T[t][1] ? `<p>${T[t][1]}</p>` : ""}<div class="dcd-l">${S.items.filter((x) => x.t === t).map((x) => `<div data-slot="${esc(x.k)}">${view(x)}</div>`).join("")}</div><footer>${foot(t)}</footer></section>`).join("")}
+${one ? `<nav class="dcd-ws"><a href="#/decide"><span>كل القوائم ›</span></a></nav>` : more ? `<nav class="dcd-ws" aria-label="قوائم تانية ناطرة قرارك"><b>وكمان ناطرين قرارك:</b>${more}</nav>` : ""}
 ${old.length ? `<details class="dcd-old"><summary>آخر قراراتك</summary>${old.map((d) => okRow(d.id, d.t, day(d.at))).join("")}</details>` : ""}</div>`;
     root = app.firstElementChild;
   }
@@ -89,7 +92,7 @@ ${old.length ? `<details class="dcd-old"><summary>آخر قراراتك</summary
   function click(e) {
     const v = e.target.closest("[data-view]"); if (v) { H.openViewer([v.dataset.view], 0, ""); return; }
     const u = e.target.closest("[data-undo]"); if (u) { undo(u.dataset.undo); return; }
-    const a = e.target.closest("[data-all]"); if (a) { const t = a.dataset.all, L = (many[t](left().filter((x) => x.t === t)))[0]; send(L.map((x) => (t === "opt" ? { k: x.k, act: "fix" } : { k: x.k, act: t, v: pick(x) })).filter((q) => t === "opt" || q.v), null); return; }
+    const a = e.target.closest("[data-all]"); if (a) { const t = a.dataset.all, L = (many[t](left().filter((x) => x.t === t)))[0]; send(L.map((x) => (t === "opt" ? { k: x.k, act: "fix" } : { k: x.k, act: t === "lira" ? "price" : t, v: pick(x) })).filter((q) => t === "opt" || q.v), null); return; }
     const z = e.target.closest("[data-none]"); if (z) { if (!z.dataset.ok) { const was = z.textContent; z.dataset.ok = 1; z.textContent = "أكيد؟ اكبس كمان مرة"; setTimeout(() => { if (z.isConnected) { delete z.dataset.ok; z.textContent = was; } }, 4000); return; } send(left().filter((x) => x.t === z.dataset.none).slice(0, 200).map((x) => ({ k: x.k, act: "no" })), null); return; }
     const b = e.target.closest("[data-do]"); if (!b) return; const c = b.closest("[data-k]"), act = b.dataset.do; let val = b.dataset.v;
     if (val == null && ["ans", "name", "price", "cat"].includes(act)) { const f = c.querySelector(act === "cat" ? "select" : "input"); val = f.value.trim(); if (act === "price") val = lat(val).replace(/[^\d.]/g, "");
@@ -107,7 +110,7 @@ ${old.length ? `<details class="dcd-old"><summary>آخر قراراتك</summary
     if (!document.getElementById("dcd-css")) { const s = document.createElement("style"); s.id = "dcd-css"; s.textContent = CSS; document.head.appendChild(s); }
     if (S && Date.now() - at < 10 * 60e3) paint(); else { S = null; said = new Map(); app.innerHTML = '<div class="dcd" data-dcd><div class="loading">جاري الفحص…</div></div>'; root = app.firstElementChild; }
     app.onclick = (e) => { if (e.target.closest("[data-again]")) { open(H, app); return; } if (live()) click(e); };
-    app.onkeydown = (e) => { if (e.key !== "Enter" || e.target.tagName !== "INPUT" || !live()) return; const b = e.target.parentElement.querySelector("[data-do]"); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
+    app.onkeydown = (e) => { if (e.key !== "Enter" || e.target.tagName !== "INPUT" || !live()) return; const b = (e.target.closest(".dcd-f") || e.target.parentElement).querySelector("[data-do]"); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
     load();
   }
   window.KODecide = { open };

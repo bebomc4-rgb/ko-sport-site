@@ -4273,11 +4273,13 @@ function dcdScan(P, W, C, net, rate) {
   for (const p of vis) {
     const pr = +p.price || 0, n = pr > 0 ? net(p) : 0, x = p.bx && wb.get(p.bx), c = dcdN(C[p.bx ? "x:" + p.bx : p.id]) ?? (x ? wp(x) : null), L = PG.get(K2.get(p).join(" ")) || [], m = L.length > 5 ? L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)] : 0, off = n < pr ? " بعد الخصم" : "";
     if (!(pr > 0)) add("price", p.id + "|0", ["r:" + p.id], { x: "نازل عالموقع بلا سعر" });
+    else if (pr >= 1000) continue; // بالليرة: بقائمتها لحالها تحت
     else if (c > 0 && n < c) add("price", `${p.id}|c${pr}|${c}`, ["r:" + p.id], { x: `بينباع بـ ${dcdUsd(n)}${off}، وكلفتو عليك ${dcdUsd(c)}` });
     else if (m && (pr > m * 4 || pr < m / 4)) add("price", `${p.id}|m${pr}`, ["r:" + p.id], { x: `سعرو ${dcdUsd(pr)}، ويلي متلو حوالي ${dcdUsd(m)}` });
   }
   // (v868) سعر بالجملة انكتب بالليرة كأنو دولار (75000$): التاجر شايفو هيك. s = المقترح بالدولار، والأقيسة بتتغيّر بنفس النسبة
-  for (const x of W || []) if (x && x.id && !x.inbox && !x.job) { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0), b = L[0], q = b >= SHW_LIRA && liraUsd(b, rate); if (b >= SHW_LIRA) add("price", `w|${x.id}|${b}`, ["w:" + x.id], { x: `سعرك المكتوب بالجملة $${b.toLocaleString("en-US")}، وشكلو بالليرة${q ? ". بالدولار حوالي " + dcdUsd(q) : ""}`, s: q || "" }); }
+  for (const x of W || []) if (x && x.id && !x.inbox && !x.job) { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0), b = L[0], q = b >= SHW_LIRA && liraUsd(b, rate); if (b >= SHW_LIRA) add("lira", `w|${x.id}|${b}`, ["w:" + x.id], { c: b, s: q || "", n: new Set(L).size }); }
+  for (const p of vis) if (+p.price >= 1000) add("lira", `r|${p.id}|${p.price}`, ["r:" + p.id], { c: +p.price, s: liraUsd(p.price, rate) || "", n: 1 });
   for (const p of vis) { const u = dcdOpts(p.options); if (u) add("opt", p.id + "|" + p.options.join("|"), ["r:" + p.id], { was: p.options, s: u }); }
   for (const [L, s] of [[vis, "r:"], [(W || []).filter((x) => x && x.id && !x.inbox), "w:"]]) for (const p of L) { const y = dcdName(p.name); if (y) add("name", s + p.id + "|" + p.name, [s + p.id], { x: y[0], s: y[1] }); }
   for (const p of vis) if (!p.image && !(p.images || []).length) add("img", p.id, ["r:" + p.id]);
@@ -4297,7 +4299,7 @@ async function dcdLoad(env, request) {
   const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S), rate)].filter((x) => !D.no[x.k] && !(x.alt && D.no[x.alt]) && !(x.t === "dup" && dcdPairs(x).every((k) => D.no[k])));
   return { P: list, W: Array.isArray(W) ? W : [], C, S, mk, D, open };
 }
-const DCD_T = { ask: "سؤال إلك", dup: "نفس المنتج نازل مرتين", price: "سعر بدو نظرة", opt: "خيارات مكررة أو ملزّقة", name: "اسم بدو نظرة", img: "منتج بلا صورة", cat: "منتج بلا قسم واضح" };
+const DCD_T = { ask: "سؤال إلك", lira: "سعر مكتوب بالليرة", dup: "نفس المنتج نازل مرتين", price: "سعر بدو نظرة", opt: "خيارات مكررة أو ملزّقة", name: "اسم بدو نظرة", img: "منتج بلا صورة", cat: "منتج بلا قسم واضح" };
 const dcdCnt = (n) => (n === 1 ? "شغلة وحدة" : n === 2 ? "شغلتين" : `${n} ${n <= 10 ? "شغلات" : "شغلة"}`);
 // رسالة وحدة لكل الجديد. بترجّع true إذا وصلت للبوت
 async function dcdTell(env, S, L) {
@@ -4366,7 +4368,7 @@ async function decideApi(request, env, path, m, ctx) {
       else if (x.t === "dup" && A === "keep") { const w = x.p.includes(v) && byP.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byP.get(k.slice(2))).filter((o) => o && o !== w); set(U, "r", w, "aliases", [...new Set([...(w.aliases || []), ...off.flatMap((o) => [o.id, ...(o.aliases || [])])])]); for (const o of off) set(U, "r", o, "hidden", true); t = `خلّينا ${nm(w)}، وخبّينا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "opt" && A === "fix") { set(U, "r", p, "options", x.o.s); t = `صلّحنا خيارات ${nm(p)}`; }
       else if (x.t === "cat" && A === "cat") { if (!cats.has(v) || DCD_REST.test(normAr(v))) return bad("اختار قسم"); set(U, "r", p, "category", v); t = `نقلنا ${nm(p)} لـ«${v}»`; }
-      else if (x.t === "price" && A === "price") { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; if (!(n > 0 && n < 100000)) return bad("اكتب السعر بالدولار"); const V = one[0] === "w" && Array.isArray(p.vars) && p.vars.some((q) => q && +q.price > 0) ? p.vars : null, b0 = +p.price || (V && +(V.find((q) => q && +q.price > 0) || {}).price) || 0; set(U, one[0], p, "price", n); if (V && b0) set(U, "w", p, "vars", V.map((q) => (q && +q.price > 0 ? { ...q, price: Math.max(0.01, Math.round((+q.price * n / b0) * 100) / 100) } : q))); t = `سعر ${nm(p)} صار ${dcdUsd(n)}`; }
+      else if ((x.t === "price" || x.t === "lira") && A === "price") { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; if (!(n > 0 && n < 100000)) return bad("اكتب السعر بالدولار"); const V = one[0] === "w" && Array.isArray(p.vars) && p.vars.some((q) => q && +q.price > 0) ? p.vars : null, b0 = +p.price || (V && +(V.find((q) => q && +q.price > 0) || {}).price) || 0; set(U, one[0], p, "price", n); if (V && b0) set(U, "w", p, "vars", V.map((q) => (q && +q.price > 0 ? { ...q, price: Math.max(0.01, Math.round((+q.price * n / b0) * 100) / 100) } : q))); t = `سعر ${nm(p)} صار ${dcdUsd(n)}`; }
       else if (x.t === "name" && A === "name") { const s = clip(String(v || "").replace(/\s+/g, " "), 110); if (s.length < 3) return bad("اكتب الاسم"); if (s === p.name) { D.no[x.k] = now; t = `تركنا ${nm(p)} متل ما هوي`; } else { const o = nm(p); set(U, one[0], p, "name", s); t = `${o} صار «${s}»`; } }
       else if ((x.t === "img" || x.t === "price") && A === "hide" && one[0] === "r") { set(U, "r", p, "hidden", true); t = `خبّينا ${nm(p)} عن الزباين`; }
       else return bad("قرار مو معروف");
