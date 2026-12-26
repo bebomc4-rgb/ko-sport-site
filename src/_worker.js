@@ -547,7 +547,7 @@ async function productsPut(request, env) {
   // save it over the full catalogue. A list like that is refused; a field merely left out keeps its saved value.
   {
     const old = await getProducts(env, request).catch(() => []), byId = new Map((Array.isArray(old) ? old : []).map((p) => [p && p.id, p]));
-    const KEEP = ["description", "specs", "details", "options", "also", "sports", "images", "originalImage", "oldUrl", "bx"];
+    const KEEP = ["description", "specs", "details", "options", "also", "sports", "images", "originalImage", "oldUrl", "bx", "wk"];
     let cut = 0;
     for (const p of list) { const o = p && byId.get(p.id); if (!o) continue; if (o.description && p.description === undefined) cut++; for (const k of KEEP) if (p[k] === undefined && o[k] !== undefined) p[k] = o[k]; }
     namesKeep(list, old);
@@ -4128,6 +4128,7 @@ async function goodsApi(request, env, path, m, ctx) {
     }
     return json({ ok: true, now }, 200, no);
   }
+  if (act === "show" || act.startsWith("show/")) return goodsShow(request, env, act.slice(5), m, ctx, body);
   if (act === "cfg" && m === "POST") {
     const rows = (L, max) => (Array.isArray(L) ? L : []).slice(0, max).map((x) => ({ k: String((x && x.k) || ""), n: clip(x && x.n, 40).replace(/\s+/g, " "), s: x && x.s })).filter((x) => GDS_K.test(x.k) && x.n), twice = (L) => new Set(L.map((x) => x.k)).size !== L.length || new Set(L.map((x) => normAr(x.n))).size !== L.length;
     const [old, map] = await Promise.all([gdsCfg(env), env.STORE.get("gds:map", "json")]), was = new Map(old.g.map((x) => [x.k, x])); // قسم بلا s = صفحة قديمة ما بتعرف الأقسام الجوّانية: بتضل متل ما هي
@@ -4139,6 +4140,77 @@ async function goodsApi(request, env, path, m, ctx) {
     if (gone) return bad(`«${gone.n}» فيه منتجات. انقلهن لقسم تاني أول، وبعدين شيلو`, 409);
     const cfg = { g, wa: ks.has(body.wa) ? body.wa : "" }; await env.STORE.put("gds:cfg", JSON.stringify(cfg));
     return json({ ok: true, cfg }, 200, no);
+  }
+  return bad("Method not allowed", 405);
+}
+
+// ---------- عرض قسم من الجملة للزباين (v868، صاحب المتجر 27/12/2026: «كلشي وطني زيد عليه 10% مربح واعرضو للزباين يعني لما قلك») ----------
+// #/goods/show/<قسم>/<جوّاني>، لصاحب المتجر بس (القفل بـ goodsApi). كلشي بيضل مسودّة لحتى يكبس «اعرض».
+//   gds:show = {pct نسبة الربح، base: "t" فوق سعر التاجر | "c" فوق سعر صاحب المتجر، i: {رقم الجملة: {n اسم للزباين، c سعر صاحب المتجر إذا ناقص أو غلط، p: {قياس أو "": سعر الزبون بإيدو}, cat قسم, off: 1 = مو هلق}}}
+//   المنتج المعروض بالمفرق فيه wk = "رقم الجملة"، أو "رقم الجملة|القياس" إذا كل قياس إلو سعر (بالمفرق المنتج إلو سعر واحد، فكل قياس منتج لحالو). wk وbx ما بيطلعو للزباين (PUBLIC_FIELDS).
+//   منتج واحد: كمان bx مشترك (متل منتجات الكاشير)، فبيصير بالفرز والكاشير اسم واحد «جملة ومفرق». إذا إلو باركود أو مخزون بفرع: بلا bx، لحتى حساباتو ما تضيع.
+const SHW_LIRA = 100, shwN = (v) => { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; return n > 0 && n < 100000 ? n : null; };
+// سعر بالليرة انكتب كأنو دولار: 5000 وفوق = ليرة قديمة (كل 100 = وحدة جديدة)، وتحتها جديدة. rate = كم ليرة جديدة بالدولار
+const liraUsd = (v, rate) => (rate > 0 && +v >= SHW_LIRA ? Math.max(0.01, Math.round((+v >= 5000 ? +v / 100 : +v) / rate * 100) / 100) : null);
+const SHW_CLUB = /برشلون|ريال|مدريد|مانشستر|سيتي|يونايتد|بايرن|باريس|جيرمان|ليفربول|ميلان|[اآأ]رسنال|تشيلسي|يوفنتوس|دورتموند|انتر|منتخب|ارجنتين|ايطاليا|اسبانيا|فرنسا|برازيل|المانيا|كره قدم|كرويه/;
+// قسم المفرق حسب نوع المنتج (كلمات عامة)، أول قاعدة بتزبط بتربح. القسم يلي مو موجود لسا بينعمل مع العرض
+const SHW_CAT = [[/حذاء|بوط|احذيه/, "أحذية رياضية"], [/واقي\S* (ال)?ساق|قصبه|شنغار/, "واقية قصبة"], [/واقي\S* (ال)?اسنان/, "واقية اسنان"], [/واقي\S* (ال)?راس/, "واقية راس"], [/باندج/, "باندج"], [/سباحه|مايوه/, "ادوات سباحة"], [/نجاص|دبل باغ|كيس (ال)?ملاكم|اكياس (ال)?ملاكم|يوجا|يوغا|ضغط|طاوله|بنش/, "معدات تمرين"], [/قفاز\S* .*ملاكم/, "قفازات ملاكمة"], [/كاراتيه|mma/, "قفاز MMA"], [/قفاز|كفات|كفوف/, "كفوف جيم"], [/حبل|حبله|نط /, "حبل قفز"], [/دمبل|تقال|اثقال|طاره|كيلو بيل/, "أوزان"], [/مطاط/, "مطاط مقاومة"], [/زمزميه|مطره|شيكر/, "شيكرات"],
+  [/^شورت/, "شورتات"], [/فيزون|كنزه بودي|كنزه علاقي|كنزه حفر/, "ملابس تمرين"], [/^(ال)?(قميص|قمصان|كنزه|بلوزه|طقم|بدله|بيجامه|جاكيت|شورت)/, ""], [/مشد/, "مشدات"], [/سترابس/, "سترابس"], [/كره سله/, "كرة سلة"], [/كره قدم|طابه قدم/, "كرات قدم"], [/حقيب|شنت|منشف|مناشف|بشكير|عصبه|اعلام|علم |جراب|جوارب|حماله|شاره/, "اكسسوارات متنوعة"]];
+const shwCat = (name) => { const t = normAr(name), h = SHW_CAT.find(([re]) => re.test(t + " ")); return !h ? "" : h[1] || (SHW_CLUB.test(t) ? "ملابس أندية ومنتخبات" : "ملابس تمرين"); };
+const shwSize = (z) => { const t = String(z).trim(); let m; if ((m = /^([\d.]+)\s*(cm|سم)$/i.exec(t))) return m[1] + " سم"; if ((m = /^([\d.]+)\s*(kg|k|كيلو)$/i.exec(t))) return m[1] + " كيلو"; return /^\d{1,2}$/.test(t) ? "قياس " + t : t; };
+// سطور المنتج: سطر واحد، أو سطر لكل قياس إذا الأسعار مختلفة. c = سعر صاحب المتجر
+const shwLines = (x) => { const V = (Array.isArray(x.vars) ? x.vars : []).filter((v) => v && String(v.s || "").trim() && +v.price > 0); return new Set(V.map((v) => +v.price)).size > 1 ? V.map((v) => ({ s: String(v.s).trim(), c: +v.price })) : [{ s: "", c: +x.price > 0 ? +x.price : V.length ? +V[0].price : null }]; };
+const shwOpts = (x, split) => { const S = [...new Set((x.sizes || []).map((z) => String(z).trim()).filter(Boolean))], C = [...new Set((x.colors || []).map((c) => String((c && c.name) || c || "").trim()).filter((c) => c && c !== "[object Object]"))]; if (split || S.length < 2) return C.length > 1 ? C : []; if (C.length < 2) return S; const L = []; for (const c of C) for (const z of S) L.push(c + " / " + z); return L.slice(0, 40); };
+const shwImgs = (x) => [...new Set([x.img, x.img2, x.img3, x.img4].filter((u) => /^\/img\//.test(u || "")))];
+const shwOn = (P, x) => P.filter((p) => p.wk === x.id || String(p.wk || "").startsWith(x.id + "|") || (x.bx && p.bx === x.bx));
+async function goodsShow(request, env, act, m, ctx, body) {
+  const no = { "cache-control": "private, no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url), now = Math.floor(Date.now() / 1000);
+  const [P, W, cfg, map, mk, D0, S] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), gdsCfg(env), env.STORE.get("gds:map", "json"), wsMarkup(env).catch(() => 0), env.STORE.get("gds:show", "json").catch(() => null), getSettings(env, request)]);
+  if (!Array.isArray(P) || !Array.isArray(W)) return bad("ما قدرنا نقرا كل المنتجات، جرّب كمان مرة", 503);
+  const D = { pct: 10, base: "t", i: {}, ...(D0 || {}) }, M = map || {}, byW = new Map(W.filter((x) => x && x.id).map((x) => [x.id, x])), cats = [...new Set(P.map((p) => p.category).filter((c) => c && !DCD_REST.test(normAr(c))))];
+  const secOf = (x) => { const c = (x.bx && M["x:" + x.bx]) || M["w:" + x.id]; return c ? [c[0], c[2] || ""] : x.wa ? [cfg.wa, ""] : ["", ""]; };
+  if (act === "" && m === "GET") {
+    const [g, q] = String(U.searchParams.get("to") || "").split("/"), G = cfg.g.find((x) => x.k === g), Q = q && G && (G.s || []).find((x) => x.k === q); if (!G || (q && !Q)) return bad("هالقسم مو موجود", 404);
+    const L = [...byW.values()].filter((x) => { const c = secOf(x); return c[0] === g && (!q || c[1] === q); }), net = brNet(S), rate = await fxRate(env, ctx, S).catch(() => 0);
+    return json({ n: Q ? Q.n : G.n, mk, pct: D.pct, base: D.base, rate, off: Math.round((1 - net({ id: "-", price: 100, category: "-" }) / 100) * 1000) / 10, cats: cats.sort((a, b) => a.localeCompare(b, "ar")), r: P.filter((p) => { const c = M[p.bx ? "x:" + p.bx : "r:" + p.id]; return c && c[0] === g && (!q || c[2] === q) && !p.hidden && !p.wk; }).length,
+      items: L.map((x) => { const d = D.i[x.id] || {}, on = shwOn(P, x); return { w: x.id, n: x.name || "", md: x.model || "", im: shwImgs(x), l: shwLines(x), z: (x.sizes || []).length, o: shwOpts(x, shwLines(x).length > 1), cat: shwCat(x.name), kg: /دمبل|تقال|اثقال|طاره|حديد|كيلو/.test(normAr(x.name)) ? 1 : 0, box: x.inbox ? 1 : 0, wait: x.job ? 1 : 0, d, on: on.map((p) => ({ id: p.id, n: p.name, p: +p.price || 0, h: p.hidden ? 1 : 0, s: String(p.wk || "").split("|")[1] || "", c: p.category || "" })) }; }) }, 200, no);
+  }
+  if (m !== "POST") return bad("Method not allowed", 405);
+  if (act === "draft") { // {pct, base, i: {رقم: {…} أو null}}: بيندمج مع المحفوظ
+    if (body.pct != null) { const n = +body.pct; if (!(n >= 0 && n <= 300)) return bad("النسبة بين 0 و300"); D.pct = Math.round(n * 10) / 10; } if (body.base === "t" || body.base === "c") D.base = body.base;
+    for (const [w, d] of Object.entries(body.i || {}).slice(0, 1500)) { if (!byW.has(w)) continue; if (!d) { delete D.i[w]; continue; } const q = { ...(D.i[w] || {}) }; if ("n" in d) q.n = clip(String(d.n || "").replace(/\s+/g, " "), 110).trim(); if ("cat" in d) q.cat = clip(d.cat, 60).trim(); if ("c" in d) q.c = shwN(d.c); if ("off" in d) q.off = d.off ? 1 : 0; if ("p" in d) { q.p = {}; for (const [z, v] of Object.entries(d.p || {}).slice(0, 30)) { const n = shwN(v); if (n) q.p[clip(z, 40)] = n; } } for (const k of Object.keys(q)) if (!q[k] || (k === "p" && !Object.keys(q.p).length)) delete q[k]; if (Object.keys(q).length) D.i[w] = q; else delete D.i[w]; }
+    await dcdSave(() => env.STORE.put("gds:show", JSON.stringify(D))); return json({ ok: true }, 200, no);
+  }
+  if (act === "hide" || act === "back") { // عن الزباين / رجّعهن
+    const T = [...new Set((Array.isArray(body.w) ? body.w : []).map(String))].slice(0, 1500).map((w) => byW.get(w)).filter(Boolean).flatMap((x) => shwOn(P, x)); if (!T.length) return bad("ما في منتج معروض من هدول"); let n = 0;
+    for (const p of T) if (!!p.hidden !== (act === "hide")) { if (act === "hide") p.hidden = true; else delete p.hidden; n++; } if (n) await dcdSave(() => saveProducts(env, P)); return json({ ok: true, n }, 200, no);
+  }
+  if (act === "go") { // العرض. i = [{w، n، cat، c؟، l: [[قياس أو ""، سعر الزبون]]}]
+    const I = (Array.isArray(body.i) ? body.i : []).slice(0, 600), names = new Set(P.filter((p) => !p.hidden).map((p) => normAr(p.name))), ids = new Set(P.map((p) => p.id)), WE = [], add = [], seen = new Set(), res = [], newCats = new Set(); let gm = 0;
+    const used = new Set((await Promise.all([brList(env, "brb:").then((L) => L.map((k) => (k.metadata || {}).k)), ...Object.keys(BR).map((b) => brStock(env, ctx, b).then((q) => Object.entries(q.stock).filter((e) => e[1]).map((e) => e[0])))])).flat().map((k) => String(k || "").split("|")[0]));
+    for (const it of I) {
+      const x = byW.get(String(it && it.w)); if (!x || seen.has(x.id)) continue; seen.add(x.id); const im = shwImgs(x), n = clip(String(it.n || x.name || "").replace(/\s+/g, " "), 110).trim(), cat = clip(it.cat, 60).trim(), L0 = shwLines(x), c = it.c != null ? shwN(it.c) : null, who = `«${clip(n || "بلا اسم", 45)}»`;
+      if (x.inbox || x.job) return bad(who + " لسا عم يتجهّز بالجملة"); if (!im.length) return bad(who + " بلا صورة"); if (n.length < 3) return bad("في منتج بلا اسم"); if (!cat) return bad("اختار قسم لـ" + who);
+      const base = L0[0].c, k = c && base ? c / base : 1, L = L0.map((l) => ({ s: l.s, c: l.c == null ? c : Math.round(l.c * k * 100) / 100, p: shwN((((it.l || []).find((q) => String(q[0] || "") === l.s)) || [])[1]) })).filter((l) => l.p);
+      if (!L.length) return bad("اكتب سعر لـ" + who); const low = L.find((l) => l.c == null || (l.c >= SHW_LIRA && !c) || l.p < l.c); if (low) return bad(low.c == null ? "اكتب سعرك لـ" + who : low.c >= SHW_LIRA ? `سعر ${who} شكلو بالليرة` : `${who}: سعر الزبون أقل من سعرك`);
+      if (c && c !== base) { WE.push([x.id, "price", c]); if (Array.isArray(x.vars) && x.vars.length && base) WE.push([x.id, "vars", x.vars.map((v) => (v && +v.price > 0 ? { ...v, price: Math.round(+v.price * k * 100) / 100 } : v))]); }
+      const split = L0.length > 1, old = shwOn(P, x), bx = split || used.has("ws:" + x.id) ? "" : x.bx || newKey().slice(0, 12); if (bx && !x.bx) WE.push([x.id, "bx", bx]);
+      const sc = secOf(x); if (bx && !M["x:" + bx] && sc[0]) { M["x:" + bx] = sc[1] ? [sc[0], now, sc[1]] : [sc[0], now]; gm = 1; }
+      for (const l of L) {
+        const wk = x.id + (l.s ? "|" + l.s : ""); let p = old.find((o) => o.wk === wk) || (!split && old.find((o) => !o.wk && o.bx && o.bx === bx)), nw = !p, nm = n + (l.s ? " - " + shwSize(l.s) : "");
+        if (nw || normAr(p.name) !== normAr(nm)) { const nm0 = nm; for (let i = 2; names.has(normAr(nm)); i++) nm = `${nm0} - موديل ${i}`; } names.add(normAr(nm));
+        if (nw) { let id = slugAr(nm); for (let i = 2; ids.has(id); i++) id = slugAr(nm) + "-" + i; ids.add(id); p = { also: [], sports: [], id }; add.push(p); if (!bx && sc[0]) { M["r:" + id] = sc[1] ? [sc[0], now, sc[1]] : [sc[0], now]; gm = 1; } }
+        Object.assign(p, { name: nm, category: cat, inStock: true, price: l.p, image: im[0], images: im, options: shwOpts(x, split), wk }); if (bx) p.bx = bx; delete p.hidden; delete p.thumb; delete p.thumbs; res.push(p.id);
+      }
+      if (!cats.includes(cat)) newCats.add(cat); delete D.i[x.id];
+    }
+    if (!res.length) return bad("اختار منتج واحد عالأقل");
+    // الترتيب مقصود: كلشي ما بيبيّن للزباين أول، والمنتجات آخر شي. إذا انقطع بالنص: ولا منتج بيبيّن، وإعادة الكبسة بتكمّل بلا تكرار
+    if (WE.length && !(await dcdWs(env, WE))) return bad("ما انحفظت الأسعار بالجملة، جرّب كمان مرة", 409);
+    if (gm) await dcdSave(async () => { const cur = (await env.STORE.get("gds:map", "json")) || {}; for (const [k, v] of Object.entries(M)) if (!cur[k]) cur[k] = v; await env.STORE.put("gds:map", JSON.stringify(cur)); });
+    if (newCats.size) { const st = await env.STORE.get("settings", "json"), gr = st && st.design && st.design.groups; if (Array.isArray(gr) && gr.length) { const nc = [...newCats].filter((c) => !gr.some((g) => (g.cats || []).includes(c))); if (nc.length) { gr[gr.length - 1].cats = [...(gr[gr.length - 1].cats || []), ...nc]; await dcdSave(() => env.STORE.put("settings", JSON.stringify(st))); await purgeEdge("settings"); } } }
+    await dcdSave(() => saveProducts(env, [...add, ...P])); await dcdSave(() => env.STORE.put("gds:show", JSON.stringify(D))).catch(() => {});
+    return json({ ok: true, n: res.length, add: add.length, ids: res.slice(0, 600) }, 200, no);
   }
   return bad("Method not allowed", 405);
 }
@@ -4182,7 +4254,7 @@ function dcdOpts(O) {
   return U;
 }
 // كل الخربطات يلي بتبيّن من البيانات. P مفرق، W جملة، C كلفة المفرق {رقم: دولار}، net = السعر بعد الخصم يلي بينطبق لحالو
-function dcdScan(P, W, C, net) {
+function dcdScan(P, W, C, net, rate) {
   const out = [], vis = (P || []).filter((p) => p && p.id && !p.hidden), T = new Map(vis.map((p) => [p, dcdTok(p.name)])), add = (t, id, p, o) => out.push({ k: t + ":" + dcdH(id), t, p, o: o || {} });
   // نفس المنتج مرتين: نفس الكلمات بالاسم، حتى لو الماركة مرة بالعربي ومرة بالإنكليزي أو الترتيب غير
   const G = new Map(); for (const p of vis) { const u = [...new Set(T.get(p))].sort(); if (u.length < 2) continue; const k = u.join(" "); if (!G.has(k)) G.set(k, []); G.get(k).push(p); }
@@ -4204,6 +4276,8 @@ function dcdScan(P, W, C, net) {
     else if (c > 0 && n < c) add("price", `${p.id}|c${pr}|${c}`, ["r:" + p.id], { x: `بينباع بـ ${dcdUsd(n)}${off}، وكلفتو عليك ${dcdUsd(c)}` });
     else if (m && (pr > m * 4 || pr < m / 4)) add("price", `${p.id}|m${pr}`, ["r:" + p.id], { x: `سعرو ${dcdUsd(pr)}، ويلي متلو حوالي ${dcdUsd(m)}` });
   }
+  // (v868) سعر بالجملة انكتب بالليرة كأنو دولار (75000$): التاجر شايفو هيك. s = المقترح بالدولار، والأقيسة بتتغيّر بنفس النسبة
+  for (const x of W || []) if (x && x.id && !x.inbox && !x.job) { const L = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(dcdN).filter((v) => v > 0), b = L[0], q = b >= SHW_LIRA && liraUsd(b, rate); if (b >= SHW_LIRA) add("price", `w|${x.id}|${b}`, ["w:" + x.id], { x: `سعرك المكتوب بالجملة $${b.toLocaleString("en-US")}، وشكلو بالليرة${q ? ". بالدولار حوالي " + dcdUsd(q) : ""}`, s: q || "" }); }
   for (const p of vis) { const u = dcdOpts(p.options); if (u) add("opt", p.id + "|" + p.options.join("|"), ["r:" + p.id], { was: p.options, s: u }); }
   for (const [L, s] of [[vis, "r:"], [(W || []).filter((x) => x && x.id && !x.inbox), "w:"]]) for (const p of L) { const y = dcdName(p.name); if (y) add("name", s + p.id + "|" + p.name, [s + p.id], { x: y[0], s: y[1] }); }
   for (const p of vis) if (!p.image && !(p.images || []).length) add("img", p.id, ["r:" + p.id]);
@@ -4217,9 +4291,10 @@ function dcdScan(P, W, C, net) {
 const dcdPairs = (x) => { const w = x.p[0][0] === "w" ? "w|" : "", I = x.p.map((q) => q.slice(2)).sort(), L = []; for (let i = 0; i < I.length; i++) for (let j = i + 1; j < I.length; j++) L.push("dup:" + dcdH(w + I[i] + "|" + I[j])); return L; };
 async function dcdLoad(env, request) {
   const [P, W, C, S, mk, ask, dn] = await Promise.all([env.STORE.get("products", "json"), env.STORE.get("wholesale:items", "json"), brCostGet(env).catch(() => ({})), getSettings(env, request), wsMarkup(env).catch(() => 0), env.STORE.get("dcd:ask", "json"), env.STORE.get("dcd:done", "json")]);
+  const fx = (S && S.fx) || {}, us = (await env.STORE.get("fx:usd", "json").catch(() => null)) || {}, rate = +fx.manual > 0 ? +fx.manual : fxFinal(us.sell || 0, fx.margin === "" || fx.margin == null || isNaN(+fx.margin) ? 2 : +fx.margin, 0);
   const list = Array.isArray(P) ? P : await getProducts(env, request), D = { d: (dn && dn.d) || [], no: (dn && dn.no) || {} }, said = new Set(D.d.map((x) => x.k));
   const asks = [...DCD_ASK.map((x) => ({ ...x, k: "ask:" + dcdH(x.h + "|" + (x.x || "")) })), ...(Array.isArray(ask) ? ask : [])];
-  const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S))].filter((x) => !D.no[x.k] && !(x.alt && D.no[x.alt]) && !(x.t === "dup" && dcdPairs(x).every((k) => D.no[k])));
+  const open = [...asks.filter((x) => !said.has(x.k)).map((x) => ({ k: x.k, t: "ask", p: x.p || [], o: { h: x.h, x: x.x, ans: x.ans || [] } })), ...dcdScan(list, W || [], C || {}, brNet(S), rate)].filter((x) => !D.no[x.k] && !(x.alt && D.no[x.alt]) && !(x.t === "dup" && dcdPairs(x).every((k) => D.no[k])));
   return { P: list, W: Array.isArray(W) ? W : [], C, S, mk, D, open };
 }
 const DCD_T = { ask: "سؤال إلك", dup: "نفس المنتج نازل مرتين", price: "سعر بدو نظرة", opt: "خيارات مكررة أو ملزّقة", name: "اسم بدو نظرة", img: "منتج بلا صورة", cat: "منتج بلا قسم واضح" };
@@ -4248,7 +4323,7 @@ async function dcdBack(env, ids) {
 }
 // تعديلات الجملة [[رقم، حقل، قيمة]]: منقرا القائمة هلق ومنغيّر هالحقول بس (البوت ممكن يكون ضاف منتج بنفس اللحظة)، ومنتأكد إنها انحفظت
 async function dcdWs(env, E) {
-  const read = async () => (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], has = (A) => A.length && E.every(([i, f, v]) => { const x = A.find((o) => o.id === i); return !x || x[f] === v; });
+  const read = async () => (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], has = (A) => A.length && E.every(([i, f, v]) => { const x = A.find((o) => o.id === i); return !x || JSON.stringify(x[f]) === JSON.stringify(v); });
   for (let t = 0; t < 4; t++) {
     const A = await read(); if (A.length) { for (const [i, f, v] of E) { const x = A.find((o) => o.id === i); if (x) x[f] = v; } await dcdSave(() => env.STORE.put("wholesale:items", JSON.stringify(A))); }
     await new Promise((ok) => setTimeout(ok, 300 + t * 500)); if (has(await read())) return true;
@@ -4291,9 +4366,9 @@ async function decideApi(request, env, path, m, ctx) {
       else if (x.t === "dup" && A === "keep") { const w = x.p.includes(v) && byP.get(v.slice(2)); if (!w) return bad("اختار منتج من هالاتنين"); const off = x.p.map((k) => byP.get(k.slice(2))).filter((o) => o && o !== w); set(U, "r", w, "aliases", [...new Set([...(w.aliases || []), ...off.flatMap((o) => [o.id, ...(o.aliases || [])])])]); for (const o of off) set(U, "r", o, "hidden", true); t = `خلّينا ${nm(w)}، وخبّينا ${off.length > 1 ? off.length + " غيرو" : nm(off[0])}`; }
       else if (x.t === "opt" && A === "fix") { set(U, "r", p, "options", x.o.s); t = `صلّحنا خيارات ${nm(p)}`; }
       else if (x.t === "cat" && A === "cat") { if (!cats.has(v) || DCD_REST.test(normAr(v))) return bad("اختار قسم"); set(U, "r", p, "category", v); t = `نقلنا ${nm(p)} لـ«${v}»`; }
-      else if (x.t === "price" && A === "price") { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; if (!(n > 0 && n < 100000)) return bad("اكتب السعر بالدولار"); set(U, "r", p, "price", n); t = `سعر ${nm(p)} صار ${dcdUsd(n)}`; }
+      else if (x.t === "price" && A === "price") { const n = Math.round(parseFloat(String(v ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, ".")) * 100) / 100; if (!(n > 0 && n < 100000)) return bad("اكتب السعر بالدولار"); const V = one[0] === "w" && Array.isArray(p.vars) && p.vars.some((q) => q && +q.price > 0) ? p.vars : null, b0 = +p.price || (V && +(V.find((q) => q && +q.price > 0) || {}).price) || 0; set(U, one[0], p, "price", n); if (V && b0) set(U, "w", p, "vars", V.map((q) => (q && +q.price > 0 ? { ...q, price: Math.max(0.01, Math.round((+q.price * n / b0) * 100) / 100) } : q))); t = `سعر ${nm(p)} صار ${dcdUsd(n)}`; }
       else if (x.t === "name" && A === "name") { const s = clip(String(v || "").replace(/\s+/g, " "), 110); if (s.length < 3) return bad("اكتب الاسم"); if (s === p.name) { D.no[x.k] = now; t = `تركنا ${nm(p)} متل ما هوي`; } else { const o = nm(p); set(U, one[0], p, "name", s); t = `${o} صار «${s}»`; } }
-      else if ((x.t === "img" || x.t === "price") && A === "hide") { set(U, "r", p, "hidden", true); t = `خبّينا ${nm(p)} عن الزباين`; }
+      else if ((x.t === "img" || x.t === "price") && A === "hide" && one[0] === "r") { set(U, "r", p, "hidden", true); t = `خبّينا ${nm(p)} عن الزباين`; }
       else return bad("قرار مو معروف");
       const r = { id: id + i, k: x.k, at: now, t, ...(x.t === "ask" ? { v: clip(v, 500) } : {}), ...(x.t === "dup" ? { p: x.p } : {}), u: U }; D.d.unshift(r); by.delete(x.k); res.push({ k: x.k, id: r.id, t });
     }
