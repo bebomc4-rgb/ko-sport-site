@@ -347,12 +347,14 @@ async function mend() {
   if (now - mendAt < (fresh ? 180_000 : 900_000)) return; await chrome.storage.session.set({ mendAt: now });
   let back = false, look = false; const gone = [], top = Math.max(...A.map((a) => a.u), ...lost.map((a) => a.u));
   for (const a of out) { const r = await peek(a.u); if (r.here && r.email === a.email) { back = true; await accEdit((B) => { const b = B.find((x) => x.email === a.email); if (b) for (const k of ["bad", "pauseUntil", "stuckN"]) delete b[k]; }); await log(`✅ رجع الحساب ${a.email}`); } else if (r.here) look = true; }
-  for (const a of lost) if (!A.some((b) => b.u === a.u)) { const r = await peek(a.u); if (r.here) look = true; else if (r.ok && !r.out && !a.email) gone.push(a.u); } // gone = انشال من المتصفح نهائياً
+  // (2.15.3) أول حساب طالع؟ كل رقم ما في حساب بيتحوّل كمان لصفحة الدخول (كان يطلع «وقفو 10» وهنن 5). فالرقم يلي بعد آخر حساب منعرفو ما بينعدّ
+  const p0 = await peek(0), maxU = Math.max(...A.map((a) => a.u)), real = (u) => p0.here || u < maxU;
+  for (const a of lost) if (!a.email && p0.out && !real(a.u)) gone.push(a.u); else if (!A.some((b) => b.u === a.u)) { const r = await peek(a.u); if (r.here) look = true; else if (r.ok && !r.out && !a.email) gone.push(a.u); } // gone = انشال من المتصفح نهائياً
   if (!WIN.size && now - wellAt > 2 * 3600e3) { // بلا نوافذ مفتوحة = مو عم تعدّل صور هلق (RUN ما بينفع: بينحط كل دقيقة لو ما في شغل)
     const R = [], holes = [];
     for (let u = 0, miss = 0; u < 15 && (u <= top || miss < 2); u++) {
       const a = A.find((x) => x.u === u); if (a && (a.on === false || a.bad || now - (a.okAt || 0) < 2 * 3600e3)) continue;
-      const r = u ? await peek(u, true) : await peek(0); if (a) R.push([a, r]); else if (r.here) look = true; else if (r.out) { if (!lost.some((x) => x.u === u)) holes.push({ u, email: "", at: Date.now() }); } else if (r.ok) miss++;
+      const r = u ? await peek(u, true) : await peek(0); if (a) R.push([a, r]); else if (r.here) look = true; else if (r.out) { if (!real(u)) miss++; else if (!lost.some((x) => x.u === u)) holes.push({ u, email: "", at: Date.now() }); } else if (r.ok) miss++;
     }
     const sure = R.some(([, r]) => r.here) || A.some((a) => now - (a.okAt || 0) < 2 * 3600e3); // في غيرو عم يفتح: النت والـ VPN تمام
     if (sure) for (const [a, r] of R) if (r.ok && !r.here) { await badAcct(a.u, "login"); await pauseAcct(a.u, 6 * 3600_000); await log(`⚠️ ${a.email || "الحساب " + a.u}: طلع من تسجيل الدخول`); }
@@ -379,7 +381,7 @@ async function lookAccts() {
     if (r && r.ok && r.here && !out.some((a) => a.email && a.email === r.email)) { out.push({ u, email: r.email || "" }); miss = 0; } else if (r && r.out) holes.push(u); else miss++; // out = في حساب بهالرقم بس طالع من تسجيل الدخول
   } };
   const p0 = await peek(0); // (2.15) إذا الإضافة بتقدر تقرا الحسابات لحالها (بلا نافذة) فأسرع وما بيبيّن شي عالشاشة. وإلا من صفحة Gemini متل قبل
-  if (p0.here) await walk(peek);
+  if (p0.here || p0.out) { await walk(peek); if (p0.out) { const m = Math.max(last, ...out.map((a) => a.u)); holes.splice(0, holes.length, ...holes.filter((u) => u < m || known.some((a) => a.u === u))); } }
   else await helper(async (tabId) => { const g = await openPage(tabId, "https://gemini.google.com/app"); await walk((u) => within(chrome.tabs.sendMessage(tabId, { t: "acct", u, doc: g.doc }), 40_000)); }).catch(() => { clean = false; });
   if (out.length) {
     const { lost = [] } = await L("lost"); let gone = [];
@@ -671,8 +673,9 @@ const triesLoad = async () => { if (!TRIES) TRIES = (await L("tries")).tries || 
 const triesSave = () => chrome.storage.local.set({ tries: TRIES });
 
 // (2.10) صاحب المتجر بيسكّر شاشة اللابتوب والـ VPN ممكن يفصل: قبل كل دفعة منتأكد إنو Gemini واصل، وإلا منستنى (الفحص كل دقيقة) بلا ما نحسب ولا منتج فاشل
+// (2.15.3) تحويل = النت واصل: أول حساب طالع من تسجيل الدخول، فـ Google بيحوّل على صفحة الدخول. كانت تنحسب «النت مقطوع» والبروفايل كلو يوقف مع إنو باقي حساباتو شغّالة
 async function online() {
-  try { const r = await fetch("https://gemini.google.com/app", { method: "GET", cache: "no-store", credentials: "include", signal: AbortSignal.timeout(25_000) }); return r.ok || r.status < 500; } catch { return false; }
+  try { const r = await fetch("https://gemini.google.com/app", { method: "GET", cache: "no-store", credentials: "include", redirect: "manual", signal: AbortSignal.timeout(25_000) }); return r.type === "opaqueredirect" || r.ok || r.status < 500; } catch { return false; }
 }
 async function runBatch(me, S, tok) {
   if (!(await online())) return setSt({ msg: "📡 Gemini مو واصل (النت أو الـ VPN مقطوع؟) — برجع جرّب لحالي كل دقيقة" });
