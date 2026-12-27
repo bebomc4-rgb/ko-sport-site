@@ -9025,6 +9025,59 @@ async function studiesApi(request, env, ctx) {
   const err = idx.length ? "" : (await env.STORE.get("studies:err")) || ""; // سبب آخر فشل (للفحص، بلا أسرار)
   return new Response(JSON.stringify({ list, total: f.length, all: idx.length, more: p * per + per < f.length, at: at ? new Date(at).toISOString() : "", ...(err ? { err } : {}) }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120" } });
 }
+// (v871) صاحب المتجر 27/12/2026: «جيب صور الدراسات الناقصة من الإضافة (Gemini بالمتصفح، ببلاش) متل صور الجملة».
+// الإضافة (دور wsext) بتسأل /api/studies/ext-next، بتولّد الصورة بـ Gemini، وبترجّعها لـ /api/studies/ext-img.
+// نفس فحص الأمان (studyImgCheck): ممنوع نساء/ولاد/عُري، ولازم الصورة تبيّن الموضوع. الأولوية لصور الجملة (الإضافة
+// ما بتسأل هون إلا لما تخلص شغل الجملة). الصورة بتنحفظ متل صورة studyDraw تماماً (img:p<id> + study.im).
+async function studiesExtApi(request, env, path, m) {
+  const nos = { "cache-control": "no-store" };
+  const isStaff = env.__role === "wsext" || isAdmin(request, env);
+  if (!isStaff) return json({ error: "ممنوع" }, 403, nos);
+  if (path === "/api/studies/ext-next" && m === "GET") {
+    let idx = [], dm = {}, fl = {};
+    try { idx = (await env.STORE.get("studies:idx", "json")) || []; } catch {}
+    try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; } catch {}
+    try { fl = (await env.STORE.get("studies:ups2:fail3", "json")) || {}; } catch {}
+    const by = String(new URL(request.url).searchParams.get("p") || "").slice(0, 20);
+    // ناقصة صورة، منكتوبة، وما فشلت كتير. من أحدث 30، منقرا أول 10 يلي إلهن وصف جاهز (pq) وما محجوزة
+    const cand = idx.filter((x) => !(dm[x[0]] > 0) && (x[3] || 1) >= 2 && (fl[x[0]] || 0) < 12).slice(0, 30);
+    let left = 0;
+    for (const x of cand) {
+      if (await env.STORE.get("studies:exj:" + x[0])) { left++; continue; } // محجوزة لمتصفح تاني
+      const s = await env.STORE.get("study:" + x[0], "json").catch(() => null);
+      if (!s || !(s.pq && s.pq.q)) continue;
+      await env.STORE.put("studies:exj:" + x[0], by || "1", { expirationTtl: 300 }); // حجز 5 دقايق
+      return json({ job: { id: x[0], q: String(s.pq.q).slice(0, 80), s: String(s.pq.s || s.pq.q).slice(0, 100) } }, 200, nos);
+    }
+    return json({ job: null, ...(left ? { busy: left } : {}) }, 200, nos);
+  }
+  if (path === "/api/studies/ext-img" && m === "POST") {
+    const b = await request.json().catch(() => ({}));
+    const id = String(b.id || "").replace(/[^0-9]/g, "");
+    if (!id) return json({ error: "id" }, 400, nos);
+    let img = String(b.img || ""); const mm = img.match(/^data:image\/\w+;base64,(.+)$/); if (mm) img = mm[1];
+    let bytes; try { const bin = atob(img.replace(/\s/g, "")); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch { return json({ error: "صورة غلط" }, 400, nos); }
+    if (bytes.length < 500 || bytes.length > 4e6) return json({ error: "حجم الصورة غلط" }, 400, nos);
+    const cur = await env.STORE.get("study:" + id, "json").catch(() => null);
+    if (!cur) { await env.STORE.delete("studies:exj:" + id).catch(() => {}); return json({ error: "الدراسة مو موجودة" }, 404, nos); }
+    const subj = String((cur.pq && (cur.pq.s || cur.pq.q)) || "").slice(0, 100);
+    const chk = await studyImgCheck(env, bytes, { n: 0 }, Date.now() + 25000, false, subj, false);
+    if (chk === "na") return json({ retry: true }, 200, nos); // الفحص ما اشتغل: ما منعاقب، جرّب بعدين
+    await env.STORE.delete("studies:exj:" + id).catch(() => {});
+    if (chk !== "ok") { // نساء/ولاد/عُري أو ما بتبيّن الموضوع: منعدّها فشلة
+      let fl = {}; try { fl = (await env.STORE.get("studies:ups2:fail3", "json")) || {}; } catch {}
+      fl[id] = (fl[id] || 0) + 1; await env.STORE.put("studies:ups2:fail3", JSON.stringify(fl)).catch(() => {});
+      return json({ ok: false, reason: chk }, 200, nos);
+    }
+    await env.STORE.put("img:p" + id, bytes, { metadata: { type: imgType(bytes) } });
+    cur.im = "p" + id; delete cur.ph; await env.STORE.put("study:" + id, JSON.stringify(cur));
+    let dm = {}; try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; } catch {}
+    dm[id] = 1; await env.STORE.put("studies:imgs6", JSON.stringify(dm)).catch(() => {});
+    await env.STORE.put("studies:ext:n", String(+((await env.STORE.get("studies:ext:n")) || 0) + 1)).catch(() => {}); // عدّاد
+    return json({ ok: true }, 200, nos);
+  }
+  return json({ error: "مو موجود" }, 404, nos);
+}
 const PB_LIVE = false;
 async function exlibApi(request, env, path, m) {
   const nos = { "cache-control": "no-store" };
@@ -9505,6 +9558,7 @@ const koMain = {
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
       if (path === "/api/names" && m === "POST") return namesApi(request, env); // (v856)
       if (path === "/api/pred-pics" && m === "GET") { if (!(await ownReq(request, env))) return denied(); const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
+      if (path === "/api/studies/ext-next" || path === "/api/studies/ext-img") return studiesExtApi(request, env, path, m); // (v871) الإضافة بتجيب صور الدراسات من Gemini
       if ((path === "/api/studies" || path === "/api/studies/tick" || path === "/api/studies/logo") && m === "GET") {
         if (path !== "/api/studies/tick" && !(await ownReq(request, env))) return json({ error: "قريباً" }, 403, { "cache-control": "no-store" }); // (v853) الدراسات لحساب صاحب المتجر بس. tick = دقّة البوت
         // إشعار لصاحب المتجر لما يخلص شغل الليلة (طلبو 24/11/2026): مرة وحدة، أول ما ينفتح القسم بعد الرفع
