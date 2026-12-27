@@ -76,7 +76,7 @@ async function report() {
   const A0 = await auth(); if (!A0) return; await chrome.storage.local.set({ repN: n });
   const now = Date.now(), v = await st(), id = (await prof()).slice(0, 4) + "#" + n, W = [];
   for (const [k, tab] of WIN) { const w = await chrome.tabs.get(tab).then((t) => chrome.windows.get(t.windowId)).catch(() => null), p = await within(chrome.tabs.sendMessage(tab, { t: "why" }), 6000).catch(() => null); W.push(`w${k}:${w ? w.state : "راحت"} ${p ? p.L[0] : "ما بترد"}`); }
-  const A = await accts(), { lost = [] } = await L("lost"), PK = []; for (let u = 0; u <= Math.max(...A.map((a) => a.u)) + 1; u++) { const p = await peek(u), a = A.find((x) => x.u === u); PK.push(u + (p.ok ? (p.here ? (a && a.email === p.email ? "✓" : "≠") : "-") : "?" + (p.st || ""))); }
+  const A = await accts(), { lost = [] } = await L("lost"), PK = []; for (let u = 0; u <= Math.max(...A.map((a) => a.u)) + 3; u++) { const p = await peek(u), a = A.find((x) => x.u === u); PK.push(u + (p.ok ? (p.here ? (a && a.email === p.email ? "✓" : "≠") : p.out ? "⛔" : "-") : "?" + (p.st || ""))); }
   const X = [`on=${on ? 1 : 0} RUN=${RUN ? Math.round((now - RUN.beat) / 1000) + "s" : "-"} wait=${v.pauseUntil > now ? hhmm(v.pauseUntil) : "-"} slot${slot || "؟"}→${await slotNow()} par${par} live${LIVE.length} lost${lost.length} peek ${PK.join(" ")}`,
     A.map((a) => a.u + (a.on === false ? "✗" : "") + (a.bad ? "⛔" + a.bad.w : "") + (a.pauseUntil > now ? "⏳" + hhmm(a.pauseUntil).replace(/\s/g, "") : "✔") + (a.okN || 0)).join(" "), ...W, ...(v.log || []).slice(0, 4).map((s) => s.replace(/[\w.+-]+@[\w.-]+/g, "@"))];
   for (const s of X.reverse()) await post(A0.site || "https://ko-sport.online", A0.tok, "/api/wholesale/extlog", { v: chrome.runtime.getManifest().version, step: "rep", id, err: s.slice(0, 200) }).catch(() => {});
@@ -300,14 +300,15 @@ const badText = (N, first, left) => { // N = [{e: الإيميل، u: رقمو،
   return [one ? `⚠️ حساب Gemini وقف: ${a.e}` : `⚠️ وقفو ${nAcc(N.length)} Gemini:`,
     ...(one ? [`السبب: ${BAD[a.w][0]}${a.n ? ` («${a.n}»)` : ""}.`] : N.map((x, i) => `${i + 1}. ${x.e}: ${BAD[x.w][0]}${W.length > 1 ? ` ← ${BAD[x.w][1]}` : ""}`)),
     first ? `المتصفح: ${one && a.e === first ? "يلي هالحساب أول واحد فيه" : `يلي أول حساب فيه ${first}`}.` : "",
-    W.length > 1 ? "" : `الحل: ${W[0] === "newui" ? BAD.newui[1] : one ? `افتح هالمتصفح على gemini.google.com/u/${a.u}/app و${BAD[a.w][1]}` : `افتح كل واحد فيهن و${BAD[W[0]][1]}`}.`,
+    W.length > 1 ? "" : `الحل: ${W[0] === "newui" ? BAD.newui[1] : one ? `افتح ${/^يلي على/.test(a.e) ? "هالرابط بهالمتصفح" : `هالمتصفح على gemini.google.com/u/${a.u}/app`} و${BAD[a.w][1]}` : `افتح كل واحد فيهن و${BAD[W[0]][1]}`}.`,
     left ? `ضل شغّال بهالمتصفح: ${nAcc(left)}.` : "ما ضل ولا حساب شغّال بهالمتصفح.",
     W.some((w) => w !== "newui") ? "لما يتصلّح بيرجع يشتغل لحالو." : ""].filter(Boolean).join("\n");
 };
 async function tellBad() {
   const { on, lost = [], sent = {} } = await L(["on", "lost", "sent"]); if (!on) return;
   const now = Date.now(), A = (await accts()).filter((a) => a.on !== false), key = (e, w) => e + "|" + w;
-  const F = [...A.filter((a) => a.bad).map((a) => ({ u: a.u, e: a.email || "الحساب رقم " + (a.u + 1), w: a.bad.w, n: a.bad.note, at: a.bad.at })), ...lost.map((a) => ({ u: a.u, e: a.email, w: "login", at: a.at }))];
+  const nameless = (u) => `يلي على gemini.google.com/u/${u}/app`; // حساب كان طالع قبل ما نعرفو: ما منعرف إيميلو، بس مكانو
+  const F = [...A.filter((a) => a.bad).map((a) => ({ u: a.u, e: a.email || nameless(a.u), w: a.bad.w, n: a.bad.note, at: a.bad.at })), ...lost.map((a) => ({ u: a.u, e: a.email || nameless(a.u), w: "login", at: a.at }))];
   const N = F.filter((x) => { const t = sent[key(x.e, x.w)] || 0; return x.at > t && now - t > BAD_MIN[x.w]; }); if (!N.length) return;
   const A0 = await auth(); if (!A0) return;
   const r = await post(A0.site || "https://ko-sport.online", A0.tok, "/api/wholesale/notify", { kind: "acct", text: badText(N, (A.find((a) => a.email) || {}).email || "", A.filter((a) => !a.bad).length) }).catch(() => null);
@@ -317,26 +318,39 @@ async function tellBad() {
 }
 // مين الحساب رقم u بهالمتصفح؟ من الإضافة مباشرة، بلا ما تنفتح ولا نافذة. تحويل لرابط تاني = ما في حساب مسجّل دخول بهالرقم
 const mailIn = (t) => { const c = {}; for (const e of t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) || []) if (!/(google|gstatic|googleapis|example|sentry|w3)\./i.test(e)) c[e.toLowerCase()] = (c[e.toLowerCase()] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ""; };
+// (2.15.1) والتحويل نوعين: ما في حساب بهالرقم = بيرجّع على أول حساب. وحساب طالع من تسجيل الدخول = بيحوّل على صفحة الدخول (الإضافة ما إلها إذن عليها، فالطلب بيفشل): out
 async function peek(u, light) { // light = بلا إيميل (بلا ما تنزل الصفحة كلها)
-  const r = await fetch(`https://gemini.google.com/u/${u}/app`, { credentials: "include", cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(35_000) }).catch(() => null);
-  if (!r) return { ok: false }; if (r.type === "opaqueredirect") return { ok: true, here: false }; if (!r.ok) return { ok: false, st: r.status };
+  const get = (redirect) => fetch(`https://gemini.google.com/u/${u}/app`, { credentials: "include", cache: "no-store", redirect, signal: AbortSignal.timeout(35_000) }), away = () => get("follow").then((r) => { r.body && r.body.cancel().catch(() => {}); return false; }, () => true);
+  let r = await get("manual").catch(() => null); if (!r) return { ok: false };
+  if (r.type === "opaqueredirect") {
+    if (!(await away())) return { ok: true, here: false };
+    await sleep(2500); r = await get("manual").catch(() => null); if (!r) return { ok: false }; // منتأكد مرتين: يمكن النت قطع بهاللحظة
+    if (r.type === "opaqueredirect") return { ok: true, here: false, out: await away() };
+  }
+  if (!r.ok) return { ok: false, st: r.status };
   if (light) { r.body && r.body.cancel().catch(() => {}); return { ok: true, here: true }; }
   const email = mailIn(await r.text().catch(() => "")); return { ok: true, here: !!email, email, st: 200 };
 }
-// كل دقيقة (وهي بتقرر إيمت لازم): (1) حساب طلع وصاحب المتجر سجّل دخول فيه = بيرجع يشتغل. (2) انضاف حساب جديد بالمتصفح = بتلاقيه. (3) الإضافة فاضية من ساعتين = بتتأكد إنو الحسابات لسا مسجّلة، وما بتستنى لوقت الشغل
+// كل دقيقة (وهي بتقرر إيمت لازم): (1) حساب طلع وصاحب المتجر سجّل دخول فيه = بيرجع يشتغل. (2) انضاف حساب جديد بالمتصفح = بتلاقيه.
+// (3) أول ما تشتغل، وبعدها كل ساعتين إذا فاضية: بتتأكد إنو كل الحسابات لسا مسجّلة (ويلي طالع من قبل ما نعرفو كمان)، وما بتستنى لوقت الشغل
 async function mend() {
   const { on, lost = [], accts: A = [] } = await L(["on", "lost", "accts"]); if (!on || !A.length) return;
-  const now = Date.now(), { mendAt = 0, wellAt = now } = await SS(["mendAt", "wellAt"]), out = A.filter((a) => a.on !== false && a.bad && a.bad.w === "login"), fresh = [...out.map((a) => a.bad.at), ...lost.map((a) => a.at)].some((t) => now - t < 2 * 3600e3);
-  if (now - mendAt < (fresh ? 180_000 : 900_000)) return; await chrome.storage.session.set({ mendAt: now, wellAt });
-  let back = false, look = false;
+  const now = Date.now(), { mendAt = 0, wellAt = 0 } = await SS(["mendAt", "wellAt"]), out = A.filter((a) => a.on !== false && a.bad && a.bad.w === "login"), fresh = [...out.map((a) => a.bad.at), ...lost.map((a) => a.at)].some((t) => now - t < 2 * 3600e3);
+  if (now - mendAt < (fresh ? 180_000 : 900_000)) return; await chrome.storage.session.set({ mendAt: now });
+  let back = false, look = false; const gone = [], top = Math.max(...A.map((a) => a.u), ...lost.map((a) => a.u));
   for (const a of out) { const r = await peek(a.u); if (r.here && r.email === a.email) { back = true; await accEdit((B) => { const b = B.find((x) => x.email === a.email); if (b) for (const k of ["bad", "pauseUntil", "stuckN"]) delete b[k]; }); await log(`✅ رجع الحساب ${a.email}`); } else if (r.here) look = true; }
-  for (const a of lost) { const r = await peek(a.u); if (r.here && r.email === a.email) look = true; }
-  const top = await peek(Math.max(...A.map((a) => a.u)) + 1); if (top.here && !A.some((a) => a.email === top.email)) look = true;
-  if (!RUN && now - wellAt > 2 * 3600e3) {
-    await chrome.storage.session.set({ wellAt: now }); const Q = A.filter((a) => a.on !== false && !a.bad && !(now - (a.okAt || 0) < 2 * 3600e3)), R = [];
-    for (const a of Q) R.push([a, a.u ? await peek(a.u, true) : await peek(0)]);
-    if (R.some(([, r]) => r.here)) for (const [a, r] of R) if (r.ok && !r.here) { await sleep(4000); const r2 = await peek(a.u); if (r2.ok && !r2.here) { await badAcct(a.u, "login"); await pauseAcct(a.u, 6 * 3600_000); await log(`⚠️ ${a.email || "الحساب " + a.u}: طلع من تسجيل الدخول`); } }
-  }
+  for (const a of lost) if (!A.some((b) => b.u === a.u)) { const r = await peek(a.u); if (r.here) look = true; else if (r.ok && !r.out && !a.email) gone.push(a.u); } // gone = انشال من المتصفح نهائياً
+  if (!WIN.size && now - wellAt > 2 * 3600e3) { // بلا نوافذ مفتوحة = مو عم تعدّل صور هلق (RUN ما بينفع: بينحط كل دقيقة لو ما في شغل)
+    await chrome.storage.session.set({ wellAt: now }); const R = [], holes = [];
+    for (let u = 0, miss = 0; u < 15 && (u <= top || miss < 2); u++) {
+      const a = A.find((x) => x.u === u); if (a && (a.on === false || a.bad || now - (a.okAt || 0) < 2 * 3600e3)) continue;
+      const r = u ? await peek(u, true) : await peek(0); if (a) R.push([a, r]); else if (r.here) look = true; else if (r.out) { if (!lost.some((x) => x.u === u)) holes.push({ u, email: "", at: Date.now() }); } else if (r.ok) miss++;
+    }
+    const sure = R.some(([, r]) => r.here) || A.some((a) => now - (a.okAt || 0) < 2 * 3600e3); // في غيرو عم يفتح: النت والـ VPN تمام
+    if (sure) for (const [a, r] of R) if (r.ok && !r.here) { await badAcct(a.u, "login"); await pauseAcct(a.u, 6 * 3600_000); await log(`⚠️ ${a.email || "الحساب " + a.u}: طلع من تسجيل الدخول`); }
+    if (sure && holes.length) { const { lost: L2 = [] } = await L("lost"); await chrome.storage.local.set({ lost: [...L2, ...holes.filter((h) => !L2.some((x) => x.u === h.u))] }); }
+  } else if (!look) { const r = await peek(top + 1); if (r.here && !A.some((a) => a.email === r.email)) look = true; }
+  if (gone.length) { const { lost: L2 = [] } = await L("lost"); await chrome.storage.local.set({ lost: L2.filter((a) => a.email || !gone.includes(a.u)) }); }
   if (look) await scanAccts(); if (back || look) { await armWake(); await syncPause(); run(); }
 }
 
@@ -348,12 +362,12 @@ let scanAt = 0, scanP = null;
 const scanAccts = () => scanP || (scanP = lookAccts().finally(() => { scanP = null; }));
 async function lookAccts() {
   scanAt = Date.now(); await chrome.storage.local.set({ acctTry: scanAt }); await setSt({ msg: "🔎 عم دوّر على حساباتك بـ Gemini…" });
-  const out = [], known = (await L("accts")).accts || [], n0 = known.length, last = Math.max(-1, ...known.map((a) => a.u)); let clean = true;
+  const out = [], holes = [], known = (await L("accts")).accts || [], n0 = known.length, last = Math.max(-1, ...known.map((a) => a.u)); let clean = true;
   // حساب حساب (مو كلهن بطلب واحد): النت البطيء ما عاد يضيّع يلي انلقى. 4 أرقام ورا بعض بلا حساب = خلصو (وبعد آخر رقم منعرفو: ممكن 4 حسابات بالنص طلعو سوا)
   const walk = async (ask) => { for (let u = 0, miss = 0; u < 15 && (miss < 4 || u <= last); u++) {
     let r = null; for (let i = 0; i < 2 && !(r && r.ok); i++) { beat(); r = await ask(u).catch(() => null); }
     if (!r || !r.ok) clean = false;
-    if (r && r.ok && r.here && !out.some((a) => a.email && a.email === r.email)) { out.push({ u, email: r.email || "" }); miss = 0; } else miss++;
+    if (r && r.ok && r.here && !out.some((a) => a.email && a.email === r.email)) { out.push({ u, email: r.email || "" }); miss = 0; } else if (r && r.out) holes.push(u); else miss++; // out = في حساب بهالرقم بس طالع من تسجيل الدخول
   } };
   const p0 = await peek(0); // (2.15) إذا الإضافة بتقدر تقرا الحسابات لحالها (بلا نافذة) فأسرع وما بيبيّن شي عالشاشة. وإلا من صفحة Gemini متل قبل
   if (p0.here) await walk(peek);
@@ -368,7 +382,8 @@ async function lookAccts() {
       else gone = miss.filter((a) => a.on !== false).map((a) => ({ ...a, bad: undefined, at: (a.bad && a.bad.w === "login" && a.bad.at) || Date.now() })); // كان عنا وما عاد إلو وجود: طلع من تسجيل الدخول أو انشال
       A.splice(0, A.length, ...B);
     });
-    const keep = [...lost.filter((a) => !gone.some((g) => g.email === a.email)), ...gone].filter((a) => !out.some((o) => o.email === a.email) && Date.now() - a.at < 3 * 86400e3);
+    const keep = [...lost.filter((a) => !gone.some((g) => g.email && g.email === a.email)), ...gone].filter((a) => !out.some((o) => (a.email ? o.email === a.email : o.u === a.u)) && (holes.includes(a.u) || (a.email && Date.now() - a.at < 3 * 86400e3)));
+    for (const u of holes) if (!keep.some((a) => a.u === u)) keep.push({ u, email: "", at: Date.now() });
     if (keep.length || lost.length) await chrome.storage.local.set({ lost: keep });
     await chrome.storage.local.set({ acctAt: Date.now() });
   }
