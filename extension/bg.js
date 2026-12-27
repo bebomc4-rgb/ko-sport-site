@@ -66,20 +66,28 @@ chrome.alarms.onAlarm.addListener(async (al) => {
   if (al && al.name === "wake") { const v = await st(); if (v.pauseUntil) await setSt({ pauseUntil: 0, msg: "⏰ رجع حساب — عم بلّش" }); } // رجع حساب: منشيل الانتظار العام ومنبلّش فوراً
   if (RUN && Date.now() - RUN.beat > 6 * 60_000) { await log("⚠️ الشغل علق — عم بلّش من جديد"); stopRun(); } // ولا خطوة من 6 دقايق
   if (await newVersion()) return;
-  run(); report().catch(() => {}); mend().catch(() => {}).then(tellBad).catch(() => {});
+  run(); care();
 });
+// (2.15.2) إيدج بيطفي الإضافة بعد 30 ثانية بلا ولا أمر متصفح، وفحص 10 حسابات على نت بطيء بياخد أكتر: كانت تنقتل بنصو (أول تقرير على كمبيوتر صاحب المتجر ضاع هيك).
+// فمنخلّيها صاحية لحد ما تخلص. ووحدة بس بنفس الوقت، مشان ما تنبعت نفس الرسالة مرتين
+let CARE = null;
+function care() {
+  if (CARE) return CARE; const keep = setInterval(() => chrome.storage.session.set({ aliveAt: Date.now() }).catch(() => {}), 15_000);
+  return (CARE = (async () => { for (const f of [tellBad, mend, tellBad, report]) await f().catch(() => {}); })().finally(() => { clearInterval(keep); CARE = null; }));
+}
 // (2.14.5) تقرير عن بعد: صاحب المتجر نايم وما حدا شايف الشاشة. Claude بيكتب رقم جديد بملف diag.txt بمجلد الإضافة، وهي بتبعت حالتها مرة وحدة
 // لسجل الموقع (بلا إيميلات): شغّالة ولا ناطرة، الحسابات، نوافذ Gemini، وآخر سطور السجل. بيبيّن بـ /api/wholesale/stats ← extDiag (خطوة rep)
 async function report() {
   const r = await fetch(chrome.runtime.getURL("diag.txt"), { cache: "no-store" }).catch(() => null); if (!r || !r.ok) return;
   const n = (await r.text()).trim().slice(0, 20), { repN, on, slot, par = 2 } = await L(["repN", "on", "slot", "par"]); if (!n || n === "0" || n === repN) return;
-  const A0 = await auth(); if (!A0) return; await chrome.storage.local.set({ repN: n });
+  const A0 = await auth(); if (!A0) return;
   const now = Date.now(), v = await st(), id = (await prof()).slice(0, 4) + "#" + n, W = [];
   for (const [k, tab] of WIN) { const w = await chrome.tabs.get(tab).then((t) => chrome.windows.get(t.windowId)).catch(() => null), p = await within(chrome.tabs.sendMessage(tab, { t: "why" }), 6000).catch(() => null); W.push(`w${k}:${w ? w.state : "راحت"} ${p ? p.L[0] : "ما بترد"}`); }
   const A = await accts(), { lost = [] } = await L("lost"), PK = []; for (let u = 0; u <= Math.max(...A.map((a) => a.u)) + 3; u++) { const p = await peek(u), a = A.find((x) => x.u === u); PK.push(u + (p.ok ? (p.here ? (a && a.email === p.email ? "✓" : "≠") : p.out ? "⛔" : "-") : "?" + (p.st || ""))); }
   const X = [`on=${on ? 1 : 0} RUN=${RUN ? Math.round((now - RUN.beat) / 1000) + "s" : "-"} wait=${v.pauseUntil > now ? hhmm(v.pauseUntil) : "-"} slot${slot || "؟"}→${await slotNow()} par${par} live${LIVE.length} lost${lost.length} peek ${PK.join(" ")}`,
     A.map((a) => a.u + (a.on === false ? "✗" : "") + (a.bad ? "⛔" + a.bad.w : "") + (a.pauseUntil > now ? "⏳" + hhmm(a.pauseUntil).replace(/\s/g, "") : "✔") + (a.okN || 0)).join(" "), ...W, ...(v.log || []).slice(0, 4).map((s) => s.replace(/[\w.+-]+@[\w.-]+/g, "@"))];
   for (const s of X.reverse()) await post(A0.site || "https://ko-sport.online", A0.tok, "/api/wholesale/extlog", { v: chrome.runtime.getManifest().version, step: "rep", id, err: s.slice(0, 200) }).catch(() => {});
+  await chrome.storage.local.set({ repN: n }); // بالآخر: إذا انقطع بالنص بينعاد
 }
 chrome.runtime.onStartup.addListener(() => { closeOrphans().then(() => { armWake(); run(); }); });
 // (2.14) نسخة أجدد انكتبت بمجلد الإضافة: منخلّص المنتج الحالي ومنعيد تحميل الإضافة لحالنا، بلا ↻ من edge://extensions
@@ -341,13 +349,14 @@ async function mend() {
   for (const a of out) { const r = await peek(a.u); if (r.here && r.email === a.email) { back = true; await accEdit((B) => { const b = B.find((x) => x.email === a.email); if (b) for (const k of ["bad", "pauseUntil", "stuckN"]) delete b[k]; }); await log(`✅ رجع الحساب ${a.email}`); } else if (r.here) look = true; }
   for (const a of lost) if (!A.some((b) => b.u === a.u)) { const r = await peek(a.u); if (r.here) look = true; else if (r.ok && !r.out && !a.email) gone.push(a.u); } // gone = انشال من المتصفح نهائياً
   if (!WIN.size && now - wellAt > 2 * 3600e3) { // بلا نوافذ مفتوحة = مو عم تعدّل صور هلق (RUN ما بينفع: بينحط كل دقيقة لو ما في شغل)
-    await chrome.storage.session.set({ wellAt: now }); const R = [], holes = [];
+    const R = [], holes = [];
     for (let u = 0, miss = 0; u < 15 && (u <= top || miss < 2); u++) {
       const a = A.find((x) => x.u === u); if (a && (a.on === false || a.bad || now - (a.okAt || 0) < 2 * 3600e3)) continue;
       const r = u ? await peek(u, true) : await peek(0); if (a) R.push([a, r]); else if (r.here) look = true; else if (r.out) { if (!lost.some((x) => x.u === u)) holes.push({ u, email: "", at: Date.now() }); } else if (r.ok) miss++;
     }
     const sure = R.some(([, r]) => r.here) || A.some((a) => now - (a.okAt || 0) < 2 * 3600e3); // في غيرو عم يفتح: النت والـ VPN تمام
     if (sure) for (const [a, r] of R) if (r.ok && !r.here) { await badAcct(a.u, "login"); await pauseAcct(a.u, 6 * 3600_000); await log(`⚠️ ${a.email || "الحساب " + a.u}: طلع من تسجيل الدخول`); }
+    if (R.length ? R.some(([, r]) => r.ok) : true) await chrome.storage.session.set({ wellAt: now }); // النت مقطوع؟ بينعاد مع الفحص الجاي
     if (sure && holes.length) { const { lost: L2 = [] } = await L("lost"); await chrome.storage.local.set({ lost: [...L2, ...holes.filter((h) => !L2.some((x) => x.u === h.u))] }); }
   } else if (!look) { const r = await peek(top + 1); if (r.here && !A.some((a) => a.email === r.email)) look = true; }
   if (gone.length) { const { lost: L2 = [] } = await L("lost"); await chrome.storage.local.set({ lost: L2.filter((a) => a.email || !gone.includes(a.u)) }); }
