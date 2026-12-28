@@ -8,21 +8,24 @@ const hello = () => ({ ok: true, doc: DOC, kj: KJ, path: location.pathname, emai
 const tick = () => document.dispatchEvent(new CustomEvent("ko-tick")); // (2.14.6) نبضة لـ awake.js: بتشغّل يلي أخّرو المتصفح لأنو النافذة مخفية
 chrome.runtime.sendMessage({ t: "gready", ...hello() }).catch(() => {});
 const $ = (s) => document.querySelector(s);
-const editor = () => $("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]");
-const sendBtn = () => $('button.send-button, button[aria-label="إرسال رسالة"], button[aria-label*="Send" i]');
-const lastResp = () => { const r = document.querySelectorAll("model-response"); return r[r.length - 1] || null; };
+// (2.17) شكل Gemini الجديد (React + Lexical، انشاف على حساب حقيقي 28/12/2026): كل قطعة إلها data-test-id أو data-testid. الشكلين بيشتغلو سوا
+const T = (n) => `[data-test-id="${n}"], [data-testid="${n}"]`, one = (r, n) => r && r.querySelector(T(n));
+const QUERY = "user-query, " + T("user-query"), RESP = "model-response, " + T("model-response");
+const editor = () => $("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]") || $('[data-test-id="prompt-input"][contenteditable="true"]');
+const sendBtn = () => $(T("send-button")) || $('button.send-button, button[aria-label="إرسال رسالة"], button[aria-label*="Send" i]');
+const lastResp = () => { const r = document.querySelectorAll(RESP); return r[r.length - 1] || null; };
 // كل جواب إلو رقم: بعد «تعديل» Gemini بيبدّل الجواب بعنصر جديد، فمنعرف إنو إجا جواب جديد من الرقم
 let seq = 0; const ids = new WeakMap();
 const rid = (el) => { if (!el) return 0; if (!ids.has(el)) ids.set(el, ++seq); return ids.get(el); };
-const lastQuery = () => { const q = document.querySelectorAll("user-query"); return q[q.length - 1] || null; };
-const editBox = () => { const q = lastQuery(); return q && q.querySelector(".ql-editor[contenteditable=true]"); };
-const editSubmitBtn = () => { const q = lastQuery(); if (!q) return null; const B = [...q.querySelectorAll("button")].filter((b) => (b.innerText || "").trim());
+const lastQuery = () => { const q = document.querySelectorAll(QUERY); return q[q.length - 1] || null; };
+const editBox = () => { const q = lastQuery(); return q && (q.querySelector(".ql-editor[contenteditable=true]") || one(q, "user-turn-edit-textarea")); };
+const editSubmitBtn = () => { const q = lastQuery(); if (!q) return null; const nb = one(q, "user-turn-edit-submit"); if (nb) return nb; const B = [...q.querySelectorAll("button")].filter((b) => (b.innerText || "").trim());
   return B.find((b) => /^(تعديل|تحديث|إرسال|update|send)$/i.test(b.innerText.trim())) || B.filter((b) => !/^(إلغاء|cancel)$/i.test(b.innerText.trim())).pop() || null; };
-const editBtn = () => { const q = lastQuery(); return q && [...q.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && (i.getAttribute("fonticon") === "edit" || i.textContent.trim() === "edit")) || /^(تعديل|edit|edit text|edit prompt)$/i.test(b.getAttribute("aria-label") || ""); }); };
+const editBtn = () => { const q = lastQuery(); return q && one(q, "user-turn-edit-button") || q && [...q.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && (i.getAttribute("fonticon") === "edit" || i.textContent.trim() === "edit")) || /^(تعديل|edit|edit text|edit prompt)$/i.test(b.getAttribute("aria-label") || ""); }); };
 // (2.12) لما النافذة مغطاية إيدج ما بيرسم، فالصورة المولّدة (loading=lazy) ما بتتحمّل أبداً وكنا نستنى للأبد.
 // هلق: منعرف الصورة المولّدة من عنوانها (googleusercontent / blob)، منجبرها تتحمّل (eager)، ومنسحبها من عنوانها بلا ما تنرسم
-const genSrc = (x) => /googleusercontent\.com|^blob:|^data:image/.test(x.currentSrc || x.src || "") && !/=s(?:[1-9]\d?|1\d\d)-|\/a\/|avatar|profile/i.test(x.src || "");
-const GEN = "generated-image, single-image";
+const genSrc = (x) => /googleusercontent\.com|lh3\.google\.com|^blob:|^data:image/.test(x.currentSrc || x.src || "") && !/=s(?:[1-9]\d?|1\d\d)-|\/a\/|avatar|profile/i.test(x.src || "");
+const GEN = "generated-image, single-image, " + T("image-media-container");
 const bigImg = (r) => {
   if (!r) return null;
   const all = [...r.querySelectorAll("img")], L = r.querySelector(GEN) ? all.filter((x) => x.closest(GEN)) : all; // (2.14) في صورة مولّدة؟ بس هي: مو صور الاقتراحات يلي بيحطها Gemini تحتها
@@ -38,7 +41,7 @@ function limitText() {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     if (!LIM_RE.test(n.nodeValue || "")) continue;
-    let p = n.parentElement; if (!p || p.closest("user-query, model-response, conversations-list, side-navigation-v2, bard-sidenav, a, [data-test-id*=conversation], .conversation-title, top-bar-actions")) continue;
+    let p = n.parentElement; if (!p || p.closest(QUERY + ", " + RESP + ", form, script, style, template, noscript, " + /* (2.17.1) الشكل الجديد حاطط عناوين المحادثات بـ script، وعنوان «Usage Limit Reached» كان ينحسب حد */ "conversations-list, side-navigation-v2, bard-sidenav, a, [data-test-id*=conversation], .conversation-title, top-bar-actions")) continue;
     for (let i = 0; i < 4 && p.parentElement && (p.innerText || "").length < 60; i++) p = p.parentElement;
     return (p.innerText || n.nodeValue || "").replace(/\s+/g, " ").trim().slice(0, 300);
   }
@@ -47,13 +50,22 @@ function limitText() {
 // (2.14) جواب Gemini لما يخلص الحد (من محادثات حقيقية 25/12): «سأتمكن من إنشاء المزيد من الصور بمجرد إعادة ضبط الحد المسموح به لك» / «I can create more images as soon as your limit resets»
 const LIM_ANS = /إعادة ضبط الحد|الحد المسموح|إنشاء المزيد من الصور|بلغت (?:سقف|الحد)|تجاوزت? (?:ال)?حد|limit resets?|reached your (?:\w+ ){0,2}limit|(?:create|generate|make) more images|usage limit|quota/i;
 // نص رسالتنا الظاهرة بالمحادثة (بلا فراغات): منتأكد منو إنو الجواب لهالطلب، مو لطلب قبلو
-const qText = (q) => { if (!q) return ""; const L = [...q.querySelectorAll(".query-text-line")]; return (L.length ? L.map((x) => x.textContent).join("") : "").replace(/\s+/g, ""); };
+const qText = (q) => { if (!q) return ""; const n = one(q, "user-prompt-content"); if (n) return n.textContent.replace(/\s+/g, ""); const L = [...q.querySelectorAll(".query-text-line")]; return (L.length ? L.map((x) => x.textContent).join("") : "").replace(/\s+/g, ""); };
 const sig = (t) => { t = String(t || "").replace(/\s+/g, ""); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) >>> 0; return t ? t.length + "." + h.toString(36) : ""; };
 // اسم الملف يلي حاطّو Gemini على كل صورة بخانة الكتابة (تلميح الماوس): منسمّي ملفاتنا باسم المحادثة، فمنعرف إذا في صورة مو إلنا
-const chipName = (c) => { for (const e of c.querySelectorAll("[aria-describedby]")) for (const id of e.getAttribute("aria-describedby").split(/\s+/)) { const t = ((document.getElementById(id) || {}).textContent || "").trim(); if (/\.(jpe?g|png|webp)$/i.test(t)) return t; } return ""; };
-const chipsOf = () => [...document.querySelectorAll("uploader-file-preview")];
+const chipName = (c) => { for (const b of c.querySelectorAll("button[aria-label]")) { const t = b.getAttribute("aria-label").trim(); if (/^\S+\.(jpe?g|png|webp)$/i.test(t)) return t; } for (const e of c.querySelectorAll("[aria-describedby]")) for (const id of e.getAttribute("aria-describedby").split(/\s+/)) { const t = ((document.getElementById(id) || {}).textContent || "").trim(); if (/\.(jpe?g|png|webp)$/i.test(t)) return t; } return ""; };
+const chipsOf = () => [...document.querySelectorAll("uploader-file-preview, " + T("attachment-tile"))];
 const chipX = (c) => c.querySelector(".gem-attachment-close-button button") || [...c.querySelectorAll("button")].find((b) => { const i = b.querySelector("mat-icon"); return (i && /^(close|cancel|delete)$/.test(i.getAttribute("fonticon") || i.textContent.trim())) || /إزالة|حذف|remove|delete/i.test(b.getAttribute("aria-label") || ""); });
-const setText = (ed, text) => { ed.focus(); document.execCommand("selectAll", false, null); if (text) document.execCommand("insertText", false, text); else document.execCommand("delete", false, null); return (ed.innerText || "").replace(/\s+/g, "").length; };
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+// الخانة الجديدة (Lexical) ما بتقبل insertText تاني مرة: منحدّد الموجود ومنلزق فوقو، والمسح بكبسة Backspace. وبعدها منعدّ الحروف لنتأكد
+async function setLex(ed, text) {
+  ed.focus(); getSelection().selectAllChildren(ed); await nap(150);
+  if (text) { const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }
+  else ed.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", code: "Backspace", keyCode: 8, which: 8, bubbles: true, cancelable: true }));
+  await nap(500); return (ed.innerText || "").replace(/\s+/g, "").length;
+}
+const setText = (ed, text) => { if (ed.dataset.lexicalEditor) return setLex(ed, text); if (ed.tagName === "TEXTAREA") { ed.focus(); ed.select(); document.execCommand(text ? "insertText" : "delete", false, text || null); return ed.value.replace(/\s+/g, "").length; }
+   ed.focus(); document.execCommand("selectAll", false, null); if (text) document.execCommand("insertText", false, text); else document.execCommand("delete", false, null); return (ed.innerText || "").replace(/\s+/g, "").length; };
 // (2.9) صفحة gemini.google.com/u/N/usage: الاستخدام الحالي (٪ + «سيتجدّد عند الساعة 3:22 ص») والسقف الأسبوعي (٪ + «سيتجدّد في 8 ديسمبر عند الساعة 5:22 ص»)
 // بترجّع الأوقات كـ ms بتوقيت الكمبيوتر. انجرّبت على الصفحة الحقيقية (3/12/2026)
 function readUsage() {
@@ -120,13 +132,13 @@ async function why() {
 function state() {
   const ed = editor(), b = sendBtn(), r = lastResp(), chips = chipsOf(); // chips = معاينات الصور بخانة الكتابة
   const uploading = chips.some((c) => !c.querySelector('img[src^="blob:"]') || c.querySelector('mat-progress-spinner, [role="progressbar"], [class*="loading"], [class*="spinner"]'));
-  const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon'), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
+  const busy = !!document.querySelector('button[aria-label*="إيقاف"], button[aria-label*="Stop" i], .stop-icon, ' + T("stop-button")), im = bigImg(r), text = r ? (r.innerText || "").trim().slice(0, 300) : "";
   return {
     doc: DOC, hid: document.hidden, path: location.pathname, out: !mail() && !!document.querySelector('a[href*="accounts.google.com/ServiceLogin"], a[href*="accounts.google.com/v3/signin"], a[href*="accounts.google.com/AccountChooser"]'), conv: (location.pathname.match(/\/app\/([\w-]{6,})/) || [])[1] || "", email: mail(),
-    alt: !ed && [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea')].some((e) => !e.closest("user-query") && ASK.test(e.getAttribute("aria-label") || e.getAttribute("aria-placeholder") || e.getAttribute("data-placeholder") || e.getAttribute("placeholder") || "")), // (2.14.8) واجهة Gemini الجديدة: خانة كتابة تانية تماماً
+    alt: !ed && [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea')].some((e) => !e.closest(QUERY) && ASK.test(e.getAttribute("aria-label") || e.getAttribute("aria-placeholder") || e.getAttribute("data-placeholder") || e.getAttribute("placeholder") || "")), // (2.14.8) واجهة Gemini الجديدة: خانة كتابة تانية تماماً
     editor: !!ed, typed: ed ? (ed.innerText || "").replace(/\s+/g, "").length : 0, previews: chips.length, names: chips.map(chipName), uploading,
     send: !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"),
-    queries: document.querySelectorAll("user-query").length, q: sig(qText(lastQuery())), resp: document.querySelectorAll("model-response").length, rid: rid(r),
+    queries: document.querySelectorAll(QUERY).length, q: sig(qText(lastQuery())), resp: document.querySelectorAll(RESP).length, rid: rid(r),
     editing: !!editBox(), editSubmit: (() => { const b = editBox() && editSubmitBtn(); return !!(b && !b.disabled && b.getAttribute("aria-disabled") !== "true"); })(),
     busy, awake: document.documentElement.dataset.koAwake === "1", img: !!im, src: im ? im.currentSrc || im.src : "", pend: pending(r), text, limAns: !im && LIM_ANS.test(text), limit: busy ? "" : limitText(),
   };
@@ -143,12 +155,12 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     if (m.t === "why") return why();
     if (m.t === "poke") return poke();
     if (m.t === "usage") return readUsage();
-    if (m.t === "type") { const ed = editor(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }
-    if (m.t === "clear") { let n = 0; for (const c of chipsOf()) { const b = chipX(c); if (b) { b.click(); n++; } } const ed = editor(); if (ed && (ed.innerText || "").trim()) setText(ed, ""); return { ok: true, n }; }
+    if (m.t === "type") { const ed = editor(); return ed ? { ok: true, n: await setText(ed, m.text) } : { ok: false }; }
+    if (m.t === "clear") { let n = 0; for (const c of chipsOf()) { const b = chipX(c); if (b) { b.click(); n++; } } const ed = editor(); if (ed && (ed.innerText || "").trim()) await setText(ed, ""); return { ok: true, n }; }
     if (m.t === "send") { const b = sendBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
     // «تعديل» على رسالتنا الأولى: الصور المرفوعة بتضل، ومنبدّل النص بس
     if (m.t === "editOpen") { const b = editBtn(); if (!b) return { ok: false }; b.click(); return { ok: true }; }
-    if (m.t === "editType") { const ed = editBox(); return ed ? { ok: true, n: setText(ed, m.text) } : { ok: false }; }
+    if (m.t === "editType") { const ed = editBox(); return ed ? { ok: true, n: await setText(ed, m.text) } : { ok: false }; }
     if (m.t === "editSubmit") { const b = editBox() && editSubmitBtn(); if (!b || b.disabled) return { ok: false }; b.click(); return { ok: true }; }
     if (m.t === "grab") {
       const r = lastResp(), im = bigImg(r); if (!im || (m.rid && rid(r) !== m.rid) || (m.src && (im.currentSrc || im.src) !== m.src)) return { ok: false }; // نفس الجواب ونفس الصورة يلي شافها bg.js

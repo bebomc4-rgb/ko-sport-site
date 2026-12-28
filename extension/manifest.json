@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KO SPORT — تعديل صور الجملة ببلاش",
-  "version": "2.15.3",
+  "version": "2.17.1",
   "description": "بتاخد صور الجملة من موقع KO SPORT وبتعدّلها بـ Gemini: كل منتج بمحادثة وحدة وصورتين بس (المنتج والشعار). أول رسالة = الصورة الأساسية بخلفية بيضا ناعمة، وبعدها «تعديل» نفس الرسالة = باقي الصور. نصوص البرومتات بملف prompts.txt.",
   "permissions": [
     "power",
@@ -16,7 +16,8 @@
     "https://ko-sport.online/*",
     "https://ko-sport.pages.dev/*",
     "https://www.ko-sport.online/*",
-    "https://*.googleusercontent.com/*"
+    "https://*.googleusercontent.com/*",
+    "https://lh3.google.com/*"
   ],
   "background": {
     "service_worker": "bg.js"

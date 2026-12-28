@@ -261,7 +261,7 @@ async function exactPause(u, k, text) {
 }
 // بيصحّح كل الحسابات المرتاحة بالتخمين (أو كلها إذا all) من صفحة الاستخدام، بنافذة لحالها
 async function fixTimes(all) {
-  const A = await accts(), now = Date.now(), L2 = A.filter((a) => a.on !== false && (all || (a.pauseUntil > now && !a.exact && !(now - (a.fixAt || 0) < 30 * 60_000))));
+  const A = await accts(), now = Date.now(), L2 = A.filter((a) => a.on !== false && (all || (a.pauseUntil > now && !a.exact && !a.bad && /* (2.17) حساب واقف لعطل مو لحد: قبل كانت صفحة الاستخدام تفكّ راحتو بكير */ !(now - (a.fixAt || 0) < 30 * 60_000))));
   if (!L2.length) return 0;
   const n = await helper(async (tabId) => {
     let n = 0;
@@ -416,7 +416,11 @@ async function scanDue(force) {
 // ومكان النوافذ لحالو: الأول عاليمين والتاني عاليسار. والرام 8: وقت الاتنين شغّالين كل واحد بنافذة، ولما واحد يخلص حدّو أو يتسكّر، التاني بيرجع لنافذتين فوراً
 let LIVE = [];
 const born = async () => { const { bornAt } = await SS("bornAt"); if (bornAt) return bornAt; const t = Date.now(); await chrome.storage.session.set({ bornAt: t }); return t; };
-const room = () => (MEM <= 8 && LIVE.length > 1 ? 1 : MAXW);
+// (2.17) صاحب المتجر 28/12: «كل بروفايل يشتغل على حسابين بنفس الوقت، لازم يشتغلو 20 حساب»: نافذتين لكل بروفايل حتى لو التاني شغّال (4 سوا)
+const room = () => MAXW;
+// الدور عالحسابات كلها: يلي إلو أطول وقت ما اشتغل بياخد الأول. قبل كان ياخد أول حساب فاضي دايماً، فأول حسابين يخلصو حدهن والباقي قاعد
+const usedAt = new Map(), turn = (busy) => (a, b) => (a.bad ? 1 : 0) - (b.bad ? 1 : 0) || (busy.get(a.u) || 0) - (busy.get(b.u) || 0) || Math.max(usedAt.get(a.u) || 0, a.useAt || 0) - Math.max(usedAt.get(b.u) || 0, b.useAt || 0) || a.u - b.u;
+const took = (u) => { const t = Date.now(); usedAt.set(u, t); accEdit((A) => { const a = A.find((x) => x.u === u); if (a) a.useAt = t; }).catch(() => {}); };
 async function slotNow() { const { slot } = await L("slot"), n = +slot || Math.max(0, LIVE.indexOf(await prof())) + 1; return Math.max(1, Math.min(4, n)); }
 
 // ===== نوافذ Gemini: كل عامل إلو نافذة صغيرة لحالها (ظاهرة، فإيدج ما بينيّمها) =====
@@ -476,7 +480,7 @@ const isAcct = (path, u) => { const m = String(path || "").match(/^\/u\/(\d+)\//
 async function fetchImg(src) {
   try {
     if (/^data:image/.test(src)) return src;
-    const u = /googleusercontent\.com/.test(src) ? src.replace(/=[swh]\d+[^/?#]*$/, "") + "=s0" : src; // =s0 = الحجم الأصلي
+    const u = /googleusercontent\.com/.test(src) ? src.replace(/=[swh]\d+[^/?#]*$/, "") + "=s0" : /lh3\.google\.com/.test(src) ? src.replace(/=[swh]\d+[^/?#]*(?=\?|$)/, "=s0") : src; // =s0 = الحجم الأصلي
     for (const url of u === src ? [src] : [u, src]) {
       const r = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(120_000) }).catch(() => null);
       if (r && r.ok) { const b = await r.blob(); if (b.size > 5000 && /^image\//.test(b.type)) return `data:${b.type};base64,` + b64(await b.arrayBuffer()); }
@@ -518,7 +522,7 @@ async function openChat(me, h, k, acct, images, pid) {
   };
   const paste = async () => {
     const [r] = await within(chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", args: [images, tag], func: async (imgs, tag) => {
-      const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]"); if (!ed) return "no-editor";
+      const ed = document.querySelector("rich-textarea .ql-editor, div.ql-editor[contenteditable=true]") || document.querySelector('[data-test-id="prompt-input"][contenteditable="true"]'); if (!ed) return "no-editor";
       const dt = new DataTransfer();
       for (let i = 0; i < imgs.length; i++) { const b = await (await fetch(imgs[i])).blob(); dt.items.add(new File([b], `${tag}-${i ? "logo" : "product"}.jpg`, { type: b.type || "image/jpeg" })); }
       ed.focus();
@@ -529,6 +533,15 @@ async function openChat(me, h, k, acct, images, pid) {
   const ours = (v) => v.previews === n && v.names.every((x) => !x || x.startsWith(tag)); // بس صورنا نحنا بخانة الكتابة
   for (let round = 0; ; round++) { // إذا طلعت صور زيادة أو مو إلنا، منفتح محادثة جديدة
     await open("/app");
+    if (!n) { // (2.16) نص بس بلا صور مرفقة (صور الدراسات): منفتح الخانة ومنكمّل على طول
+      let ve = await until((v) => v.editor, 15_000);
+      for (let i = 0; !ve && i < 8; i++) { await ask({ t: "poke" }); ve = await until((v) => v.editor, 12_000); if (!ve && i > 1 && (await ask({ t: "state" })).alt) throw E("Google حوّلت هالحساب على واجهة Gemini الجديدة، والإضافة لسا ما بتعرفها", { acct: true, newui: true }); }
+      if (!ve) throw E("ما لقيت خانة الكتابة بـ Gemini (يمكن الحساب مو مسجّل دخول)", { acct: true, stuck: true });
+      if (ve.out) throw E("الحساب طلع من تسجيل الدخول بهالمتصفح", { acct: true, gone: true });
+      if (ve.limit) throw E("الحساب وصل للحد: " + ve.limit.slice(0, 120), { limit: true, text: ve.limit });
+      if (ve.previews || ve.typed) { await ask({ t: "clear" }); await until((v) => !v.previews && !v.typed, 8000); }
+      break;
+    }
     let v0 = await until((v) => v.editor, 15_000);
     for (let i = 0; !v0 && i < (round ? 4 : 8); i++) { // (2.14.7) واجهة تانية: الخانة بتنفتح بكبسة
       await ask({ t: "poke" }); v0 = await until((v) => v.editor, 12_000);
@@ -650,6 +663,8 @@ function run(force) {
 const keepAwake = (on) => { try { if (on) chrome.power.requestKeepAwake("system"); else chrome.power.releaseKeepAwake(); } catch {} };
 async function runOnce(me, force) {
   if (!(await L("on")).on) { keepAwake(false); if (force) await setSt({ msg: "الإضافة موقّفة" }); return; }
+  // (2.17) الإضافة صارت تعرف شكل Gemini الجديد: يلي كان مرتاح يوم بسببو بيرجع فوراً (مرة وحدة مع كل نسخة)
+  if ((await L("uiV")).uiV !== VER) { await chrome.storage.local.set({ uiV: VER }); await accEdit((A) => { for (const a of A) if (a.bad ? a.bad.w === "newui" : a.lim && !a.exact) /* مرتاح بالتخمين: منعيد التجربة، وإذا عن جد وصل للحد بيرجع يرتاح لوقتو */ for (const k of ["bad", "pauseUntil", "stuckN", "lim", "limN"]) delete a[k]; }); await syncPause(); }
   const A0 = await auth();
   if (!A0) {
     return setSt({ msg: (await askPanel()) ? "سجّل دخول بلوحة التحكم المفتوحة، وببلّش لحالي" : "افتح لوحة التحكم (ko-sport.online/admin) وسجّل دخول مرة وحدة، وببلّش لحالي" });
@@ -727,11 +742,11 @@ async function runBatch(me, S, tok) {
   if (!base) return setSt({ msg: "ما في سكربت محفوظ بقسم الجملة: اكتب السكربت واكبس «احفظ السكربت»" });
   const first = todoOf().length + extraOf().length;
   keepAwake(!!first || backSoon());
-  if (!first) { const d = deferred(), w = items.filter((x) => off(x.id) || off(x.id + ":x")).length; await setSt({ left: 0, done: edN, total, msg: `✅ ما في صور ناطرة${w ? ` — ${w} منتج ما زبط، بيرجع ينعاد لحالو بعد شوي` : ""}${d ? ` — ${d} فيها كذا لون (مأجّلة)` : ""}` }); return closeWins(); }
+  if (!first) { const d = deferred(), w = items.filter((x) => off(x.id) || off(x.id + ":x")).length; await setSt({ left: 0, done: edN, total, msg: `✅ ما في صور ناطرة${w ? ` — ${w} منتج ما زبط، بيرجع ينعاد لحالو بعد شوي` : ""}${d ? ` — ${d} فيها كذا لون (مأجّلة)` : ""}` }); if (((await SS("studyAt")).studyAt || 0) > Date.now() || (await L("studiesOff")).studiesOff) return closeWins(); } // (2.17) ما في جملة؟ منكمّل لصور الدراسات. قبل كانت توقف هون، فالدراسات ما تنعمل إلا بعد شغل جملة والحسابات قاعدة
   if (!live(me)) return;
 
   const logo = await shrink(await asDataUrl(S + "/brand/ws-logo.png?v=1").catch(() => ""), 512, 0.92).catch(() => "");
-  const NW = Math.max(1, Math.min(MAXW, +par || 2, first));
+  const NW = first ? Math.max(1, Math.min(MAXW, +par || 2, first)) : 0;
   let doneNow = 0, stop = false, began = false;
 
   // حجز المنتج: بيتجدّد كل 3 دقايق طول ما عم نشتغل عليه، وبينفك إذا ما كمّلنا
@@ -845,12 +860,12 @@ async function runBatch(me, S, tok) {
       await Promise.resolve(refresh(false)).catch(() => {});
       const A = await accts(), now = Date.now(), anyHard = A.some((a) => a.on !== false && a.hard);
       const free = (hard) => A.filter((a) => a.on !== false && !(a.pauseUntil > now) && (!doHard || !anyHard || !!a.hard === !!hard));
-      const pick = (hard) => free(hard).sort((a, b) => (busyN.get(a.u) || 0) - (busyN.get(b.u) || 0))[0] || null; // الأقل شغل أول
+      const pick = (hard) => free(hard).sort(turn(busyN))[0] || null; // الأقل شغل أول، وبعدها بالدور
       // ⚠️ الاختيار والحجز بلا أي await بيناتهن: هيك ما في نافذتين بياخدو نفس المنتج
       let job = null;
       for (const x of todoOf()) { const a = pick(isHard(x)); if (a) { job = { x, a }; break; } }
       if (!job && !todoOf().length) for (const x of extraOf()) { const a = pick(false) || pick(true); if (a) { job = { x, a, extra: true }; break; } } // كل المنتجات خلصت: منزيد الصور
-      if (job) { work.add(job.x.id); busyN.set(job.a.u, (busyN.get(job.a.u) || 0) + 1); }
+      if (job) { work.add(job.x.id); busyN.set(job.a.u, (busyN.get(job.a.u) || 0) + 1); took(job.a.u); }
       const ex = todoOf().length ? 0 : extraOf().length, left = todoOf().length + ex + work.size, d = deferred();
       await setSt({ left, done: edN, total, msg: left ? `⚡ شغّال${LIVE.length > 1 ? ` سوا مع ${LIVE.length - 1 === 1 ? "المتصفح التاني" : LIVE.length - 1 + " متصفحات"}، ${Math.min(NW, room()) === 1 ? "بنافذة" : "بنافذتين"}` : ` بـ ${NW} نوافذ`}… ${ex ? "عم زيد الصور الناقصة — " : ""}باقي ${left}${d ? ` (و${d} فيها كذا لون مأجّلة)` : ""}` : `✅ خلصو الصور${d ? ` — باقي ${d} فيها كذا لون (مأجّلة)` : ""}` });
       if (!job) {
@@ -871,10 +886,53 @@ async function runBatch(me, S, tok) {
       finally { work.delete(x.id); busyN.set(a.u, Math.max(0, (busyN.get(a.u) || 1) - 1)); }
     }
   };
+  // (2.16) صور الدراسات: بس بعد ما تخلص صور الجملة (أولوية الجملة دايماً). ببلاش من نفس حسابات Gemini.
+  // الموقع (/api/studies/ext-next) بيعطي دراسة ناقصة صورة + وصف إنكليزي، منولّد الصورة بـ Gemini ومنرجّعها
+  // (/api/studies/ext-img) يلي بيفحصها (ممنوع نساء/ولاد/عُري). معزولة كلياً: أي عطل هون ما بيوقف شغل الجملة.
+  // (2.17) نافذتين سوا، وكل وحدة بحساب، وبالدور على كل الحسابات. وحساب طالع أو على شكل جديد بينتبهلو هون كمان
+  const studyPass = async (k) => {
+    try {
+      if (UPD || !(await L("on")).on) return;
+      if (todoOf().length || extraOf().length) return; // لسا في جملة — الجملة الأولوية
+      if ((await L("studiesOff")).studiesOff) return; // مفتاح إيقاف اختياري من اللوحة/الكونسول
+      if (((await SS("studyAt")).studyAt || 0) > Date.now()) return;
+      if (k) await sleep(4000); // مو بنفس اللحظة: ما يطلعلهن نفس الدراسة
+      let did = 0;
+      for (let guard = 0; guard < 8 && live(me) && !stop; guard++) {
+        if (todoOf().length || extraOf().length) break; // إجت صور جملة جديدة: رجاع للجملة
+        const now = Date.now();
+        let job; try { job = await api(S, tok, `/api/studies/ext-next?p=${by}-${k}`); } catch { break; }
+        if (!job || !job.job) { await chrome.storage.session.set({ studyAt: Date.now() + 20 * 60_000 }); break; } // ما في دراسة ناقصة صورة: منسأل كمان بعد ثلث ساعة، مو كل دقيقة
+        const acct = (await accts()).filter((a) => a.on !== false && !(a.pauseUntil > now)).sort(turn(busyN))[0];
+        if (!acct) break; // كل الحسابات مرتاحة
+        busyN.set(acct.u, (busyN.get(acct.u) || 0) + 1); took(acct.u);
+        const J = job.job;
+        await setSt({ msg: `🔬 عم جيب صور الدراسات الناقصة (${did})…` });
+        const h = { beat: async () => { me.beat = Date.now(); } };
+        const prompt = `Create a realistic, photorealistic professional stock photograph of ${J.q}.` + (J.s ? ` It must clearly show: ${J.s}.` : "") + ` Natural lighting, sharp focus, high detail, true-to-life. Not a drawing, not a cartoon, no text. If any person appears, ONLY an adult man — absolutely no women, no girls, no boys, no children, and no nudity. No text, no watermark, no logo. Horizontal 3:2 framing.`;
+        try {
+          const chat = await openChat(me, h, k, acct, [], "study:" + J.id);
+          const d = await chat.first(prompt);
+          const up = await again(async () => post(S, tok, "/api/studies/ext-img", { id: J.id, img: d }), 2);
+          if (up && up.ok) { did++; await okAcct(acct.u); await log(`🔬 صورة دراسة انحطّت ✅`); }
+          else await diag({ step: "study-reject", id: J.id, reason: (up && up.reason) || "?" }); // انرفضت بالفحص (نساء/ولاد/ما بتبيّن)
+        } catch (e) {
+          if (e.limit) await exactPause(acct.u, "studies", e.text || e.message); // الحساب وصل الحد: نفس انتظار الجملة
+          else if (e.gone || e.newui) { await badAcct(acct.u, e.gone ? "login" : "newui"); await pauseAcct(acct.u, (e.gone ? 6 : 24) * 3600_000); }
+          else await diag({ step: "study", id: J.id, err: String((e && e.message) || e).slice(0, 160) });
+        } finally { busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
+      }
+      if (did) await log(`🔬 خلص: ${did} صورة دراسة هالدفعة`);
+    } catch (e) { try { await diag({ step: "studyPass", err: String((e && e.message) || e).slice(0, 160) }); } catch {} }
+  };
+
   await Promise.all(Array.from({ length: NW }, (_, k) => worker(k)));
   if (!live(me)) return;
   await Promise.resolve(refresh(true)).catch(() => {});
-  if (!todoOf().length && !extraOf().length) { keepAwake(backSoon()); await closeWins(); }
+  if (!todoOf().length && !extraOf().length) await Promise.all(Array.from({ length: Math.max(1, Math.min(MAXW, +par || 2)) }, (_, k) => studyPass(k))); // (2.16) وقت فراغ الجملة: صور الدراسات
+  if (!live(me)) return;
+  await Promise.resolve(refresh(true)).catch(() => {});
+  if (!todoOf().length && !extraOf().length) { keepAwake(backSoon()); await closeWins(); if (!first) await setSt({ msg: "✅ ما في صور ناطرة" }); }
   if (doneNow) await log(`🏁 خلصت هالدفعة: ${doneNow} منتج`);
   if (doneNow && !todoOf().length && !extraOf().length) { const d = deferred(); await notify("done", `✅ إضافة صور الجملة خلصت: انعدّل ${doneNow} منتج بهالدفعة${d ? `، وباقي ${d} فيهن كذا لون (مأجّلين)` : ""}.`); }
 }
