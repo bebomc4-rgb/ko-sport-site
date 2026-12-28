@@ -3871,11 +3871,18 @@ html[data-kp~=st-logo] header.top .logo .st-lg-main .kl-wm{background:linear-gra
    التأثير: لمعة ذهبية ناعمة بتمرّ عالصور بطاقة ورا التانية من اليمين لليسار (متل لمعة اللوغو)، بتشتغل بس والسلايد ظاهر (.on)،
    وعمق خفيف للصورة وقت السحب (parallax، إذا المتصفح بيدعم animation-timeline)، والبطاقة بتنضغط شوي بإطار ذهبي وقت الكبس.
    النقاط: مكانها محجوز دايماً (22px) لحتى ما تتحرّك الصفحة، والمضوّية ذهبية متطاولة */
-html[data-kp~=st-home] .st-crow{display:block;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;margin:0 -16px;padding:2px 16px 4px;scroll-padding-inline:16px}
-html[data-kp~=st-home] .st-crow::-webkit-scrollbar{display:none}
-html[data-kp~=st-home] .st-ctrack{display:flex;gap:8px}
-html[data-kp~=st-home] .st-crow .st-tile{flex:0 0 calc((100% - 16px) / 3);min-width:0;box-sizing:border-box;scroll-snap-align:start;transition:transform .28s cubic-bezier(.2,.7,.2,1),border-color .28s,box-shadow .28s;-webkit-tap-highlight-color:transparent}
-@media (min-width:900px){html[data-kp~=st-home] .st-crow .st-tile{flex-basis:calc((100% - 40px) / 6)}}
+/* (v874) أقسام الرئيسية بالنهائي: بطاقات ثابتة بوجهين، وكل 3 بينقلبو سوا (stFlip بـ store.js)، وتحتهن نقاط وسهم متحرّك */
+html[data-kp~=st-home] .st-crow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 0 4px;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+html[data-kp~=st-home] .st-crow>.st-tile:nth-child(n+4){display:none}
+html[data-kp~=st-home] .st-crow .st-tile{min-width:0;box-sizing:border-box;transition:transform .28s cubic-bezier(.2,.7,.2,1),border-color .28s,box-shadow .28s;-webkit-tap-highlight-color:transparent}
+html[data-kp~=st-home] .st-fc{min-width:0;aspect-ratio:4/5;perspective:640px}
+html[data-kp~=st-home] .st-fi{position:relative;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}html[data-kp~=st-home] .st-fi.go{will-change:transform;transition:transform .72s cubic-bezier(.45,.05,.2,1)}
+html[data-kp~=st-home] .st-ff{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden}html[data-kp~=st-home] .st-ff+.st-ff{transform:rotateY(180deg)}html[data-kp~=st-home] .st-ff[aria-hidden]{pointer-events:none}html[data-kp~=st-home] .st-ff .st-tile{height:100%}
+html[data-kp~=st-home] .st-more{display:flex;align-items:center;justify-content:center;gap:12px;height:40px;margin-top:8px}html[data-kp~=st-home] .st-more[hidden]{display:none}html[data-kp~=st-home] .st-more .st-dots{margin:0;height:40px}html[data-kp~=st-home] .st-more .st-dots button{height:40px}
+html[data-kp~=st-home] .st-arr{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;gap:9px;height:34px;padding:0 14px 0 11px;border-radius:999px;background:#111;color:#fff;font-size:12.5px;font-weight:800;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s}html[data-kp~=st-home] .st-arr::before{content:"";position:absolute;inset:-5px}html[data-kp~=st-home] .st-arr:active{transform:scale(.95)}html[data-kp~=st-home] .st-arr:focus-visible{outline:2px solid #F5BA13;outline-offset:2px}
+html[data-kp~=st-home] .st-arr svg{flex:none;color:#F5BA13;animation:stArrGo 1.15s ease-in-out infinite}@keyframes stArrGo{0%,100%{transform:translateX(3px)}50%{transform:translateX(-5px)}}
+html[data-theme=dark][data-kp~=st-home] .st-arr{background:#2C2D32;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+@media (min-width:900px){html[data-kp~=st-home] .st-crow{grid-template-columns:repeat(6,minmax(0,1fr))}html[data-kp~=st-home] .st-crow>.st-tile:nth-child(n+4){display:block}html[data-kp~=st-home] .st-crow>.st-tile:nth-child(n+7){display:none}html[data-kp~=st-home] .st-fc:nth-child(n+4) .st-fi.go{transition-delay:.2s}}
 html[data-kp~=st-home] .st-crow .st-tile:active{transform:scale(.965);border-color:#F5BA13!important;box-shadow:0 8px 20px rgba(17,17,17,.12)}
 html[data-kp~=st-home] .st-crow .st-tile span{position:relative;isolation:isolate}
 @supports (animation-timeline:view()){
