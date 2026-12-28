@@ -782,7 +782,7 @@ async function runBatch(me, S, tok) {
     const m = String((e && e.message) || e), sent = !!(chat && chat.sent);
     if (!live(me) || (e && e.dead)) return;
     if (e && e.lost) { snooze(key, 6 * 60_000); return log(`↪ ${nm(x)}: ${m}`); }
-    if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
+    if (e && e.limit) { const r = await exactPause(acct.u, k, e.text); await diag({ step: "limit", id: "u" + acct.u, err: `${r.how} | ${e.text}`.slice(0, 200) }); return log(`⏸ ${who} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); }
     if (e && e.gone) { await badAcct(acct.u, "login"); await pauseAcct(acct.u, 6 * 3600_000); if (Date.now() - scanAt > 3600_000) scanAccts().catch(() => {}); return log(`⚠️ ${who}: ${m}`); } // طلع من المتصفح: رسالة واتس، ومنحدّث القائمة، و mend بترجّعو أول ما يسجّل دخول
     if (e && e.acct && !(await online())) { stop = true; return log("📡 النت أو الـ VPN انقطع — ناطر ليرجع، وبكمّل لحالي"); } // الفحص كل دقيقة، وولا حساب ولا منتج بينحسب عليه شي
     if (e && e.newui) { await badAcct(acct.u, "newui"); await pauseAcct(acct.u, 24 * 3600_000); await log(`⚠️ ${who}: ${m} — بيرتاح يوم`); return diag({ step: "newui", u: acct.u, id: x.id, err: `u${acct.u} واجهة Gemini الجديدة` }); } // (2.14.8) كان يتجرّب كل نص ساعة على الفاضي، ومع كل مرة رسالة «وصلت للحد»
@@ -900,6 +900,7 @@ async function runBatch(me, S, tok) {
       let did = 0;
       for (let guard = 0; guard < 8 && live(me) && !stop; guard++) {
         if (todoOf().length || extraOf().length) break; // إجت صور جملة جديدة: رجاع للجملة
+        if (guard && !k) await Promise.resolve(refresh(true)).catch(() => {}); // بيبيّن للموقع وللبروفايل التاني إنو هالبروفايل شغّال، وبيشوف إذا إجت جملة
         const now = Date.now();
         let job; try { job = await api(S, tok, `/api/studies/ext-next?p=${by}-${k}`); } catch { break; }
         if (!job || !job.job) { await chrome.storage.session.set({ studyAt: Date.now() + 20 * 60_000 }); break; } // ما في دراسة ناقصة صورة: منسأل كمان بعد ثلث ساعة، مو كل دقيقة
@@ -917,7 +918,7 @@ async function runBatch(me, S, tok) {
           if (up && up.ok) { did++; await okAcct(acct.u); await log(`🔬 صورة دراسة انحطّت ✅`); }
           else await diag({ step: "study-reject", id: J.id, reason: (up && up.reason) || "?" }); // انرفضت بالفحص (نساء/ولاد/ما بتبيّن)
         } catch (e) {
-          if (e.limit) await exactPause(acct.u, "studies", e.text || e.message); // الحساب وصل الحد: نفس انتظار الجملة
+          if (e.limit) { const r = await exactPause(acct.u, k, e.text || e.message); await log(`⏸ الحساب ${acct.u} وصل للحد — برجع جرّبو الساعة ${hhmm(r.at)} (${r.how})`); await diag({ step: "limit", id: "u" + acct.u, err: `${r.how} | ${e.text || e.message}`.slice(0, 200) }); } // بنفس النافذة: قبل كانت تفتح نافذة تالتة
           else if (e.gone || e.newui) { await badAcct(acct.u, e.gone ? "login" : "newui"); await pauseAcct(acct.u, (e.gone ? 6 : 24) * 3600_000); }
           else await diag({ step: "study", id: J.id, err: String((e && e.message) || e).slice(0, 160) });
         } finally { busyN.set(acct.u, Math.max(0, (busyN.get(acct.u) || 1) - 1)); }
