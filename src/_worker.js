@@ -8839,6 +8839,17 @@ async function studyPhotos(env, t0, budget) {
   };
   let idx = []; try { idx = (await env.STORE.get("studies:idx", "json")) || []; } catch {}
   let dm = {}, fl = {}; try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; fl = (await env.STORE.get(UPS_FL, "json")) || {}; } catch {} // dm: id → 1 (إلها صورة)؛ fl: كم مرة ما لقينا صورة
+  // (28/12/2026) 10 دراسات كانت مسجّلة «إلها صورة» (dm) وصورتها ضايعة، فما كان ينفتّشلها أبداً. هلق منراجع كل الدراسات مرة باليوم، 80 كل دورة، والضايعة بترجع للبحث
+  let healed = 0; try {
+    const H = (await env.STORE.get("studies:ups2:heal", "json")) || { i: 0, at: 0 };
+    if (H.i >= idx.length && Date.now() - H.at > 20 * 3600e3) H.i = 0;
+    if (H.i < idx.length) {
+      const part = idx.slice(H.i, H.i + 80).filter((x) => dm[x[0]] > 0), got = await Promise.all(part.map((x) => env.STORE.get("study:" + x[0], "json").catch(() => undefined)));
+      part.forEach((x, i) => { const s = got[i]; if (s && !/^p\d+$/.test(s.im || "") && !(s.ph && s.ph.u && s.ph.v === 2)) { delete dm[x[0]]; delete fl[x[0]]; healed++; } });
+      if (healed) await env.STORE.put("studies:imgs6", JSON.stringify(dm));
+      await env.STORE.put("studies:ups2:heal", JSON.stringify({ i: H.i + 80, at: Date.now() }));
+    }
+  } catch {}
   // من أحدث 20 ناقصين منختار 6 عشوائي، لحتى دراسة صعبة (ما لقينالها صورة بعد) ما تسدّ الدور كل مرة
   const todo = idx.filter((x) => !(dm[x[0]] > 0) && !((fl[x[0]] || 0) >= 6) && (x[3] || 1) >= 2).slice(0, 20).sort(() => Math.random() - 0.5).slice(0, 6); // أي دراسة انكتبت (مو لازم تستنى إعادة الكتابة، موضوعها ما بيتغيّر)
   const sts = (await Promise.all(todo.map((x) => env.STORE.get("study:" + x[0], "json").catch(() => null)))).filter(Boolean);
@@ -8975,7 +8986,7 @@ async function studyPhotos(env, t0, budget) {
   if (ch) { await env.STORE.put("studies:imgs6", JSON.stringify(dm)); await env.STORE.put(UPS_FL, JSON.stringify(fl)); await env.STORE.put("studies:ups2:used", JSON.stringify(used)); await env.STORE.put("studies:ups:ok", JSON.stringify(bad)); }
   await env.STORE.put("studies:ups:rl2", JSON.stringify(K));
   if (!sts.length && !vc.length) return null; // ما ضل شي: لا صور ناقصة ولا فحص
-  return { made, left: idx.filter((x) => !(dm[x[0]] > 0)).length, rem, keys: keys.length, dbg, ...(err ? { err: err.slice(0, 160) } : {}) };
+  return { made, ...(healed ? { healed } : {}), left: idx.filter((x) => !(dm[x[0]] > 0)).length, rem, keys: keys.length, dbg, ...(err ? { err: err.slice(0, 160) } : {}) };
 }
 
 // ---------- لوغو المجلة بالدائرة جنب اسمها ----------

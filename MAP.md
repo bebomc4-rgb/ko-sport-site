@@ -130,7 +130,7 @@
 
 <!-- تلقائي: من هون -->
 
-من الكود يوم ko-v879. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
+من الكود يوم ko-v880. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
 
 ### صفحات المتجر (`src/assets/store.js`، دالة `route()`)
 
@@ -202,7 +202,7 @@
 | `/api/` | `resolveRole` | 42 |
 | `/api/accounts` | `accountsList` | 2963 |
 | `/api/accounts/idreq` | `acctIdReq` | 2952 |
-| `/api/acct` | `banAlert` | 9806 |
+| `/api/acct` | `banAlert` | 9817 |
 | `/api/acct/logout` | `newKey` | 61 |
 | `/api/admin/backup-download` | `backupsApi` | 6964 |
 | `/api/admin/backups` | `backupsApi` | 6964 |
@@ -214,7 +214,7 @@
 | `/api/ai/describe` | `aiDescribe` | 5185 |
 | `/api/ai/image-edit` | `aiImageEdit` | 6490 |
 | `/api/ai/spell` | `aiSpell` | 5243 |
-| `/api/bans` | `bansApi` | 9800 |
+| `/api/bans` | `bansApi` | 9811 |
 | `/api/bot/job` | `botJob` | 1584 |
 | `/api/bot/order` | `botOrder` | 637 |
 | `/api/branch/` | `branchApi` | 3833 |
@@ -231,7 +231,7 @@
 | `/api/diag` | `ownReq` | 952 |
 | `/api/diag/purge` | `ownReq` | 952 |
 | `/api/discounts/used` | `discountsUsed` | 1273 |
-| `/api/exlib/` | `exlibApi` | 9106 |
+| `/api/exlib/` | `exlibApi` | 9117 |
 | `/api/fn` | `fnApi` | 2647 |
 | `/api/funnel` | `funnelApi` | 2660 |
 | `/api/gallery/copy` | `galleryCopy` | 5425 |
@@ -239,7 +239,7 @@
 | `/api/goods/` | `goodsApi` | 4085 |
 | `/api/hit` | `hitApi` | 2684 |
 | `/api/hits` | `hitsApi` | 2695 |
-| `/api/home/own` | `homeOwn` | 9046 |
+| `/api/home/own` | `homeOwn` | 9057 |
 | `/api/images` | `imageUpload` | 5103 |
 | `/api/images/fetch` | `imageFetch` | 5560 |
 | `/api/media` | `mediaUpload` | 5120 |
@@ -261,8 +261,8 @@
 | `/api/staff/` | `staffApi` | 3503 |
 | `/api/status` | `statusApi` | 3527 |
 | `/api/studies` | `ownReq` | 952 |
-| `/api/studies/ext-img` | `studiesExtApi` | 9056 |
-| `/api/studies/ext-next` | `studiesExtApi` | 9056 |
+| `/api/studies/ext-img` | `studiesExtApi` | 9067 |
+| `/api/studies/ext-next` | `studiesExtApi` | 9067 |
 | `/api/studies/logo` | `ownReq` | 952 |
 | `/api/studies/tick` | `ownReq` | 952 |
 | `/api/subs` | `subsApi` | 2705 |
@@ -351,8 +351,8 @@
 - 8360: آخر الدراسات (صاحب المتجر 24/11/2026): منشورات متل فيسبوك
 - 8521: صورة لكل دراسة (طلب صاحب المتجر 25/11/2026)
 - 8754: صور حقيقية من Unsplash (25/11/2026، صاحب المتجر: «في صور فيها أخطاء باليدين والأصابع، جيبها جاهزة من الإنترنت»)
-- 8981: لوغو المجلة بالدائرة جنب اسمها
-- 9038: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
+- 8992: لوغو المجلة بالدائرة جنب اسمها
+- 9049: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
 
 ### أقسام `src/assets/store.js`
 
@@ -399,14 +399,14 @@
 
 المفتاح ← أول سطر، وكم مرة
 
-`acct:` 642×43 · `acct:botpub` 1637×2 · `acct:linkok:` 3380×3 · `acct:lpend:` 3433×5 · `acct:otpip:` 3353×4 · `acct:otpkey` 1469×3 · `acct:otpn:` 3353×4 · `acct:otpwait:` 3163×6 · `acct:pend:` 3364×7 · `acct:recent` 2736×4 · `acct:secret` 1357×2 · `acct:secrets` 1361 · `acct:st:` 234×2 · `acct:sus1` 2911×2 · `acct:sus2` 2921×2 · `acct:wadone:` 3270 · `acct:waearly:` 3253×3 · `acct:waip:` 3245×2 · `acct:waNames5` 2742×3 · `acct:wapend:` 3008×9 · `acctid:` 2958×6 · `acctord2:` 2756×4 · `acctsus:` 2898×3 · `bak:` 6981 · `bak:pre-` 6985×22 · `bak:pre-names1:products` 7492 · `bak:pre-pages1:settings` 7615 · `bak:pre-pages2:settings` 7628 · `bak:pre-photos1:products` 7685 · `bak:qdsync-` 7733 · `ban:ips` 9790×4 · `ban:log` 9799×3 · `ban:who` 9793×6 · `bk:` 6933×3 · `bk:20` 6968 · `bk:err` 7702 · `bk:job` 6920×3 · `bk:undo:` 6958 · `bot:catsig` 6618×2 · `brb:` 3672×8 · `brcfg:cost` 3720×2 · `brcfg:staff` 3608×2 · `brj:` 3985 · `brk:` 3641×2 · `brk1:` 3807×2 · `brkg:` 3641×2 · `brl-at` 3826×2 · `brp:` 3798×8 · `brperf:` 3855×2 · `brx:` 3686×4 · `cart:` 879×4 · `cmt:tell` 983×2 · `customers` 829×9 · `dcd:ask` 4284×3 · `dcd:at` 4326×2 · `dcd:done` 4284×2 · `dcd:n` 4329×5 · `dcd:told` 4329×4 · `disc_used` 832×5 · `exlib:ar` 7939×7 · `exlib:ar_bak_import` 8222×2 · `exlib:arfail` 8045×6 · `exlib:arv` 7940×11 · `exlib:cfg` 7972×2 · `exlib:edits` 7938×5 · `exlib:f:` 7765×3 · `exlib:index` 7930×3 · `exlib:merge` 9158×3 · `exlib:pb` 9175×2 · `exlib:pcov` 4344×3 · `exlib:prog` 8128×5 · `exlib:progar` 8264 · `exlib:progarv` 8265 · `exlib:progdar` 8266 · `exlib:progdarv` 8267 · `exlib:progdfail` 8279 · `exlib:progfail` 8278 · `exlib:translation:lock` 8308×3 · `exlib:wsw` 9154×4 · `fx:usd` 4285×4 · `gds:bak` 4115×2 · `gds:cfg` 4084×2 · `gds:map` 4091×7 · `gds:show` 4157×3 · `hb:at` 7692×3 · `hits:` 2700 · `hk:done:1` 7466×2 · `img:` 1056×21 · `img:p` 8926×2 · `imgw:` 90×2 · `indexnow:last2` 5854×3 · `indexnow:result` 5860×2 · `ios:apps` 6067×3 · `jlogo3:` 8990×2 · `jlogo3:x:` 8992×2 · `lc:` 1314 · `lc:p:` 880 · `lc:s:` 879×2 · `locdiag:` 3075×3 · `locreq:` 3207×5 · `locres:` 3219×2 · `med:` 5129×2 · `mig:names1` 7486×2 · `mig:names1:h` 7489×2 · `mig:pages2` 7624×2 · `names:chk` 7522×2 · `names:done:` 7529 · `names:keep` 7528×3 · `note:` 9589×4 · `note:studies-all` 9020×2 · `nutri:` 9599×2 · `order:` 929×3 · `orderid:` 867×6 · `ordershot:` 894×3 · `ordertg:` 6441×2 · `ordrid:` 606×2 · `pbpdf:` 9120×3 · `pimg:` 2615 · `pimg:idx` 2611×2 · `pred:ath` 2389×3 · `pred:board` 1003×8 · `pred:build` 2594×2 · `pred:cfg` 1931×6 · `pred:cp:` 1962 · `pred:errs` 2451×2 · `pred:infoerr` 2463×3 · `pred:matches` 1930×4 · `pred:me:` 1035×2 · `pred:n:` 1977 · `pred:nm` 2374×3 · `pred:pic2` 2298×4 · `pred:picks:` 1969 · `pred:pics:at` 9017×4 · `pred:sync` 2353×5 · `pred:tar` 1886×3 · `pred:wimg` 2379×3 · `pred:wn` 2407×3 · `products` 67×14 · `push:cfg` 5978×2 · `push:log` 6066×3 · `push:subs` 5979×4 · `push:vapid` 5969×2 · `qdsync:at` 7712×3 · `qdsync:last` 7716×2 · `reviews` 514×7 · `reviews:old` 1146×2 · `revs:at` 1149 · `revs:chg` 1164 · `rv:x:` 1074 · `sales` 512×5 · `settings` 197×46 · `simg:c:` 8724×3 · `soc:pts` 1003×4 · `staff` 49×4 · `stk:any` 1548×2 · `stk:due` 1549×5 · `stk:last` 1543 · `stk:lock` 1550×3 · `stkw:` 1529 · `studies:at` 8464×3 · `studies:bad` 8479×3 · `studies:err` 8470×4 · `studies:exj:` 9070×4 · `studies:ext:n` 9100×2 · `studies:idx` 8478×8 · `studies:imgs6` 8841×7 · `studies:list` 8465×2 · `studies:q` 8391×3 · `studies:seen` 8465 · `studies:ups:ok` 8872×2 · `studies:ups:rl2` 8825×2 · `studies:ups2:q:` 8903 · `studies:ups2:used` 8872×2 · `studies:ups2:ver` 8950×2 · `studies:wait` 8467×3 · `study:` 8506×17 · `subs` 1742×7 · `subs:seed2` 1754×2 · `subs:seed3` 1745×2 · `subs:seed4` 1747×2 · `subs:seed5` 1749×2 · `subs:tick` 1775×2 · `wadiag:` 3265×2 · `wholesale:` 4499×5 · `wholesale:bundles` 4433×2 · `wholesale:cfg` 4524×5 · `wholesale:chk` 4692×3 · `wholesale:claim:` 4791×3 · `wholesale:delph` 4302×7 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4562×4 · `wholesale:items` 783×51 · `wholesale:lastwork` 4692 · `wholesale:markup` 4440×3 · `wholesale:newsAt` 4753 · `wholesale:notifyAt` 4578×2 · `wholesale:offers` 4406×3 · `wholesale:pend` 4692×4 · `wholesale:pendAt` 4961×2 · `wholesale:phones` 4436×2 · `wholesale:redoAt` 4554×2 · `wholesale:rej:` 4794 · `wholesale:sav:` 4618 · `wholesale:sold` 873×3 · `wholesale:tomb` 4301×8 · `wholesale:trash` 1725×8 · `wholesale:wait` 4698×4 · `wholesale:walog` 5045×2 · `wholesale:waseen` 4654×2 · `wsl:` 872×4 · `yg:osm` 6340×4
+`acct:` 642×43 · `acct:botpub` 1637×2 · `acct:linkok:` 3380×3 · `acct:lpend:` 3433×5 · `acct:otpip:` 3353×4 · `acct:otpkey` 1469×3 · `acct:otpn:` 3353×4 · `acct:otpwait:` 3163×6 · `acct:pend:` 3364×7 · `acct:recent` 2736×4 · `acct:secret` 1357×2 · `acct:secrets` 1361 · `acct:st:` 234×2 · `acct:sus1` 2911×2 · `acct:sus2` 2921×2 · `acct:wadone:` 3270 · `acct:waearly:` 3253×3 · `acct:waip:` 3245×2 · `acct:waNames5` 2742×3 · `acct:wapend:` 3008×9 · `acctid:` 2958×6 · `acctord2:` 2756×4 · `acctsus:` 2898×3 · `bak:` 6981 · `bak:pre-` 6985×22 · `bak:pre-names1:products` 7492 · `bak:pre-pages1:settings` 7615 · `bak:pre-pages2:settings` 7628 · `bak:pre-photos1:products` 7685 · `bak:qdsync-` 7733 · `ban:ips` 9801×4 · `ban:log` 9810×3 · `ban:who` 9804×6 · `bk:` 6933×3 · `bk:20` 6968 · `bk:err` 7702 · `bk:job` 6920×3 · `bk:undo:` 6958 · `bot:catsig` 6618×2 · `brb:` 3672×8 · `brcfg:cost` 3720×2 · `brcfg:staff` 3608×2 · `brj:` 3985 · `brk:` 3641×2 · `brk1:` 3807×2 · `brkg:` 3641×2 · `brl-at` 3826×2 · `brp:` 3798×8 · `brperf:` 3855×2 · `brx:` 3686×4 · `cart:` 879×4 · `cmt:tell` 983×2 · `customers` 829×9 · `dcd:ask` 4284×3 · `dcd:at` 4326×2 · `dcd:done` 4284×2 · `dcd:n` 4329×5 · `dcd:told` 4329×4 · `disc_used` 832×5 · `exlib:ar` 7939×7 · `exlib:ar_bak_import` 8222×2 · `exlib:arfail` 8045×6 · `exlib:arv` 7940×11 · `exlib:cfg` 7972×2 · `exlib:edits` 7938×5 · `exlib:f:` 7765×3 · `exlib:index` 7930×3 · `exlib:merge` 9169×3 · `exlib:pb` 9186×2 · `exlib:pcov` 4344×3 · `exlib:prog` 8128×5 · `exlib:progar` 8264 · `exlib:progarv` 8265 · `exlib:progdar` 8266 · `exlib:progdarv` 8267 · `exlib:progdfail` 8279 · `exlib:progfail` 8278 · `exlib:translation:lock` 8308×3 · `exlib:wsw` 9165×4 · `fx:usd` 4285×4 · `gds:bak` 4115×2 · `gds:cfg` 4084×2 · `gds:map` 4091×7 · `gds:show` 4157×3 · `hb:at` 7692×3 · `hits:` 2700 · `hk:done:1` 7466×2 · `img:` 1056×21 · `img:p` 8937×2 · `imgw:` 90×2 · `indexnow:last2` 5854×3 · `indexnow:result` 5860×2 · `ios:apps` 6067×3 · `jlogo3:` 9001×2 · `jlogo3:x:` 9003×2 · `lc:` 1314 · `lc:p:` 880 · `lc:s:` 879×2 · `locdiag:` 3075×3 · `locreq:` 3207×5 · `locres:` 3219×2 · `med:` 5129×2 · `mig:names1` 7486×2 · `mig:names1:h` 7489×2 · `mig:pages2` 7624×2 · `names:chk` 7522×2 · `names:done:` 7529 · `names:keep` 7528×3 · `note:` 9600×4 · `note:studies-all` 9031×2 · `nutri:` 9610×2 · `order:` 929×3 · `orderid:` 867×6 · `ordershot:` 894×3 · `ordertg:` 6441×2 · `ordrid:` 606×2 · `pbpdf:` 9131×3 · `pimg:` 2615 · `pimg:idx` 2611×2 · `pred:ath` 2389×3 · `pred:board` 1003×8 · `pred:build` 2594×2 · `pred:cfg` 1931×6 · `pred:cp:` 1962 · `pred:errs` 2451×2 · `pred:infoerr` 2463×3 · `pred:matches` 1930×4 · `pred:me:` 1035×2 · `pred:n:` 1977 · `pred:nm` 2374×3 · `pred:pic2` 2298×4 · `pred:picks:` 1969 · `pred:pics:at` 9028×4 · `pred:sync` 2353×5 · `pred:tar` 1886×3 · `pred:wimg` 2379×3 · `pred:wn` 2407×3 · `products` 67×14 · `push:cfg` 5978×2 · `push:log` 6066×3 · `push:subs` 5979×4 · `push:vapid` 5969×2 · `qdsync:at` 7712×3 · `qdsync:last` 7716×2 · `reviews` 514×7 · `reviews:old` 1146×2 · `revs:at` 1149 · `revs:chg` 1164 · `rv:x:` 1074 · `sales` 512×5 · `settings` 197×46 · `simg:c:` 8724×3 · `soc:pts` 1003×4 · `staff` 49×4 · `stk:any` 1548×2 · `stk:due` 1549×5 · `stk:last` 1543 · `stk:lock` 1550×3 · `stkw:` 1529 · `studies:at` 8464×3 · `studies:bad` 8479×3 · `studies:err` 8470×4 · `studies:exj:` 9081×4 · `studies:ext:n` 9111×2 · `studies:idx` 8478×8 · `studies:imgs6` 8841×8 · `studies:list` 8465×2 · `studies:q` 8391×3 · `studies:seen` 8465 · `studies:ups:ok` 8883×2 · `studies:ups:rl2` 8825×2 · `studies:ups2:heal` 8844×2 · `studies:ups2:q:` 8914 · `studies:ups2:used` 8883×2 · `studies:ups2:ver` 8961×2 · `studies:wait` 8467×3 · `study:` 8506×18 · `subs` 1742×7 · `subs:seed2` 1754×2 · `subs:seed3` 1745×2 · `subs:seed4` 1747×2 · `subs:seed5` 1749×2 · `subs:tick` 1775×2 · `wadiag:` 3265×2 · `wholesale:` 4499×5 · `wholesale:bundles` 4433×2 · `wholesale:cfg` 4524×5 · `wholesale:chk` 4692×3 · `wholesale:claim:` 4791×3 · `wholesale:delph` 4302×7 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4562×4 · `wholesale:items` 783×51 · `wholesale:lastwork` 4692 · `wholesale:markup` 4440×3 · `wholesale:newsAt` 4753 · `wholesale:notifyAt` 4578×2 · `wholesale:offers` 4406×3 · `wholesale:pend` 4692×4 · `wholesale:pendAt` 4961×2 · `wholesale:phones` 4436×2 · `wholesale:redoAt` 4554×2 · `wholesale:rej:` 4794 · `wholesale:sav:` 4618 · `wholesale:sold` 873×3 · `wholesale:tomb` 4301×8 · `wholesale:trash` 1725×8 · `wholesale:wait` 4698×4 · `wholesale:walog` 5045×2 · `wholesale:waseen` 4654×2 · `wsl:` 872×4 · `yg:osm` 6340×4
 
 ### الملفات
 
 | الملف | أسطر | شو هوي |
 |---|---|---|
 | `src/404.html` | 5 | الصفحة مو موجودة / KO SPORT |
-| `src/_worker.js` | 9848 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
+| `src/_worker.js` | 9859 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
 | `src/admin.html` | 1057 | لوحة تحكم KO SPORT |
 | `src/cash.html` | 21 | كاشير KO SPORT |
 | `src/exlib-print.html` | 60 | برنامجي — PDF |
