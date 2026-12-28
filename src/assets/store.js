@@ -1320,7 +1320,8 @@
     const catSec = catL(); // (v716) «حط قسم الأكثر مبيعاً فوق»: الأقسام بعد المنتجات
     // (v872) صاحب المتجر 28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي متناسب مع الصفحة الرئيسية، بالنهائي فقط، دون إظهار للزباين»:
     // تحت كل أقسام المتجر («كلشي حطو تحت الأقسام، ما تحط شي بين الأقسام»)، والمحتوى من kohome.js بعد ما ترسم الصفحة. الارتفاع محجوز هون لحتى ما تنط الصفحة
-    const kh = kthId() === "final" && koOwn(), koh = (k, t, href, link, h) => (kh ? `<section class="st-sec koh" data-koh="${k}">${lab(t, href, link)}<div data-koh-b style="min-height:${h}px"></div></section>` : "");
+    // (v880) «لازقين ببعض، افصلهن بشكل احترافي حتى ما يدوخ الزبون»: كل قسم لوحة لحالو (لونها وأيقونتها وسطر شرحها من kohome.js)
+    const kh = kthId() === "final" && koOwn(), koh = (k, t, href, link, h) => (kh ? `<section class="st-sec koh" data-koh="${k}" style="margin:clamp(30px,3.4vw,44px) 0 0;padding:clamp(18px,2vw,26px) 16px">${lab(t, href, link).replace("lab\"", "lab\" style=\"min-height:44px\"")}<div data-koh-b style="min-height:${h}px"></div></section>` : "");
     const mid = [...catSec, koh("pred", "توقّع واربح", "#/predict", "كل المباريات", 184), koh("gym", "قسم التمارين", "#/exlib", "المكتبة كلها", 410), koh("std", "آخر الدراسات", "#/exlib/studies", "كل الدراسات", 248)];
     // كبسولات «قريباً» فوق بتصير عندو روابط شغّالة (عند الزباين بتضل «قريباً» بلا فتح)
     const lux = () => { let i = 0; const h = stLux(); return kh ? h.replace(/<div class="stl-c" aria-disabled="true">([\s\S]*?)<em class="stl-tag">[^<]*<\/em><\/div>/g, (x, y) => `<a class="stl-c stl-go" href="${["#/predict", "#/exlib/studies", "#/exlib"][i++]}">${y}<em class="stl-tag">افتح</em></a>`).replace("أقسام جاية قريباً", "التوقعات والدراسات والتمارين") : h; };
@@ -1340,7 +1341,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=880"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=881"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -3238,12 +3239,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=880"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=881"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=880"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=881"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4061,7 +4062,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=880";
+    const url = "/exlib-print.html?v=881";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -4095,7 +4096,7 @@
     }
     toast("تم ✓");
   }
-  // ---------- البروفايل، تصنيف KO SPORT، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026) ----------
+  // ---------- البروفايل، التصنيف على سوريا، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026) ----------
   // مخفي عن الكل إلا حساب صاحب المتجر (koOwn) لحتى يقول «انشرها». السيرفر كمان مسكّر (SOCIAL_LIVE=false).
   const SOC_LV = [[0, "🥉", "برونزي", "#b87333"], [1000, "🥈", "فضي", "#8e98a3"], [3000, "🥇", "ذهبي", "#c9a227"], [6000, "💠", "بلاتيني", "#2f9fb3"], [10000, "💚", "زمردي", "#1f9d68"], [16000, "💎", "ألماسي", "#5b7cfa"], [25000, "🏆", "ملكي", "#8e44ad"], [40000, "👑", "أسطورة", "#c0392b"]];
   const socLvI = (p) => { let i = 0; SOC_LV.forEach((l, k) => { if ((p || 0) >= l[0]) i = k; }); return i; };
@@ -4156,10 +4157,11 @@
     return `<section class="so-hero">
         <div class="so-hav">${socAv(d.av, d.n || d.name, d.uid, 96)}${mine ? `<button type="button" class="so-cam" data-so-av aria-label="غيّر الصورة">📷</button>` : ""}</div>
         ${mine ? `<button type="button" class="so-chg" data-so-av>غيّر الصورة</button>` : ""}<h1>${esc(d.n || d.name || "")}</h1>${socBadge(d.tot)}
-        ${d.rank ? `<div class="so-rank"><b>#${socNum(d.rank)}</b><small>بتصنيف KO SPORT${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>` : `<div class="so-rank0"><small>لسا ما دخلت التصنيف</small>${mine ? socGo() : ""}</div>`}
+        ${d.rank ? `<div class="so-rank"><b>#${socNum(d.rank)}</b><small>${SY_FLAG} ${mine ? SY_RK : "على سوريا"}${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>` : `<div class="so-rank0"><small>لسا ما دخلت التصنيف</small>${mine ? socGo() : ""}</div>`}
         <div class="so-stats"><div><b>${socNum(d.tot)}</b><small>نقطة</small></div><div><b>${acc}%</b><small>دقة التوقعات</small></div><div><b>${socNum(d.t)}</b><small>توقّع</small></div><div><b>${socNum(d.c)}</b><small>تعليق</small></div><div><b>${socNum(d.lk)}</b><small>إعجاب</small></div></div>
         ${socLvBar(d.tot)}</section>`;
   }
+  const SY_FLAG = `<svg class="fl-sy" viewBox="0 0 90 60" aria-hidden="true"><path d="M0 0h90v60H0z"/><path fill="#fff" d="M0 0h90v40H0z"/><path fill="#007a3d" d="M0 0h90v20H0z"/><path fill="#ce1126" d="M22.5 22l4.702 14.472-12.31-8.944h15.216l-12.31 8.944zM45 22l4.702 14.472-12.31-8.944h15.216l-12.31 8.944zM67.5 22l4.702 14.472-12.31-8.944h15.216l-12.31 8.944z"/></svg>`, SY_RK = "تصنيفك على سوريا";
   // لسا ما عندو نقاط: من وين بيبلّش (صاحب المتجر 25/12/2026، رقم 25)
   const socGo = () => `<a class="btn btn-dark" href="#/predict">توقّع واجمع نقاط</a>`;
   async function mePage() {
@@ -4169,7 +4171,7 @@
       if (!document.body.dataset.page || document.body.dataset.page !== "me") return;
     app.innerHTML = `<div class="so-page">${socCard(d, true)}
       <div class="so-two"><div class="so-box"><small>نقاط التوقعات</small><b>${socNum(d.p)}</b></div><div class="so-box"><small>نقاط التعليقات</small><b>${socNum(d.rv)}</b></div><div class="so-box"><small>هالشهر</small><b>${socNum(d.mpts)}</b>${d.mrank ? `<em>#${socNum(d.mrank)}</em>` : ""}</div><div class="so-box"><small>رصيدك للخصم</small><b>${socNum(Math.max(0, d.tot - (d.s || 0)))}</b></div></div>
-      <a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 تصنيف KO SPORT</b><small>شوف ترتيبك بين كل الزباين، وأقوى اللاعبين هالشهر</small></span><span class="apr-go">افتح ›</span></a>
+      <a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>${SY_FLAG} ${SY_RK}</b><small>شوف ترتيبك بين كل الزباين، وأقوى اللاعبين هالشهر</small></span><span class="apr-go">افتح ›</span></a>
       <div class="so-how"><b>كيف بتجمع نقاط؟</b><p>🔮 كل توقّع صح بالتوقعات: من 30 لـ 200 نقطة.<br>💬 تعليق على منتج: 150 نقطة (تعليق واحد على كل منتج، والنقاط لحد 3 تعليقات باليوم).<br>👍 الإعجابات على تعليقاتك بتبيّن ببروفايلك.<br>🎁 كل النقاط سوا بتنحسب للتصنيف، وبتقدر تبدّلها بكود خصم من <a href="#/predict">صفحة التوقعات</a>.</p></div></div>`;
     app.onclick = (e) => { if (e.target.closest("[data-so-av]")) socPickAvatar(() => mePage()); };
     };
@@ -4181,7 +4183,7 @@
     let d; try { d = await socGet("/api/social/u/" + encodeURIComponent(uid)); } catch (e) { if (curRoute() === r0) app.innerHTML = `<div class="so-page"><p class="msg">${esc(e.message)}</p></div>`; return; }
     if (curRoute() !== r0) return;
     document.title = (d.n || "") + " | " + (C.name || "");
-    app.innerHTML = `<div class="so-page">${socCard(d, false)}<a class="btn btn-dark so-back" href="#/rank">‹ تصنيف KO SPORT</a></div>`;
+    app.innerHTML = `<div class="so-page">${socCard(d, false)}<a class="btn btn-dark so-back" href="#/rank">‹ ${SY_FLAG} التصنيف على سوريا</a></div>`;
     app.onclick = null;
   }
   // معاينة بأسماء وهمية (صاحب المتجر 18/11: «حطلي كيف لح يطلع التصنيف ولو وهمي بدي شوف المنظر»): بتنرسم بالمتصفح بس، ما بتنحفظ، وما حدا غيرو بيشوفها
@@ -5014,7 +5016,7 @@
   }
   async function rankPage(scope) {
     const demo = koOwnRaw() && /^demo/.test(scope || ""); scope = /month/.test(scope || "") ? "month" : "all";
-    document.title = "تصنيف KO SPORT | " + (C.name || "");
+    document.title = SY_RK + " | " + (C.name || "");
     app.innerHTML = `<div class="so-page"><div class="loading">لحظة…</div></div>`;
     const draw = (d) => {
       if (!/^\/rank/.test(curRoute())) return;
@@ -5022,7 +5024,7 @@
     const row = (x) => `<a class="so-row${d.me && x.uid === d.me.uid ? " me" : ""}" href="${uh(x)}"><span class="so-n">${x.rank}</span>${socAv(x.av, x.n, x.uid, 40)}<span class="so-nm"><b>${esc(x.n)}</b>${socBadge(x.tot)}</span><span class="so-pt"><b>${socNum(x.pts)}</b><small>${x.t ? Math.round((x.w / x.t) * 100) + "% دقة" : "نقطة"}</small></span></a>`;
     const [a, b, c] = d.top, pod = (x, k) => x ? `<a class="so-pod p${k}" href="${uh(x)}"><span class="so-crown">${["🥇", "🥈", "🥉"][k - 1]}</span>${socAv(x.av, x.n, x.uid, k === 1 ? 76 : 60)}<b>${esc(x.n)}</b><small>${socNum(x.pts)}</small><i></i></a>` : "<span></span>";
     const pre = demo ? "demo-" : "";
-    app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">🏆 تصنيف KO SPORT</h1>
+    app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">${SY_FLAG} ${SY_RK}</h1>
       ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : ownT() ? `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>` : ""}
       <div class="so-tabs"><a href="#/rank${demo ? "/demo" : ""}" class="${scope === "all" ? "on" : ""}">كل الأوقات</a><a href="#/rank/${pre}month" class="${scope === "month" ? "on" : ""}">هالشهر</a></div>
       ${d.top.length ? `<div class="so-podium">${pod(b, 2)}${pod(a, 1)}${pod(c, 3)}</div><div class="so-list">${d.top.slice(3).map(row).join("")}</div>` : `<p class="msg">لسا ما في حدا بالترتيب هالشهر. أول توقّع صح أو تعليق بيحطّك فوق 💪</p>`}
@@ -5129,13 +5131,14 @@ ${koOwn() ? myOrdSec() : ""}
     app.onchange = null;
     myOrdersLoad().then(() => { const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdCache ? myOrdersHtml(myOrdCache) : myOrdLocal().length ? myOrdersHtml(null) : `<p class="acc-empty">ما قدرنا نحمّل طلباتك، جرّب كمان شوي.</p>`; });
   }
+  // (v880) صاحب المتجر 28/12/2026: «كتوب تصنيفك على سوريا وحط علم سوريا الجديد بدل تصنيف KO SPORT». العلم مرسوم: رمزو بالأجهزة (الإيموجي) لسا بيطلّع القديم، وبالويندوز بيطلع حرفين
   // (v878) صاحب المتجر 28/12/2026: «شيل التصنيف من الرئيسية، خليه لما يفوت على قسم حسابي يطلع التصنيف بشكل بسيط: كم الرانك وشو هو (ماسي أو شو)، وإذا كبس على الدائرة بيفوت لقسم تاني مشان يغيّر صورة البروفايل»
   function accAv(a) { return `<a class="ark-av" href="#/me" aria-label="غيّر صورة البروفايل">${socAv(a.av, nm2(a.name), "", 62)}<i aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.500-2.500h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg></i></a>`; }
-  function accRkH() { return `<a class="ark" href="#/rank" data-ark aria-label="تصنيف KO SPORT"><span><small>تصنيف KO SPORT</small><b>…</b></span><span><small>المستوى</small><b>…</b></span><span><small>النقاط</small><b>…</b></span></a>`; }
+  function accRkH() { return `<a class="ark" href="#/rank" data-ark aria-label="${SY_RK}"><span><small>${SY_FLAG} ${SY_RK}</small><b>…</b></span><span><small>المستوى</small><b>…</b></span><span><small>النقاط</small><b>…</b></span></a>`; }
   function accRank() {
     const box = () => app.querySelector("[data-ark]"), lv = (p) => { const l = SOC_LV[socLvI(p)]; return `<b class="lv" style="--lc:${l[3]}">${l[1]} ${l[2]}</b>`; };
     socSWR("/api/social/me", (d) => { const b = box(); if (!b) return;
-      b.innerHTML = `<span><small>تصنيف KO SPORT</small><b>${d.rank ? `<bdi dir="ltr">#${socNum(d.rank)}</bdi>${d.of > 1 ? ` <i>من ${socNum(d.of)}</i>` : ""}` : "<i>لسا ما دخلت</i>"}</b></span><span><small>المستوى</small>${lv(d.tot)}</span><span><small>النقاط</small><b>${socNum(d.tot)}</b></span>`;
+      b.innerHTML = `<span><small>${SY_FLAG} ${SY_RK}</small><b>${d.rank ? `<bdi dir="ltr">#${socNum(d.rank)}</bdi>${d.of > 1 ? ` <i>من ${socNum(d.of)}</i>` : ""}` : "<i>لسا ما دخلت</i>"}</b></span><span><small>المستوى</small>${lv(d.tot)}</span><span><small>النقاط</small><b>${socNum(d.tot)}</b></span>`;
       const v = app.querySelector(".ark-av .so-av"); if (v && d.av && v.tagName !== "IMG") v.outerHTML = socAv(d.av, d.n, d.uid, 62);
     }, () => { const b = box(); if (b) b.hidden = true; });
   }
@@ -6756,28 +6759,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=880"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=881"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=880"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=881"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=880"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=881"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=880"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=881"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;

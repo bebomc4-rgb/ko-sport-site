@@ -19,7 +19,7 @@ t("المهمة طالعة ولو أبعد", ids.includes("big"), ids); t("من 
 t("التصنيف مو بالرئيسية (v878)", !("me" in j) && !("top" in j) && !("of" in j), Object.keys(j));
 t("8 دراسات بلا حقول زيادة", j.st.length === 8 && j.sn === 12 && !("pq" in j.st[0]) && !("m" in j.st[0]), j.st[0]); t("الرد صغير", JSON.stringify(j).length < 12000, JSON.stringify(j).length);
 await S.put("studies:idx", "خربان"); const [s2, j2] = await get(O); t("إذا وقعت الدراسات، المباريات بتطلع", s2 === 200 && j2.m.length > 5, [s2, j2.m && j2.m.length]);
-// (v878) «تصنيف KO SPORT» والأسماء: الأول والأخير بس، وبلا أرقام موبايل
+// (v878) «تصنيفك على سوريا» والأسماء: الأول والأخير بس، وبلا أرقام موبايل
 await acct("0944444441", "محمد أحمد الخطيب"); await acct("0944444442", "عبد الرحمن سامر أبو شعر"); await acct("0944444443", "نور الدين علي"); await acct("0944444445", "ليلى");
 await S.put("pred:board", { [O]: { n: "مالك صاحب المتجر", p: 200, w: 1, t: 1, m: {} }, "0944444441": { n: "محمد أحمد الخطيب", p: 900, w: 5, t: 9, m: {} }, "0944444442": { n: "عبد الرحمن سامر أبو شعر", p: 800, w: 5, t: 9, m: {} }, "0944444443": { n: "نور الدين علي", p: 700, w: 5, t: 9, m: {} }, "0944444445": { n: "ليلى", p: 600, w: 5, t: 9, m: {} } });
 const api = async (ph, u, body) => { const r = await w.fetch(new Request("https://ko-sport.online" + u, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(ph ? { authorization: "Bearer " + (await tok(ph)) } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }), env, ctx); return { s: r.status, j: await r.json().catch(() => ({})) }; };

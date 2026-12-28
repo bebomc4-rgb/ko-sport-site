@@ -76,14 +76,14 @@
 |---|---|
 | فرز البضاعة (مورّدين وأقسام) | `goods.js` ← `goodsApi` |
 | عرض قسم من الجملة للزباين بمربح | `gshow.js` ← `goodsShow` |
-| التوقعات والتمارين والدراسات **بالرئيسية** (النهائي بس) | الأماكن بـ `studioHome` (store.js)، المحتوى `kohome.js` ← `homeOwn` (`/api/home/own`). الفحص: `node tools/home/test.mjs` |
+| التوقعات والتمارين والدراسات **بالرئيسية** (النهائي بس) | الأماكن بـ `studioHome` (store.js)، المحتوى `kohome.js` ← `homeOwn` (`/api/home/own`). كل قسم لوحة لحالو (v880): الألوان `--kb` والأيقونة وسطر الشرح (`HD`) بـ `kohome.js`. الفحص: `node tools/home/test.mjs` |
 | التغذية: وجبات اليوم، إضافة وتعديل الأصناف (حبة أو غرام) | `nutri` بـ `gym.js`، شباك الوجبة `mealSheet`، الشكل `.kn-*` (store.css) |
 | أقسام الرئيسية بالنهائي: كل 3 بينقلبو سوا، والسهم المتحرّك تحتهن | `stFlip` (store.js)، الشكل `.st-fc` و`.st-arr` (store.css) |
 | «بدها نظرتك»، أسعار بالليرة، أسئلتنا إلو | `decide.js` ← `decideApi`، القواعد `dcdScan`، الواتساب `dcdTick` |
 | كاشير الفروع، باركود، لصاقات، مخزون | `branch.js` (الشاشة)، `branchApi` وكل `br…` (السيرفر). اللصاقات: [PRINTING.md](PRINTING.md) |
 | مبيعات الفرعين والربح | `branchApi` ← `report`، الكلفة `brCostGet`، `brAvg` |
 | شكل المتجر على جهازو (ثيمات) | `kth…` |
-| «تصنيف KO SPORT» البسيط فوق بحسابي (الترتيب، المستوى، النقاط)، والدائرة ← تغيير الصورة | `accAv`، `accRkH`، `accRank` (store.js)، الشكل `.ark`. صفحة الصورة `mePage`، والتصنيف الكامل `rankPage` |
+| «تصنيفك على سوريا» (مع علم سوريا الجديد `SY_FLAG`) البسيط فوق بحسابي (الترتيب، المستوى، النقاط)، والدائرة ← تغيير الصورة | `accAv`، `accRkH`، `accRank` (store.js)، الشكل `.ark`. صفحة الصورة `mePage`، والتصنيف الكامل `rankPage` |
 | الأسماء يلي بتطلع بالتوقعات والتعليقات والتقييمات: الأول والأخير بس | `pubName` (السيرفر)، `nm2` (store.js) |
 | الشريط تحت بالنهائي: بلا سلة، والعملة والليلي ظاهرين | `renderBnav` (`kf`) |
 | من الرئيسية متل الزبون، ومن «حسابي» متل ما هو | `vmSync` و`ownT` (store.js). كل صفحة بتتذكّر من وين انفتحت (`history.state.vm`)، والرابط المباشر = متل ما هو. زر «النهائي ⇄» وزر التعديل بيضلّو لأنو طلبهن بإيدو |
@@ -130,36 +130,36 @@
 
 <!-- تلقائي: من هون -->
 
-من الكود يوم ko-v880. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
+من الكود يوم ko-v881. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
 
 ### صفحات المتجر (`src/assets/store.js`، دالة `route()`)
 
 | الرابط | الدالة | السطر |
 |---|---|---|
 | `/ar` (الرئيسية) | `home` | 1125 |
-| `/ar/browse` | `browse` | 6798 |
-| `/ar/all` | `listing` | 1932 |
-| `/ar/g` | `listing` | 1932 |
+| `/ar/browse` | `browse` | 6801 |
+| `/ar/all` | `listing` | 1933 |
+| `/ar/g` | `listing` | 1933 |
 | `/ar/grp` | `grpPage` | 1267 |
-| `/ar/p` | `product` | 2069 |
-| `/ar/cart` | `cartView` | 5240 |
-| `/ar/checkout` | `checkout` | 5477 |
+| `/ar/p` | `product` | 2070 |
+| `/ar/cart` | `cartView` | 5243 |
+| `/ar/checkout` | `checkout` | 5480 |
 | `/ar/done` | `done` | 955 |
-| `/ar/search` | `search` | 6277 |
-| `/ar/account` | `myOrder` `account` | 5177 · 5087 |
-| `/ar/page` | `page` | 2379 |
-| `/ar/games` | `gamesPage` | 6786 |
-| `/ar/me` | `mePage` | 4165 |
-| `/ar/rank` | `rankPage` | 5015 |
-| `/ar/u` | `userPage` | 4178 |
-| `/ar/predict` | `predictPage` | 2844 |
-| `/ar/build` | `buildPage` | 2857 |
-| `/ar/branch` | `branchPage` | 6750 |
-| `/ar/goods` | `showPage` `goodsPage` | 6769 · 6762 |
-| `/ar/decide` | `decidePage` | 6776 |
-| `/ar/exlib` | `exlibPage` | 3338 |
-| `/ar/o` | `orderPage` | 6114 |
-| `/ar/idcard` | `home` `idWait` `idCard` | 1125 · 6625 · 6657 |
+| `/ar/search` | `search` | 6280 |
+| `/ar/account` | `myOrder` `account` | 5180 · 5089 |
+| `/ar/page` | `page` | 2380 |
+| `/ar/games` | `gamesPage` | 6789 |
+| `/ar/me` | `mePage` | 4167 |
+| `/ar/rank` | `rankPage` | 5017 |
+| `/ar/u` | `userPage` | 4180 |
+| `/ar/predict` | `predictPage` | 2845 |
+| `/ar/build` | `buildPage` | 2858 |
+| `/ar/branch` | `branchPage` | 6753 |
+| `/ar/goods` | `showPage` `goodsPage` | 6772 · 6765 |
+| `/ar/decide` | `decidePage` | 6779 |
+| `/ar/exlib` | `exlibPage` | 3339 |
+| `/ar/o` | `orderPage` | 6117 |
+| `/ar/idcard` | `home` `idWait` `idCard` | 1125 · 6628 · 6660 |
 
 ### لوحة التحكم (`src/admin.html` الشكل، `src/assets/admin.js` الكود)
 
@@ -304,7 +304,7 @@
 - 598: /api/orders
 - 934: simple per-visitor limits (edge cache counters)
 - 970: (صاحب المتجر 25/12/2026، رقم 28) التعليق يلي فيه إهانة أو رقم أو رابط بيستنّى موافقتو، والباقي بيطلع فوراً. رأي سلبي بل…
-- 987: البروفايل والنقاط وتصنيف KO SPORT والتعليقات (صاحب المتجر 18 تشرين التاني 2026)
+- 987: البروفايل والنقاط والتصنيف على سوريا والتعليقات (صاحب المتجر 18 تشرين التاني 2026)
 - 1100: product reviews: customers write, the owner approves in the dashboard
 - 1242: order tracking for customers: order number + the phone used
 - 1256: coupon check from the checkout page
@@ -366,34 +366,34 @@
 - 643: views
 - 692: home page: sections chosen in the dashboard
 - 710: conversion helpers (all real data: the cart, the shipping threshold, the owner's own texts)
-- 1883: bottom sheet (filter, sort, write a review)
-- 1908: filters: brand, size, colour (read from the product names and options)
-- 2346: "my account": orders made on this device + tracking by order number and phone
-- 2387: customer account (needed before ordering)
-- 3228: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
-- 3395: مراجعة توزيع العضلات (صاحب المتجر 24/11/2026): #/exlib/review
-- 3409: صور النساء (صاحب المتجر 23/11/2026): #/exlib/women، لحسابو بس
-- 3532: برامج التمرين (صاحب المتجر 21/11/2026): #/exlib/programs ← #/exlib/programs/<رقم>
-- 3946: برنامجي: كل زبون يعمل برنامجو من تمارين المكتبة، وبيصدّرو صور أو PDF (بالصور الثابتة بدل الفيديو)
-- 4098: البروفايل، تصنيف KO SPORT، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026)
-- 4196: الجملة (1/12/2026)
-- 4197: الجملة (أعيد بناؤها 1/12/2026 v481)
-- 5297: «📍 موقعي الحالي» (صاحب المتجر 6/12/2026، v552): «بس اكبس على موقعي الحالي يفتح اللوكيشن ويحفظ مكاني، حتى بالتطبيق بأي…
-- 6123: search: forgiving (typos, Syrian spellings, Arabic ↔ English brand names)
-- 6291: router
-- 6485: صفحة الدخول
-- 6536: شاشة «الحساب موقوف» (28/11/2026): لما صاحب المتجر يحظر زبون من لوحة التحكم
-- 6562: (v843) «أكّد رقمك»: حساب انعمل والبوت كان طافي (account.nv). منطلب الكود مرة وحدة، والزبون ما بيتعطّل: إذا البوت لسا طا…
-- 6594: بطاقة «تأكيد الاسم» (صاحب المتجر 24/11/2026): اسم وهمي ← الاسم الحقيقي + صورة الهوية
-- 6717: games
-- 6795: bottom bar (phones): fully configurable from the dashboard
-- 6797: #/browse: a fast, app-like page with every group and section
-- 6926: currency: today's rate + the visitor's switch
-- 6957: chrome
-- 7046: products explorer: the page blurs, the main groups pop up; picking one lifts it to the top and its sections appear
-- 7150: full-screen photo viewer: swipe between photos, pinch / double-tap to zoom the photo only
-- 7249: reveal animations
-- 7265: boot
+- 1884: bottom sheet (filter, sort, write a review)
+- 1909: filters: brand, size, colour (read from the product names and options)
+- 2347: "my account": orders made on this device + tracking by order number and phone
+- 2388: customer account (needed before ordering)
+- 3229: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
+- 3396: مراجعة توزيع العضلات (صاحب المتجر 24/11/2026): #/exlib/review
+- 3410: صور النساء (صاحب المتجر 23/11/2026): #/exlib/women، لحسابو بس
+- 3533: برامج التمرين (صاحب المتجر 21/11/2026): #/exlib/programs ← #/exlib/programs/<رقم>
+- 3947: برنامجي: كل زبون يعمل برنامجو من تمارين المكتبة، وبيصدّرو صور أو PDF (بالصور الثابتة بدل الفيديو)
+- 4099: البروفايل، التصنيف على سوريا، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026)
+- 4198: الجملة (1/12/2026)
+- 4199: الجملة (أعيد بناؤها 1/12/2026 v481)
+- 5300: «📍 موقعي الحالي» (صاحب المتجر 6/12/2026، v552): «بس اكبس على موقعي الحالي يفتح اللوكيشن ويحفظ مكاني، حتى بالتطبيق بأي…
+- 6126: search: forgiving (typos, Syrian spellings, Arabic ↔ English brand names)
+- 6294: router
+- 6488: صفحة الدخول
+- 6539: شاشة «الحساب موقوف» (28/11/2026): لما صاحب المتجر يحظر زبون من لوحة التحكم
+- 6565: (v843) «أكّد رقمك»: حساب انعمل والبوت كان طافي (account.nv). منطلب الكود مرة وحدة، والزبون ما بيتعطّل: إذا البوت لسا طا…
+- 6597: بطاقة «تأكيد الاسم» (صاحب المتجر 24/11/2026): اسم وهمي ← الاسم الحقيقي + صورة الهوية
+- 6720: games
+- 6798: bottom bar (phones): fully configurable from the dashboard
+- 6800: #/browse: a fast, app-like page with every group and section
+- 6929: currency: today's rate + the visitor's switch
+- 6960: chrome
+- 7049: products explorer: the page blurs, the main groups pop up; picking one lifts it to the top and its sections appear
+- 7153: full-screen photo viewer: swipe between photos, pinch / double-tap to zoom the photo only
+- 7252: reveal animations
+- 7268: boot
 
 ### مفاتيح التخزين (KV) بالسيرفر
 
@@ -435,7 +435,7 @@
 | `src/assets/gshow.js` | 148 | KO SPORT — عرض قسم من الجملة للزباين (صاحب المتجر 27/12/2026: زيد عليه مربح واعرضو للزباين لما قلك). |
 | `src/assets/gym.js` | 471 | قسم التمرين (صاحب المتجر 24/11/2026): مجسّم العضلات، التنين الأسود (المدرّب)، آخر الدراسات، والتغذية. |
 | `src/assets/imgstudio.js` | 141 | KOStudio — product photo studio in the dashboard: |
-| `src/assets/kohome.js` | 138 | KO SPORT — أقسام صاحب المتجر بالرئيسية (28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… |
+| `src/assets/kohome.js` | 149 | KO SPORT — أقسام صاحب المتجر بالرئيسية (28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… |
 | `src/assets/media.js` | 434 | KO SPORT media engine |
 | `src/assets/packs.js` | 82 | Complete store templates ("packs"): look + behaviour + home page + conversion features, from the first visit to the order. |
 | `src/assets/promo.css` | 65 | Promotional ads: popup / floating card / top banner |
@@ -443,8 +443,8 @@
 | `src/assets/pwa.js` | 158 | PWA: service worker, "install the app" bar, and push notifications |
 | `src/assets/pwabar.css` | 28 | ---- PWA install / notifications bar (customisable from the dashboard) ---- |
 | `src/assets/scan-worker.js` | 5 |  |
-| `src/assets/store.css` | 4577 |  |
-| `src/assets/store.js` | 7380 | فاتورة ${esc(o.id)} |
+| `src/assets/store.css` | 4578 |  |
+| `src/assets/store.js` | 7383 | فاتورة ${esc(o.id)} |
 | `src/assets/themes.js` | 58 | 50 design templates: each one = its own layout (header, hero, cards, categories, titles, footer, sizes, spacing, |
 | `tools/acorn.mjs` | 11 | acorn 8.19.2 (MIT, https://github.com/acornjs/acorn) — قارئ جافاسكربت، بيستعملو tools/lite.mjs وقت البناء بس |
 | `tools/ext-test.mjs` | 139 | فحص إضافة Gemini (extension/bg.js) بلا متصفح: متصفح وموقع وGemini وهميين، والوقت أسرع 100 مرة. |

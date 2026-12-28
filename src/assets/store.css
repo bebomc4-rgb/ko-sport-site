@@ -1993,14 +1993,15 @@ body:has(.bnav [data-action=more][aria-expanded=true]) .app-bar,body:has([data-d
 .field .msg a{color:inherit;font-weight:700;text-decoration:underline}
 .acc-me{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .acc-me div{display:grid;gap:2px}.acc-me b{font-size:17px}.acc-me small{color:var(--muted)}
-/* (v878) تصنيف KO SPORT بـ «حسابي»: الدائرة بتفتح تغيير الصورة، وتحتها 3 أرقام */
+/* (v878) «تصنيفك على سوريا» بـ «حسابي»: الدائرة بتفتح تغيير الصورة، وتحتها 3 أرقام */
 .ark-me{flex-wrap:wrap}.ark-me>div{flex:1 1 0;min-width:0;justify-items:start}.ark-me>div b{overflow-wrap:anywhere}
 .ark-av{position:relative;flex:none;border-radius:50%;line-height:0}.ark-av .so-av{box-shadow:0 0 0 2px var(--c-card-bg,#fff),0 0 0 4px #d4a640}.ark-av .so-ini{line-height:1}
 .ark-av i{position:absolute;bottom:-3px;inset-inline-end:-3px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 2px var(--c-card-bg,#fff)}
-.ark{flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:4px;padding-top:14px;border-top:1px solid var(--line);color:inherit;text-align:center;text-decoration:none}.ark[hidden]{display:none}
+.ark{flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.85fr);margin-top:4px;padding-top:14px;border-top:1px solid var(--line);color:inherit;text-align:center;text-decoration:none}.ark[hidden]{display:none}
 .ark span{display:grid;gap:5px;align-content:start;padding-inline:4px;min-width:0}.ark span+span{border-inline-start:1px solid var(--line)}
 .acc-me .ark small{font-size:12px;line-height:1.4;white-space:nowrap}.acc-me .ark b{font-size:18px;line-height:1.35}.ark b i{font-style:normal;font-size:12px;font-weight:600;color:var(--muted)}.acc-me .ark b.lv{font-size:16px;color:var(--lc)}
 html[data-theme=dark] .acc-me .ark b.lv{color:color-mix(in srgb,var(--lc) 60%,#fff)}
+.fl-sy{display:inline-block;width:1.5em;height:1em;border-radius:2px;vertical-align:-.14em;box-shadow:0 0 0 1px rgba(125,125,125,.45)}.page-title .fl-sy{vertical-align:-.08em;margin-inline-end:4px}
 .so-chg{display:block;margin:0 auto 10px;padding:7px 18px;border:1.5px solid var(--line);border-radius:999px;background:transparent;color:inherit;font:700 13.5px/1.4 var(--body,inherit);cursor:pointer}
 .rv-as{margin:0;font-size:14px;color:var(--muted)}.rv-as b{color:var(--c-card-fg,var(--ink))}
 [data-checkout] input[readonly]{background:color-mix(in srgb,var(--c-card-fg,#111) 5%,var(--c-card-bg,#fff));color:var(--muted)}
