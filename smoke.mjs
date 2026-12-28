@@ -33,6 +33,7 @@ const checks = [
   ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/scan-worker.js?v=1", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
   ["/assets/gshow.js?v=" + ver, /KOShow/], ["/api/goods/show?to=a", /^(?![\s\S]*"items")[\s\S]*سجّل دخول/, 401], // «اعرض القسم للزباين» (v868): لصاحب المتجر بس
+  ["/assets/foods.js?v=" + ver, /KOFood/], ["/assets/foods-src.json?v=" + ver, /"f14":/], ["/assets/foods-ai.json?v=" + ver, /"ck\d+":/], ["/assets/food/f14.webp?v=1", /^RIFF/], ["/api/nutri/pic", /سجّل دخول/, 401], // أكل صفحة التغذية وصورو (v886)
   ["/assets/kohome.js?v=" + ver, /KOHome/], ["/assets/brand/ko-body.svg", /<svg/], ["/api/home/own", /^(?![\s\S]*"m":)[\s\S]*سجّل دخول/, 401], // أقسام صاحب المتجر بالرئيسية (v872): لحسابو بس
   ["/assets/decide.js?v=" + ver, /KODecide/], ["/api/decide/list", /^(?![\s\S]*"items")[\s\S]*سجّل دخول/, 401], ["/api/decide/n", /سجّل دخول/, 401], // «بدها نظرتك» (v864): لصاحب المتجر بس
   // (v853) النسختين: الخفيفة للزبون بلا كود الجملة والتمارين، والكاملة فيها كلشي. وملفات /assets/x ما بتنفتح مباشرة

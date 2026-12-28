@@ -2,6 +2,7 @@
 // بينحمّل لما تنفتح مكتبة التمارين أو التغذية بس (window.KOGym). كل الألوان من متغيّرات الثيم.
 (function () {
   "use strict";
+  var GV = ((document.currentScript || {}).src || "").split("?")[1] || ""; // رقم الإصدار (v=…) لملفات القسم
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
   // تنبيه صحي ثابت (25/12/2026): سطر واحد تحت عنوان الدراسات والتغذية، وبيتوسّع بكبسة. نفسو بـ exlib.js لصفحات التمارين. الشكل بـ store.css (.kg-note)
@@ -296,7 +297,51 @@
     var avg = days.reduce(function (x, y) { return x + y; }, 0) / days.length;
     return { tdee: Math.round((avg - dw * 7700 / span) / 10) * 10, avg: Math.round(avg), dw: r1(dw), n: days.length };
   }
-  function allFoods() { return FOODS.map(function (f, i) { return { k: "f" + i, n: f[0], en: f[1], kcal: f[2], p: f[3], c: f[4], f: f[5], sv: f[6], sg: f[7] }; }).concat((N.custom || []).map(function (f) { return Object.assign({ k: f.k }, f); })); }
+  // ---------- الأصناف: القديمة (FOODS) + foods.js (أصناف أكتر، كوكتيلات، وجبات جاهزة) ----------
+  // صاحب المتجر 28/12/2026: «جمب كل أكلة صورة حقيقية… وضيف أكلات أكتر بكتير، وكوكتيلات، ووجبات جاهزة». foods.js بيتحمّل مع صفحة التغذية بس
+  var X0 = null, XP = null;
+  function xTot(by, it) { var t = { kcal: 0, p: 0, c: 0, f: 0, g: 0 }; it.forEach(function (z) { var f = by[z[0]], g = z[1] / 100; t.kcal += f.kcal * g; t.p += f.p * g; t.c += f.c * g; t.f += f.f * g; t.g += z[1]; }); return t; }
+  function xBuild() {
+    var K = window.KOFood, by = { _w: { k: "_w", n: "مي", kcal: 0, p: 0, c: 0, f: 0, sv: "كاسة", sg: 240 } }, list = [], meals = [], ai = {};
+    var add = function (f) { by[f.k] = f; list.push(f); }, rows = function (t) { return t.trim().split("\n").map(function (l) { return l.split("|"); }); };
+    var ing = function (t) { return t.split(",").map(function (z) { z = z.split(":"); return [z[0], +z[1]]; }); };
+    FOODS.forEach(function (f, i) { add({ k: "f" + i, n: f[0], en: f[1], kcal: f[2], p: f[3], c: f[4], f: f[5], sv: f[6], sg: f[7] }); });
+    if (K) {
+      K.cats.forEach(function (c) {
+        K.old[c[0]].split(" ").forEach(function (i) { by["f" + i].cat = c[0]; });
+        rows(K.add[c[0]]).forEach(function (z) { add({ k: z[0], n: z[1], en: z[2], kcal: +z[3], p: +z[4], c: +z[5], f: +z[6], sv: z[7], sg: +z[8], cat: c[0] }); });
+      });
+      rows(K.ck).forEach(function (z) { var it = ing(z[3]), t = xTot(by, it), h = 100 / t.g; add({ k: z[0], n: z[1], en: z[2], kcal: t.kcal * h, p: t.p * h, c: t.c * h, f: t.f * h, sv: "كاسة", sg: Math.round(t.g), cat: "ck", it: it }); });
+      meals = rows(K.meals).map(function (z, i) { var it = ing(z[2]); return { i: i, n: z[0], t: z[1], it: it, v: xTot(by, it) }; });
+      (K.ai || "").split(" ").forEach(function (k) { ai[k] = 1; });
+    }
+    return (X0 = { by: by, list: list, cats: K ? K.cats : [], meals: meals, ai: ai });
+  }
+  var X = function () { return X0 || xBuild(); };
+  function xLoad() { return XP || (XP = new Promise(function (ok) { if (window.KOFood) return ok(); var c = document.createElement("script"); c.src = "/assets/foods.js" + (GV ? "?" + GV : ""); c.onload = ok; c.onerror = function () { XP = null; ok(); }; document.head.appendChild(c); }).then(xBuild)); }
+  function allFoods() { return X().list.concat(N.custom || []); }
+  function foodBy(k) { return X().by[k] || (N.custom || []).find(function (f) { return f.k === k; }) || null; }
+  // الصورة: ملف جاهز (/assets/food)، وإذا ما إلها ملف (أكلة ضافها هوي) ← مرسومة ومحفوظة بالسيرفر (/img/fd-…)، وإذا لسا ما انرسمت منطلبها
+  var PV = 1, DQ = [], DB = 0, DN = 0; // PV = نسخة الصور: زيدو إذا تبدّلت صورة موجودة
+  function pic(k) {
+    if (!k || k === "q") return '<i class="kn-im q" aria-hidden="true">⚡</i>';
+    var dr = X().ai[k] || (N.custom || []).some(function (f) { return f.k === k; });
+    return '<img class="kn-im" alt="" width="56" height="56" loading="lazy" decoding="async" data-fk="' + esc(k) + '" src="' + (dr ? "/img/fd-" + esc(k) : "/assets/food/" + esc(k) + ".webp?v=" + PV) + '">';
+  }
+  document.addEventListener("error", function (e) {
+    var im = e.target, k = im && im.dataset && im.dataset.fk; if (!k) return;
+    if (im.src.indexOf("/assets/food/") >= 0) { im.src = "/img/fd-" + k; return; }
+    if (!im.dataset.fz) { im.dataset.fz = 1; DQ.push(im); drawNext(); }
+  }, true);
+  async function drawNext() { // صورة صورة، ولحد 12 بكل فتحة
+    if (DB || !H0 || !DQ.length || DN >= 12) return; DB = 1;
+    var im = DQ.shift(), k = im.dataset.fk, f = foodBy(k);
+    if (f && im.isConnected) { DN++; try { var r = await fetch("/api/nutri/pic", { method: "POST", headers: Object.assign({ "content-type": "application/json" }, H0.auth()), credentials: "same-origin", body: JSON.stringify({ k: k, n: f.n, en: f.en || "" }) }); if (r.ok) document.querySelectorAll('img[data-fk="' + k + '"]').forEach(function (z) { z.src = "/img/fd-" + k + "?r=1"; }); else DN = 99; } catch (e) {} }
+    DB = 0; drawNext();
+  }
+  // صور الوجبة: أول 4 أصناف بمربّع واحد
+  function mos(it) { var a = it.filter(function (z) { return z[0] !== "_w"; }).slice(0, 4); return '<span class="kn-mo n' + a.length + '">' + a.map(function (z) { return pic(z[0]); }).join("") + "</span>"; }
+  var sn = function (n) { return String(n).replace(/\s*\([^)]*\)/g, ""); }; // الاسم بلا يلي بين قوسين
   var norm = function (s) { return String(s || "").toLowerCase().replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه"); };
 
   function nutri(app, H) {
@@ -325,8 +370,17 @@
     var toN = function (v) { v = parseFloat(String(v == null ? "" : v).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/[٫,]/g, ".")); return v > 0 ? v : 0; };
     // الكمية بكلام: «حبة»، «نص حبة»، «حبة ×3»، أو بالغرام إذا مو عدد مرتّب من الحصة
     function amtT(f, g) { if (!f || !(f.sg > 0) || !f.sv) return nice(g) + " غ"; var n = g / f.sg, q = Math.round(n * 4) / 4; if (!q || Math.abs(n - q) > 0.01) return nice(g) + " غ"; return q === 1 ? f.sv : q === 0.5 && !/^(نص|½|\d)/.test(f.sv) ? "نص " + f.sv : f.sv + " ×" + nice(q); }
-    function foodOf(e) { var F = allFoods(); for (var i = 0; i < F.length; i++) if (F[i].k === e.k) return F[i]; return null; }
-    function entryRow(m, e, i) { var a = e.g > 0 ? amtT(foodOf(e), e.g) : ""; return '<li><button type="button" class="kn-e" data-kn-ed="' + m + ":" + i + '"><b>' + esc(e.n) + "</b><small>" + (a ? esc(a) + (/ غ$/.test(a) ? "" : " · " + Math.round(e.g) + " غ") + " · " : "") + "بروتين " + r1(e.p) + ' غ</small></button><span>' + Math.round(e.kcal) + '</span><button type="button" class="kn-x" data-kn-del="' + m + ":" + i + '" aria-label="احذف ' + esc(e.n) + '">×</button></li>'; }
+    function entryRow(m, e, i) { var a = e.g > 0 ? amtT(foodBy(e.k), e.g) : ""; return '<li><button type="button" class="kn-e" data-kn-ed="' + m + ":" + i + '">' + pic(e.k) + "<span><b>" + esc(e.n) + "</b><small>" + (a ? esc(a) + (/ غ$/.test(a) ? "" : " · " + Math.round(e.g) + " غ") + " · " : "") + "بروتين " + r1(e.p) + ' غ</small></span></button><b class="k">' + Math.round(e.kcal) + '</b><button type="button" class="kn-x" data-kn-del="' + m + ":" + i + '" aria-label="احذف ' + esc(e.n) + '">×</button></li>'; }
+    var mealNow = function () { var h = new Date().getHours(); return h < 4 || h > 22 ? "s" : h < 11 ? "b" : h < 17 ? "l" : "d"; };
+    // جاهز: وجبات وكوكتيلات على قد الوقت وهدفو، وكل يوم بيتبدّلو
+    function readyH() {
+      var x = X(), h = '<section class="kn-rdy"><header><b>وجبات وكوكتيلات جاهزة</b><button type="button" data-kn-rd="">شوف الكل ‹</button></header><div class="kn-rl">'; if (!x.meals.length) return XP ? h + "</div></section>" : "";
+      var m = mealNow(), g = N.prof.goal, d = Math.floor(Date.now() / 864e5), n = x.meals.length, ck = x.list.filter(function (f) { return f.cat === "ck"; });
+      var sc = function (o) { return (o.t.indexOf(m) >= 0 ? 4 : 0) + ((g === "cut" && o.t.indexOf("c") >= 0) || (g === "bulk" && o.t.indexOf("g") >= 0) ? 2 : 0) + (o.t.indexOf("p") >= 0 ? 1 : 0); }, tn = function (i, k) { return (i * 13 + d * 7) % k; };
+      var card = function (k, im, t, v) { return '<button type="button" class="kn-rc" data-kn-rd="' + k + '">' + im + "<b>" + esc(sn(t)) + "</b><small>" + Math.round(v) + " سعرة</small></button>"; };
+      return h + x.meals.slice().sort(function (a, b) { return sc(b) - sc(a) || tn(a.i, n) - tn(b.i, n); }).slice(0, 7).map(function (o) { return card("m" + o.i, mos(o.it), o.n, o.v.kcal); }).join("") +
+        ck.slice().sort(function (a, b) { return tn(ck.indexOf(a), ck.length) - tn(ck.indexOf(b), ck.length); }).slice(0, 6).map(function (f) { return card(f.k, pic(f.k), f.n, f.kcal * f.sg / 100); }).join("") + "</div></section>";
+    }
     function draw() {
       if (!app.isConnected || !N) return;
       if (!N.prof) return setup();
@@ -336,13 +390,13 @@
         '<div class="kn-days"><button type="button" data-kn-day="-1" aria-label="اليوم يلي قبل">›</button><b>' + (st.d === today() ? "اليوم" : st.d === today(-1) ? "مبارح" : esc(st.d)) + '</b><button type="button" data-kn-day="1" aria-label="اليوم يلي بعد"' + (st.d >= today() ? " disabled" : "") + ">‹</button></div>" +
         '<section class="kn-top"><div class="kn-rw">' + ring(S.kcal, T.kcal) + '<div class="kn-rt"><b>' + Math.abs(left) + "</b><small>" + (left >= 0 ? "سعرة باقية" : "سعرة زيادة") + "</small></div></div>" +
         '<div class="kn-sum"><div><small>الهدف</small><b>' + T.kcal + '</b></div><div><small>أكلت</small><b>' + Math.round(S.kcal) + "</b></div></div></section>" +
-        '<section class="kn-macros">' + bar("بروتين", S.p, T.p, "p") + bar("كربوهيدرات", S.c, T.c, "c") + bar("دهون", S.f, T.f, "f") + "</section>" +
+        '<section class="kn-macros">' + bar("بروتين", S.p, T.p, "p") + bar("كربوهيدرات", S.c, T.c, "c") + bar("دهون", S.f, T.f, "f") + "</section>" + readyH() +
         '<section class="kn-water"><b>💧 المي</b><div>' + Array.from({ length: Math.max(8, T.water) }, function (_, i) { return '<button type="button" data-kn-w="' + (i + 1) + '" class="' + (i < D.water ? "on" : "") + '" aria-label="كاسة ' + (i + 1) + '"></button>'; }).join("") + "</div><small>" + D.water + " من " + T.water + " كاسات (250 مل)</small></section>" +
         MEALS.map(function (m) { var L = D.m[m[0]] || [], k = L.reduce(function (a, e) { return a + e.kcal; }, 0); return '<section class="kn-meal"><header><b>' + m[1] + "</b><span>" + Math.round(k) + ' سعرة</span>' + (L.length ? '<button type="button" class="btn btn-ghost sm" data-kn-ed="' + m[0] + ':-1">عدّل</button>' : "") + '<button type="button" class="btn btn-dark sm" data-kn-add="' + m[0] + '">+ أضف</button></header>' + (L.length ? "<ul>" + L.map(function (e, i) { return entryRow(m[0], e, i); }).join("") + "</ul>" : "") + "</section>"; }).join("") +
         '<div class="kn-acts"><button type="button" class="btn btn-ghost sm" data-kn-copy>نسخ أكل مبارح لهون</button></div>' +
         '<section class="kn-wt"><header><b>⚖️ الوزن</b><span>الاتجاه: ' + wNow + ' كغ</span></header><div class="kn-wrow"><input type="number" step="0.1" inputmode="decimal" placeholder="وزنك اليوم" data-kn-wv value="' + (N.wt[st.d] || "") + '"><button type="button" class="btn btn-dark sm" data-kn-ws>سجّل</button></div>' + spark(tw) + "</section>" +
         (ad ? '<section class="kn-ad"><b>🧠 مصروفك الحقيقي تقريباً ' + ad.tdee + " سعرة</b><small>من أكلك (" + ad.avg + " بالمعدّل، " + ad.n + " يوم) وتغيّر وزنك (" + ad.dw + " كغ). هيك الهدف بيصير على قدّ جسمك أنت، مو على معادلة.</small>" + (Math.abs(ad.tdee - T.tdee) > 80 ? '<button type="button" class="btn btn-red sm" data-kn-adapt="' + ad.tdee + '">حدّث هدفي</button>' : "<i>✓ هدفك مزبوط</i>") + "</section>" : '<section class="kn-ad soft"><small>🧠 سجّل أكلك ووزنك أسبوعين، ومنحسبلك مصروفك الحقيقي من جسمك (أدق من أي معادلة).</small></section>') +
-        '<section class="kn-info"><small>هدفك: ' + (GOAL.find(function (g) { return g[0] === N.prof.goal; }) || [0, ""])[1] + " · الحرق بالراحة " + T.bmr + " · المصروف " + T.tdee + " · ألياف " + T.fiber + ' غ</small><button type="button" class="btn btn-ghost sm" data-kn-edit>عدّل بياناتي</button></section></div>';
+        '<section class="kn-info"><small>هدفك: ' + (GOAL.find(function (g) { return g[0] === N.prof.goal; }) || [0, ""])[1] + " · الحرق بالراحة " + T.bmr + " · المصروف " + T.tdee + " · ألياف " + T.fiber + ' غ</small><button type="button" class="btn btn-ghost sm" data-kn-edit>عدّل بياناتي</button></section><button type="button" class="kn-src" data-kn-src>مصادر صور الأكل</button></div>';
     }
     function spark(tw) {
       var ks = Object.keys(N.wt).sort().slice(-30); if (ks.length < 2) return "";
@@ -353,8 +407,8 @@
     // ---------- شباك الوجبة: إضافة وتعديل بنفس المكان (v875) ----------
     // صاحب المتجر 28/12/2026: «لما اختار أكلة وحط مثلاً حبة أو غرام، ما فوراً يحدد ويطلع! لسا في أصناف تانية لازم تكون موجودة. وكمان ليش ما فيني ارجع عدّل الفطور أو الغدا؟»
     // «زيد أصناف»: بيختار الكمية (حبة أو غرام) وبيضيف، والشباك بيضل فاتح لحد ما يكبس «خلصت». «يلي بالوجبة»: كمية كل صنف، حذف (مع تراجع)، ونقل لوجبة تانية. كلشي بينحفظ فوراً.
-    function mealSheet(meal, tab, hot) {
-      var foods = allFoods(), byK = {}, gone = null; foods.forEach(function (f) { byK[f.k] = f; });
+    function mealSheet(meal, tab, hot, o) { // o = {cat: القسم يلي بيفتح عليه، open: وجبة m<رقم> أو كوكتيل مفتوح}
+      var gone = null, cat = (o && o.cat) || "", mf = meal, open = (o && o.open) || "", first = open; // first: يلي كبس على بطاقتو بيطلع أول القائمة
       var L = function () { return dayOf(st.d).m[meal]; }, commit = function () { save(); draw(); };
       var mk = function (f, g) { return { k: f.k, n: f.n, g: g, kcal: f.kcal * g / 100, p: f.p * g / 100, c: f.c * g / 100, f: f.f * g / 100 }; };
       // خانة الكمية: رقم + الوحدة. u: "s" = الحصة (حبة، صحن…)، "g" = غرام
@@ -391,35 +445,69 @@
 
         // ---- زيد أصناف ----
         function paneAdd() {
-          pane.innerHTML = '<div class="kn-sr"><input type="search" data-kn-q placeholder="دوّر: رز، دجاج، فلافل…" aria-label="دوّر على أكلة"></div><div class="kn-list" data-kn-list></div>' +
+          var x = X(), rec = (N.recent || []).map(foodBy).filter(Boolean), mine = N.custom || [];
+          var CL = (rec.length ? [["rec", "آخر أكلك"]] : []).concat(x.meals.length ? [["meal", "وجبات جاهزة"], ["ck", "كوكتيلات"]] : [], x.cats, mine.length ? [["mine", "أكلاتي"]] : []);
+          if (!CL.some(function (c) { return c[0] === cat; })) cat = CL.length ? CL[0][0] : "";
+          var CI = { rec: rec.length ? rec[0].k : "", mine: mine.length ? mine[0].k : "", meal: "f30", ck: "ck10", cooked: "maqluba", grain: "ricev", meat: "f36", fish: "f45", dairy: "f49", bread: "f0", legume: "f14", salad: "f26", soup: "f17", fast: "f21", veg: "pepper", fruit: "f75", nut: "mixnut", sweet: "f100", drink: "f91", supp: "f106", sauce: "f62" };
+          pane.innerHTML = '<div class="kn-sr"><input type="search" data-kn-q placeholder="دوّر: رز، دجاج، كوكتيل…" aria-label="دوّر على أكلة"></div>' +
+            (CL.length ? '<div class="kn-cats" data-kn-cats>' + CL.map(function (c) { return '<button type="button" data-cat="' + c[0] + '">' + pic(CI[c[0]]) + "<span>" + c[1] + "</span></button>"; }).join("") + "</div>" : "") +
+            '<div class="kn-fl" data-kn-fl hidden>' + [["", "الكل"], ["b", "فطور"], ["l", "غدا"], ["d", "عشا"], ["s", "سناك"], ["p", "بروتين عالي"], ["c", "خفيفة"], ["g", "تضخيم"], ["v", "بلا لحمة"]].map(function (f) { return '<button type="button" data-fl="' + f[0] + '">' + f[1] + "</button>"; }).join("") + '</div><div class="kn-list" data-kn-list></div>' +
             '<details class="kn-custom"><summary>أكلة مو موجودة؟ ضيفها</summary><div class="kn-3"><label>الاسم<input data-c-n></label><label>سعرات/100غ<input type="number" inputmode="decimal" data-c-k></label><label>بروتين<input type="number" inputmode="decimal" step="0.1" data-c-p></label><label>كربو<input type="number" inputmode="decimal" step="0.1" data-c-c></label><label>دهون<input type="number" inputmode="decimal" step="0.1" data-c-f></label><label>الحصة (غ)<input type="number" inputmode="decimal" data-c-g value="100"></label></div><button type="button" class="btn btn-dark sm" data-c-save>احفظ وضيفها ' + MN[meal][1] + "</button></details>" +
             '<details class="kn-custom"><summary>بعرف السعرات بس</summary><div class="kn-3"><label>سعرات<input type="number" inputmode="decimal" data-q-k></label><label>بروتين<input type="number" inputmode="decimal" data-q-p></label><button type="button" class="btn btn-dark sm" data-q-go>أضف</button></div></details>';
-          var box = pane.querySelector("[data-kn-list]"), q = pane.querySelector("[data-kn-q]");
-          var inM = function (k) { var e = L().find(function (x) { return x.k === k; }); return e ? "✓ " + amtT(byK[k], e.g) : ""; };
+          var box = pane.querySelector("[data-kn-list]"), q = pane.querySelector("[data-kn-q]"), cats = pane.querySelector("[data-kn-cats]"), fl = pane.querySelector("[data-kn-fl]");
+          var inM = function (k) { var e = L().find(function (z) { return z.k === k; }); return e ? "✓ " + amtT(foodBy(k), e.g) : ""; };
+          var row = function (f) { var g = f.sg / 100; return '<div class="kn-fd"><button type="button" class="kn-food" data-f="' + f.k + '" aria-expanded="false">' + pic(f.k) + "<span><b>" + esc(f.n) + "</b><small>" + esc(f.sv) + (/غرام/.test(f.sv) ? "" : " " + f.sg + " غ") + " · " + Math.round(f.kcal * g) + " سعرة · بروتين " + r1(f.p * g) + ' غ</small></span><i data-in>' + esc(inM(f.k)) + "</i></button></div>"; };
+          var mrow = function (z) { return '<div class="kn-fd"><button type="button" class="kn-food" data-ml="' + z.i + '" aria-expanded="false">' + mos(z.it) + "<span><b>" + esc(z.n) + "</b><small>" + Math.round(z.v.kcal) + " سعرة · بروتين " + Math.round(z.v.p) + ' غ</small><small class="it">' + z.it.map(function (y) { return esc(sn(x.by[y[0]].n)); }).join("، ") + "</small></span></button></div>"; };
           var list = function () {
-            var w = norm(q.value).split(/\s+/).filter(Boolean), rec = (N.recent || []).map(function (k) { return byK[k]; }).filter(Boolean);
-            // الكلمة يلي بتبلّش فيها الأكلة أول، وبعدين يلي فيها كلمة بتبلّش هيك، وبعدين الباقي («بيض» ما بيطلّع «رز أبيض» أول شي)
-            var score = function (f) { var nn = norm(f.n), s2 = nn + " " + norm(f.en), ws = s2.split(/\s+/); if (!w.every(function (x) { return s2.indexOf(x) >= 0; })) return -1; return (nn.indexOf(w[0]) === 0 ? 4 : 0) + (w.every(function (x) { return ws.some(function (y) { return y.indexOf(x) === 0; }); }) ? 2 : 0); };
-            var a = w.length ? foods.map(function (f) { return [score(f), f]; }).filter(function (x) { return x[0] >= 0; }).sort(function (p, q) { return q[0] - p[0]; }).map(function (x) { return x[1]; }).slice(0, 40) : rec.concat(foods.filter(function (f) { return rec.indexOf(f) < 0; })).slice(0, 30);
-            box.innerHTML = (!w.length && rec.length ? '<small class="kn-h">آخر يلي أكلتو أول</small>' : "") + a.map(function (f) { return '<div class="kn-fd"><button type="button" class="kn-food" data-f="' + f.k + '" aria-expanded="false"><span><b>' + esc(f.n) + "</b><small>" + f.kcal + " سعرة/100غ · " + esc(f.sv) + " = " + f.sg + ' غ</small></span><i data-in>' + esc(inM(f.k)) + "</i></button></div>"; }).join("") || '<p class="kn-h">ما لقينا شي. ضيفها من تحت ⬇️</p>';
+            var w = norm(q.value).split(/\s+/).filter(Boolean), h = "";
+            if (cats) { cats.hidden = !!w.length; cats.querySelectorAll("[data-cat]").forEach(function (b) { b.classList.toggle("on", b.dataset.cat === cat); }); }
+            fl.hidden = !!w.length || cat !== "meal"; fl.querySelectorAll("[data-fl]").forEach(function (b) { b.classList.toggle("on", b.dataset.fl === mf); });
+            if (w.length) {
+              // الكلمة يلي بتبلّش فيها الأكلة أول، وبعدين يلي فيها كلمة بتبلّش هيك، وبعدين الباقي («بيض» ما بيطلّع «رز أبيض» أول شي)
+              var sco = function (nn, s2) { var ws = s2.split(/\s+/); if (!w.every(function (z) { return s2.indexOf(z) >= 0; })) return -1; return (nn.indexOf(w[0]) === 0 ? 4 : 0) + (w.every(function (z) { return ws.some(function (y) { return y.indexOf(z) === 0; }); }) ? 2 : 0); };
+              var top = function (A, fn) { return A.map(function (z) { return [fn(z), z]; }).filter(function (z) { return z[0] >= 0; }).sort(function (a, b) { return b[0] - a[0]; }).map(function (z) { return z[1]; }); };
+              h = top(allFoods(), function (f) { var nn = norm(f.n); return sco(nn, nn + " " + norm(f.en)); }).slice(0, 40).map(row).join("");
+              var ms = top(x.meals, function (z) { var nn = norm(z.n); return sco(nn, nn); }).slice(0, 8); if (ms.length) h += '<small class="kn-h">وجبات جاهزة</small>' + ms.map(mrow).join("");
+            } else if (cat === "meal") h = x.meals.filter(function (z) { return !mf || z.t.indexOf(mf) >= 0 || "m" + z.i === first; }).sort(function (a, b) { return ("m" + b.i === first) - ("m" + a.i === first); }).map(mrow).join("");
+            else h = (cat === "rec" ? rec : cat === "mine" ? mine.slice().reverse() : cat ? x.list.filter(function (f) { return f.cat === cat; }).sort(function (a, b) { return (b.k === first) - (a.k === first); }) : rec.concat(x.list.filter(function (f) { return rec.indexOf(f) < 0; })).slice(0, 60)).map(row).join("");
+            box.innerHTML = h || '<p class="kn-h">ما لقينا شي. ضيفها من تحت ⬇️</p>';
           };
           q.oninput = list; list();
+          if (cats) { cats.onclick = function (ev) { var b = ev.target.closest("[data-cat]"); if (!b || b.dataset.cat === cat) return; cat = b.dataset.cat; first = ""; list(); }; var on = cats.querySelector(".on"); if (on) cats.scrollLeft = on.offsetLeft - (cats.clientWidth - on.offsetWidth) / 2; }
+          fl.onclick = function (ev) { var b = ev.target.closest("[data-fl]"); if (!b) return; mf = b.dataset.fl; first = ""; list(); };
           // الأكلة نفسها مرتين بنفس الوجبة = بتزيد الكمية
-          var put = function (f, g) { var e = L().find(function (x) { return x.k === f.k; }); if (e) Object.assign(e, mk(f, e.g + g)); else L().push(mk(f, g)); N.recent = [f.k].concat((N.recent || []).filter(function (x) { return x !== f.k; })).slice(0, 20); gone = null; commit(); sumUp(1); };
+          var into = function (f, g) { var e = L().find(function (z) { return z.k === f.k; }); if (e) Object.assign(e, mk(f, e.g + g)); else L().push(mk(f, g)); N.recent = [f.k].concat((N.recent || []).filter(function (z) { return z !== f.k; })).slice(0, 20); };
+          var put = function (f, g) { into(f, g); gone = null; commit(); sumUp(1); };
+          var shut = function () { box.querySelectorAll(".kn-pn").forEach(function (z) { z.previousElementSibling.setAttribute("aria-expanded", "false"); z.remove(); }); };
+          var li = function (z, j) { var f = x.by[z[0]]; return (j == null ? "<li>" : '<li><button type="button" data-mx="' + j + '" aria-pressed="true">') + pic(z[0]).replace('class="kn-im"', 'class="kn-im s"') + "<b>" + esc(sn(f.n)) + "</b><span>" + esc(amtT(f, z[1])) + (/ غ$/.test(amtT(f, z[1])) ? "" : " · " + nice(z[1]) + " غ") + "</span>" + (j == null ? "</li>" : '<i aria-hidden="true"></i></button></li>'); };
           box.onclick = function (ev) {
-            var b = ev.target.closest("[data-f]"); if (!b) return; var f = byK[b.dataset.f], fd = b.parentNode, was = fd.querySelector(".kn-pn");
-            box.querySelectorAll(".kn-pn").forEach(function (x) { x.previousElementSibling.setAttribute("aria-expanded", "false"); x.remove(); }); if (was) return;
-            b.setAttribute("aria-expanded", "true"); fd.insertAdjacentHTML("beforeend", '<div class="kn-pn">' + qH(f, f.sg, "s") + '<button type="button" class="btn btn-dark" data-ok>أضف ' + MN[meal][1] + "</button></div>");
-            var pn = fd.querySelector(".kn-pn"), G = qBind(pn.querySelector(".kn-q"), f, perG(f));
-            var add = function () { var g = G(); if (!(g > 0)) return H.toast("اكتب الكمية"); put(f, g); pn.remove(); b.setAttribute("aria-expanded", "false"); var tag = b.querySelector("[data-in]"); tag.textContent = inM(f.k); tag.classList.add("pop"); if (q.value) { q.value = ""; list(); if (sh) sh.scrollTop = 0; } };
-            pn.querySelector("[data-ok]").onclick = add; pn.querySelector("input").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } };
-            pn.scrollIntoView({ block: "nearest" });
+            var b = ev.target.closest(".kn-food"); if (!b) return; var fd = b.parentNode, was = fd.querySelector(".kn-pn"); shut(); if (was) return; b.setAttribute("aria-expanded", "true"); b.dataset.ml != null ? mealPn(b, fd) : foodPn(b, fd); fd.querySelector(".kn-pn").scrollIntoView({ block: "nearest" });
           };
+          function foodPn(b, fd) {
+            var f = foodBy(b.dataset.f); fd.insertAdjacentHTML("beforeend", '<div class="kn-pn">' + (f.it ? '<ul class="kn-mi">' + f.it.filter(function (z) { return z[0] !== "_w"; }).map(function (z) { return li(z); }).join("") + "</ul>" : "") + qH(f, f.sg, "s") + '<button type="button" class="btn btn-dark" data-ok>أضف ' + MN[meal][1] + "</button></div>");
+            var pn = fd.querySelector(".kn-pn"), G = qBind(pn.querySelector(".kn-q"), f, perG(f));
+            var add = function () { var g = G(); if (!(g > 0)) return H.toast("اكتب الكمية"); put(f, g); shut(); var tag = b.querySelector("[data-in]"); tag.textContent = inM(f.k); tag.classList.add("pop"); if (q.value) { q.value = ""; list(); if (sh) sh.scrollTop = 0; } };
+            pn.querySelector("[data-ok]").onclick = add; pn.querySelector("input").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } };
+          }
+          // وجبة جاهزة: أصنافها (كبسة عالصنف بتشيلو)، قديش حصة، وبتنضاف صنف صنف فبيقدر يعدّل كل واحد بعدين
+          function mealPn(b, fd) {
+            var z = x.meals[+b.dataset.ml], off = {}, n = 1, S = [0.5, 1, 1.5, 2, 3];
+            fd.insertAdjacentHTML("beforeend", '<div class="kn-pn"><ul class="kn-mi">' + z.it.map(li).join("") + '</ul><div class="kn-q"><div class="kn-st"><button type="button" data-st="-1" aria-label="نقّص">−</button><output></output><button type="button" data-st="1" aria-label="زيد">+</button></div><small data-eq></small></div><button type="button" class="btn btn-dark" data-ok>أضف الوجبة ' + MN[meal][1] + "</button></div>");
+            var pn = fd.querySelector(".kn-pn"), left = function () { return z.it.filter(function (y, j) { return !off[j]; }); };
+            var show = function () { var v = xTot(x.by, left()); pn.querySelector("output").textContent = n === 1 ? "وجبة" : n === 0.5 ? "نص وجبة" : n === 1.5 ? "وجبة ونص" : n === 2 ? "وجبتين" : n + " وجبات"; pn.querySelector("[data-eq]").textContent = Math.round(v.kcal * n) + " سعرة · بروتين " + Math.round(v.p * n) + " غ · كربو " + Math.round(v.c * n) + " غ · دهون " + Math.round(v.f * n) + " غ"; };
+            pn.onclick = function (e) {
+              var t = e.target.closest("button"); if (!t) return;
+              if (t.dataset.mx != null) { off[t.dataset.mx] = !off[t.dataset.mx]; if (!left().length) off[t.dataset.mx] = false; t.setAttribute("aria-pressed", !off[t.dataset.mx]); return show(); }
+              if (t.dataset.st) { n = S[Math.max(0, Math.min(S.length - 1, S.indexOf(n) + +t.dataset.st))]; return show(); }
+              if ("ok" in t.dataset) { var A = left(); A.slice().reverse().forEach(function (y) { into(x.by[y[0]], y[1] * n); }); gone = null; commit(); sumUp(1); shut(); H.toast("✓ انضافت «" + esc(sn(z.n)) + "» " + MN[meal][1]); }
+            }; show();
+          }
+          if (open) { open = ""; var ob = box.querySelector(".kn-food"); if (ob) ob.click(); }
           pane.querySelector("[data-c-save]").onclick = function () {
             var g = function (s) { return pane.querySelector(s).value; }, n = g("[data-c-n]").trim(), k = +g("[data-c-k]");
             if (!n || !(k >= 0) || g("[data-c-k]") === "") return H.toast("اكتب الاسم والسعرات");
             var f = { k: "c" + Date.now().toString(36), n: n, en: "", kcal: k, p: +g("[data-c-p]") || 0, c: +g("[data-c-c]") || 0, f: +g("[data-c-f]") || 0, sv: "حصة", sg: +g("[data-c-g]") || 100 };
-            N.custom = (N.custom || []).concat([f]); byK[f.k] = f; foods.push(f); put(f, f.sg); paneAdd(); if (sh) sh.scrollTop = 0; H.toast("✓ انضافت " + esc(n));
+            N.custom = (N.custom || []).concat([f]); cat = "mine"; put(f, f.sg); paneAdd(); if (sh) sh.scrollTop = 0; H.toast("✓ انضافت " + esc(n));
           };
           pane.querySelector("[data-q-go]").onclick = function () { var a = pane.querySelector("[data-q-k]"), c = pane.querySelector("[data-q-p]"), k = +a.value; if (!(k > 0)) return H.toast("اكتب السعرات"); L().push({ k: "q", n: "إضافة سريعة", g: 0, kcal: k, p: +c.value || 0, c: 0, f: 0 }); a.value = c.value = ""; gone = null; commit(); sumUp(1); };
         }
@@ -429,14 +517,14 @@
           var x = L();
           pane.innerHTML = (gone ? '<div class="kn-un"><span>انحذف «' + esc(gone.e.n) + '»</span><button type="button" data-un-do>رجّعو</button></div>' : "") +
             (x.length ? x.map(function (e, i) {
-              var f = byK[e.k], o = f || { sg: 0, sv: "" }, u = f && Math.abs(e.g / f.sg * 4 - Math.round(e.g / f.sg * 4)) < 0.04 ? "s" : "g";
-              return '<div class="kn-it" data-i="' + i + '"><header><b>' + esc(e.n) + '</b><button type="button" class="kn-x" data-rm aria-label="احذف ' + esc(e.n) + '">×</button></header>' +
+              var f = foodBy(e.k), o = f || { sg: 0, sv: "" }, u = f && Math.abs(e.g / f.sg * 4 - Math.round(e.g / f.sg * 4)) < 0.04 ? "s" : "g";
+              return '<div class="kn-it" data-i="' + i + '"><header>' + pic(e.k) + "<b>" + esc(e.n) + '</b><button type="button" class="kn-x" data-rm aria-label="احذف ' + esc(e.n) + '">×</button></header>' +
                 (e.g > 0 ? qH(o, e.g, u) : '<div class="kn-3 kn-qk"><label>سعرات<input type="number" inputmode="decimal" data-ek value="' + Math.round(e.kcal) + '"></label><label>بروتين<input type="number" inputmode="decimal" data-ep value="' + r1(e.p) + '"></label></div>') +
                 '<label class="kn-mv">الوجبة<select data-mv>' + MEALS.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === meal ? " selected" : "") + ">" + MN[m[0]][0] + "</option>"; }).join("") + "</select></label></div>";
             }).join("") : '<div class="kn-emp"><p>ما في شي ب' + MN[meal][0] + ' لسا.</p><button type="button" class="btn btn-dark" data-go-add>زيد أصناف</button></div>');
           pane.querySelectorAll(".kn-it").forEach(function (el) {
             var i = +el.dataset.i, e = x[i], q = el.querySelector(".kn-q");
-            if (q) { var per = { kcal: e.kcal / e.g, p: e.p / e.g, c: e.c / e.g, f: e.f / e.g }; qBind(q, byK[e.k] || { sg: 0, sv: "" }, per, function (g) { if (!(g > 0)) return; e.g = g; e.kcal = per.kcal * g; e.p = per.p * g; e.c = per.c * g; e.f = per.f * g; commit(); sumUp(); }); }
+            if (q) { var per = { kcal: e.kcal / e.g, p: e.p / e.g, c: e.c / e.g, f: e.f / e.g }; qBind(q, foodBy(e.k) || { sg: 0, sv: "" }, per, function (g) { if (!(g > 0)) return; e.g = g; e.kcal = per.kcal * g; e.p = per.p * g; e.c = per.c * g; e.f = per.f * g; commit(); sumUp(); }); }
             else el.oninput = function () { var k = toN(el.querySelector("[data-ek]").value); if (k > 0) { e.kcal = k; e.p = toN(el.querySelector("[data-ep]").value); commit(); sumUp(); } };
             el.querySelector("[data-rm]").onclick = function () { gone = { i: i, e: e }; x.splice(i, 1); commit(); sumUp(); paneIn(); };
             el.querySelector("[data-mv]").onchange = function (ev) { var to = ev.target.value; if (to === meal) return; x.splice(i, 1); dayOf(st.d).m[to].push(e); gone = null; commit(); sumUp(); paneIn(); H.toast("✓ انتقل " + MN[to][1]); };
@@ -451,6 +539,14 @@
         sumUp(); go(tab, tab === "in" && hot >= 0 ? hot : null);
       });
     }
+    // مصادر الصور (رخصها بتطلب ذكر المصدر): كل صورة ورابط صفحتها بويكيميديا كومنز
+    function srcSheet() {
+      H.sheet("مصادر صور الأكل", '<div class="kn-ss" data-ss><p class="kn-h">لحظة…</p></div>', async function (root) {
+        var b = root.querySelector("[data-ss]"), j = null; try { j = await (await fetch("/assets/foods-src.json" + (GV ? "?" + GV : ""))).json(); } catch (e) {}
+        if (!b || !j) { if (b) b.innerHTML = '<p class="kn-h">ما زبط، جرّب كمان مرة.</p>'; return; }
+        b.innerHTML = '<p class="kn-h">الصور من ويكيميديا كومنز، ورخصة كل صورة واسم صاحبها بصفحتها. انقصّت وتصغّرت لتناسب القائمة.</p><ul>' + X().list.filter(function (f) { return j[f.k]; }).map(function (f) { return '<li><a href="https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(j[f.k]) + '" target="_blank" rel="noopener">' + esc(f.n) + "</a></li>"; }).join("") + "</ul>";
+      });
+    }
     app.onclick = function (e) {
       var t;
       if ((t = e.target.closest("[data-kn-day]"))) { var d = new Date(st.d); d.setDate(d.getDate() + +t.dataset.knDay); var s = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); if (s <= today()) { st.d = s; draw(); } return; }
@@ -462,8 +558,11 @@
       if (e.target.closest("[data-kn-ws]")) { var v = +app.querySelector("[data-kn-wv]").value; if (!(v > 30 && v < 300)) return H.toast("اكتب وزنك بالكيلو"); N.wt[st.d] = v; save(); draw(); H.toast("✓ انسجّل الوزن"); return; }
       if ((t = e.target.closest("[data-kn-adapt]"))) { N.prof.tdee = +t.dataset.knAdapt; save(); draw(); H.toast("✓ هدفك صار على قدّ جسمك"); return; }
       if (e.target.closest("[data-kn-edit]")) return setup();
+      if ((t = e.target.closest("[data-kn-rd]"))) { var rk = t.dataset.knRd, ck = /^ck/.test(rk); return mealSheet(ck ? "s" : mealNow(), "add", null, { cat: ck ? "ck" : "meal", open: rk }); }
+      if (e.target.closest("[data-kn-src]")) return srcSheet();
     };
-    draw(); dragon("_nutri", true);
+    var had = !!window.KOFood, ld = xLoad(); draw(); dragon("_nutri", true);
+    ld.then(function () { if (!had && app.isConnected) { draw(); if (st.re) st.re(); } });
   }
 
   window.KOGym = { post: post, note: NOTE, map: map, dragon: dragon, dragonHide: dragonHide, say: say, studies: studies, nutri: nutri };

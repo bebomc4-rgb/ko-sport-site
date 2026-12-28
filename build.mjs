@@ -56,8 +56,9 @@ const EMBED = new Set(["/index.html", "/sw.js", "/settings.default.json", "/mani
 const CT = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".webmanifest": "application/manifest+json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2" };
 const files = {}, ext = {}, sha = (b) => crypto.createHash("sha1").update(b).digest("hex").slice(0, 16);
 fs.mkdirSync(out, { recursive: true }); fs.rmSync(path.join(out, "assets"), { recursive: true, force: true }); fs.mkdirSync(path.join(out, "assets", "x"), { recursive: true });
+const FOODP = path.join(tmp, "assets", "food"); // صور الأكل (مئات الملفات): بتنسخ متل ما هي لـ dist/assets/food، بلا سطر لكل وحدة جوّا _worker.js
 const walk = (d) => { for (const n of fs.readdirSync(d)) { const p = path.join(d, n);
-  if (fs.statSync(p).isDirectory()) { walk(p); continue; }
+  if (fs.statSync(p).isDirectory()) { if (p !== FOODP) walk(p); continue; }
   const rel = "/" + path.relative(tmp, p).split(path.sep).join("/"), ct = CT[path.extname(n)]; if (rel === "/_worker.js" || !ct) continue;
   const b = fs.readFileSync(p), h = sha(b);
   if (EMBED.has(rel)) { const txt = b.toString("utf8"), bin = !Buffer.from(txt, "utf8").equals(b); files[rel] = [bin ? b.toString("base64") : txt, ct, `"${h}"`, ...(bin ? [1] : [])]; EMBED.delete(rel); }
@@ -68,6 +69,7 @@ fs.writeFileSync(path.join(out, "_worker.js"), "const __EMB = " + JSON.stringify
 execSync(`node --check "${path.join(out, "_worker.js")}"`, { stdio: "inherit" });
 // (v830) ملفات wasm (قارئ باركود الكاشير، 1 ميغا تقريباً): ما بتنضمّ لـ _worker.js لحتى ما يتقّل على الزباين. بتنسخ كملف عادي بمجلد النشر، و embed-runtime بيجيبها من ASSETS الحقيقي
 for (const n of fs.readdirSync(path.join(src, "assets")).filter((f) => f.endsWith(".wasm"))) { fs.mkdirSync(path.join(out, "assets"), { recursive: true }); fs.copyFileSync(path.join(src, "assets", n), path.join(out, "assets", n)); }
+if (fs.existsSync(FOODP)) fs.cpSync(FOODP, path.join(out, "assets", "food"), { recursive: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`✓ dist/_worker.js — ${Object.keys(files).length} files embedded, ${(fs.statSync(path.join(out, "_worker.js")).size / 1024).toFixed(0)} KB, و${Object.keys(ext).length} ملف جنبو`);
 console.log("للرفع: npx wrangler pages deploy dist --project-name ko-sport   (أو ارفع مجلد dist كامل بملف zip من لوحة Cloudflare، مو _worker.js لحالو)");

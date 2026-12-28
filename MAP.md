@@ -78,6 +78,8 @@
 | عرض قسم من الجملة للزباين بمربح | `gshow.js` ← `goodsShow` |
 | التوقعات والتمارين والدراسات **بالرئيسية** (النهائي بس) | الأماكن بـ `studioHome` (store.js)، المحتوى `kohome.js` ← `homeOwn` (`/api/home/own`). كل قسم لوحة لحالو (v880): الألوان `--kb` والأيقونة وسطر الشرح (`HD`) بـ `kohome.js`. الفحص: `node tools/home/test.mjs` |
 | التغذية: وجبات اليوم، إضافة وتعديل الأصناف (حبة أو غرام) | `nutri` بـ `gym.js`، شباك الوجبة `mealSheet`، الشكل `.kn-*` (store.css) |
+| أكلات التغذية وسعراتها، الكوكتيلات، الوجبات الجاهزة | `foods.js` (كل سطر صنف، والقديمة `FOODS` بـ `gym.js`). الفحص: `node tools/nutri/foods.mjs` |
+| صور الأكل | `src/assets/food/<المفتاح>.webp` (192×192) ومصدرها `foods-src.json`. يلي بلا صورة مكتوب بـ `ai:` بـ `foods.js` وبينرسم مرة وحدة (`nutriPic`، `/api/nutri/pic`). الفحص: `node tools/nutri/test.mjs` |
 | أقسام الرئيسية بالنهائي: كل 3 بينقلبو سوا، والسهم المتحرّك تحتهن | `stFlip` (store.js)، الشكل `.st-fc` و`.st-arr` (store.css) |
 | «بدها نظرتك»، أسعار بالليرة، أسئلتنا إلو | `decide.js` ← `decideApi`، القواعد `dcdScan`، الواتساب `dcdTick` |
 | كاشير الفروع، باركود، لصاقات، مخزون | `branch.js` (الشاشة)، `branchApi` وكل `br…` (السيرفر). اللصاقات: [PRINTING.md](PRINTING.md) |
@@ -132,7 +134,7 @@
 
 <!-- تلقائي: من هون -->
 
-من الكود يوم ko-v885. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
+من الكود يوم ko-v886. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
 
 ### صفحات المتجر (`src/assets/store.js`، دالة `route()`)
 
@@ -204,7 +206,7 @@
 | `/api/` | `resolveRole` | 42 |
 | `/api/accounts` | `accountsList` | 2991 |
 | `/api/accounts/idreq` | `acctIdReq` | 2980 |
-| `/api/acct` | `banAlert` | 9869 |
+| `/api/acct` | `banAlert` | 9901 |
 | `/api/acct/logout` | `newKey` | 61 |
 | `/api/admin/backup-download` | `backupsApi` | 7014 |
 | `/api/admin/backups` | `backupsApi` | 7014 |
@@ -216,7 +218,7 @@
 | `/api/ai/describe` | `aiDescribe` | 5235 |
 | `/api/ai/image-edit` | `aiImageEdit` | 6540 |
 | `/api/ai/spell` | `aiSpell` | 5293 |
-| `/api/bans` | `bansApi` | 9863 |
+| `/api/bans` | `bansApi` | 9895 |
 | `/api/bot/job` | `botJob` | 1612 |
 | `/api/bot/order` | `botOrder` | 638 |
 | `/api/branch/` | `branchApi` | 3861 |
@@ -233,7 +235,7 @@
 | `/api/diag` | `ownReq` | 956 |
 | `/api/diag/purge` | `ownReq` | 956 |
 | `/api/discounts/used` | `discountsUsed` | 1301 |
-| `/api/exlib/` | `exlibApi` | 9167 |
+| `/api/exlib/` | `exlibApi` | 9198 |
 | `/api/fn` | `fnApi` | 2675 |
 | `/api/funnel` | `funnelApi` | 2688 |
 | `/api/gallery/copy` | `galleryCopy` | 5475 |
@@ -241,13 +243,14 @@
 | `/api/goods/` | `goodsApi` | 4113 |
 | `/api/hit` | `hitApi` | 2712 |
 | `/api/hits` | `hitsApi` | 2723 |
-| `/api/home/own` | `homeOwn` | 9107 |
+| `/api/home/own` | `homeOwn` | 9138 |
 | `/api/images` | `imageUpload` | 5153 |
 | `/api/images/fetch` | `imageFetch` | 5610 |
 | `/api/like` | `likePost` | 1107 |
 | `/api/media` | `mediaUpload` | 5170 |
 | `/api/names` | `namesApi` | 7560 |
 | `/api/nutri` | `acctFromReq` | 1438 |
+| `/api/nutri/pic` | `acctFromReq` | 1438 |
 | `/api/order-items` | `orderItemsGet` | 6478 |
 | `/api/order-thumb` | `orderThumb` | 6526 |
 | `/api/pred` | `predApi` | 2484 |
@@ -264,8 +267,8 @@
 | `/api/staff/` | `staffApi` | 3531 |
 | `/api/status` | `statusApi` | 3555 |
 | `/api/studies` | `ownReq` | 956 |
-| `/api/studies/ext-img` | `studiesExtApi` | 9117 |
-| `/api/studies/ext-next` | `studiesExtApi` | 9117 |
+| `/api/studies/ext-img` | `studiesExtApi` | 9148 |
+| `/api/studies/ext-next` | `studiesExtApi` | 9148 |
 | `/api/studies/logo` | `ownReq` | 956 |
 | `/api/studies/tick` | `ownReq` | 956 |
 | `/api/subs` | `subsApi` | 2733 |
@@ -351,12 +354,12 @@
 - 6702: SEO: every product / category page gets its own title, description, link and structured data
 - 6952: (v853) نسخة احتياطية كل يوم: الجملة، الطلبات، الحسابات، الفرعين، المنتجات والإعدادات
 - 7554: (v856) تصليح أسماء منتجات دفعة وحدة، بعد موافقة صاحب المتجر
-- 7798: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
-- 8410: آخر الدراسات (صاحب المتجر 24/11/2026): منشورات متل فيسبوك
-- 8571: صورة لكل دراسة (طلب صاحب المتجر 25/11/2026)
-- 8804: صور حقيقية من Unsplash (25/11/2026، صاحب المتجر: «في صور فيها أخطاء باليدين والأصابع، جيبها جاهزة من الإنترنت»)
-- 9042: لوغو المجلة بالدائرة جنب اسمها
-- 9099: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
+- 7799: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
+- 8411: آخر الدراسات (صاحب المتجر 24/11/2026): منشورات متل فيسبوك
+- 8572: صورة لكل دراسة (طلب صاحب المتجر 25/11/2026)
+- 8835: صور حقيقية من Unsplash (25/11/2026، صاحب المتجر: «في صور فيها أخطاء باليدين والأصابع، جيبها جاهزة من الإنترنت»)
+- 9073: لوغو المجلة بالدائرة جنب اسمها
+- 9130: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
 
 ### أقسام `src/assets/store.js`
 
@@ -404,14 +407,14 @@
 
 المفتاح ← أول سطر، وكم مرة
 
-`acct:` 643×43 · `acct:botpub` 1665×2 · `acct:linkok:` 3408×3 · `acct:lpend:` 3461×5 · `acct:otpip:` 3381×4 · `acct:otpkey` 1497×3 · `acct:otpn:` 3381×4 · `acct:otpwait:` 3191×6 · `acct:pend:` 3392×7 · `acct:recent` 2764×4 · `acct:secret` 1385×2 · `acct:secrets` 1389 · `acct:st:` 234×2 · `acct:sus1` 2939×2 · `acct:sus2` 2949×2 · `acct:wadone:` 3298 · `acct:waearly:` 3281×3 · `acct:waip:` 3273×2 · `acct:waNames5` 2770×3 · `acct:wapend:` 3036×9 · `acctid:` 2986×6 · `acctord2:` 2784×4 · `acctsus:` 2926×3 · `bak:` 7031 · `bak:pre-` 7035×22 · `bak:pre-names1:products` 7542 · `bak:pre-pages1:settings` 7665 · `bak:pre-pages2:settings` 7678 · `bak:pre-photos1:products` 7735 · `bak:qdsync-` 7783 · `ban:ips` 9853×4 · `ban:log` 9862×3 · `ban:who` 9856×6 · `bk:` 6983×3 · `bk:20` 7018 · `bk:err` 7752 · `bk:job` 6970×3 · `bk:undo:` 7008 · `bot:catsig` 6668×2 · `brb:` 3700×8 · `brcfg:cost` 3748×2 · `brcfg:staff` 3636×2 · `brj:` 4013 · `brk:` 3669×2 · `brk1:` 3835×2 · `brkg:` 3669×2 · `brl-at` 3854×2 · `brp:` 3826×8 · `brperf:` 3883×2 · `brx:` 3714×4 · `cart:` 883×4 · `cmt:tell` 987×2 · `customers` 833×9 · `dcd:ask` 4312×3 · `dcd:at` 4354×2 · `dcd:done` 4312×2 · `dcd:n` 4357×5 · `dcd:told` 4357×4 · `disc_used` 836×5 · `exlib:ar` 7989×7 · `exlib:ar_bak_import` 8272×2 · `exlib:arfail` 8095×6 · `exlib:arv` 7990×11 · `exlib:cfg` 8022×2 · `exlib:edits` 7988×5 · `exlib:f:` 7815×3 · `exlib:index` 7980×3 · `exlib:merge` 9219×3 · `exlib:pb` 9236×2 · `exlib:pcov` 4372×3 · `exlib:prog` 8178×5 · `exlib:progar` 8314 · `exlib:progarv` 8315 · `exlib:progdar` 8316 · `exlib:progdarv` 8317 · `exlib:progdfail` 8329 · `exlib:progfail` 8328 · `exlib:translation:lock` 8358×3 · `exlib:wsw` 9215×4 · `fx:usd` 4313×4 · `gds:bak` 4143×2 · `gds:cfg` 4112×2 · `gds:map` 4119×9 · `gds:show` 4185×3 · `hb:at` 7742×3 · `hits:` 2728 · `hk:done:1` 7516×2 · `img:` 1060×21 · `img:p` 8987×2 · `imgw:` 90×2 · `indexnow:last2` 5904×3 · `indexnow:result` 5910×2 · `ios:apps` 6117×3 · `jlogo3:` 9051×2 · `jlogo3:x:` 9053×2 · `lc:` 1342 · `lc:p:` 884 · `lc:s:` 883×2 · `likes` 1124×2 · `likes:at` 1125 · `likes:chg` 1115 · `lk:` 1114 · `locdiag:` 3103×3 · `locreq:` 3235×5 · `locres:` 3247×2 · `med:` 5179×2 · `mig:names1` 7536×2 · `mig:names1:h` 7539×2 · `mig:pages2` 7674×2 · `names:chk` 7572×2 · `names:done:` 7579 · `names:keep` 7578×3 · `note:` 9650×4 · `note:studies-all` 9081×2 · `nutri:` 9660×2 · `order:` 933×3 · `orderid:` 871×6 · `ordershot:` 898×3 · `ordertg:` 6491×2 · `ordrid:` 607×2 · `pbpdf:` 9181×3 · `pimg:` 2643 · `pimg:idx` 2639×2 · `pred:ath` 2417×3 · `pred:board` 1007×8 · `pred:build` 2622×2 · `pred:cfg` 1959×6 · `pred:cp:` 1990 · `pred:errs` 2479×2 · `pred:infoerr` 2491×3 · `pred:matches` 1958×4 · `pred:me:` 1039×2 · `pred:n:` 2005 · `pred:nm` 2402×3 · `pred:pic2` 2326×4 · `pred:picks:` 1997 · `pred:pics:at` 9078×4 · `pred:sync` 2381×5 · `pred:tar` 1914×3 · `pred:wimg` 2407×3 · `pred:wn` 2435×3 · `products` 67×14 · `push:cfg` 6028×2 · `push:log` 6116×3 · `push:subs` 6029×4 · `push:vapid` 6019×2 · `qdsync:at` 7762×3 · `qdsync:last` 7766×2 · `reviews` 514×7 · `reviews:old` 1174×2 · `revs:at` 1177 · `revs:chg` 1192 · `rv:x:` 1078 · `sales` 887×4 · `settings` 197×46 · `simg:c:` 8774×3 · `soc:pts` 1007×4 · `staff` 49×4 · `stk:any` 1576×2 · `stk:due` 1577×5 · `stk:last` 1571 · `stk:lock` 1578×3 · `stkw:` 1557 · `studies:at` 8514×3 · `studies:bad` 8529×3 · `studies:err` 8520×4 · `studies:exj:` 9131×4 · `studies:ext:n` 9161×2 · `studies:idx` 8528×8 · `studies:imgs6` 8891×8 · `studies:list` 8515×2 · `studies:q` 8441×3 · `studies:seen` 8515 · `studies:ups:ok` 8933×2 · `studies:ups:rl2` 8875×2 · `studies:ups2:heal` 8894×2 · `studies:ups2:q:` 8964 · `studies:ups2:used` 8933×2 · `studies:ups2:ver` 9011×2 · `studies:wait` 8517×3 · `study:` 8556×18 · `subs` 1770×7 · `subs:seed2` 1782×2 · `subs:seed3` 1773×2 · `subs:seed4` 1775×2 · `subs:seed5` 1777×2 · `subs:tick` 1803×2 · `wadiag:` 3293×2 · `wholesale:` 4547×5 · `wholesale:bundles` 4481×2 · `wholesale:cfg` 4572×5 · `wholesale:chk` 4742×3 · `wholesale:claim:` 4841×3 · `wholesale:delph` 4330×7 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4612×4 · `wholesale:items` 784×51 · `wholesale:lastwork` 4742 · `wholesale:markup` 4488×3 · `wholesale:newsAt` 4803 · `wholesale:notifyAt` 4628×2 · `wholesale:offers` 4437×3 · `wholesale:pend` 4742×4 · `wholesale:pendAt` 5011×2 · `wholesale:phones` 4484×2 · `wholesale:redoAt` 4604×2 · `wholesale:rej:` 4844 · `wholesale:sav:` 4668 · `wholesale:sold` 877×3 · `wholesale:tomb` 4329×8 · `wholesale:trash` 1753×8 · `wholesale:wait` 4748×4 · `wholesale:walog` 5095×2 · `wholesale:waseen` 4704×2 · `wsl:` 876×4 · `yg:osm` 6390×4
+`acct:` 643×43 · `acct:botpub` 1665×2 · `acct:linkok:` 3408×3 · `acct:lpend:` 3461×5 · `acct:otpip:` 3381×4 · `acct:otpkey` 1497×3 · `acct:otpn:` 3381×4 · `acct:otpwait:` 3191×6 · `acct:pend:` 3392×7 · `acct:recent` 2764×4 · `acct:secret` 1385×2 · `acct:secrets` 1389 · `acct:st:` 234×2 · `acct:sus1` 2939×2 · `acct:sus2` 2949×2 · `acct:wadone:` 3298 · `acct:waearly:` 3281×3 · `acct:waip:` 3273×2 · `acct:waNames5` 2770×3 · `acct:wapend:` 3036×9 · `acctid:` 2986×6 · `acctord2:` 2784×4 · `acctsus:` 2926×3 · `bak:` 7031 · `bak:pre-` 7035×22 · `bak:pre-names1:products` 7542 · `bak:pre-pages1:settings` 7665 · `bak:pre-pages2:settings` 7678 · `bak:pre-photos1:products` 7735 · `bak:qdsync-` 7784 · `ban:ips` 9885×4 · `ban:log` 9894×3 · `ban:who` 9888×6 · `bk:` 6983×3 · `bk:20` 7018 · `bk:err` 7752 · `bk:job` 6970×3 · `bk:undo:` 7008 · `bot:catsig` 6668×2 · `brb:` 3700×8 · `brcfg:cost` 3748×2 · `brcfg:staff` 3636×2 · `brj:` 4013 · `brk:` 3669×2 · `brk1:` 3835×2 · `brkg:` 3669×2 · `brl-at` 3854×2 · `brp:` 3826×8 · `brperf:` 3883×2 · `brx:` 3714×4 · `cart:` 883×4 · `cmt:tell` 987×2 · `customers` 833×9 · `dcd:ask` 4312×3 · `dcd:at` 4354×2 · `dcd:done` 4312×2 · `dcd:n` 4357×5 · `dcd:told` 4357×4 · `disc_used` 836×5 · `exlib:ar` 7990×7 · `exlib:ar_bak_import` 8273×2 · `exlib:arfail` 8096×6 · `exlib:arv` 7991×11 · `exlib:cfg` 8023×2 · `exlib:edits` 7989×5 · `exlib:f:` 7816×3 · `exlib:index` 7981×3 · `exlib:merge` 9250×3 · `exlib:pb` 9267×2 · `exlib:pcov` 4372×3 · `exlib:prog` 8179×5 · `exlib:progar` 8315 · `exlib:progarv` 8316 · `exlib:progdar` 8317 · `exlib:progdarv` 8318 · `exlib:progdfail` 8330 · `exlib:progfail` 8329 · `exlib:translation:lock` 8359×3 · `exlib:wsw` 9246×4 · `fx:usd` 4313×4 · `gds:bak` 4143×2 · `gds:cfg` 4112×2 · `gds:map` 4119×9 · `gds:show` 4185×3 · `hb:at` 7742×3 · `hits:` 2728 · `hk:done:1` 7516×2 · `img:` 1060×21 · `img:fd-` 8626×3 · `img:p` 9018×2 · `imgw:` 90×2 · `indexnow:last2` 5904×3 · `indexnow:result` 5910×2 · `ios:apps` 6117×3 · `jlogo3:` 9082×2 · `jlogo3:x:` 9084×2 · `lc:` 1342 · `lc:p:` 884 · `lc:s:` 883×2 · `likes` 1124×2 · `likes:at` 1125 · `likes:chg` 1115 · `lk:` 1114 · `locdiag:` 3103×3 · `locreq:` 3235×5 · `locres:` 3247×2 · `med:` 5179×2 · `mig:names1` 7536×2 · `mig:names1:h` 7539×2 · `mig:pages2` 7674×2 · `names:chk` 7572×2 · `names:done:` 7579 · `names:keep` 7578×3 · `note:` 9681×4 · `note:studies-all` 9112×2 · `nutri:` 9692×2 · `nutri:picq` 8645×2 · `order:` 933×3 · `orderid:` 871×6 · `ordershot:` 898×3 · `ordertg:` 6491×2 · `ordrid:` 607×2 · `pbpdf:` 9212×3 · `pimg:` 2643 · `pimg:idx` 2639×2 · `pred:ath` 2417×3 · `pred:board` 1007×8 · `pred:build` 2622×2 · `pred:cfg` 1959×6 · `pred:cp:` 1990 · `pred:errs` 2479×2 · `pred:infoerr` 2491×3 · `pred:matches` 1958×4 · `pred:me:` 1039×2 · `pred:n:` 2005 · `pred:nm` 2402×3 · `pred:pic2` 2326×4 · `pred:picks:` 1997 · `pred:pics:at` 9109×4 · `pred:sync` 2381×5 · `pred:tar` 1914×3 · `pred:wimg` 2407×3 · `pred:wn` 2435×3 · `products` 67×14 · `push:cfg` 6028×2 · `push:log` 6116×3 · `push:subs` 6029×4 · `push:vapid` 6019×2 · `qdsync:at` 7763×3 · `qdsync:last` 7767×2 · `reviews` 514×7 · `reviews:old` 1174×2 · `revs:at` 1177 · `revs:chg` 1192 · `rv:x:` 1078 · `sales` 887×4 · `settings` 197×46 · `simg:c:` 8805×3 · `soc:pts` 1007×4 · `staff` 49×4 · `stk:any` 1576×2 · `stk:due` 1577×5 · `stk:last` 1571 · `stk:lock` 1578×3 · `stkw:` 1557 · `studies:at` 8515×3 · `studies:bad` 8530×3 · `studies:err` 8521×4 · `studies:exj:` 9162×4 · `studies:ext:n` 9192×2 · `studies:idx` 8529×8 · `studies:imgs6` 8922×8 · `studies:list` 8516×2 · `studies:q` 8442×3 · `studies:seen` 8516 · `studies:ups:ok` 8964×2 · `studies:ups:rl2` 8906×2 · `studies:ups2:heal` 8925×2 · `studies:ups2:q:` 8995 · `studies:ups2:used` 8964×2 · `studies:ups2:ver` 9042×2 · `studies:wait` 8518×3 · `study:` 8557×18 · `subs` 1770×7 · `subs:seed2` 1782×2 · `subs:seed3` 1773×2 · `subs:seed4` 1775×2 · `subs:seed5` 1777×2 · `subs:tick` 1803×2 · `wadiag:` 3293×2 · `wholesale:` 4547×5 · `wholesale:bundles` 4481×2 · `wholesale:cfg` 4572×5 · `wholesale:chk` 4742×3 · `wholesale:claim:` 4841×3 · `wholesale:delph` 4330×7 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4612×4 · `wholesale:items` 784×51 · `wholesale:lastwork` 4742 · `wholesale:markup` 4488×3 · `wholesale:newsAt` 4803 · `wholesale:notifyAt` 4628×2 · `wholesale:offers` 4437×3 · `wholesale:pend` 4742×4 · `wholesale:pendAt` 5011×2 · `wholesale:phones` 4484×2 · `wholesale:redoAt` 4604×2 · `wholesale:rej:` 4844 · `wholesale:sav:` 4668 · `wholesale:sold` 877×3 · `wholesale:tomb` 4329×8 · `wholesale:trash` 1753×8 · `wholesale:wait` 4748×4 · `wholesale:walog` 5095×2 · `wholesale:waseen` 4704×2 · `wsl:` 876×4 · `yg:osm` 6390×4
 
 ### الملفات
 
 | الملف | أسطر | شو هوي |
 |---|---|---|
 | `src/404.html` | 5 | الصفحة مو موجودة / KO SPORT |
-| `src/_worker.js` | 9911 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
+| `src/_worker.js` | 9943 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
 | `src/admin.html` | 1057 | لوحة تحكم KO SPORT |
 | `src/cash.html` | 21 | كاشير KO SPORT |
 | `src/exlib-print.html` | 60 | برنامجي — PDF |
@@ -433,12 +436,13 @@
 | `src/assets/cash.js` | 91 | KO SPORT — غلاف الكاشير السريع (v838، صاحب المتجر 24/12/2026: «فتح الكاشير جداً بطيء، بدي أسرع شي بالعالم»). |
 | `src/assets/decide.js` | 118 | KO SPORT — «بدها نظرتك» (صاحب المتجر 26/12/2026: «كلشي هيك خربطة أو ما عرفتو حطو بقائمة مخصصة بالموقع وعطيني تنبيه واتس وأنا بشوف… |
 | `src/assets/exlib.js` | 288 | أيقونات مكتبة التمارين (21/11/2026): مجسّم للعضلة المشغّلة (بتنبض بالذهبي) ورمز لكل أداة. |
+| `src/assets/foods.js` | 484 | أصناف التغذية الزيادة، والكوكتيلات، والوجبات الجاهزة (صاحب المتجر 28/12/2026: «ضيف أكلات أكتر من هيك بكتير وكوكتيلات ووجبات جاهزة… |
 | `src/assets/fx.js` | 168 | KOFx — visual effects, animated backgrounds and the dark-mode button (settings: design.fx / bgfx / darkBtn / darkDefault / darkPo… |
 | `src/assets/games.css` | 31 |  |
 | `src/assets/games.js` | 89 | KOGames — small games page (memory, ball tap, wheel of fortune). Configured by design.games |
 | `src/assets/goods.js` | 235 | KO SPORT — فرز البضاعة (صاحب المتجر 24/12/2026: «قسم كل البضاعة يلي بالموقع، جملة مع مفرق… وانتبه الفرز بس لإلي لازم يطلع»). |
 | `src/assets/gshow.js` | 148 | KO SPORT — عرض قسم من الجملة للزباين (صاحب المتجر 27/12/2026: زيد عليه مربح واعرضو للزباين لما قلك). |
-| `src/assets/gym.js` | 471 | قسم التمرين (صاحب المتجر 24/11/2026): مجسّم العضلات، التنين الأسود (المدرّب)، آخر الدراسات، والتغذية. |
+| `src/assets/gym.js` | 570 | قسم التمرين (صاحب المتجر 24/11/2026): مجسّم العضلات، التنين الأسود (المدرّب)، آخر الدراسات، والتغذية. |
 | `src/assets/imgstudio.js` | 141 | KOStudio — product photo studio in the dashboard: |
 | `src/assets/kohome.js` | 149 | KO SPORT — أقسام صاحب المتجر بالرئيسية (28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… |
 | `src/assets/media.js` | 434 | KO SPORT media engine |
@@ -448,7 +452,7 @@
 | `src/assets/pwa.js` | 158 | PWA: service worker, "install the app" bar, and push notifications |
 | `src/assets/pwabar.css` | 28 | ---- PWA install / notifications bar (customisable from the dashboard) ---- |
 | `src/assets/scan-worker.js` | 5 |  |
-| `src/assets/store.css` | 4591 |  |
+| `src/assets/store.css` | 4603 |  |
 | `src/assets/store.js` | 7423 | فاتورة ${esc(o.id)} |
 | `src/assets/themes.js` | 58 | 50 design templates: each one = its own layout (header, hero, cards, categories, titles, footer, sizes, spacing, |
 | `tools/acorn.mjs` | 11 | acorn 8.19.2 (MIT, https://github.com/acornjs/acorn) — قارئ جافاسكربت، بيستعملو tools/lite.mjs وقت البناء بس |

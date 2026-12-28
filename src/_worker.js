@@ -7755,6 +7755,7 @@ async function heartbeat(request, env, ctx) {
   await indexNowAll(request, env, ctx, false).catch(() => {});
   await revTick(env).catch(() => {}); await likeTick(env).catch(() => {}); await predRecount(env).catch(() => {}); // قوائم التقييمات وعدد التوقعات بتنجمع من مفاتيح الزباين
   await predTick(env).catch(() => {}); // آخر شي لأنها الأطول
+  if (Date.now() - now < 9e3) await nutriPicTick(env).catch(() => {}); // صور الأكل الناقصة، إذا ضل وقت
 }
 async function qdSync(env) {
   if (!env.STORE || Date.now() - qdLocalAt < 10 * 60e3) return;
@@ -8601,10 +8602,10 @@ const aiImgBytes = async (out) => {
   return null;
 };
 const imgType = (u) => u[0] === 0xff && u[1] === 0xd8 ? "image/jpeg" : u[0] === 0x89 && u[1] === 0x50 ? "image/png" : u[0] === 0x52 && u[1] === 0x49 ? "image/webp" : "image/jpeg";
-async function studyDraw(env, prompt, cost, dl) {
+async function studyDraw(env, prompt, cost, dl, w = 1024, h = 448) {
   let err = ""; dl = dl || Date.now() + 30000;
   try { // FLUX.2 klein: صورة عريضة على قد مكانها (16:7)
-    const form = new FormData(); form.append("prompt", prompt); form.append("width", "1024"); form.append("height", "448");
+    const form = new FormData(); form.append("prompt", prompt); form.append("width", String(w)); form.append("height", String(h));
     const fr = new Response(form);
     if (cost) cost.d = (cost.d || 0) + 1;
     const out = await exlRace(env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", { multipart: { body: fr.body, contentType: fr.headers.get("content-type") } }), Math.max(3000, Math.min(25000, dl - Date.now() - 6000)));
@@ -8617,6 +8618,36 @@ async function studyDraw(env, prompt, cost, dl) {
     const b = await aiImgBytes(out); if (b && b.length > 3000) return { b }; err += " | schnell: empty";
   } catch (e) { err += " | schnell: " + String((e && e.message) || e).slice(0, 80); }
   return { err };
+}
+// صور الأكل يلي ما إلها صورة حقيقية: بتنرسم مرة وحدة وبتنحفظ بـ img:fd-<المفتاح>. ~26 neuron للوحدة، ولحد 130 باليوم (ثلث المجاني)
+// أصناف الموقع (foods-ai.json: مفتاح ← وصف بالإنكليزي) السيرفر بيرسمهن لحالو مع النبض (nutriPicTick)، وأكلة ضافها صاحب المتجر بإيدو بتنرسم وقت ما تطلع (/api/nutri/pic)
+const NPIC_DAY = 130;
+async function nutriDraw(env, k, en) {
+  if (await env.STORE.get("img:fd-" + k, "arrayBuffer")) return true;
+  const d = await studyDraw(env, `Realistic close-up food photo of ${en}. One serving filling the frame, natural light, appetizing, sharp focus, simple table background. No people, no hands, no text, no logos, no alcohol.`, null, Date.now() + 24000, 512, 512);
+  if (!d.b) return false;
+  await env.STORE.put("img:fd-" + k, d.b, { metadata: { type: imgType(d.b) } }); return true;
+}
+const npicUsed = async (env, add) => { const k = "nutri:picn:" + new Date().toISOString().slice(0, 10), n = +(await env.STORE.get(k)) || 0; if (add && n + add <= NPIC_DAY) await env.STORE.put(k, String(n + add), { expirationTtl: 2 * 86400 }); return n + add <= NPIC_DAY; };
+const npicList = async (env) => { const r = await env.ASSETS.fetch(new Request("https://ko-sport.online/assets/foods-ai.json")).catch(() => null); return r && r.ok ? [await r.json().catch(() => ({})), r.headers.get("etag") || "1"] : [{}, ""]; };
+async function nutriPic(request, env) {
+  const b = await request.json().catch(() => ({})), k = String(b.k || ""), n = String(b.n || "").replace(/[\r\n"«»{}]+/g, " ").trim().slice(0, 60);
+  if (!/^[a-z0-9]{2,16}$/.test(k) || !n) return json({ error: "غلط" }, 400);
+  if (await env.STORE.get("img:fd-" + k, "arrayBuffer")) return json({ ok: true });
+  if (!(await npicUsed(env, 1))) return json({ error: "خلص حد اليوم" }, 429);
+  let en = (await npicList(env))[0][k] || String(b.en || "").replace(/[^\x20-\x7e]/g, " ").trim().slice(0, 80);
+  if (!/[a-z]{3}/i.test(en)) { const o = await wsAskPics(env, [{ text: `Syrian Arabic name of a food or drink: "${n}". Say in simple English what it is and how it looks when served (max 20 words). Return ONLY JSON {"en":"..."}` }], 80, 12000); en = String((o && o.en) || "").slice(0, 200); }
+  return en && (await nutriDraw(env, k, en)) ? json({ ok: true }) : json({ error: "ما زبط" }, 503);
+}
+let NPIC_OK = ""; // نسخة القائمة يلي خلصت كلها
+async function nutriPicTick(env) {
+  const [L, v] = await npicList(env); if (!v || NPIC_OK === v) return;
+  let q = await env.STORE.get("nutri:picq", "json").catch(() => null); if (!q || q.v !== v) q = { v, l: Object.keys(L), bad: {} };
+  const now = q.l.slice(0, 3); if (!now.length) { NPIC_OK = v; return; }
+  if (!(await npicUsed(env, now.length))) return;
+  const ok = await Promise.all(now.map((k) => nutriDraw(env, k, L[k]).catch(() => false)));
+  q.l = q.l.slice(now.length); now.forEach((k, i) => { if (!ok[i] && (q.bad[k] = (q.bad[k] || 0) + 1) < 3) q.l.push(k); });
+  await env.STORE.put("nutri:picq", JSON.stringify(q));
 }
 // "ok" = ما فيها امرأة/بنت/ولد/عُري، "bad" = فيها، "na" = الفحص ما اشتغل
 const b64Of = (u) => { let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -9653,10 +9684,11 @@ const koMain = {
         return studiesApi(request, env, ctx);
       }
       // التغذية (gym.js): بيانات الحساب {prof, days, wt, …} بـ KV nutri:<رقم>، لحد 400 ك.ب
-      if (path === "/api/nutri") {
+      if (path === "/api/nutri" || path === "/api/nutri/pic") {
         const a = await acctFromReq(request, env).catch(() => null);
         if (!a) return json({ error: "سجّل دخول" }, 401);
         if (!PRED_TESTERS.includes(a.phone)) return json({ error: "قريباً" }, 403, { "cache-control": "no-store" }); // (v853) لسا لحساب صاحب المتجر بس
+        if (path === "/api/nutri/pic") return m === "POST" ? nutriPic(request, env) : json({ error: "Method not allowed" }, 405);
         if (m === "GET") { let d = null; try { d = await env.STORE.get("nutri:" + a.phone, "json"); } catch {} return json({ data: d }, 200, { "cache-control": "no-store" }); }
         if (m === "PUT") { const t = await request.text(); if (t.length > 400000) return json({ error: "كبير كتير" }, 413); try { JSON.parse(t); } catch { return json({ error: "غلط" }, 400); } await env.STORE.put("nutri:" + a.phone, t); return json({ ok: true }); }
         return json({ error: "Method not allowed" }, 405);
