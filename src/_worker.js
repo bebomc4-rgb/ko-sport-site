@@ -6119,13 +6119,17 @@ async function notFoundPage(request, env, ctx) {
   h.set("content-type", "text/html; charset=utf-8"); h.set("cache-control", "no-store"); h.delete("etag");
   return homePage(request, env, new Response(r.body, { status: 404, headers: h }), false, ctx);
 }
+// (v876) رقم هالنسخة من الموقع (من sw.js). إذا انطلب ملف برقم أجدد منها، فالنشر لسا ماشي وهاد السيرفر القديم: الجواب ما بينحفظ.
+// قبل كان بينحفظ سنة (على شبكة Cloudflare وبجهاز الزبون)، فبيضل الملف القديم طالع تحت الرقم الجديد (صارت بـ v875)
+let SITE_V = 0;
+async function siteV(env, request) { if (!SITE_V) try { SITE_V = +(/ko-v(\d+)/.exec(await (await env.ASSETS.fetch(new Request(new URL("/sw.js", request.url)))).text()) || [])[1] || 0; } catch {} return SITE_V; }
 async function staticAsset(request, env) {
   const res = await env.ASSETS.fetch(request);
   const url = new URL(request.url);
   if (res.status === 206 && url.searchParams.has("v")) { const o = new Response(res.body, res); o.headers.set("cache-control", "public, max-age=31536000, immutable"); return o; } // فيديوهات التمارين (Range)
   if (res.status !== 200) return res;
   const out = new Response(res.body, res);
-  if (url.pathname.startsWith("/assets/") && url.searchParams.has("v")) out.headers.set("cache-control", "public, max-age=31536000, immutable");
+  if (url.pathname.startsWith("/assets/") && url.searchParams.has("v")) { const q = +url.searchParams.get("v"), sv = await siteV(env, request); out.headers.set("cache-control", sv && q > sv && q < sv + 1000 ? "no-store" : "public, max-age=31536000, immutable"); }
   else if (url.pathname.endsWith(".json")) out.headers.set("cache-control", "public, max-age=60");
   else out.headers.set("cache-control", "public, max-age=0, must-revalidate");
   if (url.pathname === "/manifest.webmanifest") out.headers.set("content-type", "application/manifest+json; charset=utf-8");

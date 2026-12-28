@@ -1,6 +1,6 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v875";
+const V = "ko-v876";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 // (v838) كاشير الفروع: صفحتو الخفيفة (cash.html) وقارئ الباركود محفوظين لحالهن، فبيفتح فوراً بلا نت. ما بينوجد هالمخزن إلا بجهاز فتح الكاشير (الزباين ما بيتأثّرو)
@@ -25,7 +25,7 @@ async function shellAll() {
   const t = (await shellPut(TPL)) + (await shellPut(ROOT)), c = await caches.open(ASSET), L = new Set([...t.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css)\?v=\d+)"/g)].map((m) => m[1]));
   // (v853) جهاز بياخد النسخة الكاملة (صاحب المتجر، تاجر، موظف): الإصدار الجديد منها كمان بينزل سلف
   const v = (/store\.js\?v=(\d+)/.exec(t) || [])[1]; if (v && (await c.keys()).some((r) => /\/store\.full\.js/.test(r.url))) for (const x of ["js", "css"]) L.add(`/assets/store.full.${x}?v=${v}`);
-  for (const u of L) { try { if (!(await c.match(u))) { const r = await fetch(u); if (r.ok) await c.put(u, r); } } catch (x) {} }
+  for (const u of L) { try { if (!(await c.match(u))) { const r = await fetch(u); if (keepOk(r)) await c.put(u, r); } } catch (x) {} }
   trim(ASSET, 120);
 }
 // طلب صفحة: مع accept، لأن الطلب يلي منعملو هون بيطلع بلاه، والسيرفر ما كان يعرف إنو بدنا صفحة، فالرابط الغلط (متل /zzz) كان يفتح أبيض بدل «ما لقينا هالصفحة»
@@ -113,12 +113,13 @@ async function networkFirst(req, name, timeout, clientId) {
     throw err;
   }
 }
+const keepOk = (r) => !!r && r.ok && !/no-store/.test(r.headers.get("cache-control") || ""); // (v876) جواب من سيرفر لسا قديم (نص النشر) ما بينحفظ
 async function cacheFirst(req, name, max) {
   const c = await caches.open(name);
   const hit = await c.match(req);
   if (hit) return hit;
   const r = await fetch(req);
-  if (r && r.ok) { c.put(req, r.clone()); if (max) trim(name, max); }
+  if (keepOk(r)) { c.put(req, r.clone()); if (max) trim(name, max); }
   return r;
 }
 // (v850) الصور: كل صورة إلها عنوان ما بيتغيّر أبداً، فالمحفوظ بيكفي بلا ما نرجع نسأل عنو. كنا مع كل صورة نرجع نجيبها ونعدّ الـ200 المحفوظين، فالصور كانت تتأخّر
