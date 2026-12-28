@@ -8851,7 +8851,7 @@ async function studyPhotos(env, t0, budget) {
     }
   } catch {}
   // من أحدث 20 ناقصين منختار 6 عشوائي، لحتى دراسة صعبة (ما لقينالها صورة بعد) ما تسدّ الدور كل مرة
-  const todo = idx.filter((x) => !(dm[x[0]] > 0) && !((fl[x[0]] || 0) >= 6) && (x[3] || 1) >= 2).slice(0, 20).sort(() => Math.random() - 0.5).slice(0, 6); // أي دراسة انكتبت (مو لازم تستنى إعادة الكتابة، موضوعها ما بيتغيّر)
+  const todo = idx.filter((x) => !(dm[x[0]] > 0) && !((fl[x[0]] || 0) >= 6)).slice(0, 20).sort(() => Math.random() - 0.5).slice(0, 6); // أي دراسة انكتبت (مو لازم تستنى إعادة الكتابة، موضوعها ما بيتغيّر)
   const sts = (await Promise.all(todo.map((x) => env.STORE.get("study:" + x[0], "json").catch(() => null)))).filter(Boolean);
   const left = budget - (Date.now() - t0);
   if (left < 14000) return null;
@@ -9075,7 +9075,7 @@ async function studiesExtApi(request, env, path, m) {
     try { fl = (await env.STORE.get(UPS_FL, "json")) || {}; } catch {}
     const by = String(new URL(request.url).searchParams.get("p") || "").slice(0, 20);
     // ناقصة صورة، منكتوبة، وما فشلت كتير. من أحدث 30، منقرا أول 10 يلي إلهن وصف جاهز (pq) وما محجوزة
-    const cand = idx.filter((x) => !(dm[x[0]] > 0) && (x[3] || 1) >= 2 && (fl[x[0]] || 0) >= 3 && (fl[x[0]] || 0) < 6).slice(0, 30); // صور النت أول شي (3 دورات تفتيش)، والتصميم بس لليّ ما انلقالها
+    const cand = idx.filter((x) => !(dm[x[0]] > 0) && (fl[x[0]] || 0) >= 3 && (fl[x[0]] || 0) < 8).slice(0, 30); // صور النت أول شي (3 دورات تفتيش)، والتصميم بس لليّ ما انلقالها
     let left = 0;
     for (const x of cand) {
       if (await env.STORE.get("studies:exj:" + x[0])) { left++; continue; } // محجوزة لمتصفح تاني
