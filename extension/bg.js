@@ -898,7 +898,7 @@ async function runBatch(me, S, tok) {
       if (((await SS("studyAt")).studyAt || 0) > Date.now()) return;
       if (k) await sleep(4000); // مو بنفس اللحظة: ما يطلعلهن نفس الدراسة
       let did = 0;
-      for (let guard = 0; guard < 8 && live(me) && !stop; guard++) {
+      for (let guard = 0; guard < 8 && live(me) && !stop && !UPD; guard++) {
         if (todoOf().length || extraOf().length) break; // إجت صور جملة جديدة: رجاع للجملة
         if (guard && !k) await Promise.resolve(refresh(true)).catch(() => {}); // بيبيّن للموقع وللبروفايل التاني إنو هالبروفايل شغّال، وبيشوف إذا إجت جملة
         const now = Date.now();
@@ -910,7 +910,7 @@ async function runBatch(me, S, tok) {
         const J = job.job;
         await setSt({ msg: `🔬 عم جيب صور الدراسات الناقصة (${did})…` });
         const h = { beat: async () => { me.beat = Date.now(); } };
-        const prompt = `Create a realistic, photorealistic professional stock photograph of ${J.q}.` + (J.s ? ` It must clearly show: ${J.s}.` : "") + ` Natural lighting, sharp focus, high detail, true-to-life. Not a drawing, not a cartoon, no text. If any person appears, ONLY an adult man — absolutely no women, no girls, no boys, no children, and no nudity. No text, no watermark, no logo. Horizontal 3:2 framing.`;
+        const prompt = J.p || `Create one realistic professional stock photograph of ${J.s || J.q}. No people, no hands, no text, no logo, no watermark. Natural light, sharp focus. Horizontal 3:2 framing.`; // (2.17.3) النص من الموقع: الشي بس، بلا أشخاص
         try {
           const chat = await openChat(me, h, k, acct, [], "study:" + J.id);
           const d = await chat.first(prompt);

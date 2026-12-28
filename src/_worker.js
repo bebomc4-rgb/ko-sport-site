@@ -8807,14 +8807,26 @@ const UPS_BAD = /\b(wom[ae]n|girls?|female|feminine|lad(y|ies)|mother|mom|bride|
 // v2 (صاحب المتجر: «مابدي نفس الصورة مكررة لكذا دراسة نهائياً، وإذا الدراسة عن أكلة أو مكمّل أو شرب أو تمرين أو إصابة حطها هي بالصورة»):
 // لكل دراسة Gemini بيكتب شو لازم يبين بالصورة بالزبط (q) وشي أعم منو (q2)، ومنفتّش Unsplash عليه. كل صورة بتنستعمل لدراسة وحدة بس
 // (studies:ups2:used)، والفحص بيتأكّد إنو الصورة فعلاً بتبيّن الشي (match) وما فيها نساء/ولاد/عُري. الصور القديمة (v1، مكررة) ما بتنعرض.
-const UPS_SYS = `For each sports-science study line "<id>: <Arabic headline> | <tags> | <area>", write what a stock photo must show.
-- If the study is about a food, drink, supplement or substance: that exact thing (e.g. "blackberries", "beetroot juice", "dark chocolate", "creatine powder", "coffee cup", "chewing gum", "fish oil capsules").
-- If about an exercise or training method: that exercise (e.g. "barbell squat", "nordic hamstring curl", "sprint start", "box jump", "static stretching").
-- If about an injury or body part: that (e.g. "knee brace", "ankle sprain", "shoulder pain", "hamstring stretch").
-- If about a sport: that sport in action (e.g. "swimmer pool", "soccer player", "cyclist road").
-- People only adult men. 1-3 simple English words that a photo site understands.
-q = the exact thing, q2 = a slightly broader fallback, s = short description of what must be visible (for checking).
+// (28/12/2026) صاحب المتجر: «دوّر صور من النت، ومو شرط يكون في شخص بالدراسة». كانت 32 دراسة بلا صورة لأن الوصف نفسو «حامل / طفل / مرضعة»، والفحص بيرفض كل
+// نتيجة. هلق الوصف دايماً شي بينشاف بلا أشخاص (الأكلة، الأداة، الجهاز)، و pqFix بيتأكد: إذا طلع فيه كلمة ممنوعة بياخد شي عام للقسم. pq.v = 2 = وصف بالقاعدة الجديدة
+const UPS_SYS = `For each sports-science study line "<id>: <Arabic headline> | <tags> | <area>", choose ONE real OBJECT or SCENE that a stock photo site surely has and that stands for the study. NO person is needed in the photo.
+- Food, drink, supplement or substance: that exact thing (e.g. "blackberries", "beetroot juice", "dark chocolate", "creatine powder", "coffee cup", "chewing gum", "fish oil capsules").
+- Exercise or training method: the exercise or its equipment (e.g. "barbell squat", "dumbbells", "jump rope", "yoga mat", "treadmill", "running shoes").
+- Injury, disease or body part: the tool or object of it (e.g. "knee brace", "ice pack", "blood glucose meter", "blood pressure monitor", "stethoscope", "x-ray", "pills").
+- A sport: that sport or its equipment (e.g. "swimming pool lanes", "soccer ball", "road bicycle").
+- Study about women, pregnancy, breastfeeding, mothers, babies, children, teenagers, or a patient group: NEVER show or name them. Show the THING the study used or measured (gestational diabetes → "blood glucose meter"; diet for children → "vegetables plate"; school sport → "basketball court"; app or phone messages → "smartphone"; vitamins in pregnancy → "vitamin capsules"; researchers → "microscope").
+- NEVER write any of these words: woman, women, girl, lady, mother, pregnant, pregnancy, breastfeeding, baby, child, children, kid, boy, teen, family, patient, surgery.
+q = the exact thing, 1-3 simple English words; q2 = a slightly broader thing, also without people; s = the same visible thing in 1-5 words (for checking).
 Return ONLY JSON like {"12345":{"q":"blackberries","q2":"berries","s":"blackberries"}}.`;
+const UPS_FL = "studies:ups2:fail4"; // كم مرة ما زبطت صورة هالدراسة (fail4: بلّش من جديد مع الوصف الجديد)
+const PQ_BAD = /\b(wom[ae]n|girls?|female|lad(y|ies)|moms?|mothers?|maternal|pregnan\w*|prenatal|breast\w*|nursing|bab(y|ies)|infants?|newborns?|child(ren)?\w*|kids?|boys?|teen\w*|adolescents?|preschool\w*|pediatric\w*|famil(y|ies)|patients?|surg\w*|operation|nude|naked)\b/i;
+const PQ_FALL = { nutrition: ["healthy meal", "vegetables"], medicine: ["stethoscope", "medical equipment"], training: ["dumbbells", "gym equipment"] };
+const studyPrompt = (x) => `Realistic professional photograph of ${x}, close-up, the subject fills the frame, clean simple neutral background, soft natural light, sharp focus, high detail. No people, no hands, no faces, no body parts, no text, no letters, no logos, no watermark.`;
+function pqFix(v, c) {
+  const t = (x, n) => String((x && typeof x === "string" && !PQ_BAD.test(x) && x) || "").trim().slice(0, n), F = PQ_FALL[c] || PQ_FALL.training, o = v && typeof v === "object" ? v : { q: v };
+  const q = t(o.q, 60) || t(o.q2, 60) || F[0], same = q === t(o.q, 60);
+  return { q, q2: t(o.q2, 60) || F[1], s: (same && !/\b(m[ae]n|males?|athletes?|persons?|people|hands?|surgeons?|players?)\b/i.test(o.s || "") && t(o.s, 80)) || q, v: 2 };
+}
 // كذا مفتاح Unsplash بالدور (أمر صاحب المتجر 25/11/2026، وهو عارف إنو Unsplash ممكن يوقّف الحسابات): UNSPLASH_ACCESS_KEY،
 // UNSPLASH_ACCESS_KEY2 … 10. كل مفتاح إلو حدّو (studies:ups:rl2) وانتظارو؛ لما واحد يخلص منكمّل بيلي بعدو.
 const upsKeys = (env) => ["", 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => env["UNSPLASH_ACCESS_KEY" + i]).filter(Boolean);
@@ -8837,7 +8849,7 @@ async function studyPhotos(env, t0, budget) {
     return r;
   };
   let idx = []; try { idx = (await env.STORE.get("studies:idx", "json")) || []; } catch {}
-  let dm = {}, fl = {}; try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; fl = await env.STORE.get("studies:ups2:fail3", "json"); if (!fl) { const f2 = (await env.STORE.get("studies:ups2:fail2", "json")) || {}; fl = {}; for (const k in f2) fl[k] = Math.min(f2[k], 3); } } catch {} // dm: id → 1 (إلها صورة)؛ fl: كم مرة ما لقينا صورة
+  let dm = {}, fl = {}; try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; fl = (await env.STORE.get(UPS_FL, "json")) || {}; } catch {} // dm: id → 1 (إلها صورة)؛ fl: كم مرة ما لقينا صورة
   // من أحدث 20 ناقصين منختار 6 عشوائي، لحتى دراسة صعبة (ما لقينالها صورة بعد) ما تسدّ الدور كل مرة
   const todo = idx.filter((x) => !(dm[x[0]] > 0) && !((fl[x[0]] || 0) >= 6) && (x[3] || 1) >= 2).slice(0, 20).sort(() => Math.random() - 0.5).slice(0, 6); // أي دراسة انكتبت (مو لازم تستنى إعادة الكتابة، موضوعها ما بيتغيّر)
   const sts = (await Promise.all(todo.map((x) => env.STORE.get("study:" + x[0], "json").catch(() => null)))).filter(Boolean);
@@ -8846,7 +8858,7 @@ async function studyPhotos(env, t0, budget) {
   // شو لازم يبين بالصورة (pq) بينحفظ بالدراسة، فمنسأل مرة وحدة بس لكل دراسة
   // إذا Gemini خالص حدّو (الملخّصات واقفة بـ studies:wait)، ما منضيّع وقت الدفعة بـ 20 محاولة 429: Workers AI على طول
   const noGem = Date.now() < +((await env.STORE.get("studies:wait")) || 0);
-  const map = {}; for (const s of sts) if (s.pq && s.pq.q) map[s.id] = s.pq;
+  const map = {}; for (const s of sts) if (s.pq && s.pq.q && s.pq.v === 2) map[s.id] = s.pq;
   const need = sts.filter((s) => !map[s.id]), got = () => need.every((s) => map[s.id]);
   let gm = { err: "" }, wErr = "";
   if (need.length) {
@@ -8865,7 +8877,7 @@ async function studyPhotos(env, t0, budget) {
       if (o && typeof o === "object" && !Array.isArray(o) && Object.keys(o).length) Object.assign(map, o); else wErr += ` | ${m.split("/").pop()}: ${String(typeof raw === "object" ? JSON.stringify(raw) : raw || "").slice(0, 90)}`;
     } catch (e) { wErr += ` | ${m.split("/").pop()}: ${String((e && e.message) || e).slice(0, 90)}`; }
   }
-    for (const s of need) { const v = map[s.id]; if (v && typeof v === "object" && v.q) { const cur = await env.STORE.get("study:" + s.id, "json").catch(() => null); if (cur) { cur.pq = { q: String(v.q).slice(0, 60), q2: String(v.q2 || "").slice(0, 60), s: String(v.s || "").slice(0, 80) }; await env.STORE.put("study:" + s.id, JSON.stringify(cur)); } } }
+    for (const s of need) { let v = map[s.id]; if (v) v = map[s.id] = pqFix(v, s.c); if (v) { const cur = await env.STORE.get("study:" + s.id, "json").catch(() => null); if (cur) { cur.pq = v; await env.STORE.put("study:" + s.id, JSON.stringify(cur)); } } }
   }
   if (sts.length && !Object.keys(map).length) return { err: ("subjects " + String(gm.err || "").slice(0, 60) + wErr).slice(0, 300) };
   let used = {}, bad = {}; try { used = (await env.STORE.get("studies:ups2:used", "json")) || {}; bad = (await env.STORE.get("studies:ups:ok", "json")) || {}; } catch {}
@@ -8917,7 +8929,7 @@ async function studyPhotos(env, t0, budget) {
     if ((fl[s.id] || 0) >= 3) {
       if (dl - Date.now() < 14000) return false;
       const subj = String(m.s || m.q || "").slice(0, 80), cost = { n: 0 };
-      const d = await studyDraw(env, `Realistic professional photograph of ${subj}, close-up, the subject fills the frame, clean simple neutral background, soft natural light, sharp focus, high detail. No people, no hands, no faces, no body parts, no text, no letters, no logos, no watermark.`, cost, dl);
+      const d = await studyDraw(env, studyPrompt(subj), cost, dl);
       if (!d.b) { dbg.push([s.id, "gen", "draw fail"]); return true; }
       const chk = await studyImgCheck(env, d.b, cost, dl, false, subj, noGem);
       dbg.push([s.id, "gen " + subj.slice(0, 20), chk, Date.now() - t0]);
@@ -8955,7 +8967,7 @@ async function studyPhotos(env, t0, budget) {
     if (noS.length) try { // شو لازم يبين بالصورة، لهالدراسات يلي انحطّلها صورة قبل ما نصير نحفظو
       const out = await exlRace(env.AI.run(AI_TR_MODELS[2], { messages: [{ role: "system", content: UPS_SYS }, { role: "user", content: noS.map((s) => `${s.id}: ${String(s.t || "").slice(0, 160)} | ${(s.tags || []).join(", ")} | ${s.c}`).join("\n") }], max_tokens: 500, temperature: 0.2 }), 9000);
       const raw = String(exlAiText(out) || ""); const o = {}; for (const mm of raw.matchAll(/"(\d{5,10})"\s*:\s*(\{[^{}]*\})/g)) { try { o[mm[1]] = JSON.parse(mm[2]); } catch {} }
-      for (const x of noS) if (o[x.id] && o[x.id].q) x.pq = { q: String(o[x.id].q).slice(0, 60), q2: String(o[x.id].q2 || "").slice(0, 60), s: String(o[x.id].s || "").slice(0, 80) };
+      for (const x of noS) if (o[x.id] && o[x.id].q) x.pq = pqFix(o[x.id], x.c);
     } catch {}
     await Promise.all(vs.map(async (x) => {
       if (!(x.pq && x.pq.q) || dl - Date.now() < 6000) return;
@@ -8971,7 +8983,7 @@ async function studyPhotos(env, t0, budget) {
     }));
   }
   if (verCh) await env.STORE.put("studies:ups2:ver", JSON.stringify(ver));
-  if (ch) { await env.STORE.put("studies:imgs6", JSON.stringify(dm)); await env.STORE.put("studies:ups2:fail3", JSON.stringify(fl)); await env.STORE.put("studies:ups2:used", JSON.stringify(used)); await env.STORE.put("studies:ups:ok", JSON.stringify(bad)); }
+  if (ch) { await env.STORE.put("studies:imgs6", JSON.stringify(dm)); await env.STORE.put(UPS_FL, JSON.stringify(fl)); await env.STORE.put("studies:ups2:used", JSON.stringify(used)); await env.STORE.put("studies:ups:ok", JSON.stringify(bad)); }
   await env.STORE.put("studies:ups:rl2", JSON.stringify(K));
   if (!sts.length && !vc.length) return null; // ما ضل شي: لا صور ناقصة ولا فحص
   return { made, left: idx.filter((x) => !(dm[x[0]] > 0)).length, rem, keys: keys.length, dbg, ...(err ? { err: err.slice(0, 160) } : {}) };
@@ -9063,17 +9075,17 @@ async function studiesExtApi(request, env, path, m) {
     let idx = [], dm = {}, fl = {};
     try { idx = (await env.STORE.get("studies:idx", "json")) || []; } catch {}
     try { dm = (await env.STORE.get("studies:imgs6", "json")) || {}; } catch {}
-    try { fl = (await env.STORE.get("studies:ups2:fail3", "json")) || {}; } catch {}
+    try { fl = (await env.STORE.get(UPS_FL, "json")) || {}; } catch {}
     const by = String(new URL(request.url).searchParams.get("p") || "").slice(0, 20);
     // ناقصة صورة، منكتوبة، وما فشلت كتير. من أحدث 30، منقرا أول 10 يلي إلهن وصف جاهز (pq) وما محجوزة
-    const cand = idx.filter((x) => !(dm[x[0]] > 0) && (x[3] || 1) >= 2 && (fl[x[0]] || 0) < 12).slice(0, 30);
+    const cand = idx.filter((x) => !(dm[x[0]] > 0) && (x[3] || 1) >= 2 && (fl[x[0]] || 0) >= 3 && (fl[x[0]] || 0) < 6).slice(0, 30); // صور النت أول شي (3 دورات تفتيش)، والتصميم بس لليّ ما انلقالها
     let left = 0;
     for (const x of cand) {
       if (await env.STORE.get("studies:exj:" + x[0])) { left++; continue; } // محجوزة لمتصفح تاني
       const s = await env.STORE.get("study:" + x[0], "json").catch(() => null);
-      if (!s || !(s.pq && s.pq.q)) continue;
+      if (!s || !(s.pq && s.pq.q && s.pq.v === 2)) continue;
       await env.STORE.put("studies:exj:" + x[0], by || "1", { expirationTtl: 300 }); // حجز 5 دقايق
-      return json({ job: { id: x[0], q: String(s.pq.q).slice(0, 80), s: String(s.pq.s || s.pq.q).slice(0, 100) } }, 200, nos);
+      return json({ job: { id: x[0], q: String(s.pq.q).slice(0, 80), s: String(s.pq.s || s.pq.q).slice(0, 100), p: "Create one image. " + studyPrompt(String(s.pq.s || s.pq.q).slice(0, 80)) + " Horizontal 3:2 framing." } }, 200, nos);
     }
     return json({ job: null, ...(left ? { busy: left } : {}) }, 200, nos);
   }
@@ -9091,8 +9103,8 @@ async function studiesExtApi(request, env, path, m) {
     if (chk === "na") return json({ retry: true }, 200, nos); // الفحص ما اشتغل: ما منعاقب، جرّب بعدين
     await env.STORE.delete("studies:exj:" + id).catch(() => {});
     if (chk !== "ok") { // نساء/ولاد/عُري أو ما بتبيّن الموضوع: منعدّها فشلة
-      let fl = {}; try { fl = (await env.STORE.get("studies:ups2:fail3", "json")) || {}; } catch {}
-      fl[id] = (fl[id] || 0) + 1; await env.STORE.put("studies:ups2:fail3", JSON.stringify(fl)).catch(() => {});
+      let fl = {}; try { fl = (await env.STORE.get(UPS_FL, "json")) || {}; } catch {}
+      fl[id] = (fl[id] || 0) + 1; await env.STORE.put(UPS_FL, JSON.stringify(fl)).catch(() => {});
       return json({ ok: false, reason: chk }, 200, nos);
     }
     await env.STORE.put("img:p" + id, bytes, { metadata: { type: imgType(bytes) } });
