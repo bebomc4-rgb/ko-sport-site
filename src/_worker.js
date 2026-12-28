@@ -4524,14 +4524,15 @@ async function wholesaleApi(request, env, path, m) {
     }
     // (v524) صاحب المتجر: «بدي أول شي تتعدّل على Gemini بعدين تنرفع». المنتج يلي لسا عم ينقرا/يتعدّل (أو ناطر رصيد) ما بيبيّن بالمتجر؛
     // بيبيّن بس للوحة والإضافة (لحتى يشتغلو عليه). بعد التعديل بيطلع لحالو فوق، والأصلية محفوظة بـ orig متل الباقي
-    const staff = isAdmin(request, env, "wsext");
-    const me = await acctFromReq(request, env).catch(() => null), own = isAdmin(request, env) || WS_PHONES0.includes((me || {}).phone);
+    // (v877) صاحب المتجر فات عالجملة من الصفحة الرئيسية (?as=t): بيوصلو نفس يلي بيوصل للتاجر بالزبط (بلا سعرو، ولا صور المورّد، ولا يلي لسا مو جاهز)
+    const asT = new URL(request.url).searchParams.get("as") === "t", staff0 = isAdmin(request, env, "wsext"), staff = staff0 && !asT;
+    const me = await acctFromReq(request, env).catch(() => null), own0 = isAdmin(request, env) || WS_PHONES0.includes((me || {}).phone), own = own0 && !asT;
     // (v525) «📥 جديد من الواتساب»: صندوق لصاحب المتجر بس (inbox)، ما بيبيّن للزباين لحتى ينقلو للأساسي
     // (v546) «ما بدي نهائياً يستهلك حصتي على تعديل صور مكررة من الواتساب»: صور الواتساب ما بتتعدّل لحالها. بتضل بصندوق الواتساب بصورتها الأصلية،
     // وإنت بتقرّر: «📦 انقل وعدّل» = هلق بس بتوصل للإضافة وبتتعدّل وبتطلع للزباين؛ «🗑 احذف» للمكرر = ولا صورة انصرفت عليها
     const isExt = env.__role === "wsext";
     const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
-    const cfg = isAdmin(request, env, "wsext") ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
+    const cfg = staff ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v846) الإضافة كانت تنزّل القائمة كلها (400 ك.ب) كل ربع دقيقة على نت بطيء. ?work=1 = بس المنتجات يلي بدها شغل
     const WQ = new URL(request.url).searchParams, live = isExt && WQ.get("work") === "1" && WQ.get("p") ? await wsLive(WQ.get("p"), +WQ.get("t0") || 0) : undefined; // (v870) مين شغّال من بروفايلات الإضافة
     if (staff && WQ.get("work") === "1") return json({ ...(live ? { live } : {}), items: items.filter((x) => !x.ed || wsMissing(x).length).sort((a, b) => (a.cmp ? 1 : 0) - (b.cmp ? 1 : 0)), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
@@ -4541,7 +4542,7 @@ async function wholesaleApi(request, env, path, m) {
     const soldAll = (await env.STORE.get("wholesale:sold", "json").catch(() => null)) || {}, scut = Date.now() - 60 * 864e5, sold = {};
     for (const [k, L] of Object.entries(soldAll)) { const n = (Array.isArray(L) ? L : []).filter((t) => t > scut).length; if (n) sold[k] = n; }
     const vipMe = !!(me && me.phone && offers.vip.pct > 0 && offers.vip.phones.includes(ordPhone(me.phone))); // (v689)
-    const offersOut = own || staff ? offers : { ...offers, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env);
+    const offersOut = own0 || staff0 ? offers : { ...offers, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env);
     const mk = await wsMarkup(env), itemsMk = staff || !(mk > 0) ? items : items.map((x) => wsMarkItem(x, mk, own)); // (v771)
     const itemsOut = own || staff ? itemsMk : itemsMk.filter(wsPriced).map(wsForTrader); // (v843) بلا الصورة الأصلية ولا أي معلومة عن المورّد. (v845) وبلا يلي ما إلو سعر
     return json({ items: itemsOut, own, ...(own ? { markup: mk } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });

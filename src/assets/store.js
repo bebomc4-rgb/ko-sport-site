@@ -1340,7 +1340,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, av: socAv, LV: SOC_LV, lvI: socLvI, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=876"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=877"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -3008,6 +3008,7 @@
   }
   // تسجيل دخول/خروج، «👁 متل الزبون»، أو تغيير الاختيار: المعاينة بتنطبق أو بتنشال
   function kthSync() {
+    vmSync();
     const h = document.documentElement, t = kthId();
     if (RAW && (t !== (h.dataset.kth || "") || kthParts(t).join(" ") !== (h.dataset.kp || ""))) { useSettings(RAW); applyDesign(); chrome(); }
     kpkBar();
@@ -3120,6 +3121,19 @@
   function asCust() { try { return localStorage.getItem("ko_ascust") === "1"; } catch { return false; } }
   function koOwn() { return koOwnRaw() && !asCust() && !ipv(); }
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
+  // (v877) صاحب المتجر 28/12/2026: «بدي لما فوت على قسم التجار من الصفحة الرئيسية يظهرلي كأنو زبون، ومن كلشي بالصفحة الرئيسية، لكن لما فوت على أيا قسم من حسابي يظهر متل ما هو لأنو أنا صاحب الموقع».
+  // VM = "c": فات من الرئيسية ← متل الزبون (بلا أدواتو ولا أسعارو). "o": فات من «حسابي» أو من صفحة إلو بس أو من رابط مباشر ← كلشي متل ما هو.
+  // كل صفحة بسجل المتصفح بتتذكّر كيف انفتحت (history.state.vm)، فالرجوع والتحديث بيضلّو صح. koOwn() = مسموحلو يفوت، ownT() = بتبيّن أدواتو هلق.
+  let VM = "";
+  function ownT() { return koOwn() && VM !== "c"; }
+  function vmSync() {
+    if (!koOwnRaw()) return;
+    const [, a, b = ""] = curRoute().split("/"), hs = history.state || {}; if (!VM) try { VM = sessionStorage.getItem("ko_vm") || ""; } catch {}
+    const v = !a ? "c" : /^(account|branch|goods|decide|idcard)$/.test(a) || (a === "wholesale" && /^~(np|wa|ok|dup|trash)$/.test(b)) || (a === "exlib" && /^(women|review|covers)$/.test(b)) ? "o" : hs.vm || VM || "o";
+    if (hs.vm !== v) try { history.replaceState({ ...hs, vm: v }, ""); } catch {}
+    if (v === VM) return; VM = v; try { sessionStorage.setItem("ko_vm", v); } catch {}
+    WSI = null; WS_OWN = false; WS_MARK = 0; WS_KEEP = null; WS_DIRTY.clear(); exl.selOn = false; exl.sel = new Set(); // قائمة التاجر غير قائمة صاحب المتجر: بتنجاب من جديد
+  }
   // (14/12/2026) صاحب المتجر: «الجملة ليش ظاهر للزباين؟»: رقمو مسموحلو بالجملة، فكانت تضل تبيّن بوضع «متل الزبون». هلق بوضع الزبون وبإطار الآيفون الجملة مخفية متل أي زبون عادي
   function wsVis() { return koOwn() || (!asCust() && !ipv() && !!(acct() && acct().account && acct().account.ws)); }
   // (v775) صاحب المتجر 20/12/2026: «بدي موقع الجملة ما يقدر أي مخلوق يعمل سكرين شوت حتى أنا».
@@ -3217,12 +3231,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=876"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=877"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=876"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=877"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -3341,7 +3355,7 @@
       <div class="exl exl-t-${esc(c.theme || "site")} exl-sh-${esc(c.shape || "round")}">
       <div class="crumbs"><a href="#/account">حسابي</a></div>
       <h1 class="page-title">📚 مكتبة التمارين</h1>
-      ${koOwn() ? '<a class="btn btn-ghost sm exl-wlink" href="#/exlib/women">👩 صور النساء: اختار البديل</a> <a class="btn btn-ghost sm exl-wlink" href="#/exlib/review">🔎 راجع توزيع العضلات</a>' : ""}
+      ${ownT() ? '<a class="btn btn-ghost sm exl-wlink" href="#/exlib/women">👩 صور النساء: اختار البديل</a> <a class="btn btn-ghost sm exl-wlink" href="#/exlib/review">🔎 راجع توزيع العضلات</a>' : ""}
       <input type="search" class="exl-q" placeholder="دوّر على تمرين بالعربي أو الإنكليزي" aria-label="بحث">
       <div class="exl-nav" data-exl-nav></div>
       <div data-exl-body></div>
@@ -3672,7 +3686,7 @@
     const n = idx === "" ? -1 : +idx, p = n >= 0 ? D.P[n] : null;
     const wrap = (inner) => `<div class="exl exl-t-${esc(c.theme || "site")} exl-sh-${esc(c.shape || "round")}"><div class="crumbs"><a href="#/account">حسابي</a></div>${inner}</div>`;
     const miss = p ? exl.pmiss[n] : 0;
-    if (p && miss && !koOwn()) { location.replace("#/exlib/programs"); return; } // ناقص = مخفي
+    if (p && miss && !ownT()) { location.replace("#/exlib/programs"); return; } // ناقص = مخفي
     if (p) {
       let tot = 0, hit = 0; const dn = window.KOExl.days(p.w, D.EX);
       const ws = p.w.map((w, k) => `<h2 class="exl-h">${esc(dn[k])}</h2><div class="exl-pg-ex">${w[1].map((x) => {
@@ -3684,14 +3698,14 @@
       }).join("")}</div>`).join("");
       app.innerHTML = wrap(`<div class="exl-nav"><a href="#/exlib">المكتبة</a><span class="exl-sep">‹</span><a href="#/exlib/programs">البرامج</a></div>
         <h1 class="page-title exl-pg-t" dir="auto">${esc(exlPT(n, p))}</h1>${exl.progAr[n] && c.showEn !== false ? `<p class="exl-en" dir="ltr">${esc(p.t)}</p>` : ""}
-        <div class="exl-pg-hd"><span class="exl-pg-cv">${exlCover(p)}</span><div><p class="exl-pg-m">${esc(exlMeta(p))}</p><p class="exl-pg-m">${exlCnt(tot)}</p>${koOwn() && hit < tot ? `<p class="exl-pg-m">${hit} من ${tot} إلهن صورة من المكتبة</p>` : ""}${miss ? `<p class="exl-pg-m exl-pg-bad">ناقص: ${exlCnt(miss)} بلا عدد تكرار. مخفي عن الزباين لحد ما يكمل</p>` : ""}</div></div>
-        ${p.d ? `<div class="exl-pg-d"><b>وصف البرنامج</b>${exl.progDar && exl.progDar[n] ? `<p dir="auto">${esc(exl.progDar[n])}</p>${koOwn() ? `<details><summary>النص الأصلي (إنكليزي)</summary><p dir="ltr">${esc(p.d)}</p></details>` : ""}` : `<p dir="ltr">${esc(p.d)}</p>`}</div>` : ""}${ws}`);
+        <div class="exl-pg-hd"><span class="exl-pg-cv">${exlCover(p)}</span><div><p class="exl-pg-m">${esc(exlMeta(p))}</p><p class="exl-pg-m">${exlCnt(tot)}</p>${ownT() && hit < tot ? `<p class="exl-pg-m">${hit} من ${tot} إلهن صورة من المكتبة</p>` : ""}${miss ? `<p class="exl-pg-m exl-pg-bad">ناقص: ${exlCnt(miss)} بلا عدد تكرار. مخفي عن الزباين لحد ما يكمل</p>` : ""}</div></div>
+        ${p.d ? `<div class="exl-pg-d"><b>وصف البرنامج</b>${exl.progDar && exl.progDar[n] ? `<p dir="auto">${esc(exl.progDar[n])}</p>${ownT() ? `<details><summary>النص الأصلي (إنكليزي)</summary><p dir="ltr">${esc(p.d)}</p></details>` : ""}` : `<p dir="ltr">${esc(p.d)}</p>`}</div>` : ""}${ws}`);
       app.onchange = null;
       app.onclick = (ev) => { const t = ev.target.closest("[data-exl-id]"); if (t) exlOpen(t.dataset.exlId); };
       exlVids(app, "io3"); exlRest(ry);
       return;
     }
-    const f = exl.pf, L0 = D.P, bad = f.bad && koOwn(), okP = (i) => (bad ? exl.pmiss[i] > 0 : !exl.pmiss[i]), nBad = exl.pmiss.filter(Boolean).length; // bad: صاحب المتجر بيشوف الناقصة
+    const f = exl.pf, L0 = D.P, bad = f.bad && ownT(), okP = (i) => (bad ? exl.pmiss[i] > 0 : !exl.pmiss[i]), nBad = exl.pmiss.filter(Boolean).length; // bad: صاحب المتجر بيشوف الناقصة
     // تصنيف البرامج حسب الرياضة مرة وحدة (بعد ما توصل الترجمة العربية)
     if (!exl.psp || exl.psp.length !== L0.length) exl.psp = L0.map((x, i) => [exlCatOf(x, i, L0.length)]);
     const spc = {}; exl.psp.forEach((a, i) => okP(i) && a.forEach((k) => { spc[k] = (spc[k] || 0) + 1; }));
@@ -3699,7 +3713,7 @@
     if (f.sp && !spc[f.sp]) f.sp = "";
     const pgCard = ([x, i]) => `<a class="exl-pg-card" href="#/exlib/programs/${i}"><span class="exl-pg-cv">${exlCover(x)}</span><b dir="auto">${esc(exlPT(i, x))}</b><small>${esc(exlMeta(x))}</small></a>`;
     const chip = (k, v, label, cur) => `<button type="button" class="chip exl-chip${String(cur) === String(v) ? " on" : ""}" data-pf="${k}" data-v="${v}">${label}</button>`;
-    const CV = koOwn() && exl.pcov && exl.pcov.W.length ? exl.pcov : null, nCov = CV ? CV.W.filter((c) => !(CV.S[c] || {}).s).length : 0; // صور البنات: كم وحدة لسا ناطرة اختيارو
+    const CV = ownT() && exl.pcov && exl.pcov.W.length ? exl.pcov : null, nCov = CV ? CV.W.filter((c) => !(CV.S[c] || {}).s).length : 0; // صور البنات: كم وحدة لسا ناطرة اختيارو
     // الصفحة بتنرسم مرة وحدة، والبحث والفلاتر بيحدّثو القائمة بس (إعادة رسم المربع كانت تسكّر الكيبورد مع كل حرف)
     app.innerHTML = wrap(`<div class="exl-nav"><a href="#/exlib">المكتبة</a><span class="exl-sep">‹</span><b>البرامج</b></div>
       <h1 class="page-title">📋 برامج التمرين</h1>
@@ -3708,7 +3722,7 @@
       <div class="exl-pg-fl"><span class="exl-pgl">المستوى</span>${chip("lv", 0, "الكل", f.lv)}${[1, 2, 3].map((v) => chip("lv", v, EXL_LV[v], f.lv)).join("")}</div>
       <div class="exl-pg-fl"><span class="exl-pgl">الأيام</span>${chip("dy", 0, "الكل", f.dy)}${[2, 3, 4, 5, 6, 7].map((v) => chip("dy", v, v === 7 ? "7+" : v, f.dy)).join("")}</div>
       ${nCov ? `<a class="exl-prog-bn exc-bn" href="#/exlib/covers"><span>👩</span><b>صور فيها بنات</b><small>إلك بس: ${cntAr(nCov, "صورة وحدة", "صورتين", "صور", "صورة")} ناطرة اختيارك، وهلق طالع بدالها غلاف KO</small></a>` : ""}
-      ${koOwn() && (nBad || CV) ? `<div class="exl-pg-fl"><span class="exl-pgl">إلك بس</span>${nBad ? chip("bad", 0, `كاملة<span class="exl-spn">${L0.length - nBad}</span>`, f.bad || 0) + chip("bad", 1, `ناقصة ومخفية<span class="exl-spn">${nBad}</span>`, f.bad || 0) : ""}${CV && !nCov ? `<a class="chip exl-chip" href="#/exlib/covers">صور البنات<span class="exl-spn">${CV.W.length}</span></a>` : ""}</div>` : ""}
+      ${ownT() && (nBad || CV) ? `<div class="exl-pg-fl"><span class="exl-pgl">إلك بس</span>${nBad ? chip("bad", 0, `كاملة<span class="exl-spn">${L0.length - nBad}</span>`, f.bad || 0) + chip("bad", 1, `ناقصة ومخفية<span class="exl-spn">${nBad}</span>`, f.bad || 0) : ""}${CV && !nCov ? `<a class="chip exl-chip" href="#/exlib/covers">صور البنات<span class="exl-spn">${CV.W.length}</span></a>` : ""}</div>` : ""}
       <div class="exl-count" data-pcnt></div>
       <div class="exl-pg-grid"></div>
       <div class="exl-more" data-pmore></div>`);
@@ -3848,7 +3862,7 @@
   function exlCardHtml(x, auto, en) {
       const ar = x.a || "";
       const main = ar || x.n; // إذا ما في ترجمة بعد، الاسم الإنكليزي هو الأساسي
-      const own = koOwn() ? `<div class="exl-q"><button type="button" class="btn btn-dark sm" data-q-mv="${x.i}">↔️ نقل</button><button type="button" class="btn btn-ghost sm" data-q-nm="${x.i}">✏️ الاسم</button><button type="button" class="btn btn-ghost sm" data-q-del="${x.i}">🗑 حذف</button></div>` : ""; // صاحب المتجر: الزرين على كل تمرين
+      const own = ownT() ? `<div class="exl-q"><button type="button" class="btn btn-dark sm" data-q-mv="${x.i}">↔️ نقل</button><button type="button" class="btn btn-ghost sm" data-q-nm="${x.i}">✏️ الاسم</button><button type="button" class="btn btn-ghost sm" data-q-del="${x.i}">🗑 حذف</button></div>` : ""; // صاحب المتجر: الزرين على كل تمرين
       return (own ? '<div class="exl-cw">' : "") + `<button type="button" class="exl-card${exl.sel && exl.sel.has(x.i) ? " sel" : ""}" data-exl-id="${x.i}"><span class="exl-pic">${exlMedia(x, "", auto)}</span><span class="exl-tx"><b${ar ? "" : ' dir="ltr"'}>${esc(main)}</b>${en && ar ? `<small class="exl-en" dir="ltr">${esc(x.n)}</small>` : ""}<span class="exl-tags"><span class="exl-tag">${exlI("m", x.m)}${esc(EXL_M[x.m] || x.m)}</span><span class="exl-tag">${exlI("e", x.e)}${esc(EXL_E[x.e] || x.e)}</span></span></span></button>` + (own ? own + "</div>" : "");
   }
   // النزول لتحت بيفتح باقي التمارين لحالو (بلا زر «عرض المزيد»): دفعة جديدة بتنضاف لما توصل لآخر القائمة تقريباً
@@ -3866,7 +3880,7 @@
     g.className = "exl-grid" + (list ? " exl-list" : "");
     g.style.gridTemplateColumns = list ? "" : `repeat(${exlN(c.xCols, 1, 4, 2)},minmax(0,1fr))`;
     g.style.setProperty("--exl-pic", sz + "px"); exlLook(g, c);
-    { const ct = app.querySelector("[data-exl-count]"); ct.textContent = exlCnt(L.length); if (koOwn()) ct.insertAdjacentHTML("beforeend", `${exl.selOn ? "" : ' <button type="button" class="exl-selfab" data-sel-on>☑️ تحديد</button>'}${exl.selOn ? ' <button type="button" class="btn btn-ghost sm" data-sel-all>حدّد الكل هون</button>' : ""}`); }
+    { const ct = app.querySelector("[data-exl-count]"); ct.textContent = exlCnt(L.length); if (ownT()) ct.insertAdjacentHTML("beforeend", `${exl.selOn ? "" : ' <button type="button" class="exl-selfab" data-sel-on>☑️ تحديد</button>'}${exl.selOn ? ' <button type="button" class="btn btn-ghost sm" data-sel-all>حدّد الكل هون</button>' : ""}`); }
     const auto = c.autoplay !== false, en = c.showEn !== false;
     const from = more && g._n ? g._n : 0, to = Math.min(L.length, exl.n);
     const html = L.slice(from, to).map((x) => exlCardHtml(x, auto, en)).join("");
@@ -3899,7 +3913,7 @@
         bx.querySelector("[data-my-add]").onclick = () => { exlMyAdd(x.i, bx.querySelector("[data-my-day]").value); toast("انضاف لبرنامجك ✓"); };
       }
       // صاحب المتجر (24/11/2026): «نقل» التمرين الغلط لعضلتو وأداتو الصح، و«حذف» إذا مكرر
-      if (bx && koOwn()) {
+      if (bx && ownT()) {
         const mains = EXL_MORD.filter((k) => k !== "Upper Arms" && k !== "Thighs" && k !== "Other");
         const opts = mains.map((k) => EXL_SUBS[k] ? `<optgroup label="${esc(EXL_M[k] || k)}">${EXL_SUBS[k].filter((s, j, a) => a.indexOf(s) === j && exlMG(s) === k).map((s) => `<option value="${s}"${s === x.m ? " selected" : ""}>${esc(EXL_M[s] || s)}</option>`).join("")}</optgroup>` : `<option value="${k}"${k === x.m ? " selected" : ""}>${esc(EXL_M[k] || k)}</option>`).join("");
         const eqs = [...new Set(exl.L.map((y) => y.e))].sort((a, b) => String(EXL_E[a] || a).localeCompare(String(EXL_E[b] || b), "ar"));
@@ -4040,7 +4054,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=876";
+    const url = "/exlib-print.html?v=877";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -4358,10 +4372,10 @@
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
     if (WSI && Date.now() < WS_HOLD) return WSI; // (v771) لحظة بعد تغيير زيادة الأسعار
     try {
-      const A1 = acct(), r = await fetch("/api/wholesale", { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
+      const vm = VM, A1 = acct(), r = await fetch("/api/wholesale" + (vm === "c" ? "?as=t" : ""), { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
       if (r.status === 403 || r.status === 401) return false;
       if (!r.ok) throw new Error(String(r.status));
-      const j = await r.json(); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now(); WS_MARK = WS_OWN ? +j.markup || 0 : 0;
+      const j = await r.json(); if (vm !== VM) return wsFetch(true); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now(); WS_MARK = WS_OWN ? +j.markup || 0 : 0;
       if (j.offers) { WS_OFF = j.offers; store.set("ko_wsoff", WS_OFF); } if (j.loyal) { WS_LOYAL = j.loyal; store.set("ko_wsloyal", WS_LOYAL); } WS_SOLD = j.sold || {}; if (Array.isArray(j.bundles)) { WS_BUN = j.bundles; store.set("ko_wsbun", WS_BUN); }
       return WSI;
     } catch { return null; }
@@ -4473,7 +4487,7 @@
   function wsCard(x) {
     const mp = wsMinPrice(x), cs = wsCs(x), pk = wsPics(x), n = pk.length, href = wsHref(x), cov = (pk.find((q) => q.u) || {}).u || x.img, ser = wsSerie(x);
     return `<article class="card wsx-card" data-pid="${esc(x.id)}">
-      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(cov, 360))}"${imgSet(cov, CARD_W, CARD_SIZES)} alt="${esc(x.name || "")}">${WS_OWN && n > 1 ? `<span class="wsx-n" title="${n} صور">${wsIc("pics")}${n}</span>` : ""}${x.oos ? `<span class="wsx-oosb">خلص</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}${(WS_SOLD[x.id] || 0) >= 3 ? `<span class="wsx-badge hot">${wsIc("fire")}الأكثر طلباً</span>` : Date.now() - (Date.parse(x.at) || +x.at || +x.edAt || 0) < 7 * 864e5 ? `<span class="wsx-badge new">جديد</span>` : ""}</a>
+      <a class="pic" href="${href}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(cov, 360))}"${imgSet(cov, CARD_W, CARD_SIZES)} alt="${esc(x.name || "")}">${WS_OWN && n > 1 ? `<span class="wsx-n" title="${n} صور">${wsIc("pics")}${n}</span>` : ""}${x.oos ? `<span class="wsx-oosb">خلص</span>` : ""}${WS_OWN && x.orig && x.orig !== x.img ? `<span class="wsx-og" title="الصورة الأصلية قبل التعديل"><img src="${esc(imgW(x.orig, 240))}" alt="" loading="lazy" decoding="async"><small>الأصلية</small></span>` : ""}${x.oos ? "" : (WS_SOLD[x.id] || 0) >= 3 ? `<span class="wsx-badge hot">${wsIc("fire")}الأكثر طلباً</span>` : Date.now() - (Date.parse(x.at) || +x.at || +x.edAt || 0) < 7 * 864e5 ? `<span class="wsx-badge new">جديد</span>` : ""}</a>
       <div class="body">
         ${WS_OWN ? `<div class="wsx-meta">${+x.edAt ? `<small class="wsx-edt" title="${x.ed ? "تعدّلت" : "وصلت"}: ${esc(new Date(+x.edAt).toLocaleString("ar-SY", { dateStyle: "short", timeStyle: "short" }))}">${wsIc(x.ed ? "wand" : "clock")}<span>${wsAgo(+x.edAt)}</span></small>` : `<small class="wsx-edt">${wsIc("wand")}${x.ed ? "تعديل قديم" : "بلا تعديل"}</small>`}<button type="button" class="wsx-mbtn" data-wsx-menu="${esc(x.id)}" aria-label="خيارات أكتر" title="خيارات أكتر">${wsIc("more")}</button></div>` : ""}
         <a class="name" href="${href}" dir="auto">${x.name ? esc(x.name) : x.job ? "⏳ عم ينقرا…" : ""}</a>
@@ -4528,11 +4542,11 @@
     const head = view
       ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : (sec.subs || []).length ? "اختار شو بدك من تحت، أو شوف كل منتجات القسم" : "كل منتجات القسم تحت") : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
       : `<header class="wsx-hero"><span class="wsx-kick">${wsIc("pkg")}قسم الجملة للتجار</span><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">${WS_OFF.tier.pct > 0 ? "كل ما زدت الكمية بينزل سعر القطعة. " : ""}الأسعار بالدولار، وبكل منتج بتشوف قديش رح تربح.</p>${srchBox}<div class="wsx-perks">${WS_OFF.tier.pct > 0 ? `<span>${wsIc("np")}<b>خصم ${WS_OFF.tier.pct}%</b><small>من ${WS_OFF.tier.min} قطعة وطالع</small></span>` : ""}${WS_OFF.loyal.pct > 0 ? `<span>${wsIc("clock")}<b>${WS_OFF.loyal.pct}% زيادة</b><small>للتاجر الدائم</small></span>` : ""}<span>${wsIc("up")}<b>احسب ربحك</b><small>بكل منتج</small></span></div><div class="wsx-stats" data-wsx-stats></div></header>`;
-    const panel = view ? "" : koOwn()
+    const panel = view ? "" : ownT()
       ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis"><button type="button" class="wsx-kpi offers mk" data-wsx-markup><i>${wsIc("np")}</i><span><b class="t">زيادة على أسعارك</b><small data-wsx-mk>${esc(wsMkTxt())}</small></span></button>${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${WS_OFF.tier.pct}% من ${WS_OFF.tier.min} · ${WS_OFF.loyal.pct}% للدائم</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-bunedit><i>${wsIc("pkg")}</i><span><b class="t">🎁 الباقات</b><small>${WS_BUN.length ? WS_BUN.length + " باقة" : "عمول باقة"}</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-news><i>${wsIc("up")}</i><span><b class="t">📢 وصل جديد</b><small>ابعت للتجار</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-report><i>${wsIc("sort")}</i><span><b class="t">📊 تقرير الجملة</b><small>الموديلات والتجار</small></span></button></div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
     // (v765) صاحب المتجر 20/12: «فتت على قسم الملاكمة طلعلي سلايدين (كل الأقسام وأقسام الملاكمة)، بدي شي سهل بدواير واسم بيشبه أقسام الرئيسية بس مو متلها، وتحتها كل منتجات القسم»
-    const chips = sec ? `${(sec.subs || []).length ? `<nav class="wsx-subs" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${koOwn() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
+    const chips = sec ? `${(sec.subs || []).length ? `<nav class="wsx-subs" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${ownT() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
     const listHead = view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view && !sec ? " sm" : ""}"><h2>${sec ? esc(secSub ? subNm : "كل منتجات " + sec.name) + " " : view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
     app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>${secSub ? ` / <a href="#/wholesale/~sec-${secMain}">${esc(sec.name)}</a>` : ""}` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view ? "" : `<div class="wsx-trader" data-wsx-trader hidden></div><a class="wsx-quick" href="#/wholesale/~quick"><i>${wsIc("bolt")}</i><span><b>طلب سريع</b><small>كل المنتجات بجدول: حط الكمية وابعت</small></span><em>${wsIc("go")}</em></a><div class="wsx-buns" data-wsx-buns hidden></div>`}${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>الأقسام</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (view === "trash") return wsTrash(app.querySelector("[data-wsx]"));
@@ -4558,7 +4572,7 @@
       np = rest.filter((x) => wsMinPrice(x) == null); const pr = rest.filter((x) => wsMinPrice(x) != null);
       okL = WS_OWN ? pr.filter((x) => x.ok) : []; items = WS_OWN ? pr.filter((x) => !x.ok) : pr;
       const L = lists();
-      app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV, n = L[k].length, c = b.querySelector("[data-n]"); if (c) c.textContent = n; b.classList.toggle("zero", !n); if (!koOwn()) b.hidden = !n; });
+      app.querySelectorAll("[data-wsx-v]").forEach((b) => { const k = b.dataset.wsxV, n = L[k].length, c = b.querySelector("[data-n]"); if (c) c.textContent = n; b.classList.toggle("zero", !n); if (!ownT()) b.hidden = !n; });
       const stb = app.querySelector("[data-wsx-stats]");
       if (stb) { const pr = live.filter((x) => !x.inbox && wsMinPrice(x) != null), ns = new Set(pr.map(wsSec)).size; let last = 0; for (const x of pr) if (+x.edAt > last) last = +x.edAt;
         stb.innerHTML = `<span><b>${pr.length}</b> منتج</span><span><b>${ns}</b> ${ns <= 10 ? "أقسام" : "قسم"}</span><span><b>$</b> بالدولار</span>${last ? `<span>${wsIc("clock")}آخر تحديث ${wsAgo(last)}</span>` : ""}`; }
@@ -5009,7 +5023,7 @@
     const [a, b, c] = d.top, pod = (x, k) => x ? `<a class="so-pod p${k}" href="${uh(x)}"><span class="so-crown">${["🥇", "🥈", "🥉"][k - 1]}</span>${socAv(x.av, x.n, x.uid, k === 1 ? 76 : 60)}<b>${esc(x.n)}</b><small>${socNum(x.pts)}</small><i></i></a>` : "<span></span>";
     const pre = demo ? "demo-" : "";
     app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">🏆 التصنيف العالمي</h1>
-      ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : koOwn() ? `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>` : ""}
+      ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : ownT() ? `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>` : ""}
       <div class="so-tabs"><a href="#/rank${demo ? "/demo" : ""}" class="${scope === "all" ? "on" : ""}">كل الأوقات</a><a href="#/rank/${pre}month" class="${scope === "month" ? "on" : ""}">هالشهر</a></div>
       ${d.top.length ? `<div class="so-podium">${pod(b, 2)}${pod(a, 1)}${pod(c, 3)}</div><div class="so-list">${d.top.slice(3).map(row).join("")}</div>` : `<p class="msg">لسا ما في حدا بالترتيب هالشهر. أول توقّع صح أو تعليق بيحطّك فوق 💪</p>`}
       ${d.me ? `<div class="so-mebar">${row(d.me)}</div>` : `<div class="so-how so-in"><b>${scope === "month" ? "لسا ما دخلت ترتيب هالشهر" : "لسا ما دخلت التصنيف"}</b><p>🔮 كل توقّع صح: من 30 لـ 200 نقطة.<br>💬 كل تعليق على منتج: 150 نقطة.</p>${socGo()}</div>`}
@@ -6732,28 +6746,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=876"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=877"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=876"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=877"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=876"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=877"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=876"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=877"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;
