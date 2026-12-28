@@ -9029,6 +9029,27 @@ async function studiesApi(request, env, ctx) {
 // الإضافة (دور wsext) بتسأل /api/studies/ext-next، بتولّد الصورة بـ Gemini، وبترجّعها لـ /api/studies/ext-img.
 // نفس فحص الأمان (studyImgCheck): ممنوع نساء/ولاد/عُري، ولازم الصورة تبيّن الموضوع. الأولوية لصور الجملة (الإضافة
 // ما بتسأل هون إلا لما تخلص شغل الجملة). الصورة بتنحفظ متل صورة studyDraw تماماً (img:p<id> + study.im).
+// ---------- رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026) ----------
+// «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… بالنهائي فقط، دون إظهار للزباين أو إعاقة فتح الموقع».
+// طلب واحد صغير بدل ما ينزّل 4 صفحات (كانو فوق 300 ك.ب): أهم المباريات القريبة، نقاطو وترتيبو، وآخر الدراسات. منادي نفس دوال الصفحات، فكل فلترة هونيك ماشية هون.
+const homePick = (L, now) => { // المهمة (100 نقطة، أو النزال الرئيسي) كأنها أقرب بـ 4 أيام، ومن كل رياضة شي، والترتيب بالآخر حسب الوقت
+  const D = 864e5, big = (x) => (x.sport === "ufc" ? x.mev : x.pts >= 100), key = (x) => x.at - (big(x) ? 4 * D : 0) - (x.mine ? 30 * D : 0), cap = { football: 6, basketball: 2, ufc: 2, boxing: 1 }, n = {}, out = [];
+  for (const x of L.filter((x) => !x.res && x.at > now + 3e5 && x.at < now + 21 * D && x.a && x.b).sort((a, b) => key(a) - key(b))) { if (out.length > 9) break; if ((n[x.sport] || 0) >= (cap[x.sport] || 1)) continue; n[x.sport] = (n[x.sport] || 0) + 1; out.push(x); }
+  return out.sort((a, b) => a.at - b.at);
+};
+async function homeOwn(request, env, ctx) {
+  if (!(await ownReq(request, env))) return json({ error: "سجّل دخول" }, 401, { "cache-control": "no-store" });
+  const org = new URL(request.url).origin, H = new Headers(); for (const k of ["authorization", "cookie", "cf-connecting-ip"]) { const v = request.headers.get(k); if (v) H.set(k, v); }
+  const get = async (p, f) => { try { const r = await f(new Request(org + p, { headers: H }), p.split("?")[0]); return r.ok ? await r.json() : null; } catch { return null; } }; // إذا وقع قسم، الباقي بيطلع
+  const [P, me, R, S] = await Promise.all([
+    get("/api/pred", (r, p) => predApi(r, env, p, "GET", ctx)), get("/api/social/me", (r, p) => socialApi(r, env, ctx, p, "GET")),
+    get("/api/social/rank?scope=all", (r, p) => socialApi(r, env, ctx, p, "GET")), get("/api/studies", (r) => studiesApi(r, env, ctx))]);
+  const now = Date.now(), up = P ? P.matches.filter((x) => !x.res && x.at > now) : [];
+  return json({ at: now,
+    m: P && homePick(up, now).map(({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn }) => ({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn })), mn: up.length, tiers: P && P.tiers,
+    me: me && { n: me.name || me.n, uid: me.uid, av: me.av, tot: me.tot, s: me.s, w: me.w, t: me.t, rank: me.rank }, of: R ? R.of : 0, top: R ? R.top.slice(0, 3).map(({ uid, n, av, tot }) => ({ uid, n, av, tot })) : [],
+    st: S && S.list.slice(0, 8).map(({ id, t, s, k, j, ja, d, c, doi, im, ph, lg, tags, type }) => ({ id, t, s, k, j, ja, d, c, doi, im, ph, lg, tags, type })), sn: S ? S.all : 0 }, 200, { "cache-control": "no-store" });
+}
 async function studiesExtApi(request, env, path, m) {
   const nos = { "cache-control": "no-store" };
   const isStaff = env.__role === "wsext" || isAdmin(request, env);
@@ -9578,6 +9599,7 @@ const koMain = {
       }
       if (path.startsWith("/api/exlib/")) return exlibApi(request, env, path, m);
       if (path.startsWith("/api/branch/")) return branchApi(request, env, path, m, ctx); // مبيعات الفرعين (v827)
+      if (path === "/api/home/own" && m === "GET") return homeOwn(request, env, ctx); // أقسام رئيسية صاحب المتجر بالنسخة النهائية (v872)
       if (path.startsWith("/api/decide/")) return decideApi(request, env, path, m, ctx); // «بدها نظرتك» لصاحب المتجر بس (v862)
       if (path.startsWith("/api/goods/")) return goodsApi(request, env, path, m, ctx); // فرز البضاعة لصاحب المتجر بس (v839)
       // شبكة الأمان: البوت بيسحب كل كم دقيقة أسماء الحسابات الجديدة (آخر 3 أيام)، فلو ضاع إرسال اسم ما بيضل الرقم «زبون»

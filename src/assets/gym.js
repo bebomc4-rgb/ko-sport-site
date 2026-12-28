@@ -392,5 +392,5 @@
     draw(); dragon("_nutri", true);
   }
 
-  window.KOGym = { map: map, dragon: dragon, dragonHide: dragonHide, say: say, studies: studies, nutri: nutri };
+  window.KOGym = { post: post, note: NOTE, map: map, dragon: dragon, dragonHide: dragonHide, say: say, studies: studies, nutri: nutri };
 })();
