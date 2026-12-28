@@ -3268,6 +3268,15 @@ html[data-theme=dark] .wsx-nudge{background:#2e2414;color:#fbbf6a}html[data-them
 .wsx-of-in input{width:90px;height:42px;padding:0 10px;border:1.5px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);color:inherit;font:800 16px var(--body,inherit)}
 .wsx-of-in small{color:var(--muted,#777);font-size:12px;max-width:110px;line-height:1.3}
 .wsx-of-note{color:var(--muted,#777);font-size:12.5px}
+/* (v885) خصم على قيمة الطلبية: الدرجات، والشباك تبع صاحب المتجر */
+.wsx-hero [data-wsx-pk]{min-width:0}@media (min-width:900px){.wsx-hero [data-wsx-pk]{grid-column:1;max-width:640px}}
+.wsx-otb{display:grid;gap:7px;margin:14px 0 0;font-size:13.5px}.wsx-otb>b{font-weight:800}
+.wsx-ot{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.wsx-ot span{display:grid;gap:1px;justify-items:center;padding:7px 4px;border-radius:11px;border:1px solid var(--line,#ddd);text-align:center}.wsx-ot b{font-size:15px;font-weight:800;line-height:1.35}.wsx-ot small{font-size:11.5px;color:var(--muted,#777);line-height:1.35}
+.wsx-ot .on{border-color:#16a34a;background:rgba(22,163,74,.12)}.wsx-ot .on b{color:#15803d}html[data-theme=dark] .wsx-ot .on b{color:#4ade80}.wsx-ord .wsx-ot{margin-top:9px}.wsx-ord .wsx-min-t{line-height:1.6}
+.wsx-off{display:grid;gap:10px;min-width:0;margin:0;padding:12px;border:1.5px solid var(--line,#ddd);border-radius:14px}.wsx-off legend{padding:0 6px;font-weight:800;font-size:14px}
+.wsx-ofr{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:14px}.wsx-ofr .n{flex:1 0 100%;font-weight:700}.wsx-ofr .n small{color:var(--muted,#777);font-weight:500}.wsx-ofr input{width:78px;height:42px;padding:0 10px;box-sizing:border-box;border:1.5px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);color:inherit;font:800 16px var(--body,inherit)}
+.wsx-of select{height:42px;padding:0 10px;border:1.5px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff);color:inherit;font:700 14px var(--body,inherit)}
+.wsx-oft{width:100%;border-collapse:collapse;font-size:13.5px;text-align:center}.wsx-oft caption{margin-bottom:6px;font-size:12.5px;color:var(--muted,#777);text-align:start}.wsx-oft th,.wsx-oft td{padding:7px 4px;border-top:1px solid var(--line,#ddd)}.wsx-oft td small{display:block;font-size:11px;color:var(--muted,#777)}.wsx-oft b{color:#15803d}html[data-theme=dark] .wsx-oft b{color:#4ade80}.wsx-oft .bad b{color:#dc2626}.wsx-oft .cut b{color:#b45309}html[data-theme=dark] .wsx-oft .cut b{color:#fbbf24}
 /* (15/12/2026) زر «تشكيلة» للمنتج يلي إلو كذا لون: التاجر بيحط العدد والمحل بيشكّل الألوان */
 .wsx-mix{font-weight:800}
 .wsx-mix i{border:0!important;box-shadow:0 0 0 1.5px #fff inset}
