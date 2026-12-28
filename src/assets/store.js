@@ -645,7 +645,7 @@
   // الكبسة بتبيّن فوراً من الجهاز (ko_lk)، والسيرفر بياخدها بالخلفية (/api/like). إذا كان بلا نت بتضل ناطرة (ko_lkq) وبتنبعت بأول فتحة فيها نت. العدد (p.lk) جاي مع المنتجات، بلا أي طلب زيادة
   let LK = null; const lkT = {}, lkSet = () => LK || (LK = new Set(store.get("ko_lk", []) || []));
   const lkN = (p) => { const n = Math.max(+p.lk || 0, lkSet().has(p.id) ? 1 : 0); return n > 999 ? "999+" : n || ""; };
-  const lkH = (p, big) => { const on = lkSet().has(p.id); return `<button type="button" class="lk${on ? " on" : ""}${big ? " lk-b" : ""}" data-lk="${esc(p.id)}" aria-pressed="${on}" aria-label="عجبني">${ICON.heart}<b>${lkN(p)}</b></button>`; };
+  const lkH = (p) => { const on = lkSet().has(p.id); return `<div class="lk-r"><button type="button" class="lk${on ? " on" : ""}" data-lk="${esc(p.id)}" aria-pressed="${on}">${ICON.heart}<span>عجبني</span><b>${lkN(p)}</b></button></div>`; }; // بصفحة المنتج بس، تحت الصورة (صاحب المتجر 28/12/2026)
   function lkGo(id) {
     const p = byId.get(id), s = lkSet(); if (!p) return; const on = !s.has(id);
     if (on) s.add(id); else s.delete(id); p.lk = Math.max(0, (+p.lk || 0) + (on ? 1 : -1)); store.set("ko_lk", [...s].slice(-600));
@@ -660,7 +660,7 @@
       const q = store.get("ko_lkq", {}); if (q[id] === on) { delete q[id]; store.set("ko_lkq", q); }
     }
   }
-  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-lk]"); if (!b) return; e.preventDefault(); e.stopPropagation(); lkGo(b.dataset.lk); }, true); // قبل أي كبسة تانية: البطاقة ما بتنفتح، والسلايد ما بيتحرّك
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-lk]"); if (b) lkGo(b.dataset.lk); });
   setTimeout(() => { if (Object.keys(store.get("ko_lkq", {})).length) lkSend(); }, 6000);
 
   // ---------- views ----------
@@ -671,7 +671,7 @@
     const promo = p.inStock && cb && !isDiscText ? `<span class="promo">${ICON.ticket}${esc(cb)}</span>` : "";
     const np = p.price == null; // (v845) بلا سعر: زائر ما سجّل
     return `<article class="card${p.inStock ? "" : " out"}" data-pid="${esc(p.id)}">
-      ${promo}${lkH(p)}
+      ${promo}
       ${ownEdit() ? `<button type="button" class="own-st ${p.inStock ? "in" : "out"}" data-ownst="${esc(p.id)}">${p.inStock ? "✅ موجود" : "⛔ خالص"}</button>` : ""}
       <a class="pic" href="#/p/${encodeURIComponent(p.id)}"><img loading="lazy" decoding="async" width="360" height="360" src="${esc(imgW(p.image || p.thumb, 360))}"${imgSet(p.image || p.thumb, CARD_W, CARD_SIZES)} alt="${esc(p.name)}">${p.inStock ? "" : '<span class="out-stamp">خالص</span>'}</a>
       <div class="body">
@@ -1364,7 +1364,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=883"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=884"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -2166,15 +2166,15 @@
       <div class="pdp">
         <div class="pdp-media">${(() => {
           const stamp = p.inStock ? "" : '<span class="out-stamp big">خالص</span>';
-          if (!pics.length) return `<div class="gal-wrap"><div class="pdp-img"><img src="${esc(img(""))}" alt=""></div>${stamp}${lkH(p, 1)}</div>`;
+          if (!pics.length) return `<div class="gal-wrap"><div class="pdp-img"><img src="${esc(img(""))}" alt=""></div>${stamp}</div>${lkH(p)}`;
           const many = pics.length > 1;
           return `<div class="gal-wrap">
               ${PGX ? `<div class="pdp-img gallery pg-fx pg-${PG.fx}" data-gallery dir="ltr">${pics.map((u, i) => `<img data-zoom="${i}" src="${esc(imgW(u, 1080))}"${imgSet(u, PDP_W, PDP_SIZES)} alt="${esc(p.name)} ${i + 1}" ${i ? 'loading="lazy" decoding="async" fetchpriority="low"' : 'fetchpriority="high" data-nofx class="cur"'} draggable="false">`).join("")}</div>`
               : `<div class="pdp-img gallery" data-gallery dir="ltr">${(many ? [0, ...[...pics.keys()].reverse(), pics.length - 1] : [0]).map((i, k) => `<img data-zoom="${i}" src="${esc(imgW(pics[i], 1080))}"${imgSet(pics[i], PDP_W, PDP_SIZES)} alt="${esc(p.name)} ${i + 1}" ${k === (many ? pics.length : 0) ? 'fetchpriority="high" data-nofx' : 'loading="lazy" decoding="async" fetchpriority="low"'} draggable="false">`).join("")}</div>`}
               ${many ? `<span class="gal-count" data-gcount>1/${pics.length}</span><div class="dots" data-dots>${pics.map((_, i) => `<span class="${i ? "" : "on"}"></span>`).join("")}</div>` : ""}
-              <span class="zoom-hint" aria-hidden="true">🔍</span>${stamp}${lkH(p, 1)}
+              <span class="zoom-hint" aria-hidden="true">🔍</span>${stamp}
               ${many && PG.arrows ? `<button type="button" class="gal-arrow next" data-gnav="1" aria-label="الصورة التالية">${ICON.chev}</button><button type="button" class="gal-arrow prev" data-gnav="-1" aria-label="الصورة السابقة">${ICON.chev}</button>` : ""}
-            </div>
+            </div>${lkH(p)}
             ${many ? `<div class="pdp-thumbs" dir="ltr">${pics.map((u, i) => `<button class="${i ? "" : "on"}" data-pic="${i}" aria-label="صورة ${i + 1}"><img src="${esc(imgW((p.thumbs && p.thumbs[i]) || (i ? u : img(p.thumb || u)), 160))}" alt="" loading="lazy" decoding="async" fetchpriority="low"></button>`).join("")}</div>` : ""}`;
         })()}</div>
         <div class="pdp-info">${ST2 ? infoStore : `
@@ -3262,12 +3262,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=883"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=884"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=883"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=884"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4085,7 +4085,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=883";
+    const url = "/exlib-print.html?v=884";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -6782,28 +6782,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=883"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=884"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=883"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=884"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=883"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=884"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=883"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=884"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;

@@ -85,7 +85,7 @@
 | شكل المتجر على جهازو (ثيمات) | `kth…` |
 | «تصنيفك على سوريا» (مع علم سوريا الجديد `SY_FLAG`) البسيط فوق بحسابي (الترتيب، المستوى، النقاط)، والدائرة ← تغيير الصورة | `accAv`، `accRkH`، `accRank` (store.js)، الشكل `.ark`. صفحة الصورة `mePage`، والتصنيف الكامل `rankPage` |
 | الأسماء يلي بتطلع بالتوقعات والتعليقات والتقييمات: الأول والأخير بس | `pubName` (السيرفر)، `nm2` (store.js) |
-| زر الإعجاب (القلب على صورة المنتج) والعدد | `lkH`، `lkGo`، `lkSend` (store.js)، الشكل `.lk`. السيرفر: `likePost` (`/api/like`)، والجمع `likeTick`. الفحص: `node tools/like/test.mjs` |
+| زر الإعجاب (بصفحة المنتج بس، تحت الصورة) والعدد | `lkH`، `lkGo`، `lkSend` (store.js)، الشكل `.lk`. السيرفر: `likePost` (`/api/like`)، والجمع `likeTick`. الفحص: `node tools/like/test.mjs` |
 | الشريط تحت بالنهائي: بلا سلة، والعملة والليلي ظاهرين | `renderBnav` (`kf`) |
 | من الرئيسية متل الزبون، ومن «حسابي» متل ما هو | `vmSync` و`ownT` (store.js). كل صفحة بتتذكّر من وين انفتحت (`history.state.vm`)، والرابط المباشر = متل ما هو. زر «النهائي ⇄» وزر التعديل بيضلّو لأنو طلبهن بإيدو |
 | تعديل سريع من صفحة المنتج | `ownEdit`، `ownStSheet` |
@@ -131,7 +131,7 @@
 
 <!-- تلقائي: من هون -->
 
-من الكود يوم ko-v883. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
+من الكود يوم ko-v884. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
 
 ### صفحات المتجر (`src/assets/store.js`، دالة `route()`)
 
@@ -447,7 +447,7 @@
 | `src/assets/pwa.js` | 158 | PWA: service worker, "install the app" bar, and push notifications |
 | `src/assets/pwabar.css` | 28 | ---- PWA install / notifications bar (customisable from the dashboard) ---- |
 | `src/assets/scan-worker.js` | 5 |  |
-| `src/assets/store.css` | 4583 |  |
+| `src/assets/store.css` | 4582 |  |
 | `src/assets/store.js` | 7406 | فاتورة ${esc(o.id)} |
 | `src/assets/themes.js` | 58 | 50 design templates: each one = its own layout (header, hero, cards, categories, titles, footer, sizes, spacing, |
 | `tools/acorn.mjs` | 11 | acorn 8.19.2 (MIT, https://github.com/acornjs/acorn) — قارئ جافاسكربت، بيستعملو tools/lite.mjs وقت البناء بس |
