@@ -1230,27 +1230,28 @@
   }
   // (v874) صاحب المتجر 28/12/2026: «الأقسام عم تتحرك كلها عالبطيء، لا، خليها ثابتة، وكل 3 ينقلبو قلب سوا، وحط سهم متحرّك تحتها مشان الزبون يعرف إنو لسا في أقسام مخباية» (بدل المشي المتواصل تبع v751)
   // كل بطاقة ثابتة بمحلها وإلها وجهين: القدّامي = القسم الظاهر، والوراني = القسم الجاي (صورتو بتنزل وهي مخفية). التلاتة بينقلبو سوا، وعالكمبيوتر ستة (كل 3 سوا).
-  // السهم أو نقطة أو سحبة بالإصبع = قلبة فوراً، وبعدها بيستنّى 8 ثواني. وما بينقلب لحالو والإصبع عليه، أو الماوس فوقو، أو الصف مو ظاهر، أو صور الوجه التاني لسا ما وصلت.
+  // السهم أو نقطة أو سحبة بالإصبع = قلبة فوراً (سريعة)، وبعدها بيستنّى 8 ثواني. كبسات ورا بعض ما بتضيع (v875): أول ما يختفي الوجه القديم (عُشر ثانية) بتبلّش القلبة يلي بعدها. وما بينقلب لحالو والإصبع عليه، أو الماوس فوقو، أو الصف مو ظاهر، أو صور الوجه التاني لسا ما وصلت.
   const stFlips = { t: 0, L: [] };
   function stFlip(row) {
-    const bar = row.nextElementSibling, T = row._T || (row._T = [...row.children].map((x) => x.outerHTML)); let per = 0, n = 1, pg = 0, nx = 0, k = 0, on = false, down = null, moved = false, busy = false, hold = 0;
+    const bar = row.nextElementSibling, T = row._T || (row._T = [...row.children].map((x) => x.outerHTML)); let per = 0, n = 1, pg = 0, nx = 0, k = 0, on = false, down = null, moved = false, lock = false, tmr = 0, want = 0, all = false, hold = 0;
     const cells = () => [...row.querySelectorAll(".st-fi")], face = (c, x) => c.children[x & 1], rtl = () => getComputedStyle(row).direction === "rtl";
     const put = (p) => { nx = p; cells().forEach((c, i) => { const f = face(c, k + 1); f.innerHTML = T[(p * per + i) % T.length]; f.setAttribute("aria-hidden", "true"); f.firstElementChild.tabIndex = -1; if (on) f.querySelector("img").loading = "eager"; }); };
     const show = () => { cells().forEach((c) => { const f = face(c, k); f.removeAttribute("aria-hidden"); f.firstElementChild.tabIndex = 0; }); bar.querySelectorAll("[data-st-dot]").forEach((b, i) => b.classList.toggle("on", i === pg)); };
-    const go = (d, p) => { // d: 1 = الأقسام الجاية، -1 = يلي قبل
-      if (busy || n < 2 || p === pg) return; busy = true; if (nx !== p) put(p);
-      k += d; pg = p; cells().forEach((c) => { c.classList.add("go"); c.style.transform = `rotateY(${k * 180}deg)`; }); show(); cells().forEach((c) => face(c, k + 1).setAttribute("aria-hidden", "true"));
-      setTimeout(() => { busy = false; if (!row.isConnected) return; cells().forEach((c) => c.classList.remove("go")); put((pg + 1) % n); }, 950);
+    const go = (d, p, fast) => { // d: 1 = الأقسام الجاية، -1 = يلي قبل
+      if (n < 2 || p === pg) return; if (nx !== p) put(p); lock = true; clearTimeout(tmr);
+      k += d; pg = p; cells().forEach((c) => { c.classList.add("go"); c.classList.toggle("fast", !!fast); c.style.transform = `rotateY(${k * 180}deg)`; }); show(); cells().forEach((c) => face(c, k + 1).setAttribute("aria-hidden", "true"));
+      setTimeout(() => { lock = false; if (!row.isConnected) return; put((pg + 1) % n); if (want) { const w = Math.sign(want); want -= w; step(w); } }, fast ? 120 : per > 3 ? 560 : 360); // الوجه القديم صار مخفي: فينا نغيّرو ونقلب من جديد
+      tmr = setTimeout(() => cells().forEach((c) => c.classList.remove("go", "fast")), 1000);
     };
-    const step = (d) => { hold = Date.now() + 8000; go(d, (pg + d + n) % n); };
+    const step = (d) => { hold = Date.now() + 8000; if (!all) { all = true; T.forEach((h) => { const m = /src="([^"]+)"/.exec(h); if (m) new Image().src = m[1].replace(/&amp;/g, "&"); }); } if (lock) want = Math.max(-n, Math.min(n, want + d)); else go(d, (pg + d + n) % n, 1); }; // أول كبسة: صور كل الصف بتنزل سلف
     const build = () => {
-      const w = innerWidth >= 900 ? 6 : 3; if (w === per) return; per = w; n = Math.ceil(T.length / per); pg = nx = k = 0; busy = false; // آخر قلبة ناقصة بتكمّل من أول الأقسام، فما بيضل محل فاضي
+      const w = innerWidth >= 900 ? 6 : 3; if (w === per) return; per = w; n = Math.ceil(T.length / per); pg = nx = k = 0; lock = false; want = 0; // آخر قلبة ناقصة بتكمّل من أول الأقسام، فما بيضل محل فاضي
       row.innerHTML = n < 2 ? T.join("") : Array.from({ length: per }, (_, i) => `<div class="st-fc"><div class="st-fi"><div class="st-ff">${T[i]}</div><div class="st-ff"></div></div></div>`).join("");
       bar.hidden = n < 2; bar.innerHTML = n < 2 ? "" : `<span class="st-dots">${Array.from({ length: n }, (_, i) => `<button type="button" data-st-dot="${i}" aria-label="${i + 1}"><i></i></button>`).join("")}</span><button type="button" class="st-arr" data-st-next><span>أقسام كمان</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 5.500 4.500 12l6.500 6.500"/></svg></button>`;
       if (n > 1) { put(1); show(); }
     };
     row._stBuild = build; build();
-    bar.onclick = (e) => { const b = e.target.closest("[data-st-dot]"); if (b) { const p = +b.dataset.stDot; hold = Date.now() + 8000; go(p > pg ? 1 : -1, p); } else if (e.target.closest("[data-st-next]")) step(1); };
+    bar.onclick = (e) => { const b = e.target.closest("[data-st-dot]"); if (b) { const p = +b.dataset.stDot; hold = Date.now() + 8000; want = 0; if (!lock) go(p > pg ? 1 : -1, p, 1); } else if (e.target.closest("[data-st-next]")) step(1); };
     row.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; moved = false; });
     row.addEventListener("pointermove", (e) => { if (down && Math.abs(e.clientX - down.x) > 10) moved = true; });
     for (const ev of ["pointerup", "pointercancel"]) row.addEventListener(ev, (e) => { if (!down) return; const x = e.clientX - down.x, y = e.clientY - down.y; down = null; hold = Math.max(hold, Date.now() + 3000); if (ev === "pointerup" && Math.abs(x) > 30 && Math.abs(x) > Math.abs(y) * 1.2) step((x > 0) === rtl() ? 1 : -1); });
@@ -1258,7 +1259,7 @@
     row.addEventListener("dragstart", (e) => e.preventDefault());
     const vis = (v) => { on = v; if (v) row.querySelectorAll('.st-ff img[loading="lazy"]').forEach((im) => (im.loading = "eager")); };
     if ("IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((en) => vis(en.isIntersecting)), { threshold: 0.6 }).observe(row); else vis(true);
-    return () => { if (on && !down && !busy && n > 1 && Date.now() > hold && !document.hidden && row.isConnected && !document.documentElement.classList.contains("sheet-lock") && !(matchMedia("(hover:hover)").matches && row.matches(":hover")) && !row.contains(document.activeElement) && cells().every((c) => { const im = face(c, k + 1).querySelector("img"); return !im || im.complete; })) go(1, (pg + 1) % n); };
+    return () => { if (on && !down && !lock && n > 1 && Date.now() > hold && !document.hidden && row.isConnected && !document.documentElement.classList.contains("sheet-lock") && !(matchMedia("(hover:hover)").matches && row.matches(":hover")) && !row.contains(document.activeElement) && cells().every((c) => { const im = face(c, k + 1).querySelector("img"); return !im || im.complete; })) go(1, (pg + 1) % n); };
   }
   addEventListener("resize", () => { try { app.querySelectorAll("[data-st-crow]").forEach((r) => r._stBuild && r._stBuild()); } catch {} });
   // (v737) صفحة مجموعة أقسام (صاحب المتجر 20/12/2026: «قسم كل الأقسام خلّيه يفوت على صفحة فيها أقسام هي المجموعة ببطاقات، وتحتها كل المنتجات تبع كل أقسام هي المجموعة»).
@@ -1339,7 +1340,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, av: socAv, LV: SOC_LV, lvI: socLvI, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=874"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=875"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -1362,6 +1363,25 @@
   // keepOff: الإصبع وقّف الحركة بالنص → منخلّي المغناطيس (snap) طافي لحد ما يترك، وبعدين منكمّل بنعومة للكرت الأقرب
   // (لو رجّعناه فوراً كان المتصفح ينطّ لأقرب كرت وهو تحت الإصبع → رجفة وتعليق)
   const stopGlide = (el, keepOff) => { if (el._glide) { cancelAnimationFrame(el._glide.raf); el._glide = null; if (!keepOff) el.style.scrollSnapType = ""; } };
+  // (v875) صاحب المتجر 28/12/2026: «آخر شي شفتو بالسلة: إذا المربع مو ظاهر كامل عالشاشة ما بقدر أقلّب يمين ويسار، لازم أنزل».
+  // عالكمبيوتر ما كان في غير شريط التمرير يلي بآخر الصف. هلق: سهمين جنب العنوان، وسحب بالماوس من أي محل ظاهر. باللمس السحب متل ما هو.
+  const rowStep = (r) => { const f = r.firstElementChild; return (f ? f.getBoundingClientRect().width : r.clientWidth / 2) + (parseFloat(getComputedStyle(r).columnGap) || 0); };
+  function rowTo(r, d) { // d = كم بطاقة؛ 0 = لأقرب بطاقة
+    const st = rowStep(r), mx = r.scrollWidth - r.clientWidth, sg = getComputedStyle(r).direction === "rtl" ? -1 : 1, at = r._glide && r._to != null ? r._to : Math.abs(r.scrollLeft);
+    r._to = Math.max(0, Math.min(mx, Math.round(at / st + d) * st)); if (mx - r._to < 8) r._to = mx; glide(r, sg * r._to, d ? 380 : 240);
+  }
+  function rowNav() {
+    app.querySelectorAll(".sec-head+.row").forEach((r) => { const h = r.previousElementSibling; if (h.classList.contains("has-rn") || r.scrollWidth - r.clientWidth < 24) return; const a = h.querySelector("a"), nv = `<span class="rnav${a && a.offsetWidth ? " in" : ""}"><button type="button" data-rn="-1" aria-label="السابق">›</button><button type="button" data-rn="1" aria-label="التالي">‹</button></span>`; h.classList.add("has-rn"); a && a.offsetWidth ? a.insertAdjacentHTML("beforebegin", nv) : h.insertAdjacentHTML("beforeend", nv); });
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-rn]"); if (!b) return; const r = b.closest(".sec-head").nextElementSibling; rowTo(r, +b.dataset.rn * Math.max(1, Math.floor((r.clientWidth + 14) / rowStep(r)))); });
+  document.addEventListener("dragstart", (e) => { if (e.target.closest && e.target.closest(".row")) e.preventDefault(); });
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button) return; const r = e.target.closest && e.target.closest(".row"); if (!r || r.scrollWidth - r.clientWidth < 24 || (e.target === r && e.offsetY > r.clientHeight)) return;
+    const x0 = e.clientX, s0 = r.scrollLeft; let on = false;
+    const mv = (m) => { const d = m.clientX - x0; if (!on) { if (Math.abs(d) < 6) return; on = true; stopGlide(r, true); r.style.scrollSnapType = "none"; r.classList.add("drag"); } r.scrollLeft = s0 - d; };
+    const no = (c) => { c.preventDefault(); c.stopPropagation(); }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); if (!on) return; r.classList.remove("drag"); addEventListener("click", no, true); setTimeout(() => removeEventListener("click", no, true), 60); r._to = null; rowTo(r, 0); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  });
   // product rows that slide sideways by themselves at a steady rhythm (they rest only while a finger is on them)
   let rowTimers = [];
   let tkTimers = [];
@@ -3197,12 +3217,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=874"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=875"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=874"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=875"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4020,7 +4040,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=874";
+    const url = "/exlib-print.html?v=875";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -6435,7 +6455,7 @@ ${trustH()}
     curK = hs.koK;
     closeMenu();
     if (!route.o && window.KOFx) { route.o = 1; KOFx.open(); }
-    idCheck(); kfinHide();
+    idCheck(); kfinHide(); requestAnimationFrame(rowNav);
   }
 
   // ---------- صفحة الدخول ----------
@@ -6712,28 +6732,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=874"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=875"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=874"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=875"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=874"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=875"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=874"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=875"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;
