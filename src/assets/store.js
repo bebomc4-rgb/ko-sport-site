@@ -494,8 +494,8 @@
   document.addEventListener("submit", async (e) => {
     const f = e.target.closest && e.target.closest("[data-rv-form]"); if (!f) return;
     e.preventDefault();
-    const msg = f.querySelector("[data-rv-msg]"), name = f.querySelector("[data-rv-name]").value.trim(), text = f.querySelector("[data-rv-text]").value.trim(), rating = +(f.dataset.rating || 5);
-    if (name.length < 2) { msg.textContent = "اكتب اسمك"; f.querySelector("[data-rv-name]").focus(); return; }
+    const msg = f.querySelector("[data-rv-msg]"), name = rvName(f), text = f.querySelector("[data-rv-text]").value.trim(), rating = +(f.dataset.rating || 5);
+    if (!name) { msg.textContent = "اكتب اسمك الأول والأخير"; f.querySelector("[data-rv-name]").focus(); return; }
     const btn = f.querySelector("[data-rv-send]"); btn.disabled = true; msg.textContent = "";
     try {
       const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pid: f.dataset.pid, name, text, rating }) });
@@ -1321,7 +1321,7 @@
     // (v872) صاحب المتجر 28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي متناسب مع الصفحة الرئيسية، بالنهائي فقط، دون إظهار للزباين»:
     // تحت كل أقسام المتجر («كلشي حطو تحت الأقسام، ما تحط شي بين الأقسام»)، والمحتوى من kohome.js بعد ما ترسم الصفحة. الارتفاع محجوز هون لحتى ما تنط الصفحة
     const kh = kthId() === "final" && koOwn(), koh = (k, t, href, link, h) => (kh ? `<section class="st-sec koh" data-koh="${k}">${lab(t, href, link)}<div data-koh-b style="min-height:${h}px"></div></section>` : "");
-    const mid = [...catSec, koh("pred", "توقّع واربح", "#/predict", "كل المباريات", 330), koh("gym", "قسم التمارين", "#/exlib", "المكتبة كلها", 410), koh("std", "آخر الدراسات", "#/exlib/studies", "كل الدراسات", 248)];
+    const mid = [...catSec, koh("pred", "توقّع واربح", "#/predict", "كل المباريات", 184), koh("gym", "قسم التمارين", "#/exlib", "المكتبة كلها", 410), koh("std", "آخر الدراسات", "#/exlib/studies", "كل الدراسات", 248)];
     // كبسولات «قريباً» فوق بتصير عندو روابط شغّالة (عند الزباين بتضل «قريباً» بلا فتح)
     const lux = () => { let i = 0; const h = stLux(); return kh ? h.replace(/<div class="stl-c" aria-disabled="true">([\s\S]*?)<em class="stl-tag">[^<]*<\/em><\/div>/g, (x, y) => `<a class="stl-c stl-go" href="${["#/predict", "#/exlib/studies", "#/exlib"][i++]}">${y}<em class="stl-tag">افتح</em></a>`).replace("أقسام جاية قريباً", "التوقعات والدراسات والتمارين") : h; };
     // (v716) «رجّع السلايد الرئيسي تبع الموقع، بس حسّنو وضيف عليه الهوية الجديدة»: صور السلايدر تبع اللوحة جوّا إطار ستوديو
@@ -1338,9 +1338,9 @@
   // (v872) محتوى أقسام صاحب المتجر بالرئيسية. الملف ما بيتحمّل إلا بالنسخة النهائية بحسابو (ونسخة الزباين الخفيفة ما فيها ولا سطر منهن)
   function kohGo() {
     if (!app.querySelector("[data-koh]")) return;
-    const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, av: socAv, LV: SOC_LV, lvI: socLvI, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
+    const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=878"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=879"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -2131,7 +2131,7 @@
           <details class="rv-dist"><summary>التفاصيل</summary><div class="rv-bars" data-rv-bars>${[5, 4, 3, 2, 1].map((i) => `<div><span>${num(i)}</span><i><em></em></i><span>${num(0)}</span></div>`).join("")}</div></details></div>
         <form class="rv-write" data-rv-form data-pid="${esc(p.id)}" novalidate><b class="rv-wt">✎ اكتب رأيك</b>
           <div class="rv-pick" data-rv-pick>${[1, 2, 3, 4, 5].map((i) => `<button type="button" class="on" data-r="${i}" aria-label="${i} نجوم">★</button>`).join("")}</div>
-          <input data-rv-name maxlength="40" placeholder="اسمك" value="${esc(((store.get("ko_customer", {}) || {}).name || "").split(" ")[0])}">
+          ${rvNameH()}
           <textarea data-rv-text maxlength="600" rows="2" placeholder="شو رأيك بالمنتج؟ كيف الجودة والمقاس؟"></textarea>
           <div class="rv-wf"><p class="rv-msg" data-rv-msg></p><button type="submit" class="btn btn-dark" data-rv-send>إرسال</button></div></form>
         <div class="rv-list" data-rv-list><p class="rv-empty">لا توجد تقييمات لك بعد!</p></div></section>` : "";
@@ -2309,12 +2309,19 @@
     app.onchange = null;
   }
 
+  // (v878) صاحب المتجر 28/12/2026: «كل أسماء الموقع يلي بدها تتوقع أو تعلّق يكون الاسم الأول والأخير فقط»: يلي عندو حساب اسمو من حسابو، والزائر بيكتبو. نفس pubName بالسيرفر
+  function nm2(n) {
+    const w = String(n || "").trim().split(/\s+/).filter(Boolean), z = w.length, A = /^(عبد|أبو|ابو|أبي|ابي|أم|ام|آل|ال|بن|ابن|بو)$/, B = /^(الدين|العابدين|الله|الحق|الإسلام|الاسلام|الرحمن|الرحيم)$/;
+    const k = z > 1 && (A.test(w[0]) || B.test(w[1])) ? 2 : 1, l = z - k > 1 && (A.test(w[z - 2]) || B.test(w[z - 1])) ? 2 : z > k ? 1 : 0;
+    return [...w.slice(0, k), ...(l ? w.slice(-l) : [])].join(" ");
+  }
+  const rvNameH = () => { const A = acct(); return A ? `<p class="rv-as">بيطلع باسم: <b>${esc(nm2(A.account.name))}</b></p>` : `<input data-rv-name maxlength="40" autocomplete="name" placeholder="اسمك الأول والأخير" aria-label="اسمك الأول والأخير">`; };
+  const rvName = (el) => { const A = acct(), i = el.querySelector("[data-rv-name]"), v = i ? i.value.trim() : A ? A.account.name : ""; return i && v.split(/\s+/).length < 2 ? "" : v; };
   function writeReview(p) {
-    const me = store.get("ko_customer", {}) || {};
     let rating = 0;
     openSheet("اكتب رأيك", `<p class="sh-sub">${esc(p.name)}</p>
       <div class="rv-pick" data-rv-pick>${[1, 2, 3, 4, 5].map((i) => `<button type="button" data-r="${i}" aria-label="${i} نجوم">★</button>`).join("")}</div>
-      <div class="field"><label>اسمك</label><input data-rv-name maxlength="40" value="${esc((me.name || "").split(" ")[0])}"></div>
+      ${acct() ? rvNameH() : `<div class="field"><label>الاسم الأول والأخير</label>${rvNameH()}</div>`}
       <div class="field"><label>رأيك بالمنتج</label><textarea data-rv-text maxlength="600" rows="4" placeholder="شو عجبك؟ كيف الجودة والمقاس؟"></textarea></div>
       <p class="rv-msg" data-rv-msg></p>
       <div class="sh-btns"><button type="button" class="btn btn-dark" data-rv-send>إرسال التقييم</button></div>`, (box) => {
@@ -2322,9 +2329,9 @@
         const r = e.target.closest("[data-r]");
         if (r) { rating = +r.dataset.r; box.querySelectorAll("[data-r]").forEach((b) => b.classList.toggle("on", +b.dataset.r <= rating)); }
         if (!e.target.closest("[data-rv-send]")) return;
-        const msg = box.querySelector("[data-rv-msg]"), name = box.querySelector("[data-rv-name]").value.trim(), text = box.querySelector("[data-rv-text]").value.trim();
+        const msg = box.querySelector("[data-rv-msg]"), name = rvName(box), text = box.querySelector("[data-rv-text]").value.trim();
         if (!rating) { msg.textContent = "اختار عدد النجوم"; return; }
-        if (name.length < 2) { msg.textContent = "اكتب اسمك"; return; }
+        if (!name) { msg.textContent = "اكتب اسمك الأول والأخير"; return; }
         const btn = e.target.closest("[data-rv-send]"); btn.disabled = true;
         try {
           const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pid: p.id, name, text, rating }) });
@@ -3231,12 +3238,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=878"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=879"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=878"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=879"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4054,7 +4061,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=878";
+    const url = "/exlib-print.html?v=879";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -4088,7 +4095,7 @@
     }
     toast("تم ✓");
   }
-  // ---------- البروفايل، التصنيف العالمي، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026) ----------
+  // ---------- البروفايل، تصنيف KO SPORT، والتعليقات متل الفيسبوك (صاحب المتجر 18 تشرين التاني 2026) ----------
   // مخفي عن الكل إلا حساب صاحب المتجر (koOwn) لحتى يقول «انشرها». السيرفر كمان مسكّر (SOCIAL_LIVE=false).
   const SOC_LV = [[0, "🥉", "برونزي", "#b87333"], [1000, "🥈", "فضي", "#8e98a3"], [3000, "🥇", "ذهبي", "#c9a227"], [6000, "💠", "بلاتيني", "#2f9fb3"], [10000, "💚", "زمردي", "#1f9d68"], [16000, "💎", "ألماسي", "#5b7cfa"], [25000, "🏆", "ملكي", "#8e44ad"], [40000, "👑", "أسطورة", "#c0392b"]];
   const socLvI = (p) => { let i = 0; SOC_LV.forEach((l, k) => { if ((p || 0) >= l[0]) i = k; }); return i; };
@@ -4148,20 +4155,13 @@
     const acc = d.t ? Math.round((d.w / d.t) * 100) : 0;
     return `<section class="so-hero">
         <div class="so-hav">${socAv(d.av, d.n || d.name, d.uid, 96)}${mine ? `<button type="button" class="so-cam" data-so-av aria-label="غيّر الصورة">📷</button>` : ""}</div>
-        <h1>${esc(d.name || d.n || "")}</h1>${mine ? `<p class="so-pn">الناس بتشوفك: <b>${esc(d.n)}</b> <button type="button" data-so-nk>غيّرو</button></p>` : ""}${socBadge(d.tot)}
-        ${d.rank ? `<div class="so-rank"><b>#${socNum(d.rank)}</b><small>بالتصنيف العالمي${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>` : `<div class="so-rank0"><small>لسا ما دخلت التصنيف</small>${mine ? socGo() : ""}</div>`}
+        ${mine ? `<button type="button" class="so-chg" data-so-av>غيّر الصورة</button>` : ""}<h1>${esc(d.n || d.name || "")}</h1>${socBadge(d.tot)}
+        ${d.rank ? `<div class="so-rank"><b>#${socNum(d.rank)}</b><small>بتصنيف KO SPORT${d.of ? ` من ${socNum(d.of)}` : ""}</small></div>` : `<div class="so-rank0"><small>لسا ما دخلت التصنيف</small>${mine ? socGo() : ""}</div>`}
         <div class="so-stats"><div><b>${socNum(d.tot)}</b><small>نقطة</small></div><div><b>${acc}%</b><small>دقة التوقعات</small></div><div><b>${socNum(d.t)}</b><small>توقّع</small></div><div><b>${socNum(d.c)}</b><small>تعليق</small></div><div><b>${socNum(d.lk)}</b><small>إعجاب</small></div></div>
         ${socLvBar(d.tot)}</section>`;
   }
   // لسا ما عندو نقاط: من وين بيبلّش (صاحب المتجر 25/12/2026، رقم 25)
   const socGo = () => `<a class="btn btn-dark" href="#/predict">توقّع واجمع نقاط</a>`;
-  // (رقم 26) الاسم يلي بيطلع للناس: لقب بيختارو هوي، أو اسمو الأول وأول حرف من كنيتو
-  function socNick(d, done) {
-    openSheet("الاسم يلي بيطلع للناس", `<p class="sh-sub">اسمك الكامل ما بيطلع لحدا. اكتب لقب، أو اترك الخانة فاضية ليطلع اسمك الأول وأول حرف من كنيتك.</p><div class="field"><label>اللقب</label><input data-nk maxlength="20" autocomplete="off" value="${esc(d.nk || "")}" placeholder="${esc(d.n)}"></div><p class="rv-msg" data-nk-m></p><div class="sh-btns"><button type="button" class="btn btn-dark" data-nk-ok>احفظ</button></div>`, (box) => {
-      const i = box.querySelector("[data-nk]"), b = box.querySelector("[data-nk-ok]"), save = async () => { b.disabled = true; try { const j = await socPost("/api/social/nick", { nick: i.value.trim() }); fbComments.pub = j.n; closeSheet(); toast("✓ الناس بتشوفك: " + esc(j.n)); done(); } catch (e) { box.querySelector("[data-nk-m]").textContent = e.message; b.disabled = false; } };
-      b.onclick = save; i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } };
-    });
-  }
   async function mePage() {
     document.title = "بروفايلي | " + (C.name || "");
     app.innerHTML = `<div class="so-page"><div class="loading">لحظة…</div></div>`;
@@ -4169,9 +4169,9 @@
       if (!document.body.dataset.page || document.body.dataset.page !== "me") return;
     app.innerHTML = `<div class="so-page">${socCard(d, true)}
       <div class="so-two"><div class="so-box"><small>نقاط التوقعات</small><b>${socNum(d.p)}</b></div><div class="so-box"><small>نقاط التعليقات</small><b>${socNum(d.rv)}</b></div><div class="so-box"><small>هالشهر</small><b>${socNum(d.mpts)}</b>${d.mrank ? `<em>#${socNum(d.mrank)}</em>` : ""}</div><div class="so-box"><small>رصيدك للخصم</small><b>${socNum(Math.max(0, d.tot - (d.s || 0)))}</b></div></div>
-      <a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>شوف ترتيبك بين كل الزباين، وأقوى اللاعبين هالشهر</small></span><span class="apr-go">افتح ›</span></a>
+      <a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 تصنيف KO SPORT</b><small>شوف ترتيبك بين كل الزباين، وأقوى اللاعبين هالشهر</small></span><span class="apr-go">افتح ›</span></a>
       <div class="so-how"><b>كيف بتجمع نقاط؟</b><p>🔮 كل توقّع صح بالتوقعات: من 30 لـ 200 نقطة.<br>💬 تعليق على منتج: 150 نقطة (تعليق واحد على كل منتج، والنقاط لحد 3 تعليقات باليوم).<br>👍 الإعجابات على تعليقاتك بتبيّن ببروفايلك.<br>🎁 كل النقاط سوا بتنحسب للتصنيف، وبتقدر تبدّلها بكود خصم من <a href="#/predict">صفحة التوقعات</a>.</p></div></div>`;
-    app.onclick = (e) => { if (e.target.closest("[data-so-av]")) socPickAvatar(() => mePage()); if (e.target.closest("[data-so-nk]")) socNick(d, () => mePage()); };
+    app.onclick = (e) => { if (e.target.closest("[data-so-av]")) socPickAvatar(() => mePage()); };
     };
     await socSWR("/api/social/me", draw, (e) => { app.innerHTML = `<div class="so-page"><p class="msg">${esc(e.message)}</p></div>`; });
   }
@@ -4181,7 +4181,7 @@
     let d; try { d = await socGet("/api/social/u/" + encodeURIComponent(uid)); } catch (e) { if (curRoute() === r0) app.innerHTML = `<div class="so-page"><p class="msg">${esc(e.message)}</p></div>`; return; }
     if (curRoute() !== r0) return;
     document.title = (d.n || "") + " | " + (C.name || "");
-    app.innerHTML = `<div class="so-page">${socCard(d, false)}<a class="btn btn-dark so-back" href="#/rank">‹ التصنيف العالمي</a></div>`;
+    app.innerHTML = `<div class="so-page">${socCard(d, false)}<a class="btn btn-dark so-back" href="#/rank">‹ تصنيف KO SPORT</a></div>`;
     app.onclick = null;
   }
   // معاينة بأسماء وهمية (صاحب المتجر 18/11: «حطلي كيف لح يطلع التصنيف ولو وهمي بدي شوف المنظر»): بتنرسم بالمتصفح بس، ما بتنحفظ، وما حدا غيرو بيشوفها
@@ -4189,7 +4189,7 @@
     const N = ["أحمد الخطيب", "محمد العلي", "خالد الحسن", "سامر حداد", "رامي الشامي", "يوسف درويش", "عمر النجار", "حسام الأحمد", "فادي سليمان", "مازن العبدالله", "طارق المصري", "باسل يونس", "زياد قاسم", "ماهر الحلبي", "وسيم عيسى", "نور الدين صالح", "إياد شاهين", "غيث الزين", "علاء حمدان", "مهند الرفاعي", "جاد الأيوبي", "قصي بكور", "ليث العمر", "هادي ناصر", "كريم الحمصي", "أنس الخوري", "مجد الساعور", "شادي عباس", "تامر رزق", "بشار المحمد"];
     const base = scope === "month" ? 6200 : 48000, me = (acct() || {}).account || {};
     const top = N.map((n, i) => { const pts = Math.round(base * Math.pow(0.86, i) + (30 - i) * 7), t = 40 + ((i * 37) % 160); return { uid: "demo" + i, n: n, av: "", pts, tot: scope === "month" ? Math.round(pts * 6.5) : pts, w: Math.round(t * (0.78 - i * 0.012)), t, rank: i + 1 }; });
-    const mi = 6; top.splice(mi, 0, { uid: "demo-me", n: String(me.name || "إنت").split(" ").slice(0, 2).join(" "), av: me.av || "", pts: Math.round((top[mi - 1].pts + top[mi].pts) / 2), tot: 0, w: 61, t: 88, rank: mi + 1 }); top[mi].tot = scope === "month" ? Math.round(top[mi].pts * 6.5) : top[mi].pts;
+    const mi = 6; top.splice(mi, 0, { uid: "demo-me", n: nm2(me.name) || "إنت", av: me.av || "", pts: Math.round((top[mi - 1].pts + top[mi].pts) / 2), tot: 0, w: 61, t: 88, rank: mi + 1 }); top[mi].tot = scope === "month" ? Math.round(top[mi].pts * 6.5) : top[mi].pts;
     top.forEach((x, i) => (x.rank = i + 1));
     return { scope, of: 1284, top: top.slice(0, 30), me: top[mi], demo: true };
   }
@@ -5014,7 +5014,7 @@
   }
   async function rankPage(scope) {
     const demo = koOwnRaw() && /^demo/.test(scope || ""); scope = /month/.test(scope || "") ? "month" : "all";
-    document.title = "التصنيف العالمي | " + (C.name || "");
+    document.title = "تصنيف KO SPORT | " + (C.name || "");
     app.innerHTML = `<div class="so-page"><div class="loading">لحظة…</div></div>`;
     const draw = (d) => {
       if (!/^\/rank/.test(curRoute())) return;
@@ -5022,7 +5022,7 @@
     const row = (x) => `<a class="so-row${d.me && x.uid === d.me.uid ? " me" : ""}" href="${uh(x)}"><span class="so-n">${x.rank}</span>${socAv(x.av, x.n, x.uid, 40)}<span class="so-nm"><b>${esc(x.n)}</b>${socBadge(x.tot)}</span><span class="so-pt"><b>${socNum(x.pts)}</b><small>${x.t ? Math.round((x.w / x.t) * 100) + "% دقة" : "نقطة"}</small></span></a>`;
     const [a, b, c] = d.top, pod = (x, k) => x ? `<a class="so-pod p${k}" href="${uh(x)}"><span class="so-crown">${["🥇", "🥈", "🥉"][k - 1]}</span>${socAv(x.av, x.n, x.uid, k === 1 ? 76 : 60)}<b>${esc(x.n)}</b><small>${socNum(x.pts)}</small><i></i></a>` : "<span></span>";
     const pre = demo ? "demo-" : "";
-    app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">🏆 التصنيف العالمي</h1>
+    app.innerHTML = `<div class="so-page so-rk"><h1 class="page-title">🏆 تصنيف KO SPORT</h1>
       ${demo ? `<div class="so-demo">👁 معاينة بأسماء وهمية، بس إنت بتشوفها وما بتنحفظ · <a href="#/rank">رجوع للتصنيف الحقيقي</a></div>` : ownT() ? `<a class="so-demo-go" href="#/rank/demo">👁 شوف المنظر بأسماء وهمية</a>` : ""}
       <div class="so-tabs"><a href="#/rank${demo ? "/demo" : ""}" class="${scope === "all" ? "on" : ""}">كل الأوقات</a><a href="#/rank/${pre}month" class="${scope === "month" ? "on" : ""}">هالشهر</a></div>
       ${d.top.length ? `<div class="so-podium">${pod(b, 2)}${pod(a, 1)}${pod(c, 3)}</div><div class="so-list">${d.top.slice(3).map(row).join("")}</div>` : `<p class="msg">لسا ما في حدا بالترتيب هالشهر. أول توقّع صح أو تعليق بيحطّك فوق 💪</p>`}
@@ -5088,7 +5088,7 @@
     const A = acct();
     if (!A) { authView(() => account(), "سجّل حساب أو ادخل على حسابك لتطلب وتتابع طلباتك.", "login"); return; }
     app.innerHTML = `<h1 class="page-title">حسابي</h1>
-      <section class="acc-card acc-me"><div><b>${esc(A.account.name)}</b><small dir="ltr">${esc(A.account.phone)}</small><small>${esc(A.account.governorate || "")}</small></div><button type="button" class="btn btn-ghost sm" data-logout>تسجيل خروج</button></section>
+      <section class="acc-card acc-me${koOwn() ? " ark-me" : ""}">${koOwn() ? accAv(A.account) : ""}<div><b>${esc(A.account.name)}</b><small dir="ltr">${esc(A.account.phone)}</small><small>${esc(A.account.governorate || "")}</small></div><button type="button" class="btn btn-ghost sm" data-logout>تسجيل خروج</button>${koOwn() ? accRkH() : ""}</section>
 ${numPend() ? `<section class="acc-card"><h2>أكّد رقمك</h2><small>بكود واحد عالواتساب، لحتى ما حدا يستعمل رقمك غيرك.</small><button type="button" class="btn btn-red" data-num-go style="margin-top:10px">أكّد هلق</button></section>` : ""}
 ${koOwn() ? "" : myOrdSec()}
       <a class="qd-lux" target="_blank" rel="noopener" href="https://t.me/KadmousTransport_bot">
@@ -5108,10 +5108,10 @@ ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>⭐ النس�
 
 
 ${koOwnRaw() && !asCust() ? `<section class="acc-card acc-kth"><h2>✏️ زر التعديل</h2><small>الزر يلي فوق عاليسار (تعديل المنتجات: موجود / خالص).</small><div class="kth-cards"><span>الزر:</span>${[["1", "ظاهر"], ["", "مخفي"]].map(([k, n]) => `<button type="button" data-ownfab-set="${k}" class="${(ownFabOn() ? "1" : "") === k ? "on" : ""}">${n}</button>`).join("")}</div></section>` : ""}
-${koOwn() ? `<a class="acc-card acc-pred acc-me2" href="#/me"><span class="apr-l"><b>👤 بروفايلي ونقاطي</b><small>صورتك، مستواك، نقاطك وترتيبك بالعالم</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/rank"><span class="apr-l"><b>🏆 التصنيف العالمي</b><small>أقوى الزباين بالتوقعات والتعليقات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
+${koOwn() ? `<a class="acc-card acc-pred" href="#/predict"><span class="apr-l"><b>🔮 توقّعات المباريات</b><small>توقّع نتائج الكورة والسلة والملاكمة واجمع نقاط وخصومات</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/exlib"><span class="apr-l"><b>📚 مكتبة التمارين</b><small>تمارينك بالعربي بفيديو متحرك حسب العضلة والأداة</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? myOrdSec() : ""}
       <section class="acc-card acc-links"><a href="#/cart">🛒 السلة</a><a href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">💬 تواصل معنا على واتساب</a></section>`;
-    if (koOwn()) decideTile();
+    if (koOwn()) { decideTile(); accRank(); }
     app.onclick = (e) => {
       if (e.target.closest("[data-ord-all]")) { myOrdAll = true; const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdersHtml(myOrdCache); return; }
       if (e.target.closest("[data-relog]")) { acctOut(); route(null, false); return; }
@@ -5128,6 +5128,16 @@ ${koOwn() ? myOrdSec() : ""}
     };
     app.onchange = null;
     myOrdersLoad().then(() => { const box = app.querySelector("[data-myorders]"); if (box) box.innerHTML = myOrdCache ? myOrdersHtml(myOrdCache) : myOrdLocal().length ? myOrdersHtml(null) : `<p class="acc-empty">ما قدرنا نحمّل طلباتك، جرّب كمان شوي.</p>`; });
+  }
+  // (v878) صاحب المتجر 28/12/2026: «شيل التصنيف من الرئيسية، خليه لما يفوت على قسم حسابي يطلع التصنيف بشكل بسيط: كم الرانك وشو هو (ماسي أو شو)، وإذا كبس على الدائرة بيفوت لقسم تاني مشان يغيّر صورة البروفايل»
+  function accAv(a) { return `<a class="ark-av" href="#/me" aria-label="غيّر صورة البروفايل">${socAv(a.av, nm2(a.name), "", 62)}<i aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.500-2.500h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.200"/></svg></i></a>`; }
+  function accRkH() { return `<a class="ark" href="#/rank" data-ark aria-label="تصنيف KO SPORT"><span><small>تصنيف KO SPORT</small><b>…</b></span><span><small>المستوى</small><b>…</b></span><span><small>النقاط</small><b>…</b></span></a>`; }
+  function accRank() {
+    const box = () => app.querySelector("[data-ark]"), lv = (p) => { const l = SOC_LV[socLvI(p)]; return `<b class="lv" style="--lc:${l[3]}">${l[1]} ${l[2]}</b>`; };
+    socSWR("/api/social/me", (d) => { const b = box(); if (!b) return;
+      b.innerHTML = `<span><small>تصنيف KO SPORT</small><b>${d.rank ? `<bdi dir="ltr">#${socNum(d.rank)}</bdi>${d.of > 1 ? ` <i>من ${socNum(d.of)}</i>` : ""}` : "<i>لسا ما دخلت</i>"}</b></span><span><small>المستوى</small>${lv(d.tot)}</span><span><small>النقاط</small><b>${socNum(d.tot)}</b></span>`;
+      const v = app.querySelector(".ark-av .so-av"); if (v && d.av && v.tagName !== "IMG") v.outerHTML = socAv(d.av, d.n, d.uid, 62);
+    }, () => { const b = box(); if (b) b.hidden = true; });
   }
   const myOrdSec = () => `<section class="acc-card"><h2>طلباتي</h2><div data-myorders>${(myOrdOwner(), myOrdersHtml(myOrdCache))}</div></section>`;
   // طلباتي: من الحساب نفسو (بتبيّن من أي جهاز)، وكل طلب بينفتح لحالو
@@ -6746,28 +6756,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=878"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=879"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=878"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=879"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=878"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=879"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=878"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=879"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;
@@ -6864,7 +6874,9 @@ ${trustH()}
     let items = Array.isArray(b.items) && b.items.length ? b.items : BN_DEF.map(([label, icon, link]) => ({ label, icon, link }));
     items = items.slice(0, 6);
     // (14/12/2026) صاحب المتجر: «اضف زر السلة جنب زر المتجر بالشريط تحت»: إذا الشريط ما فيه سلة، منحطها لحالها جنب «متجر» (مع عدد القطع)
-    if (!items.some((it) => it.link === "#/cart")) { let si = items.findIndex((it) => it.link === "#/all" || it.link === "#/browse"); if (si < 0) si = items.findIndex((it) => it.link === "menu" || it.link === "explore"); items = items.slice(); items.splice(si < 0 ? items.length : si + 1, 0, { label: "السلّة", icon: "cart", link: "#/cart" }); }
+    // (v878) صاحب المتجر 28/12/2026: «تحت شيل السلة وخلي زر تبديل العملة والليلي ظاهرين»: بالنسخة النهائية (حسابو بس). السلة فوق بالهيدر، والمتجر بيضل بالنص (3 + العملة + الليلي)
+    const kf = kthId() === "final"; if (kf) items = items.filter((it) => it.link !== "#/cart");
+    if (!kf && !items.some((it) => it.link === "#/cart")) { let si = items.findIndex((it) => it.link === "#/all" || it.link === "#/browse"); if (si < 0) si = items.findIndex((it) => it.link === "menu" || it.link === "explore"); items = items.slice(); items.splice(si < 0 ? items.length : si + 1, 0, { label: "السلّة", icon: "cart", link: "#/cart" }); }
     const set = (k, v) => (v === "" || v == null ? root.removeProperty(k) : root.setProperty(k, v));
     const n = (v, lo, hi) => (v !== "" && v != null && +v >= lo && +v <= hi ? +v : null);
     set("--bn-h", n(b.height, 44, 120) ? n(b.height, 44, 120) + "px" : ""); set("--bn-w", n(b.width, 50, 100) ? n(b.width, 50, 100) + "%" : "");
@@ -6884,8 +6896,8 @@ ${trustH()}
     const fx = ["none", "pulse", "fire", "glow", "bounce", "shine"].includes(b.fx) ? b.fx : b.fx == null ? "fire" : "none", fxOn = ["main", "all", "cart"].includes(b.fxOn) ? b.fxOn : "main";
     de.setAttribute("data-bn-fx", fx);
     // (19/12/2026، v710) صاحب المتجر: «بالستوديو والنسخة النهائية في بس زر العملة، ما في زر الليلي والنهاري، خلّيه دايماً»: بالمعاينات زر الليلي/النهاري دايماً موجود ولحالو (مش جوّا «المزيد»)
-    // (v815) صاحب المتجر: «حط شريط الحالي تماماً بالنهائي»: النهائي ما عاد يطلّع العملة والليلي بالشريط مباشرة، بيمشي متل الزبون بالزبط (ضمن «المزيد» حسب الإعدادات). الستوديو متل ما هو.
-    const kPrev = ["studio"].includes(kthId());
+    // (v815: النهائي صار متل الزبون، العملة والليلي ضمن «المزيد». v878: رجعو ظاهرين بالنهائي، وبلا سلة)
+    const kPrev = kf || kthId() === "studio";
     const darkIn = kPrev || b.darkBtn !== false || (d.darkBtn === true && d.darkPos === "bnav"), toBrowse = bnMenuTo() === "browse", curIn = bnCurOn();
     de.setAttribute("data-bn-cur", curIn ? "on" : "off"); de.setAttribute("data-bn-dark", darkIn ? "on" : "off");
     de.setAttribute("data-hdr-start", (d.hdrStart || "cart") === "cart" && LAY.nav !== "off" ? "cart" : "menu"); // without the bottom bar the menu button has to stay

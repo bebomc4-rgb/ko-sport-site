@@ -984,7 +984,7 @@ async function cmtTell(env, request, r) {
   const n = Math.max(1, (await revMerge(env)).list.filter((x) => !x.ok && x.hold).length);
   await ownerNotify(env, request, `💬 تعليق ناطر موافقتك (فيه ${r.hold})\n\nعلى: ${r.pname}\n${r.name}: ${r.text}\n\n${n > 1 ? `عندك ${n} تعليقات ناطرة. ` : ""}ما بيطلع للناس لحتى توافق: لوحة التحكم ← التقييمات.\n${SITE}/admin.html`, { title: "💬 تعليق ناطر موافقتك", body: clip(`${r.name}: ${r.text}`, 110), url: "/admin.html", tag: "cmt" });
 }
-// ---------- البروفايل والنقاط والتصنيف العالمي والتعليقات (صاحب المتجر 18 تشرين التاني 2026) ----------
+// ---------- البروفايل والنقاط وتصنيف KO SPORT والتعليقات (صاحب المتجر 18 تشرين التاني 2026) ----------
 // «بروفايل محترم لكل زائر مع نقاط ومستواه، رانك تصنيف عالمي، تعليقات المنتجات متل الفيسبوك، صورة شخصية».
 // كلو مخفي (SOCIAL_LIVE=false) وبيشتغل بس لحساب صاحب المتجر (PRED_TESTERS) لحتى يقول «انشرها».
 // النقاط بنفس لوحة التوقعات (pred:board): p = نقاط التوقعات، rv = نقاط التعليقات، m = مجموع كل شهر. المجموع = p + rv.
@@ -1003,7 +1003,7 @@ async function socBoard(env) {
   const [B0, P0, V] = await Promise.all([env.STORE.get("pred:board", "json"), env.STORE.get("soc:pts", "json"), brList(env, "soc:av:")]), B = B0 || {}, P = P0 || {}, of = (ph) => (B[ph] ||= { n: "", p: 0, w: 0, t: 0 });
   for (const [ph, o] of Object.entries(P)) { if (!B[ph] && !o.c) continue; const r = of(ph); r.n ||= o.n; r.rv = (r.rv || 0) + o.rv; r.c = Math.max(0, (r.c || 0) + o.c); r.m = { ...(r.m || {}) }; for (const ym in o.m) r.m[ym] = (r.m[ym] || 0) + o.m[ym]; }
   if (P0) for (const ph in B) B[ph].lk = (P[ph] || {}).lk || 0;
-  for (const k of V) { const r = of(k.name.slice(7)), v = k.metadata || {}; r.av = v.av; r.uid = v.uid; r.nk = v.nk; r.n ||= v.n; }
+  for (const k of V) { const r = of(k.name.slice(7)), v = k.metadata || {}; r.av = v.av; r.uid = v.uid; r.n ||= v.n; }
   return B;
 }
 // الترتيب: كل الحسابات حسب المجموع (all) أو حسب هالشهر (month)
@@ -1013,14 +1013,17 @@ async function socRanked(env, scope) {
   L.sort((a, b) => b.pts - a.pts || (b.r.w || 0) - (a.r.w || 0));
   return { L, B };
 }
-// (صاحب المتجر 25/12/2026، رقم 26) الاسم الكامل ما بيطلع لحدا: اللقب يلي اختارو الزبون، وإلا اسمو الأول وأول حرف من كنيتو («محمد ر.»)
-const pubName = (n, nk) => {
-  if (nk) return nk; const w = String(n || "").replace(/[\u0640\u064B-\u0652]/g, "").trim().split(/\s+/).filter(Boolean); if (!w.length) return "زبون";
-  const k = w[1] && (/^(عبد|أبو|ابو|أم|ام|آل|ال)$/.test(w[0]) || /^(الدين|العابدين|الله|الحق)$/.test(w[1])) ? 2 : 1, l = (w.length > k ? w[w.length - 1] : "").replace(/^(ال|آل)(?=..)/, "").match(/\p{L}/u);
-  return clip(w.slice(0, k).join(" "), 24) + (l ? ` ${l[0].toUpperCase()}.` : "");
+// (v878) صاحب المتجر 28/12/2026: «كل أسماء الموقع يلي بدها تتوقع أو تعلّق يكون الاسم الأول والأخير فقط» («محمد أحمد الخطيب» ← «محمد الخطيب»). اللقب انشال.
+// الأسماء المركّبة بتضل مع بعض: عبد الرحمن، نور الدين، أبو شعر، آل رشي. نفسها بـ store.js (nm2) لخانة الاسم بشباك التقييم
+const pubName = (n) => {
+  const w = String(n || "").replace(/[\u0640\u064B-\u0652]/g, "").trim().split(/\s+/).filter(Boolean), z = w.length; if (!z) return "زبون";
+  const A = /^(عبد|أبو|ابو|أبي|ابي|أم|ام|آل|ال|بن|ابن|بو)$/, B = /^(الدين|العابدين|الله|الحق|الإسلام|الاسلام|الرحمن|الرحيم)$/;
+  const k = z > 1 && (A.test(w[0]) || B.test(w[1])) ? 2 : 1, l = z - k > 1 && (A.test(w[z - 2]) || B.test(w[z - 1])) ? 2 : z > k ? 1 : 0;
+  return clip([...w.slice(0, k), ...(l ? w.slice(-l) : [])].join(" "), 44);
 };
-const nickMap = async (env) => new Map((await brList(env, "soc:av:")).map((k) => k.metadata || {}).filter((v) => v.uid && v.nk).map((v) => [v.uid, v.nk]));
-const socPub = async (env, ph, r, pts, rank) => ({ uid: r.uid || (r.uid = await socUid(env, ph)), n: pubName(r.n, r.nk), av: r.av || "", pts, tot: socTot(r), w: r.w || 0, t: r.t || 0, c: r.c || 0, lk: r.lk || 0, rank });
+// أسماء أصحاب التعليقات القديمة (كانت محفوظة «محمد خ.»): رقمو ← اسمو من حسابو
+const uidNames = async (env) => { const M = new Map((await brList(env, "soc:av:")).map((k) => k.metadata || {}).filter((v) => v.uid && v.n).map((v) => [v.uid, v.n])); for (const ph of PRED_TESTERS) { const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.name) M.set(await socUid(env, ph), a.name); } return M; };
+const socPub = async (env, ph, r, pts, rank) => ({ uid: r.uid || (r.uid = await socUid(env, ph)), n: pubName(r.n), av: r.av || "", pts, tot: socTot(r), w: r.w || 0, t: r.t || 0, c: r.c || 0, lk: r.lk || 0, rank });
 async function socialApi(request, env, ctx, path, m) {
   const a = await acctFromReq(request, env);
   if (!a) return json({ error: "لازم تفوت على حسابك" }, 401);
@@ -1029,7 +1032,7 @@ async function socialApi(request, env, ctx, path, m) {
   if (path === "/api/social/me" && m === "GET") {
     const { L, B } = await socRanked(env, "all"), i = L.findIndex((x) => x.ph === a.phone), r = B[a.phone] || { n: a.name, p: 0, w: 0, t: 0 };
     const ym = socYm(Date.now()), mi = (await socRanked(env, "month")).L.findIndex((x) => x.ph === a.phone);
-    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, nk: a.nick || "", uid: uidMe }, socTot(r), i >= 0 ? i + 1 : 0)), name: a.name, nk: a.nick || "", p: r.p || 0, rv: r.rv || 0, s: predMe(r, await env.STORE.get("pred:me:" + a.phone, "json").catch(() => null)).s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
+    return json({ ...(await socPub(env, a.phone, { ...r, n: a.name, av: a.av || r.av, uid: uidMe }, socTot(r), i >= 0 ? i + 1 : 0)), name: a.name, p: r.p || 0, rv: r.rv || 0, s: predMe(r, await env.STORE.get("pred:me:" + a.phone, "json").catch(() => null)).s || 0, mpts: (r.m && r.m[ym]) || 0, mrank: mi >= 0 ? mi + 1 : 0, of: L.length });
   }
   if (path === "/api/social/rank" && m === "GET") {
     const scope = new URL(request.url).searchParams.get("scope") === "month" ? "month" : "all";
@@ -1052,22 +1055,9 @@ async function socialApi(request, env, ctx, path, m) {
     if (buf.byteLength < 200 || buf.byteLength > 300 * 1024) return json({ error: "الصورة كبيرة كتير" }, 413);
     const key = newKey(); await env.STORE.put("img:" + key, buf, { metadata: { type } });
     const av = "/img/" + key, old = a.av; a.av = av; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
-    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av, uid: uidMe, n: clip(a.name, 60), ...(a.nick ? { nk: a.nick } : {}) } });
+    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av, uid: uidMe, n: clip(a.name, 60) } });
     if (old && /^\/img\/[a-z0-9]+$/.test(old)) ctx.waitUntil(env.STORE.delete("img:" + old.slice(5)).catch(() => {}));
     return json({ ok: true, av });
-  }
-  if (path === "/api/social/nick" && m === "POST") { // اللقب يلي بيطلع للناس بدل الاسم. فاضي = رجوع للاسم
-    if (await throttle(request, "nick:" + a.phone, 10, 3600)) return json({ error: "غيّرتو كتير، جرّب بعد شوي" }, 429);
-    const nk = clip(String(((await request.json().catch(() => ({}))) || {}).nick || "").replace(/\s+/g, " ").trim(), 20), flat = normAr(nk).replace(/\s+/g, "");
-    if (nk) {
-      if (nk.length < 2 || !/^[\p{L}\p{N} ._\-]+$/u.test(nk) || !/\p{L}{2}/u.test(nk)) return json({ error: "اللقب من حرفين لـ20: أحرف وأرقام بس" }, 400);
-      if (cmtHold(nk) || /(\d[ ._\-]*){5}/.test(nk)) return json({ error: "هاللقب ما بيصير، اختار غيرو" }, 400);
-      if (/^(ko|كاياوسبورت|كايوسبورت)|kosport|admin|support|اداره|الاداره|مدير|صاحبالمتجر|الدعم|خدمهالزباين/.test(flat) && !PRED_TESTERS.includes(a.phone)) return json({ error: "هاللقب محجوز للمتجر، اختار غيرو" }, 400);
-      if ((await brList(env, "soc:av:")).some((k) => k.metadata && k.metadata.nk && k.name !== "soc:av:" + a.phone && normAr(k.metadata.nk).replace(/\s+/g, "") === flat)) return json({ error: "هاللقب مأخوذ، اختار غيرو" }, 409);
-    }
-    if (nk) a.nick = nk; else delete a.nick; await env.STORE.put("acct:" + a.phone, JSON.stringify(a));
-    await ownPut(env, "soc:av:" + a.phone, "", { metadata: { av: a.av || "", uid: uidMe, n: clip(a.name, 60), ...(nk ? { nk } : {}) } });
-    return json({ ok: true, nk, n: pubName(a.name, nk) });
   }
   if (path === "/api/social/comment" && m === "POST") {
     const b = await request.json().catch(() => ({})), pid = clip(b.pid, 160), text = clip(b.text, 800), rating = parseInt(b.rating);
@@ -1082,7 +1072,7 @@ async function socialApi(request, env, ctx, path, m) {
     const earns = paidToday < SOC_CMT_DAY;
     // رقم التعليق من الزبون والمنتج: كبستين سوا = نفس التعليق (وإذا صاحب المتجر حذف القديم، الجديد إلو رقم تاني)
     let rid = ""; for (let g = 0; g < 9; g++) { rid = (await sha(`cmt|${a.phone}|${pid}|${g}`)).slice(0, 12); if (!(await env.STORE.getWithMetadata("rv:x:" + rid)).metadata) break; }
-    const rv = { id: rid, pid, pname: p.name, name: pubName(a.name, a.nick), rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [], ...(auto && earns ? { paid: true, payDay: today } : {}) };
+    const rv = { id: rid, pid, pname: p.name, name: pubName(a.name), rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ph: a.phone, uid: uidMe, av: a.av || "", earn: earns, likes: [], rp: [], ...(auto && earns ? { paid: true, payDay: today } : {}) };
     await revPut(env, ctx, { name: "rv:e:" + rid, v: rv, metadata: { at: Date.now(), ph: a.phone, n: clip(a.name, 60), ...(rv.paid ? { pay: 1, day: today } : {}) } }, auto && pid); if (hold) later(ctx, cmtTell(env, request, rv));
     return json({ ok: true, pending: !auto, pts: earns ? SOC_CMT_PTS : 0, why: earns ? "" : "خلصت تعليقات النقاط لليوم (3)" }, 201);
   }
@@ -1100,7 +1090,7 @@ async function socialApi(request, env, ctx, path, m) {
     const hold = cmtHold(text); if (hold && !PRED_TESTERS.includes(a.phone)) return json({ error: hold === "إهانة" ? "الرد فيه كلمة ما بتصير، عدّلو وابعتو" : `ما بيصير ${hold === "رقم" ? "أرقام" : "روابط"} بالردود، عدّلو وابعتو` }, 400);
     if (await throttle(request, "rep:" + a.phone, 20, 3600)) return json({ error: "جرّب بعد شوي" }, 429);
     if (Array.isArray(r.rp) && r.rp.length >= 50) return json({ error: "الردود خلصت على هالتعليق" }, 400);
-    const one = { id: newKey().slice(0, 8), uid: uidMe, n: pubName(a.name, a.nick), av: a.av || "", text, at: new Date().toISOString(), own: PRED_TESTERS.includes(a.phone) };
+    const one = { id: newKey().slice(0, 8), uid: uidMe, n: pubName(a.name), av: a.av || "", text, at: new Date().toISOString(), own: PRED_TESTERS.includes(a.phone) };
     await revPut(env, ctx, { name: `rv:r:${rid}:${one.id}`, v: one, metadata: { at: Date.now() } }, r.pid);
     return json({ ok: true, rp: one });
   }
@@ -1181,17 +1171,16 @@ async function reviewsPost(request, env, ctx) {
   if (!b) return json({ error: "الطلب ناقص" }, 400);
   const pid = clip(b.pid, 160), name = clip(b.name, 40), text = clip(b.text, 600), rating = parseInt(b.rating);
   if (!(rating >= 1 && rating <= 5)) return json({ error: "اختار عدد النجوم" }, 400);
-  if (name.length < 2) return json({ error: "اكتب اسمك" }, 400);
+  const ra = await acctFromReq(request, env).catch(() => null); // (v538) صاحب المتجر: «بدي اعرف الاسم الكامل يلي عم يحط تقييم». منربط التقييم بحساب الزبون (الرقم)، وبلوحة التحكم بيطلع حسابو كامل
+  if (!(ra && ra.name) && name.split(/\s+/).length < 2) return json({ error: "اكتب اسمك الأول والأخير" }, 400); // (v878) من حسابو: اسمو من الحساب
   const products = await getProducts(env, request);
   const p = products.find((x) => x.id === pid && !x.hidden);
   if (!p) return json({ error: "المنتج مو موجود" }, 404);
   if (await throttle(request, "review", 5, 3600)) return json({ error: "كتبت تقييمات كتير، جرّب بعد شوي" }, 429);
   const settings = await getSettings(env, request);
   const hold = cmtHold(name + " " + text), auto = settings.design.reviewsAuto === true && !hold;
-  // (v538) صاحب المتجر: «بدي اعرف الاسم الكامل يلي عم يحط تقييم». منربط التقييم بحساب الزبون (الرقم)، وبلوحة التحكم بيطلع حسابو كامل
-  const ra = await acctFromReq(request, env).catch(() => null);
   const id = newKey().slice(0, 12);
-  const rec = { id, pid, pname: p.name, name, rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ...(ra && ra.phone ? { ph: ra.phone } : {}) };
+  const rec = { id, pid, pname: p.name, name: ra && ra.name ? pubName(ra.name) : name, rating, text, at: new Date().toISOString(), ok: auto, ...(hold ? { hold } : {}), ...(ra && ra.phone ? { ph: ra.phone } : {}) };
   await revPut(env, ctx, { name: "rv:e:" + id, v: rec, metadata: { at: Date.now() } }, auto && pid); if (hold) later(ctx, cmtTell(env, request, rec));
   if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     ctx.waitUntil(fetch(`https://api.telegram.org/bot${String(env.TELEGRAM_BOT_TOKEN).trim()}/sendMessage`, {
@@ -1225,7 +1214,7 @@ async function reviewWho(request, env, rid) {
 async function reviewsGet(request, env, ctx) {
   const id = new URL(request.url).searchParams.get("id");
   if (id) return edgeCached("rev:" + encodeURIComponent(id), ctx, async () => {
-    const L = (await revFresh(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100), nk = L.some((r) => r.uid) ? await nickMap(env) : new Map(), who = (u, n) => (u ? nk.get(u) || pubName(n) : n); // (رقم 26) تعليق من حساب: الاسم الكامل ما بيطلع
+    const L = (await revFresh(env)).filter((r) => r.ok && r.pid === id).reverse().slice(0, 100), nm = L.some((r) => r.uid || (r.rp || []).length) ? await uidNames(env) : new Map(), who = (u, n) => pubName((u && nm.get(u)) || n);
     return L.map(({ id: rid, name, rating, text, at, uid, av, likes, rp }) => ({ id: rid, name: who(uid, name), rating, text, at, uid: uid || "", av: av || "", likes: Array.isArray(likes) ? likes : [], rp: (Array.isArray(rp) ? rp : []).map(({ uid: u, n, av: v, text: t, at: w, own }) => ({ uid: u, n: who(u, n), av: v || "", text: t, at: w, own: !!own })) }));
   });
   if (!isAdmin(request, env)) return denied();
@@ -2482,7 +2471,7 @@ async function predApi(request, env, path, m, ctx) {
     if (Date.now() - last > 20 * 60e3) { if (last === 0) await predSync(env, true).catch(() => {}); else if (ctx && ctx.waitUntil) ctx.waitUntil(predSync(env).catch(() => {})); }
     const g = (k) => env.STORE.get(k, "json").catch(() => null), pMy = acct ? `pred:my:${acct.phone}:` : "";
     const [L, B, P, RK, C, U, MY, N, ME] = await Promise.all([predMatches(env), g("pred:board"), g("soc:pts"), socRanked(env, "all").catch(() => ({ L: [] })), g("pred:cnt"), acct && g("pred:u:" + acct.phone), acct ? brList(env, pMy).catch(() => []) : [], brList(env, "pred:n:").catch(() => []), acct && g("pred:me:" + acct.phone)]);
-    const board = RK.L.slice(0, 30).map(({ ph, r, pts }) => ({ n: pubName(r.n, r.nk), p: pts, w: r.w || 0, t: r.t || 0, me: !!(acct && acct.phone === ph) })); // نفس ترتيب صفحة التصنيف
+    const board = RK.L.slice(0, 30).map(({ ph, r, pts }) => ({ n: pubName(r.n), p: pts, w: r.w || 0, t: r.t || 0, me: !!(acct && acct.phone === ph) })); // نفس ترتيب صفحة التصنيف
     const mine = { ...((U && U.k) || {}) }, hideO = new Set(cfg.hideOrgs || []), cnt = new Map(N.map((k) => [k.name.slice(7), k.metadata || {}])), now = Date.now(), need = [], bg = [];
     for (const [id, v] of [...MY.map((k) => [k.name.slice(pMy.length), k.metadata]), ...Object.entries((acct && PM_NEW.get(acct.phone)) || {})]) if (v && !((mine[id] || {}).at > v.at)) mine[id] = v;
     // العدد: توقّعي لازم يكون محسوب فيه (إذا انكتب بعد آخر عدّ منعدّ هلق)، وبعد أي توقّع جديد منعيد العدّ بالخلفية لحد ما يثبت بكل السيرفرات
@@ -6807,7 +6796,7 @@ async function pageSeo(request, env, ctx, st) {
     const revs = ((await env.STORE.get("reviews", "json").catch(() => null)) || []).filter((r) => r.ok && (r.pid === x.id || r.pid === seoMain(list, x).id));
     const rateLd = revs.length ? {
       aggregateRating: { "@type": "AggregateRating", ratingValue: Math.round((revs.reduce((t, r) => t + r.rating, 0) / revs.length) * 10) / 10, reviewCount: revs.length, bestRating: 5, worstRating: 1 },
-      review: revs.slice(-5).reverse().map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.name || "زبون" }, datePublished: String(r.at || "").slice(0, 10), reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 }, ...(r.text ? { reviewBody: r.text } : {}) })),
+      review: revs.slice(-5).reverse().map((r) => ({ "@type": "Review", author: { "@type": "Person", name: pubName(r.name) }, datePublished: String(r.at || "").slice(0, 10), reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 }, ...(r.text ? { reviewBody: r.text } : {}) })),
     } : {};
     const desc = seoCut(`${x.name} من ${name} (كاي أو سبورت). ${x.in_stock ? "متوفر" : "خالص حالياً"}، توصيل لكل المحافظات السورية. ${about}`, 158);
     // بلا سعر ما في داعي لبطاقة «منتج» بغوغل إلا إذا إلو تقييمات (غوغل بيعتبرها ناقصة)
@@ -9058,13 +9047,10 @@ async function homeOwn(request, env, ctx) {
   if (!(await ownReq(request, env))) return json({ error: "سجّل دخول" }, 401, { "cache-control": "no-store" });
   const org = new URL(request.url).origin, H = new Headers(); for (const k of ["authorization", "cookie", "cf-connecting-ip"]) { const v = request.headers.get(k); if (v) H.set(k, v); }
   const get = async (p, f) => { try { const r = await f(new Request(org + p, { headers: H }), p.split("?")[0]); return r.ok ? await r.json() : null; } catch { return null; } }; // إذا وقع قسم، الباقي بيطلع
-  const [P, me, R, S] = await Promise.all([
-    get("/api/pred", (r, p) => predApi(r, env, p, "GET", ctx)), get("/api/social/me", (r, p) => socialApi(r, env, ctx, p, "GET")),
-    get("/api/social/rank?scope=all", (r, p) => socialApi(r, env, ctx, p, "GET")), get("/api/studies", (r) => studiesApi(r, env, ctx))]);
+  const [P, S] = await Promise.all([get("/api/pred", (r, p) => predApi(r, env, p, "GET", ctx)), get("/api/studies", (r) => studiesApi(r, env, ctx))]); // (v878: التصنيف صار بـ «حسابي»)
   const now = Date.now(), up = P ? P.matches.filter((x) => !x.res && x.at > now) : [];
   return json({ at: now,
-    m: P && homePick(up, now).map(({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn }) => ({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn })), mn: up.length, tiers: P && P.tiers,
-    me: me && { n: me.name || me.n, uid: me.uid, av: me.av, tot: me.tot, s: me.s, w: me.w, t: me.t, rank: me.rank }, of: R ? R.of : 0, top: R ? R.top.slice(0, 3).map(({ uid, n, av, tot }) => ({ uid, n, av, tot })) : [],
+    m: P && homePick(up, now).map(({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn }) => ({ id, sport, league, a, b, ai, bi, at, dOnly, draw, pts, mine, mev, evn })), mn: up.length,
     st: S && S.list.slice(0, 8).map(({ id, t, s, k, j, ja, d, c, doi, im, ph, lg, tags, type }) => ({ id, t, s, k, j, ja, d, c, doi, im, ph, lg, tags, type })), sn: S ? S.all : 0 }, 200, { "cache-control": "no-store" });
 }
 async function studiesExtApi(request, env, path, m) {

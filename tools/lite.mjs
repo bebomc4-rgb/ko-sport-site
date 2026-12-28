@@ -15,7 +15,7 @@ export const STUB = {
   // تصميمات صاحب المتجر (النسخة النهائية، ستوديو، «اختار بإيدك»): بلا أي أثر عند الزبون
   kthId: 'return ""', kthParts: "return []", kthDesign: "return arguments[0]", kthStudio: "return arguments[0]", kthSnap: "", kthSync: "", kpkBar: "", kfinHide: "", studioHome: 'return ""', startStRows: "", stLogoOffsets: "",
   // أدوات صاحب المتجر
-  ownFabOn: "return false", ownEdit: "return false", ownFab: "", ownTools: "", exlWarm: "", decideTile: "",
+  ownFabOn: "return false", ownEdit: "return false", ownFab: "", ownTools: "", exlWarm: "", decideTile: "", accAv: 'return ""', accRkH: 'return ""', accRank: "",
   // الجملة: سلة التاجر وحماية الشاشة (التاجر دايماً على النسخة الكاملة)
   wsGuard: "", wsNudgeH: 'return ""', wsSumH: 'return ""',
 };
