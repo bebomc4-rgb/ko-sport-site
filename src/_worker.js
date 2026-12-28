@@ -509,12 +509,13 @@ async function productsGet(request, env, ctx) {
   const pr = await priceOk(request, env);
   const res = await edgeCached(pr ? "products" : "products-g", ctx, async () => {
     const list = await getProducts(env, request);
-    const sales = (await env.STORE.get("sales", "json").catch(() => null)) || {};
+    const [sales, likes] = (await Promise.all(["sales", "likes"].map((k) => env.STORE.get(k, "json").catch(() => null)))).map((x) => x || {});
     const rstat = {};
     for (const r of (await env.STORE.get("reviews", "json").catch(() => null)) || []) if (r.ok) { const s = rstat[r.pid] || (rstat[r.pid] = [0, 0]); s[0] += r.rating; s[1]++; }
     return list.filter((p) => !p.hidden).map((p) => {
       const o = {};
       if (sales[p.id]) o.sold = sales[p.id];
+      const lk = [p.id, ...(p.aliases || [])].reduce((n, k) => n + (likes[k] || 0), 0); if (lk) o.lk = lk;
       if (rstat[p.id]) { o.rt = Math.round((rstat[p.id][0] / rstat[p.id][1]) * 10) / 10; o.rc = rstat[p.id][1]; }
       for (const k of PUBLIC_FIELDS) {
         const v = p[k];
@@ -1095,6 +1096,30 @@ async function socialApi(request, env, ctx, path, m) {
     return json({ ok: true, rp: one });
   }
   return json({ error: "مو موجود" }, 404);
+}
+
+// ---------- (v882) إعجابات المنتجات (صاحب المتجر 28/12/2026: «حط زر إعجاب للمنتجات») ----------
+// كل إعجاب مفتاح لحالو بلا قيمة: lk:<منتج>:<مين> (metadata: on 1/0)، فكبستين بنفس اللحظة ما بيضيّعو بعض (نفس فكرة التقييمات). مين = الحساب (u…) أو الجهاز (d…): الواحد بينحسب مرة.
+// المجموع likes = {منتج: عدد} بينعمل منهن مع النبض (likeTick)، وبيطلع مع المنتجات (lk)، فما في ولا طلب زيادة عالزبون.
+async function likePost(request, env) {
+  const b = await request.json().catch(() => null), pid = clip(b && b.id, 160), on = b && b.on ? 1 : 0, dev = /^[a-z0-9]{8,32}$/.test((b && b.d) || "") ? "d" + b.d : "";
+  const a = await acctFromReq(request, env).catch(() => null), who = a ? "u" + (await socUid(env, a.phone)) : dev;
+  if (!pid || !who) return json({ error: "الطلب ناقص" }, 400);
+  if (await throttle(request, "like", 150, 3600)) return json({ error: "على مهلك شوي" }, 429);
+  if (!(await getProducts(env, request)).some((p) => p.id === pid && !p.hidden)) return json({ error: "المنتج مو موجود" }, 404);
+  const at = Date.now(), put = (w, v) => ownPut(env, `lk:${pid}:${w}`, "", { metadata: { on: v, at } });
+  if (a && dev) { const o = await env.STORE.getWithMetadata(`lk:${pid}:${dev}`).catch(() => null); if (o && o.metadata && o.metadata.on) await put(dev, 0); } // عجبو وهو زائر وبعدين سجّل: ما بينحسب مرتين
+  await put(who, on); await env.STORE.put("likes:chg", String(at)).catch(() => {});
+  return json({ ok: true });
+}
+let LK_TICK = 0;
+async function likeTick(env) {
+  const now = Date.now(); if (now < LK_TICK) return; LK_TICK = now + 60e3;
+  const [c, a] = (await Promise.all(["likes:chg", "likes:at"].map((k) => env.STORE.get(k)))).map((x) => +x || 0);
+  if (!c || a >= c + 120e3 || now <= Math.max(a, c) + 45e3) return; // متل revTick: لحد ما يمرق دقيقتين على آخر كبسة (المفتاح الجديد بيتأخر دقيقة لحتى يبيّن)
+  const n = {}; for (const k of await brList(env, "lk:")) if (k.metadata && k.metadata.on) { const p = k.name.slice(3, k.name.lastIndexOf(":")); n[p] = (n[p] || 0) + 1; }
+  const s = JSON.stringify(n); if (s !== ((await env.STORE.get("likes")) || "{}")) await env.STORE.put("likes", s);
+  await env.STORE.put("likes:at", String(now));
 }
 
 // ---------- product reviews: customers write, the owner approves in the dashboard ----------
@@ -6907,11 +6932,11 @@ async function snapshot(env, kind, why) {
 const BK_G = {
   wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph"], p: ["wsl:"], n: "wholesale:items" },
   orders: { t: "الطلبات", u: "طلب", k: ["sales"], p: ["order:", "orderid:", "acctord2:"], n: "order:" },
-  accounts: { t: "الزباين", u: "حساب", k: ["customers", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
+  accounts: { t: "الزباين", u: "حساب", k: ["customers", "likes", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "lk:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
   branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
   site: { t: "المنتجات والإعدادات", u: "منتج", k: ["products", "settings"], p: [], n: "products" },
 };
-const BK_META = new Set(["bre:", "brb:"]); // كل معلوماتها بالـ metadata، والقائمة بتجيبها بلا ما نقرا كل مفتاح لحالو
+const BK_META = new Set(["bre:", "brb:", "lk:"]); // كل معلوماتها بالـ metadata، والقائمة بتجيبها بلا ما نقرا كل مفتاح لحالو
 const BK_STEPS = Object.entries(BK_G).flatMap(([g, d]) => [[g, ""], ...d.p.map((p) => [g, p])]);
 const bkZip = async (o) => new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 const bkUnzip = async (b) => JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -7703,7 +7728,7 @@ async function heartbeat(request, env, ctx) {
   if (mig6Done) await qdSync(env).catch(() => {});
   await subsTick(env, false).catch(() => {});
   await indexNowAll(request, env, ctx, false).catch(() => {});
-  await revTick(env).catch(() => {}); await predRecount(env).catch(() => {}); // قوائم التقييمات وعدد التوقعات بتنجمع من مفاتيح الزباين
+  await revTick(env).catch(() => {}); await likeTick(env).catch(() => {}); await predRecount(env).catch(() => {}); // قوائم التقييمات وعدد التوقعات بتنجمع من مفاتيح الزباين
   await predTick(env).catch(() => {}); // آخر شي لأنها الأطول
 }
 async function qdSync(env) {
@@ -9671,6 +9696,8 @@ const r2 = new Response(r.body, r); r2.headers.append("set-cookie", sessCookie(j
         return siteFiles(request, env, path === "/ar/sitemap.xml" ? "/sitemap.xml" : path, ctx);
       } else if (path.startsWith("/api/social/")) {
         return socialApi(request, env, ctx, path, m);
+      } else if (path === "/api/like" && m === "POST") {
+        return likePost(request, env);
       } else if (path === "/api/reviews") {
         if (m === "POST") return reviewsPost(request, env, ctx);
         if (m === "GET") return reviewsGet(request, env, ctx);

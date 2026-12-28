@@ -701,6 +701,11 @@ html:not([data-logo-round=off])[data-l-hdr=app] .logo img{width:calc(var(--logo-
 .pcrumbs{display:flex;align-items:center;gap:6px;font-size:15px;margin:6px 0 14px}
 .pcrumbs svg{transform:scaleX(-1);opacity:.55}
 .pcrumbs a:first-child::before{content:"‹";margin-inline-end:10px;opacity:.5;font-size:18px}
+/* (v882) زر الإعجاب على زاوية صورة المنتج (البطاقة وصفحة المنتج) */
+.lk{position:absolute;top:8px;inset-inline-end:8px;z-index:3;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;height:34px;padding:0 8px;box-sizing:border-box;border:0;border-radius:99px;background:rgba(255,255,255,.95);color:#4a4e57;box-shadow:0 1px 5px rgba(0,0,0,.18);font:700 12.5px/1 var(--body,inherit);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.lk::after{content:"";position:absolute;inset:-6px}.lk svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.lk b:empty{display:none}
+.lk.on{color:#e0202b}.lk.on svg{fill:currentColor}.lk.pop svg{animation:lkPop .45s}@keyframes lkPop{40%{transform:scale(1.5)}70%{transform:scale(.88)}}
+.lk-b{top:12px;inset-inline-end:12px;min-width:44px;height:44px;padding:0 12px;font-size:15px}.lk-b svg{width:22px;height:22px}
 .rate-line{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;margin:4px 0 10px}
 .rate-line .stars{font-size:17px}
 .gal-arrow{display:none}
