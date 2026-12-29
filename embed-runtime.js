@@ -14,9 +14,11 @@ function __embGet(p0) {
   return { bytes, type: e[1], etag: e[2] };
 }
 async function __extGet(real, url, key) {
-  for (let i = 0; ; i++) { // مرتين إذا صار شي بالنص
-    try { const r = await real.fetch(new Request(new URL("/assets/x/" + key + ".bin", url.origin))); if (r.ok) return new Uint8Array(await r.arrayBuffer()); if (i) return null; } catch (e) { if (i) return null; }
+  for (const ms of [0, 120, 350, 800, 1400]) { // (v887) أول لحظات النشر الملف ممكن يتأخّر: منعيد لحد 5 مرات (كان مرتين بلا انتظار، فكود الجملة ما كان يوصل)
+    if (ms) await new Promise((r) => setTimeout(r, ms));
+    try { const r = await real.fetch(new Request(new URL("/assets/x/" + key + ".bin", url.origin))); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
   }
+  return null;
 }
 function __embAssets(real) {
   return {

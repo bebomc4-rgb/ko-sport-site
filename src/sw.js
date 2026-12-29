@@ -1,11 +1,11 @@
 /* KO SPORT service worker — fast repeat visits + offline fallback.
    Products/prices are always fetched fresh from the network first. */
-const V = "ko-v886";
+const V = "ko-v887";
 // الصور وملفات assets (أسماءها فيها ?v=) ما بتتغيّر بين النسخ: منخليها محفوظة بعد كل تحديث، لحتى الزبون ما يرجع ينزّلها كلها من جديد (كان كل تحديث يبطّئ أول فتحة)
 const SHELL = "ko-shell-" + V, ASSET = "ko-assets", IMG = "ko-img", DATA = "ko-data-" + V;
 // (v838) كاشير الفروع: صفحتو الخفيفة (cash.html) وقارئ الباركود محفوظين لحالهن، فبيفتح فوراً بلا نت. ما بينوجد هالمخزن إلا بجهاز فتح الكاشير (الزباين ما بيتأثّرو)
 const CASH = "ko-cash", CASHP = "/cash.html", inApp = /; wv\)|appcreator/i.test((self.navigator && self.navigator.userAgent) || "");
-const KEEP = [SHELL, ASSET, IMG, DATA, CASH];
+const KEEP = [SHELL, ASSET, IMG, DATA, CASH, "ko-ws"]; // ko-ws: نسخة الجملة عند التاجر (store.js، v887)
 const offline = () => new Response("<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width'><title>KO SPORT</title><body style='font-family:system-ui,Tahoma,sans-serif;text-align:center;padding:3rem 1rem;background:#121212;color:#fff'><h2>ما في نت</h2><p>تأكّد من النت وجرّب كمان مرة.</p><button onclick='location.reload()' style='margin-top:14px;padding:12px 26px;border:0;border-radius:12px;background:#f5ba13;color:#111;font:700 17px system-ui'>جرّب كمان مرة</button><script>addEventListener('online',function(){location.reload()})</script>", { status: 503, headers: { "content-type": "text/html;charset=utf-8" } });
 // (v850) فتح فوري للي فات قبل (صاحب المتجر اختار 25/12/2026: «بيفتحلو الموقع من موبايلو فوراً وبعدها بيتحدّث لحالو»).
 // منحفظ نسختين بس: الرئيسية (/ar) وقالب فاضي لباقي الصفحات (/ar/~shell). الصفحة بترسم حالها حسب الرابط من بيانات الجهاز، والأسعار بتتحدّث بعدها بلحظة.
@@ -27,7 +27,9 @@ async function shellAll() {
   const v = (/store\.js\?v=(\d+)/.exec(t) || [])[1]; if (v && (await c.keys()).some((r) => /\/store\.full\.js/.test(r.url))) for (const x of ["js", "css"]) L.add(`/assets/store.full.${x}?v=${v}`);
   for (const u of L) { try { if (!(await c.match(u))) { const r = await fetch(u); if (keepOk(r)) await c.put(u, r); } } catch (x) {} }
   trim(ASSET, 120);
+  if (await (await caches.open(SHELL)).match(TPL)) for (const k of await caches.keys()) if (/^ko-shell-/.test(k) && k !== SHELL) await caches.delete(k); // (v887) النسخة القديمة من الصفحة بتنمسح بس لما توصل الجديدة
 }
+async function shellOld(key) { for (const k of (await caches.keys()).filter((x) => /^ko-shell-/.test(x)).reverse()) { const c = await caches.open(k), r = (await c.match(key)) || (await c.match(TPL)); if (r) return r; } return null; }
 // طلب صفحة: مع accept، لأن الطلب يلي منعملو هون بيطلع بلاه، والسيرفر ما كان يعرف إنو بدنا صفحة، فالرابط الغلط (متل /zzz) كان يفتح أبيض بدل «ما لقينا هالصفحة»
 const docReq = (u) => new Request(u, { cache: "no-cache", credentials: "same-origin", redirect: "manual", headers: { accept: "text/html,application/xhtml+xml,*/*;q=0.8" } });
 async function shellNav(e, req, key) {
@@ -35,10 +37,12 @@ async function shellNav(e, req, key) {
   if (hit) { e.waitUntil(wait(2500).then(() => shellPut(key)).catch(() => {})); return hit; }
   try {
     // أول مرة (أو بعد إصدار جديد): من النت متل قبل، وإذا في نسخة وطوّل النت 3.5 ثانية منستعملها
-    const r = await fetch(docReq(req.url));
-    e.waitUntil(wait(4000).then(shellAll).catch(() => {}));
+    // (v887) 5xx، أو 404 من Cloudflare نفسو (بلا رؤوسنا)، أو طوّل 5 ثواني = الموقع عم ينرفع: منفتح من النسخة القديمة يلي عالجهاز
+    const net = fetch(docReq(req.url)), old = shellOld(key); net.catch(() => {}); e.waitUntil(wait(4000).then(shellAll).catch(() => {}));
+    const r = await Promise.race([net, wait(5000).then(async () => (await old) || net)]);
+    if (r.status >= 500 || (r.status === 404 && !r.headers.get("content-security-policy"))) return (await old) || r;
     return r;
-  } catch (x) { return (await c.match(key)) || (await c.match(TPL)) || (await c.match(ROOT)) || offline(); }
+  } catch (x) { return (await shellOld(key)) || offline(); }
 }
 async function cashGet() { const r = await fetch("/ar/branch", { cache: "no-cache", credentials: "same-origin" }); if (r.ok && r.headers.get("x-ko-cash")) await (await caches.open(CASH)).put(CASHP, r); }
 async function cashNav(e, req) { // من الجهاز فوراً، والنسخة الجديدة بتنزل بالخلفية للمرة الجاي
@@ -59,7 +63,7 @@ self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil((async
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     let upgraded = false;
-    for (const k of await caches.keys()) if (!KEEP.includes(k)) { await caches.delete(k); upgraded = true; }
+    for (const k of await caches.keys()) if (!KEEP.includes(k)) { upgraded = true; if (!/^ko-shell-/.test(k)) await caches.delete(k); }
     await self.clients.claim();
     // An open page (also inside the Android app) may still be an old copy: the page reloads itself only if the visitor has not started scrolling or tapping (never yanks them back to the top).
     // Never in the middle of checkout or the dashboard, so nobody loses what they typed.
@@ -118,9 +122,16 @@ async function cacheFirst(req, name, max) {
   const c = await caches.open(name);
   const hit = await c.match(req);
   if (hit) return hit;
-  const r = await fetch(req);
-  if (keepOk(r)) { c.put(req, r.clone()); if (max) trim(name, max); }
-  return r;
+  let r = null; try { r = await fetch(req); } catch (x) {}
+  if (r && r.ok) { if (keepOk(r)) { c.put(req, r.clone()); if (max) trim(name, max); } return r; }
+  return (await prevOf(c, req)) || r || Response.error();
+}
+// (v887) صاحب المتجر 29/12/2026: «لما صار رفع الموقع وقفت الجملة». أول لحظات النشر ملف الإصدار الجديد ممكن ما يكون وصل، وكود الجملة (store.full) بالذات مو جوّا السيرفر.
+// هلق إذا ما وصل، آخر نسخة منو عالجهاز بتشغّل الصفحة، والجديد بيجي بالفتحة الجاي
+async function prevOf(c, req) {
+  const p = new URL(req.url).pathname; let best = null, bv = -1;
+  for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname !== p) continue; const v = +u.searchParams.get("v") || 0; if (v > bv) { bv = v; best = k; } }
+  return best ? c.match(best) : null;
 }
 // (v850) الصور: كل صورة إلها عنوان ما بيتغيّر أبداً، فالمحفوظ بيكفي بلا ما نرجع نسأل عنو. كنا مع كل صورة نرجع نجيبها ونعدّ الـ200 المحفوظين، فالصور كانت تتأخّر
 let imgC = null, imgT = 0;

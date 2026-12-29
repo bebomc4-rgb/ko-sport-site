@@ -3051,8 +3051,8 @@ async function waLogin(env, request, ctx, d) {
 // (v845) كل ردود الدخول والتأكيد بترجّعو كامل: قبل، التاجر يلي بيفتح رابط منتج جملة من جهاز جديد كان بعد الدخول ينرمى على «حسابي» (ws ما كانت توصل)
 // الحساب متل ما بتحتاجو الواجهة. predOpen: يشوف قسم التوقعات (live أو تستر)، ws: الجملة، br: موظف أي فرع
 async function acctFull(env, a) {
-  if (idLocked(a)) return acctOut(a); const [pc, br, ws] = await Promise.all([predCfg(env).catch(() => ({})), brOf(env, a.phone).catch(() => ""), wsPhones(env).catch(() => [])]);
-  return { ...acctOut(a), predOpen: (!OWNER_ONLY_EXTRAS && pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(pc.testers) ? pc.testers : [])].includes(a.phone), ws: ws.includes(a.phone), br };
+  if (idLocked(a)) return acctOut(a); const [pc, br, ws] = await Promise.all([predCfg(env).catch(() => ({})), brOf(env, a.phone).catch(() => ""), wsIs(env, a.phone).catch(() => null)]);
+  return { ...acctOut(a), predOpen: (!OWNER_ONLY_EXTRAS && pc.live !== false) || [...PRED_TESTERS, ...(Array.isArray(pc.testers) ? pc.testers : [])].includes(a.phone), ...(ws == null ? {} : { ws }), br }; // (v887) ws ناقص = ما قدرنا نتأكد هلق: المتصفح بيخلّي يلي عندو (acctSet)
 }
 // (v835) صاحب المتجر من تطبيق الأندرويد: «أول ما ينكبس على الباركود انقلني أنا أو الموظف لصفحة المتصفح جوّا التطبيق». الكاميرا والطباعة ما بيشتغلو جوّا التطبيق (WebView)،
 // فالكاشير بينفتح بتبويب المتصفح، والتذكرة هي يلي بتفوّتو على حسابو هونيك بلا تسجيل دخول: مشفّرة (الرقم مو مبيّن بالرابط)، 15 دقيقة، ولصاحب المتجر وموظفي الفروع بس
@@ -4049,10 +4049,10 @@ async function branchApi(request, env, path, m, ctx) {
       }
       if (!body.save && body.w) {
         const mk = await wsMarkup(env), nid = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), at = new Date().toISOString(), edAt = Date.now();
-        const x = await brWsEdit(env, (all) => { let q = all.find((o) => o.bx === xid); if (!q) all.unshift((q = { id: nid, colors: [], sizes: [], vars: [], at, bx: xid }));
+        let nwX = 0; const x = await brWsEdit(env, (all) => { let q = all.find((o) => o.bx === xid); if (!q) { all.unshift((q = { id: nid, colors: [], sizes: [], vars: [], at, bx: xid })); nwX = 1; }
           Object.assign(q, { img: d.im[0], name: n, model: d.mod, price: mk > 0 ? Math.round((d.wp * 1e6) / (100 + mk)) / 1e4 : d.wp, ed: 1, edAt }); // السعر المحفوظ بالجملة هوي قبل زيادة صاحب المتجر (wholesale:markup). ed: صورو هوي، فإضافة الصور ما بتبدّلها ولا بتزيد عليها (nox)
           ["img2", "img3", "img4"].forEach((k, i) => { if (d.im[i + 1]) q[k] = d.im[i + 1]; else delete q[k]; }); q.nox = ["img2", "img3", "img4"].filter((k) => !q[k]); if (!q.nox.length) delete q.nox; brWsAdd(q, d.o || []); return q; });
-        d.w = x.id; if (!body.r) imgWarmKeys(ctx, U.origin, d.im.slice(0, 4).map((u) => [u.slice(5), [...new Set([...IMG_WARM_MAIN, ...IMG_WARM_GAL])]]), env);
+        if (nwX) await wsAddMark(env, [x]); d.w = x.id; if (!body.r) imgWarmKeys(ctx, U.origin, d.im.slice(0, 4).map((u) => [u.slice(5), [...new Set([...IMG_WARM_MAIN, ...IMG_WARM_GAL])]]), env);
       }
       await brxPut(env, xid, d); return json({ ok: true, d }, 200, no);
     }
@@ -4495,7 +4495,7 @@ function wsMarkItem(x, m, own) {
   return y;
 }
 // (v843) شو بيوصل للتاجر من المنتج. orig/sides/cmp/box = صور المورّد (عليها سعرو وموديلو)، والباقي شغل داخلي: ما بينبعت شي منهن لمتصفحو
-const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref"]);
+const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref", "pb"]);
 // (v845) صاحب المتجر اختار: منتج الجملة بلا سعر مخفي عن التاجر، وأول ما ينكتب سعرو بيطلع لحالو (هو لساتو بيشوفو بـ «بلا سعر»)
 const wsPriced = (x) => +x.price > 0 || (Array.isArray(x.vars) && x.vars.some((v) => v && +v.price > 0));
 function wsForTrader(x) {
@@ -4504,10 +4504,87 @@ function wsForTrader(x) {
   if (Array.isArray(x.vars)) o.vars = x.vars.map((v) => { if (!v || typeof v !== "object") return v; const { cost, ...r } = v; return r; });
   return o;
 }
+// (v887) صاحب المتجر 29/12/2026: «لما صار رفع الموقع وقفت الجملة وما عاد أظهر شي، لازم ما توقف نهائياً أثناء الرفع أو التعديل».
+// أول لحظات النشر التخزين أوقات ما بيجاوب. قبل كان الجواب «مو متاحة» (فالصفحة تطلع عالحساب) أو قائمة فاضية. هلق: منعيد المحاولة، وبعدها آخر نسخة سليمة بذاكرة السيرفر،
+// وإلا 503 «لحظة» (الصفحة بتضل عارضة نسختها المحفوظة وبترجع تجرّب لحالها). wsAllowed بترجّع true أو false أو "busy"
+let WS_GOOD = null, WS_PHG = null; const wsNap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function wsIs(env, phone) { // تاجر؟ true أو false، أو null إذا التخزين ما جاوب وما عنا نسخة
+  if (WS_PHONES0.includes(phone)) return true;
+  for (let k = 0; k < 3; k++) { try { const L = await env.STORE.get("wholesale:phones", "json"); WS_PHG = Array.isArray(L) && L.length ? L : WS_PHONES0; break; } catch { await wsNap(120 * (k + 1)); } }
+  return WS_PHG ? WS_PHG.includes(phone) : null;
+}
 async function wsAllowed(request, env) {
   if (isAdmin(request, env, "wsext")) return true;
-  const a = await acctFromReq(request, env).catch(() => null);
-  return !!(a && a.phone && (await wsPhones(env)).includes(a.phone));
+  for (let i = 0; ; i++) {
+    const why = {}, a = await acctFromReq(request, env, why).catch(() => { why.reason = "busy"; return null; });
+    if (a && a.phone) return (await wsIs(env, a.phone)) ?? "busy";
+    if (why.reason !== "busy") return false; if (i === 2) return "busy"; await wsNap(200);
+  }
+}
+async function wsRead(env) { // قائمة الجملة. بترمي خطأ إذا ما قدرنا نقراها: ولا مرة قائمة فاضية بالغلط
+  for (let i = 0; i < 3; i++) {
+    try { const a = await env.STORE.get("wholesale:items", "json"); if (Array.isArray(a)) { WS_GOOD = a; return a; } if (!(await env.STORE.get("wholesale:mig533"))) return []; } catch {} // mig533 موجود = في جملة من زمان، ف«ما في قائمة» يعني القراءة فشلت
+    await wsNap(150 * (i + 1));
+  }
+  if (WS_GOOD && WS_GOOD.length) return JSON.parse(JSON.stringify(WS_GOOD)); throw new Error("busy");
+}
+const wsBusy = () => json({ error: "لحظة، عم نجيب منتجات الجملة", busy: 1 }, 503, { "cache-control": "no-store", "retry-after": "2" });
+// ---------- منتجات الجملة الجديدة: كلها لازم تظهر (v887، صاحب المتجر: «في منتجات جديدة جملة ما ظهرت، ليش؟ تأكد إنو كلشي عم ينرفع وعم يظهر بالجملة») ----------
+// wsWait (نفسها wsWt بـ store.js، غيّر التنين سوا) = ليش المنتج لسا مو ظاهر للتجار: read عم ينقرا الاسم والسعر · edit ناطر تعديل الصورة (الإضافة عالكمبيوتر) · price بلا سعر · box جاهز وناطر «انقل» · "" ظاهر
+const wsWait = (x) => (x.job && !x.rd ? "read" : !x.ed && (x.inbox || x.wa || x.job || x.jobE || x.edw) ? "edit" : !wsPriced(x) ? "price" : x.inbox ? "box" : "");
+// الجاهز من صندوق الواتساب (صورتو معدّلة وإلو اسم وسعر) بينزل للجملة لحالو. wholesale:pub = "0" بيرجّعها متل قبل (بإيدو)
+const wsReady = (x) => !!(x && x.inbox && x.ed && !x.job && !x.dup && String(x.name || "").trim() && wsPriced(x)), wsPubOn = async (env) => (await env.STORE.get("wholesale:pub").catch(() => null)) !== "0";
+// بلا رقم موديل، وفي بالجملة منتج بنفس الاسم والسعر: يمكن مكرر، فبيستنى صاحب المتجر بدل ما ينزل لحالو (نفسها wsTwinC بـ store.js)
+const wsSame = (all, x) => !String(x.model || "").trim() && all.some((o) => o.id !== x.id && !o.inbox && normAr(o.name) === normAr(x.name) && +o.price === +x.price);
+const wsPub1 = (x, at) => { delete x.inbox; x.pb = at; x.edAt = at; };
+async function wsPublish(env) {
+  if (!(await wsPubOn(env))) return 0; let ids = null;
+  for (let t = 0; t < 4; t++) {
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], L = all.filter((x) => wsReady(x) && !wsSame(all, x)); if (!all.length || (ids === null && !L.length)) return 0;
+    if (ids === null) ids = L.map((x) => x.id); const left = L.filter((x) => ids.includes(x.id)); if (!left.length) return ids.length;
+    const at = Date.now(); for (const x of left) wsPub1(x, at); await env.STORE.put("wholesale:items", JSON.stringify(all)).catch(() => {}); await wsNap(1100);
+  }
+  return ids.length;
+}
+// منتج جديد بينكتب كمان بـ wholesale:adds (3 أيام): إذا كتابة تانية معها نسخة أقدم من القائمة محتو (الإضافة، لوحة مفتوحة من قبل)، wsTombStore بيرجّعو لحالو
+const WS_ADD_MS = 3 * 864e5;
+async function wsAddMark(env, L) {
+  if (!L.length) return; const A = (await env.STORE.get("wholesale:adds", "json").catch(() => null)) || {}, at = Date.now();
+  for (const k of Object.keys(A)) if (!(A[k] && A[k].at > at - WS_ADD_MS)) delete A[k]; for (const x of L) A[x.id] = { at, x };
+  await env.STORE.put("wholesale:adds", JSON.stringify(Object.fromEntries(Object.entries(A).sort((a, b) => b[1].at - a[1].at).slice(0, 400)))).catch(() => {});
+}
+// منتجات كانت بنسخة آخر 6 أيام، وراحت من القائمة بلا ما ينكبس «احذف» عليها بالموقع: بتنحط بـ «المحذوف» (يومين) ليقرّر صاحب المتجر. كل نسخة يومية بتنفحص مرة
+async function wsLost(env, A) {
+  const now = Date.now(), all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; if (!all.length) return 0;
+  const seen = A.bk || {}, day = (n) => new Date(now + 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10), F = new Map(); let n = 0;
+  for (let d = 6; d >= 0; d--) {
+    const D = day(d); if (seen[D]) continue; const raw = await env.STORE.get(`bk:${D}:wholesale:1`, "arrayBuffer").catch(() => null); if (!raw) continue; seen[D] = 1;
+    const e = (await bkUnzip(raw).catch(() => [])).find((r) => r[0] === "wholesale:items"); let L = []; try { L = JSON.parse(e[1]); } catch {} for (const x of Array.isArray(L) ? L : []) if (x && x.id) F.set(x.id, x);
+  }
+  A.bk = Object.fromEntries(Object.entries(seen).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 10)); if (!F.size) return 0;
+  const have = new Set(all.map((x) => x.id)), tb = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}, tr = await wsTrashGet(env), dl = new Set((await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []), md = new Set(all.map((x) => String(x.model || "").replace(/\s+/g, "").toLowerCase()).filter(Boolean));
+  const miss = [...F.values()].filter((x) => !have.has(x.id) && !tb[x.id] && !tr.some((o) => o.x.id === x.id) && !(x.ph && dl.has(x.ph)) && !(x.model && md.has(String(x.model).replace(/\s+/g, "").toLowerCase())));
+  if (miss.length) { await env.STORE.put("wholesale:trash", JSON.stringify([...miss.slice(0, 150).map((x) => ({ x, at: now, lost: 1 })), ...tr].slice(0, 300))); n = miss.length; }
+  return n;
+}
+// مع دقّة البوت (كل ربع ساعة): الجاهز بينزل، والضايع بيرجع، وصاحب المتجر بيوصلو واتساب إذا في شي ناطر إيدو: أول مرة تقرير كامل، وبعدها مرة باليوم بالأكتر وبس إذا في جديد
+async function wsAudit(env, request) {
+  const now = Date.now(), A = (await env.STORE.get("wholesale:aud", "json").catch(() => null)) || {}; if (now - (+A.at || 0) < 15 * 60e3) return;
+  A.at = now; { const [r0, r1] = await Promise.all([env.STORE.__raw ? env.STORE.__raw("wholesale:items", "json").catch(() => null) : null, env.STORE.get("wholesale:items", "json").catch(() => null)]); if (Array.isArray(r0) && Array.isArray(r1) && r1.some((x) => !r0.some((o) => o.id === x.id))) { await env.STORE.put("wholesale:items", JSON.stringify(r1)).catch(() => {}); await wsNap(1100); } } // جديد رجع من wholesale:adds بس: بينكتب بالقائمة نفسها
+  const lost = await wsLost(env, A).catch(() => 0), pub = await wsPublish(env).catch(() => 0); A.lost = (+A.lost || 0) + lost; A.pub = (+A.pub || 0) + pub;
+  const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], W = { read: [], edit: [], price: [], box: [] }; let vis = 0;
+  for (const x of all) { const w = wsWait(x); if (w) W[w].push(x); else if (x.on !== false) vis++; }
+  const born = (x) => +x.waAt || Date.parse(x.at || "") || parseInt(String(x.id).slice(1, 9), 36) || 0, late = (L, h) => L.filter((x) => { const t = born(x); return t && now - t > h * 3600e3; });
+  const ed = late(W.edit, 3), pr = W.price.filter((x) => now - born(x) < 10 * 864e5), rd = late(W.read, 2), sig = String(ed.length + pr.length + rd.length + W.box.length + A.lost), hr = new Date(now + 3 * 3600e3).getUTCHours();
+  const due = !A.told ? all.length > 0 : hr >= 9 && hr < 22 && now - A.told > 20 * 3600e3 && (ed.length || rd.length || pr.length || W.box.length || A.lost) && sig !== A.sig;
+  if (due) {
+    const n = (k, one, two, many, one2) => (k === 1 ? one : k === 2 ? two : `${k} ${k <= 10 ? many : one2}`), P = (k) => n(k, "منتج واحد", "منتجين", "منتجات", "منتج"), R = [];
+    if (W.edit.length) R.push(`• ${P(W.edit.length)}: الصورة لسا ما تعدّلت. افتح إيدج عالكمبيوتر وخلّي إضافة الصور شغّالة، وبيخلصو لحالهن`);
+    if (W.price.length) R.push(`• ${P(W.price.length)}: بلا سعر. حط السعر وبيظهر فوراً`); if (W.read.length) R.push(`• ${P(W.read.length)}: عم ينقرا الاسم والسعر من الصورة`); if (W.box.length) R.push(`• ${P(W.box.length)}: بصندوق الواتساب، ناطر كبسة «انقل» (يمكن مكرر، أو التنزيل التلقائي مطفي)`);
+    const text = `📦 منتجات الجملة\n\n✅ ظاهر للتجار: ${P(vis)}${A.pub ? `\n🆕 نزل لحالو من صندوق الواتساب: ${P(A.pub)}` : ""}${R.length ? `\n\nلسا مو ظاهر:\n${R.join("\n")}` : "\n\nكل المنتجات ظاهرة، ما في شي ناطر."}${A.lost ? `\n\n↩ ${P(A.lost)} راحو من القائمة بلا ما تحذفهن من الموقع. حطيتن بـ «المحذوف» يومين: إذا بدك ياهن اكبس «رجّع»\nhttps://ko-sport.online/ar/wholesale/~trash` : ""}${R.length ? "\n\nكل منتج مع السبب:\nhttps://ko-sport.online/ar/wholesale/~wait" : ""}`;
+    if (await botSign(env, "notify", "963938986875", text).catch(() => false)) { A.told = now; A.sig = sig; A.pub = A.lost = 0; }
+  }
+  await env.STORE.put("wholesale:aud", JSON.stringify(A));
 }
 // (2/12/2026 v494) صاحب المتجر: «بدي يعرف يقرا اسم المنتج صح من جوّا الصورة، أحياناً مكتوب بالعربي (متل «جهاز التنفس») وما عم يقراه، حتى رقم الموديل
 // (دولاب السباحة)… وإذا ما في اسم، حلّل الصورة واكتب انت». هلق: أول شي بيكتب كل النص يلي بالصورة حرف حرف (text)، وبعدين بيعبّي الحقول منو
@@ -4539,8 +4616,8 @@ VARS: only when the photo shows a DIFFERENT price and/or model for each size (on
 COLORS: only when the SAME kind of product appears in this photo as 2 or more separate choices that differ in colour, print or design (for example three gloves in three colours, or four caps with four different prints): one entry for each choice; box = where that item is, on a 0-1000 scale. "name" = its Arabic colour; if two choices have the same colour or differ only by their print or design, a short Arabic name that tells them apart (e.g. «أسود بخطوط حمراء», «رسمة نمر»): never the same name twice. Return [] for: the front and back or another angle of the same piece, the parts of one set (e.g. shirt with shorts), several identical pieces, different sizes or weights of the same colour, a close-up, the same piece worn by a person, and a mixed pile or bag with more than 12 different pieces.`; // (v847) صاحب المتجر: «إذا فيه أشكال أو ألوان اعمل كل لون بصورة». انجرّبت على 13 منتج حقيقي (own act:"read")
 async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "GET") {
-    if (!(await wsAllowed(request, env))) return json({ error: "مو متاحة" }, 403);
-    let items0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    const may = await wsAllowed(request, env); if (may === "busy") return wsBusy(); if (!may) return json({ error: "مو متاحة" }, 403);
+    let items0; try { items0 = await wsRead(env); } catch { return wsBusy(); }
     // (v527) مرة وحدة: صور الواتساب يلي انضافت قبل صندوق «📥 جديد من الواتساب» بتروح عليه، ويلي موديلها موجود بالجملة بتنمسح
     // (v533) أول يوم (v523) صور الواتساب انضافت بلا علامة wa بس معها edAt من أول ما انضافت (رفع اللوحة ما بيحطها): هي يلي «عم تنعاد» بالإضافة.
     // المكرر بالموديل منها بينمسح، والباقي بيروح عصندوق الواتساب
@@ -4568,23 +4645,23 @@ async function wholesaleApi(request, env, path, m) {
     // (v546) «ما بدي نهائياً يستهلك حصتي على تعديل صور مكررة من الواتساب»: صور الواتساب ما بتتعدّل لحالها. بتضل بصندوق الواتساب بصورتها الأصلية،
     // وإنت بتقرّر: «📦 انقل وعدّل» = هلق بس بتوصل للإضافة وبتتعدّل وبتطلع للزباين؛ «🗑 احذف» للمكرر = ولا صورة انصرفت عليها
     const isExt = env.__role === "wsext";
-    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || (own && x.inbox) || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
+    const items = [...items0].filter((x) => !(isExt && x.inbox && !x.ed && !x.rd)).filter((x) => staff || own || (!x.inbox && (x.ed || !(x.wa || x.job || x.jobE || x.edw)))).sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)).map(wsNoRaw); // (v507) الصور المعدّلة حديثاً فوق (الأحدث أول)، والباقي بترتيبو. // (v497) صاحب المتجر: «كل صورة بيرفعها فوراً يحطها عالموقع… أساساً مو ظاهرة غير لحسابي»: بتبيّن فوراً، والاسم والسعر بيتعبّو لما يخلص شغلها
     const cfg = staff ? (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {} : undefined; // سكربت تعديل الصور (للوحة وللإضافة بمفتاحها، v514: كان للوحة بس فالإضافة تقول «ما في سكربت»)
     // (v846) الإضافة كانت تنزّل القائمة كلها (400 ك.ب) كل ربع دقيقة على نت بطيء. ?work=1 = بس المنتجات يلي بدها شغل
     const WQ = new URL(request.url).searchParams, live = isExt && WQ.get("work") === "1" && WQ.get("p") ? await wsLive(WQ.get("p"), +WQ.get("t0") || 0) : undefined; // (v870) مين شغّال من بروفايلات الإضافة
     if (staff && WQ.get("work") === "1") return json({ ...(live ? { live } : {}), items: items.filter((x) => !x.ed || wsMissing(x).length).sort((a, b) => (a.cmp ? 1 : 0) - (b.cmp ? 1 : 0)), total: items.length, done: items.filter((x) => x.ed).length, cfg: { prompt: (cfg || {}).prompt || "" } }, 200, { "cache-control": "private, no-store" });
     // (v511) own = صاحب المتجر (اللوحة أو رقمو): بيشوف الصورة الأصلية تحت المعدّلة ليقارن. الزباين ما بيشوفوها (عليها أسعار المورّد)
     // (15/12/2026) عروض الجملة، وآخر طلب جملة لهالتاجر (لعدّاد خصم التاجر الدائم)، وكم مرة انطلب كل منتج بآخر 60 يوم
-    const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0;
+    const offers = await wsOffers(env), last = me && me.phone ? await wsLastOrder(env, me.phone).catch(() => 0) : 0, pubOn = own && !staff ? await wsPubOn(env) : null;
     const soldAll = (await env.STORE.get("wholesale:sold", "json").catch(() => null)) || {}, scut = Date.now() - 60 * 864e5, sold = {};
     for (const [k, L] of Object.entries(soldAll)) { const n = (Array.isArray(L) ? L : []).filter((t) => t > scut).length; if (n) sold[k] = n; }
     const vipMe = !!(me && me.phone && offers.vip.pct > 0 && offers.vip.phones.includes(ordPhone(me.phone))); // (v689)
-    const { floor: _f, real: _r, g0: _g, ...offPub } = offers, offersOut = isAdmin(request, env, "owner") || WS_PHONES0.includes((me || {}).phone) ? offers : own0 || staff0 ? offPub : { ...offPub, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env); // (v885) حماية الربح (floor/real) لصاحب المتجر بس، ولا حتى لموظف
+    const { floor: _f, real: _r, g0: _g, ...offPub } = offers, offersOut = isAdmin(request, env, "owner") || WS_PHONES0.includes((me || {}).phone) ? offers : own0 || staff0 ? offPub : { ...offPub, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env).catch(() => []); // (v885) حماية الربح (floor/real) لصاحب المتجر بس، ولا حتى لموظف
     const mk = await wsMarkup(env), capOf = isExt ? () => null : await wsCaps(env, offers, mk, bundles), itemsMk = staff || !(mk > 0) ? items : items.map((x) => wsMarkItem(x, mk, own)); // (v771)
     const capX = new Map(items.map((x) => [x.id, capOf(x)])), wCap = (x) => (capX.get(x.id) == null ? x : { ...x, cap: capX.get(x.id) });
     const itemsOut = own || staff ? itemsMk.map(wCap) : itemsMk.filter(wsPriced).map(wsForTrader).map(wCap); // (v843) بلا الصورة الأصلية ولا أي معلومة عن المورّد. (v845) وبلا يلي ما إلو سعر
     let secs; if (own && !staff) { const c = await gdsCfg(env).catch(() => ({ g: [] })), M = (WS_CAPM && WS_CAPM.M) || (await env.STORE.get("gds:map", "json").catch(() => null)) || {}, n = {}; for (const x of items0) { const g = (x.bx && M["x:" + x.bx]) || M["w:" + x.id]; if (g && g[0] !== "-") { const k = g[0] + (g[2] ? "/" + g[2] : ""); n[k] = (n[k] || 0) + 1; } } secs = c.g.flatMap((g) => [[g.k, g.n], ...(g.s || []).map((s) => [g.k + "/" + s.k, s.n])]).filter(([k]) => n[k]).map(([k, t]) => [k, t, n[k]]).sort((a, b) => b[2] - a[2]).slice(0, 8); } // (v885) لحسابو بس: أقسام الفرز يلي فيها جملة (لحماية الربح)
-    return json({ items: itemsOut, own, ...(own ? { markup: mk } : {}), ...(secs ? { secs } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
+    return json({ items: itemsOut, own, ...(pubOn == null ? {} : { pub: pubOn }), ...(own ? { markup: mk } : {}), ...(secs ? { secs } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
   // (2/12/2026 v496) صاحب المتجر: «بدي رفع الصور من مجلد تضل شغّالة حتى لو سكّرت المتصفح أو التطبيق».
   // الصور بترتفع من المتصفح (سريع)، وكل منتج بينحفظ ومعو job=1. القراءة والتعديل بيصيرو هون، صورة صورة:
@@ -4715,6 +4792,7 @@ async function wholesaleApi(request, env, path, m) {
     }
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
     const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, waAt: Date.now(), ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
+    await wsAddMark(env, [x]);
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       if (!all.length && all0.length) { await new Promise((r) => setTimeout(r, 800)); continue; } // (v846) القراءة فشلت: ما منكتب قائمة فاضية فوق كل المنتجات
@@ -4722,7 +4800,7 @@ async function wholesaleApi(request, env, path, m) {
       await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
       if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === x.id)) return json({ ok: true, id: x.id });
     }
-    return json({ error: "ما قدرت احفظ المنتج — جرّب كمان مرة" }, 409);
+    return json({ ok: true, id: x.id, later: true }); // (v887) محفوظ بـ wholesale:adds، فبيطلع بالقائمة مع أول قراءة (قبل كان «ما زبط» والمنتج بيضيع)
   }
   // (v525) صاحب المتجر من حسابو بالمتجر (0938986875): انقل من صندوق الواتساب للأساسي، احذف، غيّر الاسم، أعد التصميم (والقديمة بتضل لتقارن)، خلّي الجديدة / رجّع القديمة
   // (v528) أعداد بس (بلا أسماء ولا صور ولا أسعار): وين واقفة صور الواتساب بالطابور — للفحص
@@ -4775,6 +4853,7 @@ async function wholesaleApi(request, env, path, m) {
       if (n > 0) await env.STORE.put("wholesale:markup", String(n)); else await env.STORE.delete("wholesale:markup");
       return json({ ok: true, markup: n });
     }
+    if (act === "pub") { if (b.on) await env.STORE.delete("wholesale:pub"); else await env.STORE.put("wholesale:pub", "0"); return json({ ok: true, on: !!b.on, n: b.on ? await wsPublish(env).catch(() => 0) : 0 }); } // (v887) الجاهز من الواتساب بينزل لحالو، أو بإيدو
     if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والكمية والأيام
       const t = b.tier || {}, l = b.loyal || {}, o0 = (await env.STORE.get("wholesale:offers", "json").catch(() => null)) || {}, vp = b.vip || o0.vip || {};
       const v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct }, ...(b.order !== undefined || o0.order !== undefined ? { order: wsOrdTiers(b.order !== undefined ? b.order : o0.order) } : {}), mix: (b.mix || o0.mix) === "sum" ? "sum" : "max", floor: b.floor !== undefined ? (b.floor === "" || b.floor == null ? null : +b.floor) : o0.floor == null ? null : +o0.floor, real: wsReal(b.real !== undefined ? b.real : o0.real), min: b.min != null ? +b.min : +o0.min || 0, vip: { pct: +vp.pct || 0, phones: (Array.isArray(vp.phones) ? vp.phones : String(vp.phones || "").split(/[\s,،]+/)).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } }; // (v689) + الحد الأدنى والتاجر المميّز
@@ -4814,10 +4893,10 @@ async function wholesaleApi(request, env, path, m) {
     if (act === "restore") {
       const tr = await wsTrashGet(env), k = tr.findIndex((o) => o.x && o.x.id === id); if (k < 0) return json({ error: "مو موجود بالمحذوف" }, 404);
       await wsTombSet(env, id, false); // (v679)
-      await wsDelPhMark(env, tr[k].x.ph, false); // (v682) رجّعتو: ما عاد «محذوف سابقاً»
+      await wsDelPhMark(env, tr[k].x.ph, false); const xr = { ...tr[k].x, edAt: Date.now() }; await wsAddMark(env, [xr]); // (v682) رجّعتو: ما عاد «محذوف سابقاً»
       for (let t = 0; t < 4; t++) {
         const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-        if (!all.some((o) => o.id === id)) { all.unshift({ ...tr[k].x, edAt: Date.now() }); await env.STORE.put("wholesale:items", JSON.stringify(all)); }
+        if (!t || !all.some((o) => o.id === id)) await env.STORE.put("wholesale:items", JSON.stringify([xr, ...all.filter((o) => o.id !== id)]));
         await new Promise((r) => setTimeout(r, 250 + Math.random() * 300));
         if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === id)) { await env.STORE.put("wholesale:trash", JSON.stringify((await wsTrashGet(env)).filter((o) => o.x.id !== id))); return json({ ok: true }); }
       }
@@ -4865,7 +4944,7 @@ async function wholesaleApi(request, env, path, m) {
         if (cj) delete cj.img; else delete x[k]; const nx = new Set(Array.isArray(x.nox) ? x.nox : []); if (act === "delpic") nx.add(k); else nx.delete(k);
         if (nx.size) x.nox = [...nx]; else delete x.nox; }
       // (14/12/2026) صاحب المتجر: تعديل السعر، زر «تمام» (مجموعة «تم التأكيد»)، وترتيب الصور
-      else if (act === "price") { const v = String(b.price == null ? "" : b.price).trim(); if (v === "") delete x.price; else { const n = +v; if (!isFinite(n) || n < 0 || n > 100000) return json({ error: "سعر غلط" }, 400); x.price = Math.round(n * 100) / 100; } }
+      else if (act === "price") { const v = String(b.price == null ? "" : b.price).trim(); if (v === "") delete x.price; else { const n = +v; if (!isFinite(n) || n < 0 || n > 100000) return json({ error: "سعر غلط" }, 400); x.price = Math.round(n * 100) / 100; if (wsReady(x) && !wsSame(all, x) && (await wsPubOn(env))) { wsPub1(x, Date.now()); res.pub = 1; } } }
       else if (act === "ok") { x.ok = Date.now(); }
       else if (act === "unok") { delete x.ok; }
       else if (act === "order") { const o = Array.isArray(b.order) ? b.order.map(String).filter((k) => /^(img|img2|img3|img4|c\d{1,2})$/.test(k)).slice(0, 40) : []; if (!o.length) return json({ error: "ترتيب غلط" }, 400); x.po = [...new Set(o)]; }
@@ -4888,7 +4967,7 @@ async function wholesaleApi(request, env, path, m) {
     const XK = ["img2", "img3", "img4", "img5", "img6", "img7"]; // img2 = واقعية بخلفية بيضا، img3 = رياضي عم يستعمل المنتج، img4 = دقة عالية بزاوية تانية. (v690) img5–7 = الجهة التانية (sides) معدّلة
     const id = String(b.id || "").slice(0, 40), stamp = Date.now(), nonce = String(b.nonce || "").slice(0, 60), ck = "wholesale:claim:" + id;
     if (!b.extra && !ok(b.img)) return json({ error: "صورة غلط" }, 400);
-    const x0 = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).find((o) => o.id === id); if (!x0) return json({ error: "المنتج مو موجود" }, 404);
+    const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], x0 = all0.find((o) => o.id === id); if (!x0) return json({ error: "المنتج مو موجود" }, 404);
     // (v846) تشغيلة قديمة علقت ورجعت تحفظ بعد ما متصفح تاني أخد المنتج أو خلّصو: ما بتنحفظ
     if (nonce && !b.extra && x0.ed) return json({ error: "المنتج انعدّل قبل", taken: true }, 409);
     if (nonce) { const c = await env.STORE.get(ck + (b.extra ? ":x" : ""), "json").catch(() => null); if (c && !c.done && (c.nonce || c.by) !== nonce && stamp - (+c.at || 0) < 600000) return json({ error: "المنتج صار عند متصفح تاني", taken: true }, 409); }
@@ -4912,7 +4991,7 @@ async function wholesaleApi(request, env, path, m) {
     const cols = Object.keys(P).filter((k) => /^c\d/.test(k)), got = XK.filter((k) => P[k]);
     if (quit.length && b.extra) await wsEdit(env, id, (x) => { x.nog = [...new Set([...(x.nog || []), ...quit])]; }, (x) => quit.every((k) => (x.nog || []).includes(k)));
     if (b.extra && !got.length && !cols.length) return json({ ok: true, bad, none: true });
-    const apply = (x) => {
+    const pubOn = await wsPubOn(env), apply = (x) => {
       for (const k of cols) if (Array.isArray(x.colors) && x.colors[+k.slice(1)]) x.colors[+k.slice(1)].img = P[k];
       if (b.extra) { for (const k of got) x[k] = P[k]; x.edAt = stamp; return; } // زيادة صور: يلي انبعت بس، بلا ما نلمس الأساسية. (v522) وبتطلع البطاقة فوق متل أي تعديل جديد
       if (!x.orig) x.orig = src;
@@ -4920,6 +4999,7 @@ async function wholesaleApi(request, env, path, m) {
       if (Array.isArray(x.colors)) x.colors.forEach((c, i) => { if (c && !P["c" + i]) delete c.img; }); // صورة أساسية جديدة = صور الألوان القديمة بتنشال، والناقص بترجع الإضافة تعملو
       for (const k of XK) { if (P[k]) x[k] = P[k]; else delete x[k]; } // صورة أساسية جديدة = الزيادة القديمة بتنشال
       delete x.edw; delete x.err2; delete x.ecBy; delete x.ecAt; if (!x.job) delete x.jobE;
+      if (pubOn && wsReady(x) && !wsSame(all0, x)) wsPub1(x, stamp); // (v887) من الواتساب وجاهز: بينزل للجملة لحالو
     };
     const done = (x) => (b.extra || (x.img === P.img && x.ed)) && got.every((k) => x[k] === P[k]) && cols.every((k) => ((x.colors || [])[+k.slice(1)] || {}).img === P[k]);
     // نسخة من صورو قبل الكتابة بالقائمة: إذا كتابة تانية محت التعديل (أو ما لحق ينكتب)، الحجز الجاي بيرجّعو منها (wsHeal)
@@ -4945,7 +5025,11 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale" && m === "PUT") {
     const b = await request.json().catch(() => null); if (!b || !Array.isArray(b.items)) return json({ error: "بيانات غلط" }, 400);
     // (v496) الشغل بالخلفية: إذا السيرفر خلّص منتج (ما عاد عليه job) واللوحة لسا معها النسخة القديمة (عليها job)، منحتفظ بنسخة السيرفر
-    const srv = new Map((((await env.STORE.get("wholesale:items", "json").catch(() => null)) || [])).map((x) => [x.id, x]));
+    let srvL; try { srvL = await wsRead(env); } catch { return wsBusy(); } const srv = new Map(srvL.map((x) => [x.id, x]));
+    // (v887) اللوحة بتحفظ القائمة يلي عندها كاملة. منتج انضاف بعد ما انفتحت (واتساب، كاشير، جهاز تاني) ما بتعرفو، وكان ينمسح بصمت مع أول حفظ. هلق بيضل، ويلي انحذف باللوحة عن قصد (b.del) بيروح لـ «المحذوف».
+    // لوحة مفتوحة من قبل هالإصدار (بلا del): ناقص واحد = حذفتو هلق؛ أكتر من واحد = نسختها قديمة، فما منحذف شي. ولوحة ما قدرت تجيب القائمة (كانت تصير فاضية) ما عادت تمسح الجملة
+    const inB = new Set(b.items.map((x) => x && String(x.id || ""))), gone = srvL.filter((x) => !inB.has(x.id)), del = new Set(Array.isArray(b.del) ? b.del.map(String) : gone.length === 1 ? [gone[0].id] : []);
+    const keepL = gone.filter((x) => !del.has(x.id)), dropL = gone.filter((x) => del.has(x.id));
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); return sv && x.job && !sv.job ? sv : sv && sv.job && sv.jobAt && x.job ? { ...x, jobAt: sv.jobAt } : x; });
     // (v520) صاحب المتجر: «الصور يلي تعدّلت جديد ما عم تطلع فوق». إذا اللوحة معها نسخة أقدم من تعديل الإضافة/السيرفر، حفظها كان يمسح التعديل ووقتو (edAt)، فالبطاقة تنزل لتحت. التعديل الأحدث بيضل
     b.items = b.items.map((x) => { const sv = x && srv.get(x.id); if (!sv || !sv.ed || (+sv.edAt || 0) <= (x.ed ? +x.edAt || 0 : 0)) return x;
@@ -4972,10 +5056,11 @@ async function wholesaleApi(request, env, path, m) {
       ...Object.fromEntries(["sides", "waAt", "hid", "nog", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
+    if (dropL.length) await dcdDrop(env, dropL).catch(() => {}); { const nw = clean.filter((x) => !srv.has(x.id)); if (nw.length) await wsAddMark(env, nw); } clean.unshift(...keepL);
     await nmKeep(env, clean, [...srv.values()], "w"); await env.STORE.put("wholesale:items", JSON.stringify(clean)); if (clean.some((x) => x.job)) await env.STORE.put("wholesale:pend", "1").catch(() => {}); // (v500) في شغل جديد: منصحّي البوت
     if (b.cfg && typeof b.cfg === "object") await env.STORE.put("wholesale:cfg", JSON.stringify({ prompt: String(b.cfg.prompt || "").trim().slice(0, 2000), auto: b.cfg.auto !== false, at: new Date().toISOString() }));
     if (Array.isArray(b.phones)) await env.STORE.put("wholesale:phones", JSON.stringify(b.phones.map((p) => String(p).trim()).filter((p) => ACCT_PH.test(p)).slice(0, 50)));
-    return json({ ok: true, n: clean.length });
+    return json({ ok: true, n: clean.length, ...(keepL.length ? { more: keepL.length } : {}) });
   }
   if (path === "/api/wholesale/extract" && m === "POST") { // قراءة المعلومات من الصورة بـ Gemini
     const b = await request.json().catch(() => ({})); const r = await wsReadPhoto(env, b.img);
@@ -6955,7 +7040,7 @@ async function snapshot(env, kind, why) {
 //   bk:<يوم>:<قسم>:<جزء> = مضغوط [[مفتاح، قيمة، metadata]…]   bk:<يوم>: = الفهرس {at, c عدد كل قسم, p أجزاء كل قسم}   bk:job = وين وصلت   bk:undo:… = يلي كان موجود قبل الترجيع
 // بتضل 15 يوم، ونسخة السبت 10 أسابيع (بتنمسح لحالها). مفتاح جديد مهم لازم ينزاد هون بـ BK_G، وإلا ما بيكون إلو نسخة
 const BK_G = {
-  wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph"], p: ["wsl:"], n: "wholesale:items" },
+  wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph", "wholesale:adds", "wholesale:pub"], p: ["wsl:"], n: "wholesale:items" },
   orders: { t: "الطلبات", u: "طلب", k: ["sales"], p: ["order:", "orderid:", "acctord2:"], n: "order:" },
   accounts: { t: "الزباين", u: "حساب", k: ["customers", "likes", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "lk:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
   branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
@@ -7748,6 +7833,7 @@ async function heartbeat(request, env, ctx) {
   await pagesDel(env).catch(() => {});
   if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
   await brLinkTell(env, request).catch(() => {}); // باركودات ربطوها الموظفين من شوي
+  await wsAudit(env, request).catch(() => {}); // (v887) الجملة: الجاهز بينزل لحالو، والضايع بيرجع
   await dcdTick(env, request).catch(() => {}); // «بدها نظرتك»: خربطات جديدة ← واتساب لصاحب المتجر
   await bkTick(env).catch((e) => env.STORE.put("bk:err", new Date().toISOString() + " " + String((e && e.message) || e).slice(0, 200)).catch(() => {})); // (v853) النسخة اليومية
   if (mig6Done) await qdSync(env).catch(() => {});
@@ -9861,16 +9947,19 @@ const KO_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 const WS_TOMB_MS = 7 * 864e5;
 function wsTombStore(S) {
   if (S.__tomb) return S;
-  const get = S.get.bind(S), put = S.put.bind(S); let tb = null;
+  const get = S.get.bind(S), put = S.put.bind(S); let tb = null, ad = null;
+  // (v887) wholesale:adds = المنتجات الجديدة من آخر 3 أيام: إذا كتابة معها نسخة أقدم من القائمة محت واحد، بيرجع لمحلو مع أول قراءة أو حفظ
+  const adds = async () => { if (!ad) { ad = (await get("wholesale:adds", "json").catch(() => null)) || {}; for (const k of Object.keys(ad)) if (!(ad[k] && ad[k].x && ad[k].at > Date.now() - WS_ADD_MS)) delete ad[k]; } return ad; };
+  const mix = async (a) => { const [t2, A] = await Promise.all([tomb(), adds()]), v = Object.keys(t2).length ? a.filter(keep(t2)) : a, K = Object.keys(A).filter((k) => !t2[k]); if (!K.length || !v.length) return v; const h = new Set(v.map((x) => x && x.id)), m = K.filter((k) => !h.has(k)); return m.length ? [...m.sort((x, y) => A[y].at - A[x].at).map((k) => A[k].x), ...v] : v; };
   const tomb = async () => { if (!tb) { tb = (await get("wholesale:tomb", "json").catch(() => null)) || {}; const now = Date.now(); for (const k of Object.keys(tb)) if (!(tb[k] > now - WS_TOMB_MS)) delete tb[k]; } return tb; };
   const keep = (t) => (x) => !(x && t[x.id]);
   return new Proxy(S, { get(t, p) {
-    if (p === "__tomb") return true;
-    if (p === "get") return async (k, o) => { const v = await get(k, o); if (k === "wholesale:items" && Array.isArray(v)) { const t2 = await tomb(); return Object.keys(t2).length ? v.filter(keep(t2)) : v; } return v; };
+    if (p === "__tomb") return true; if (p === "__raw") return get;
+    if (p === "get") return async (k, o) => { const v = await get(k, o); return k === "wholesale:items" && Array.isArray(v) ? mix(v) : v; };
     if (p === "put") return async (k, val, o) => {
-      if (k === "wholesale:tomb") tb = null;
+      if (k === "wholesale:tomb") tb = null; if (k === "wholesale:adds") ad = null;
       if (o && o.koRaw) { const { koRaw, ...o2 } = o; return put(k, val, o2); } // ترجيع نسخة (bkRestore): المحذوف بيرجع عن قصد
-      if (k === "wholesale:items" && typeof val === "string") { const t2 = await tomb(); if (Object.keys(t2).length) { try { const a = JSON.parse(val); if (Array.isArray(a)) val = JSON.stringify(a.filter(keep(t2))); } catch {} } }
+      if (k === "wholesale:items" && typeof val === "string") { const [t2, A] = await Promise.all([tomb(), adds()]); if (Object.keys(t2).length || Object.keys(A).length) { try { const a = JSON.parse(val); if (Array.isArray(a)) { const m = await mix(a); if (m !== a) val = JSON.stringify(m); } } catch {} } }
       return put(k, val, o); };
     const v = t[p]; return typeof v === "function" ? v.bind(t) : v; } });
 }

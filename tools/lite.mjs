@@ -17,7 +17,7 @@ export const STUB = {
   // أدوات صاحب المتجر
   ownFabOn: "return false", ownEdit: "return false", ownFab: "", ownTools: "", exlWarm: "", decideTile: "", accAv: 'return ""', accRkH: 'return ""', accRank: "",
   // الجملة: سلة التاجر وحماية الشاشة (التاجر دايماً على النسخة الكاملة)
-  wsGuard: "", wsNudgeH: 'return ""', wsSumH: 'return ""',
+  wsFetch: "return Promise.resolve(null)", wsCartSync: "return false", wsGuard: "", wsNudgeH: 'return ""', wsSumH: 'return ""',
 };
 // أول سطر من المستمع أو السطر يلي بيشتغل لحالو
 export const DROP = [
@@ -26,7 +26,7 @@ export const DROP = [
   /\[data-ownst\]|^set(Interval|Timeout)\((ownFab|ownTools)\b|\[data-stpk\]|classList\.contains\("kpk"\)/,
   /wsHideUpd|wsShot\(|\bWSG\.|wsGuardIn/, // حماية الجملة
   /^Object\.assign\(EXL_M|curRoute\(\)\.indexOf\("\/exlib"\)/, // التمارين
-  /ko_wsback"\); \} catch \{\} if \(!wb|\bWS_KEEP = null|ko_wsdup|\[data-wsx-|\[data-wsown\]/, // الجملة
+  /ko_wsback"\); \} catch \{\} if \(!wb|\bWS_KEEP = null|\bWS_TRY &&|ko_wsdup|\[data-wsx-|\[data-wsown\]/, // الجملة
 ];
 
 // ---------- مين بيستعمل شو (مع مراعاة الأسماء المحلية) ----------
@@ -106,6 +106,15 @@ export function liteJs(src) {
 const LITE_HEAD = `"use strict";
 if (window.__koS) return;
 function koNeed() { try { const a = JSON.parse(localStorage.getItem("ko_acct") || "null"), c = (a && a.account) || {}; return String(c.phone || "").replace(/\\D/g, "").slice(-9) === "938986875" || !!c.ws || !!c.br || (JSON.parse(localStorage.getItem("ko_cart") || "[]") || []).some((l) => /^ws:/.test(l.id)); } catch { return false; } }
+// (v887) الكاملة انطلبت وما وصلت (الموقع عم ينرفع، أو النت قطع)، والصفحة ما بتمشي بلاها (الجملة وأخواتها): منرجع نطلبها 5 مرات خلال 9 ثواني قبل ما نكمّل بالخفيفة
+if (window.__koFull && !window.__koTry && /^\\/ar\\/(wholesale|exlib|goods|branch|build|predict|me|rank|u|idcard)(\\/|$)/.test(location.pathname)) {
+  window.__koTry = 1; const me = document.currentScript, src = (me && me.src) || "/assets/store.js", q = src.includes("?") ? "&" : "?", put = (tag, o) => document.head.appendChild(Object.assign(document.createElement(tag), o));
+  const css = [...document.querySelectorAll('link[href*="store.full.css"]')].some((l) => l.sheet), go = (k) => {
+    if (!css && k < 3) put("link", { rel: "stylesheet", href: src.replace("store.js", "store.full.css") + q + "r=" + k });
+    put("script", { src: src.replace("store.js", "store.full.js") + q + "r=" + k, onerror: () => (k < 5 ? setTimeout(go, k * 900, k + 1) : put("script", { src: src + q + "r=9" })) });
+  };
+  setTimeout(go, 500, 1); return;
+}
 if (!window.__koFull) {
   let need = koNeed(); try { need = need || localStorage.getItem("ko_full") === "1"; } catch {}
   if (need) {
@@ -117,7 +126,13 @@ if (!window.__koFull) {
   }
 }
 function koFull() {
-  if (window.__koFull) { try { document.querySelector("#app").innerHTML = '<div class="empty"><b>النت ضعيف</b>ما قدرنا نفتح هالقسم.<br><br><button type="button" class="btn btn-dark" onclick="location.reload()">جرّب كمان مرة</button></div>'; } catch {} return; }
+  if (window.__koFull) { // (v887) لسا ما وصل كود هالقسم: منضل نجرّب، وبينفتح لحالو أول ما يوصل (كان بيوقف على «النت ضعيف»)
+    const el = document.querySelector("#app"), me = document.querySelector('script[src*="/assets/store.js"]'), u = ((me && me.src) || "/assets/store.js").replace("store.js", "store.full.js").replace(/([?&])r=\\d+/, "$1r=0"), at = location.pathname; let n = 0, rl = 0;
+    try { rl = +sessionStorage.getItem("ko_frl") || 0; } catch {}
+    if (el) el.innerHTML = '<div class="empty"><b>لحظة، عم نفتح هالقسم…</b>النت ضعيف أو الموقع عم يتحدّث. بينفتح لحالو.<br><br><button type="button" class="btn btn-dark" onclick="location.reload()">جرّب هلق</button></div>';
+    const t = async () => { if (location.pathname !== at) return; try { const r = await fetch(u, { cache: "reload" }); if (r.ok && rl < 4) { try { sessionStorage.setItem("ko_frl", rl + 1); } catch {} location.reload(); return; } } catch {} if (++n < 60) setTimeout(t, 2000); };
+    setTimeout(t, 1200); return;
+  }
   let ok = false; try { localStorage.setItem("ko_full", "1"); ok = localStorage.getItem("ko_full") === "1"; } catch {}
   if (ok) location.reload(); else { const u = new URL(location.href); u.searchParams.set("full", "1"); location.replace(u.href); }
 }

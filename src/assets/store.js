@@ -1367,7 +1367,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=886"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=887"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -2450,7 +2450,7 @@
     if (typeof products !== "undefined") for (const p of products) delete p.price;
     NOPR = true; try { const L = JSON.parse(localStorage.getItem("ko_snap_products") || "null"); if (Array.isArray(L)) localStorage.setItem("ko_snap_products", JSON.stringify(L.map(({ price, ...o }) => o))); } catch {}
   }
-  const acctSet = (j) => { const had = !!store.get(ACK, null); const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (window.__koLite) setTimeout(window.__koLite, 1200); /* (v853) طلع صاحب المتجر أو تاجر أو موظف: بينتقل للنسخة الكاملة */ if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
+  const acctSet = (j) => { const was = store.get(ACK, null), had = !!was; if (j.account && j.account.ws === undefined && had && was.account && was.account.phone === j.account.phone && was.account.ws != null) j.account.ws = was.account.ws; /* (v887) التخزين ما جاوب: التاجر بيضل تاجر */ const v = { token: j.token, account: j.account }; store.set(ACK, v); ckSet(v); ckNo = 0; needPr(); if (window.__koLite) setTimeout(window.__koLite, 1200); /* (v853) طلع صاحب المتجر أو تاجر أو موظف: بينتقل للنسخة الكاملة */ if (!had) fnEv("in", "", 1); try { kthSync(); } catch {} if (j.account && j.account.id) setTimeout(idCheck, 0); };
   // (14/12/2026) صاحب المتجر: «ما بدي أي مشاكل بتسجيل الدخول مع أي إنسان»: الزبون أكّد بالواتساب، بس رجع على صفحة تانية
   // (أو تبويب تاني، أو فتح الموقع من جديد) وما لقى حالو داخل. هلق بأي صفحة من الموقع، أول ما تنفتح أو يرجع عليها من الواتساب،
   // إذا في تأكيد ناطر (24 ساعة) بنفس المتصفح منسأل السيرفر، وإذا تأكّد بيفوت عحسابو لحالو فوراً
@@ -2475,7 +2475,7 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(waResume, 400); });
   addEventListener("pageshow", () => setTimeout(waResume, 600));
   setTimeout(waResume, 1500);
-  const acctOut = () => { try { localStorage.removeItem(ACK); localStorage.removeItem("ko_full"); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb" || k === "ko_ordl") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ } catch {} ckSet(null); prStrip(); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
+  const acctOut = () => { try { localStorage.removeItem(ACK); localStorage.removeItem("ko_full"); for (const k of Object.keys(localStorage)) if (k.startsWith("ko_brs") || k === "ko_brweb" || k === "ko_ordl") localStorage.removeItem(k); /* (v838) منتجات ومخزون الكاشير المحفوظين بالجهاز */ caches.delete("ko-ws").catch(() => {}); /* (v887) ونسخة الجملة */ } catch {} ckSet(null); prStrip(); try { kthSync(); } catch {} fetch("/api/acct/logout", { method: "POST", keepalive: true }).catch(() => {}); };
   // الجهاز نسي الدخول (سفاري/إنستغرام مسحو التخزين، أو تحديث): منرجّعو من كوكي السيرفر بلا ما يسجّل دخول من جديد
   // 1 = رجع الدخول، 0 = ما في دخول محفوظ، -1 = ما قدرنا نتأكّد (نت ضعيف أو ضغط عالسيرفر)، فمنرجع نجرّب بدل ما نطلّع واجهة الدخول
   const acctRestore = async () => {
@@ -3163,7 +3163,7 @@
   function vmSync() {
     if (!koOwnRaw()) return;
     const [, a, b = ""] = curRoute().split("/"), hs = history.state || {}; if (!VM) try { VM = sessionStorage.getItem("ko_vm") || ""; } catch {}
-    const v = !a ? "c" : /^(account|branch|goods|decide|idcard)$/.test(a) || (a === "wholesale" && /^~(np|wa|ok|dup|trash)$/.test(b)) || (a === "exlib" && /^(women|review|covers)$/.test(b)) ? "o" : hs.vm || VM || "o";
+    const v = !a ? "c" : /^(account|branch|goods|decide|idcard)$/.test(a) || (a === "wholesale" && /^~(np|wa|ok|dup|trash|wait)$/.test(b)) || (a === "exlib" && /^(women|review|covers)$/.test(b)) ? "o" : hs.vm || VM || "o";
     if (hs.vm !== v) try { history.replaceState({ ...hs, vm: v }, ""); } catch {}
     if (v === VM) return; VM = v; try { sessionStorage.setItem("ko_vm", v); } catch {}
     WSI = null; WS_OWN = false; WS_MARK = 0; WS_KEEP = null; WS_DIRTY.clear(); exl.selOn = false; exl.sel = new Set(); // قائمة التاجر غير قائمة صاحب المتجر: بتنجاب من جديد
@@ -3265,12 +3265,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=886"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=887"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=886"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=887"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4088,7 +4088,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=886";
+    const url = "/exlib-print.html?v=887";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -4269,6 +4269,10 @@
   };
   let WS_REGROUP = null;
   // بأي مجموعة المنتج: wa واتساب، np بلا سعر، ok تم التأكيد (لصاحب المتجر)، "" الكل
+  // (v887) ليش المنتج لسا مو ظاهر للتجار (نفس wsWait بـ _worker.js، غيّر التنين سوا): read عم ينقرا · edit ناطر تعديل الصورة · price بلا سعر · box جاهز وناطر «انقل» · "" ظاهر
+  const wsWt = (x) => (x.job && !x.rd ? "read" : !x.ed && (x.inbox || x.wa || x.job || x.jobE || x.edw) ? "edit" : !(wsMinPrice(x) > 0) ? "price" : x.inbox ? "box" : "");
+  const wsTwinC = (x) => (String(x.model || "").trim() ? null : (WSI || []).find((o) => o.id !== x.id && !o.inbox && norm(o.name) === norm(x.name) && wsMinPrice(o) === wsMinPrice(x))); // بلا رقم موديل ومتلو موجود = يمكن مكرر (نفسها wsSame بالسيرفر)
+  const WS_WT = { read: ["عم ينقرا الاسم والسعر من الصورة", "بيخلص لحالو بدقايق"], edit: ["ناطر تعديل الصورة", "افتح إيدج عالكمبيوتر وخلّي إضافة الصور شغّالة، وبيخلصو لحالهن وبيظهرو"], price: ["بلا سعر", "حط السعر وبيظهر فوراً"], box: ["بصندوق الواتساب", "اكبس «انقل للجملة» وبيظهر"] };
   const wsGrp = (x) => (x.inbox ? "wa" : wsMinPrice(x) == null ? "np" : WS_OWN && x.ok ? "ok" : "");
   const wsViewNow = () => { const m = curRoute().match(/^\/wholesale\/~([\w-]+)/), v = m ? m[1] : ""; return v === "dup" || /^sec-/.test(v) ? null : v; };
   // (14/12/2026) صاحب المتجر: «بقسم الجملة حط قسم للملابس، وأدوات الجيم، وكرة القدم، وكرة السلة، والملاكمة — إنت قسّمهن، والتصميم سهل وفخم».
@@ -4373,8 +4377,8 @@
   const wsSubOf = (x) => wsCat(x).split("_")[1] || "";
   const wsSecOf = (id) => WS_SECS.find((c) => c.id === id);
   const wsSubName = (sec, sub) => { const r = sec && sub ? (sec.subs || []).find((q) => q[0] === sub) : null; return r ? r[1] : ""; };
-  const WS_VIEWS = { wa: "صور الواتساب", np: "بلا سعر", ok: "تم التأكيد", dup: "المنتجات المكررة", trash: "المحذوف" };
-  const WS_VIEW_IC = { wa: "wa", np: "np", ok: "ok", dup: "dup", trash: "trash" };
+  const WS_VIEWS = { wait: "لسا ما ظهرت", wa: "صور الواتساب", np: "بلا سعر", ok: "تم التأكيد", dup: "المنتجات المكررة", trash: "المحذوف" };
+  const WS_VIEW_IC = { wait: "clock", wa: "wa", np: "np", ok: "ok", dup: "dup", trash: "trash" };
   // «🗑 المحذوف» (لصاحب المتجر): يلي انحذف من الجملة بيضل يومين، و«↩ رجّعو» بترجّعو
   async function wsTrash(g) {
     const H = { authorization: "Bearer " + ((acct() || {}).token || "") };
@@ -4390,23 +4394,96 @@
     g.innerHTML = L.length ? L.map(({ x, at }) => `<article class="card wsx-card wsx-tr"><img src="${esc(imgW(x.img, 360))}" alt="" loading="lazy" decoding="async"><div class="wsx-trb"><b>${esc(x.name || "منتج")}</b>${x.model ? `<small dir="ltr">#${esc(x.model)}</small>` : ""}<small>بينمسح نهائياً بعد ${Math.max(1, Math.ceil((+at + 48 * 3600e3 - Date.now()) / 3600e3))} ساعة</small><button type="button" class="wsx-ob okb" data-wsrest="${esc(x.id)}">${wsIc("undo")}<span>رجّعو للجملة</span></button></div></article>`).join("")
       : `<div class="empty"><b>ما في شي محذوف</b>أي منتج بتحذفو بيضل هون يومين، وبترجّعو بكبسة.</div>`;
   }
+  const wsBorn = (x) => +x.waAt || Date.parse(x.at || "") || parseInt(String(x.id).slice(1, 9), 36) || 0;
+  // (v887) صفحة «لسا ما ظهرت»: كم منتج بكل سبب وشو بينعمل، ومفتاح «الجاهز من الواتساب بينزل لحالو»
+  function wsWaitH(L) {
+    const n = {}; for (const x of L) { const k = wsWt(x); n[k] = (n[k] || 0) + 1; }
+    return `${["edit", "read", "price", "box"].filter((k) => n[k]).map((k) => `<div class="wsx-wtr"><b>${n[k]}</b><span>${WS_WT[k][0]}<small>${WS_WT[k][1]}</small></span></div>`).join("")}<label class="wsx-wtr"><input type="checkbox" data-wsx-pub${WS_PUB ? " checked" : ""}><span>الجاهز من صور الواتساب بينزل للجملة لحالو<small>صورتو معدّلة وإلو اسم وسعر. إذا طفيتو، بيستنى كبسة «انقل»</small></span></label>`;
+  }
+  document.addEventListener("change", async (e) => {
+    const t = e.target.closest && e.target.closest("[data-wsx-pub]"); if (!t) return; t.disabled = true;
+    try { const j = await wsOwnPost({ act: "pub", on: t.checked }); WS_PUB = j.on; toast(j.on ? (j.n ? `✅ نزل ${j.n} للجملة` : "✅ الجاهز بينزل لحالو") : "بيستنى كبسة «انقل»"); if (j.n) { WS_KEEP = null; wsFetch(true).then(() => /~wait$/.test(curRoute()) && wholesalePage("~wait").catch(wsOops)); } } catch (er) { t.checked = !t.checked; toast("ما زبط: " + esc(er.message)); } t.disabled = false;
+  });
   const WS_GRP_TXT = { np: "انتقل لـ «بلا سعر»", ok: "انتقل لـ «تم التأكيد»", "": "رجع لكل المنتجات", wa: "بصور الواتساب" };
   addEventListener("popstate", () => { let wb = null; try { wb = sessionStorage.getItem("ko_wsback"); } catch {} if (!wb && !/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); addEventListener("hashchange", () => { if (!/^\/wholesale/.test(curRoute())) WS_KEEP = null; }, true); const WS_PH = new Map(); // (v526) بصمات صور المكرر. (v527) «ليش كل مرة بيعمل سكان؟»: محفوظة بالجهاز، فبتنحسب مرة وحدة لكل صورة
   let wsPhLoaded = false; const wsPhLoad = () => { if (wsPhLoaded) return; wsPhLoaded = true; // (v530) بتنقرا بس لما تفتح المكرر، مو مع كل فتحة للموقع
     try { const o = JSON.parse(localStorage.getItem("ko_wsph") || "{}"); for (const [u, h] of Object.entries(o)) WS_PH.set(u, h ? [...h].flatMap((c) => { const v = parseInt(c, 16); return [v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1]; }) : null); } catch {} };
   const wsPhSave = () => { try { const o = {}; for (const [u, b] of WS_PH) o[u] = b ? b.reduce((a, _, i) => (i % 4 ? a : a + ((b[i] << 3) | (b[i + 1] << 2) | (b[i + 2] << 1) | b[i + 3]).toString(16)), "") : ""; localStorage.setItem("ko_wsph", JSON.stringify(o)); } catch {} };
   window.addEventListener("hashchange", () => { try { if (sessionStorage.getItem("ko_wsdup") === "1" && /^#?\/?wholesale\/./.test(location.hash.replace(/^#/, ""))) WS_DUPY = WS_DUPY ?? window.scrollY; } catch {} }, true);
-  async function wsFetch(force) { // بيرجّع المنتجات، أو null إذا ما زبط، أو false إذا الرقم مو مسموح
+  // ---------- (v887) الجملة ما بتوقف أبداً ----------
+  // صاحب المتجر 29/12/2026: «لما صار رفع الموقع وقفت الجملة وما عاد أظهر شي، لازم ما توقف نهائياً أثناء الرفع أو التعديل».
+  // آخر قائمة سليمة محفوظة بجهازو (مخزن ko-ws، لحسابو بس، وبتنمسح لما يطلع من الحساب أو ما يعود مسموحلو). الصفحة بتفتح منها فوراً، والجديد بيوصل وراها وبيتبدّل بمحلو.
+  // السيرفر ما جاوب، أو الموقع عم ينرفع، أو النت قطع؟ الجملة بتضل ظاهرة، ومنضل نجرّب لحالنا لحد ما يرجع
+  const WSK = "ko-ws", wsCk = () => "/~ws/" + (((acct() || {}).account || {}).phone || "x") + (VM === "c" ? "/t" : "/o");
+  let WS_NET = null, WS_TRY = 0, WS_RT = 0, WS_FT = 0, WS_TXT = "", WS_OLD = 0, WS_SKIP = 0, WS_PUB = true, WS_PT = 0, WS_CHG = new Set();
+  const wsKeep = async (t) => { try { const c = await caches.open(WSK), me = wsCk(); for (const r of await c.keys()) if (new URL(r.url).pathname.split("/")[2] !== me.split("/")[2]) await c.delete(r); await c.put(me, new Response(t, { headers: { "content-type": "application/json", "x-at": String(Date.now()) } })); } catch {} };
+  const wsSaved = async () => { try { const r = await (await caches.open(WSK)).match(wsCk()); if (!r) return null; const t = await r.text(), j = JSON.parse(t); return Array.isArray(j.items) && j.items.length ? [j, t, +r.headers.get("x-at") || 0] : null; } catch { return null; } };
+  // كود الجملة (النسخة الكاملة) كمان لازم يكون بالجهاز من أول زيارة: أول فتحة بتصير قبل ما يشتغل sw.js، فما كان ينحفظ إلا بتاني زيارة
+  let wsFiled = 0; const wsFiles = async () => { if (wsFiled++ || !("serviceWorker" in navigator)) return; try { const c = await caches.open("ko-assets"); for (const el of document.querySelectorAll('script[src*="/assets/store.full.js"],link[href*="/assets/store.full.css"]')) { const u = (el.src || el.href).replace(/&r=\d+$/, ""); if (!(await c.match(u))) { const r = await fetch(u); if (r.ok && !/no-store/.test(r.headers.get("cache-control") || "")) await c.put(u, r); } } } catch {} };
+  // صاحب المتجر إلو شكلين (متل التاجر من الرئيسية، وكامل من حسابو): الشكل التاني كمان بينحفظ، لحتى يفتح التنين وقت الرفع
+  const wsOther = async () => { try { const k = wsCk(), o = k.replace(/.$/, k.endsWith("/t") ? "o" : "t"), c = await caches.open(WSK), h = await c.match(o); if (h && Date.now() - (+h.headers.get("x-at") || 0) < 15 * 60e3) return; const A1 = acct(), r = await fetch("/api/wholesale" + (o.endsWith("/t") ? "?as=t" : ""), { credentials: "same-origin", cache: "no-store", headers: { authorization: "Bearer " + A1.token } }); if (!r.ok) return; const t = await r.text(); if (Array.isArray(JSON.parse(t).items)) await c.put(o, new Response(t, { headers: { "content-type": "application/json", "x-at": String(Date.now()) } })); } catch {} };
+  const wsForget = () => { try { caches.delete(WSK).catch(() => {}); } catch {} };
+  function wsTake(j, t, at) { // المنتج يلي معروض هلق بيضل نفسو (بيتحدّث من جوّا)، فالبطاقات والأزرار المفتوحة بتضل شغّالة. WS_CHG = يلي تغيّرو
+    const was = new Map((WSI || []).map((x) => [x.id, x]));
+    WSI = j.items.map((x) => { const o = was.get(x.id); if (!o) { if (was.size) WS_CHG.add(x.id); return x; } if (JSON.stringify(o) !== JSON.stringify(x)) { WS_CHG.add(x.id); for (const k of Object.keys(o)) if (!(k in x)) delete o[k]; Object.assign(o, x); } return o; });
+    if (was.size) { const nw = new Set(j.items.map((x) => x.id)); for (const k of was.keys()) if (!nw.has(k)) WS_CHG.add(k); }
+    WS_OWN = !!j.own; WSI_AT = at; WS_TXT = t; WS_MARK = WS_OWN ? +j.markup || 0 : 0; WS_PUB = j.pub !== false;
+    if (j.offers) { WS_OFF = j.offers; store.set("ko_wsoff", WS_OFF); } if (j.loyal) { WS_LOYAL = j.loyal; store.set("ko_wsloyal", WS_LOYAL); } WS_SOLD = j.sold || {}; WS_GSEC = j.secs || []; if (Array.isArray(j.bundles)) { WS_BUN = j.bundles; store.set("ko_wsbun", WS_BUN); }
+  }
+  function wsNet() { // طلب واحد بنفس الوقت: [القائمة، النص]، أو false = مو مسموح (رفضين ورا بعض، مو رفض عابر)، أو null = ما جاوب
+    if (WS_NET && WS_NET.vm === VM) return WS_NET.p; const vm = VM, o = { vm };
+    const one = async () => { const A1 = acct(), c = new AbortController(), k = setTimeout(() => c.abort(), 120000);
+      try { const r = await fetch("/api/wholesale" + (vm === "c" ? "?as=t" : ""), { credentials: "same-origin", cache: "no-store", signal: c.signal, headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
+        if (r.status === 403 || r.status === 401) { const j = await r.json().catch(() => null); return j && j.error ? false : null; } /* رفض بلا كلام منا (حماية Cloudflare مثلاً) = ما جاوب */ if (!r.ok) return null; const t = await r.text(), j = JSON.parse(t); return Array.isArray(j.items) ? [j, t] : null; } catch { return null; } finally { clearTimeout(k); } };
+    o.p = (async () => { let r = await one(); if (r === false) { await new Promise((ok) => setTimeout(ok, 1500)); r = await one(); } return r; })().finally(() => { if (WS_NET === o) WS_NET = null; });
+    WS_NET = o; return o.p;
+  }
+  function wsGot(r, vm) { // true = وصل، false = ما عاد مسموح، null = ما جاوب (منرجع نجرّب لحالنا)
+    if (vm !== VM) return null; if (r === false) { WSI = null; WSI_AT = 0; WS_OLD = 0; wsForget(); return false; } if (!r) { wsAgain(); return null; }
+    clearTimeout(WS_RT); WS_TRY = 0; WS_OLD = 0; const same = r[1] === WS_TXT; if (same && WSI) WSI_AT = Date.now(); else wsTake(r[0], r[1], Date.now()); wsKeep(r[1]); wsLate(); setTimeout(wsFiles, 3000); if (koOwnRaw()) setTimeout(wsOther, 6000); return true;
+  }
+  const wsOnIt = () => /^\/(wholesale|cart)/.test(curRoute()), wsOut = () => { if (/^\/wholesale/.test(curRoute())) location.replace("#/account"); };
+  function wsAgain() {
+    clearTimeout(WS_RT); const n = WS_TRY++; wsLate();
+    WS_RT = setTimeout(async () => { if (!wsOnIt()) { WS_TRY = 0; return; } if (document.hidden) { WS_TRY = Math.max(1, WS_TRY - 1); return wsAgain(); } const vm = VM, x = wsGot(await wsNet(), vm); if (x) wsFresh(); else if (x === false) wsOut(); }, [1500, 2500, 4000, 7000, 12000][Math.min(n, 4)]);
+  }
+  addEventListener("online", () => { if (WS_TRY && wsOnIt()) { clearTimeout(WS_RT); WS_TRY = 1; wsNet().then((r) => { const x = wsGot(r, VM); if (x) wsFresh(); }); } });
+  const wsLate = () => { // سطر صغير بس إذا طوّل (أكتر من 8 ثواني): الأسعار يلي قدامو من آخر نسخة
+    const w = app.querySelector(".wsx .wsx-grid"), b = app.querySelector(".wsx-late"), on = WS_TRY > 2 && !!(WSI && WSI.length); if (!on || !w) { if (b) b.remove(); return; }
+    if (!b) w.insertAdjacentHTML("beforebegin", `<div class="wsx-late" role="status">${wsIc("clock")}<span>النت ضعيف أو الموقع عم يتحدّث. هي آخر نسخة محفوظة${WS_OLD ? ` (${wsAgo(WS_OLD)})` : ""}، وبتتحدّث لحالها.</span></div>`);
+  };
+  async function wsFetch(force, need) { // بيرجّع المنتجات، أو null إذا ما زبط وما في نسخة، أو false إذا الرقم مو مسموح. need = رقم منتج لازم يكون بالقائمة
+    if (WS_SKIP) { WS_SKIP = 0; if (WSI) return WSI; }
     if (!force && WSI && Date.now() - WSI_AT < 60000) return WSI;
     if (WSI && Date.now() < WS_HOLD) return WSI; // (v771) لحظة بعد تغيير زيادة الأسعار
-    try {
-      const vm = VM, A1 = acct(), r = await fetch("/api/wholesale" + (vm === "c" ? "?as=t" : ""), { credentials: "same-origin", cache: "no-store", headers: A1 && A1.token ? { authorization: "Bearer " + A1.token } : {} });
-      if (r.status === 403 || r.status === 401) return false;
-      if (!r.ok) throw new Error(String(r.status));
-      const j = await r.json(); if (vm !== VM) return wsFetch(true); WSI = j.items || []; WS_OWN = !!j.own; WSI_AT = Date.now(); WS_MARK = WS_OWN ? +j.markup || 0 : 0;
-      if (j.offers) { WS_OFF = j.offers; store.set("ko_wsoff", WS_OFF); } if (j.loyal) { WS_LOYAL = j.loyal; store.set("ko_wsloyal", WS_LOYAL); } WS_SOLD = j.sold || {}; WS_GSEC = j.secs || []; if (Array.isArray(j.bundles)) { WS_BUN = j.bundles; store.set("ko_wsbun", WS_BUN); }
+    const vm = VM, net = wsNet().then((r) => wsGot(r, vm)), has = () => !!(WSI && WSI.length && (!need || WSI.some((o) => o.id === need)));
+    if (!WSI) { const s = await wsSaved(); if (s && vm === VM && !WSI) { wsTake(s[0], s[1], 0); WS_OLD = s[2]; WS_CHG.clear(); } }
+    if (has()) { // في نسخة: منستنى السيرفر شوي بس، وإذا طوّل بتنعرض والجديد بيتبدّل لحالو
+      const r = await Promise.race([net, new Promise((ok) => setTimeout(ok, 700, "late"))]); if (r === false) return false; if (vm !== VM) return wsFetch(true, need);
+      if (r !== true) net.then((x) => { if (x) wsFresh(); else if (x === false) wsOut(); }); else WS_CHG.clear();
       return WSI;
-    } catch { return null; }
+    }
+    let r = await net; for (let i = 0; r === null && i < 3 && vm === VM && !has(); i++) { await new Promise((ok) => setTimeout(ok, [1200, 2500, 4000][i])); if (has()) break; r = wsGot(await wsNet(), vm); }
+    if (vm !== VM) return wsFetch(true, need); WS_CHG.clear(); return r === false ? false : WSI || null;
+  }
+  // وصل الجديد بعد ما انعرضت النسخة: منبدّل يلي تغيّر بمحلو، بلا ما تنرسم الصفحة من جديد تحت إيد حدا عم ينزّل أو يكتب
+  function wsFresh() {
+    clearTimeout(WS_FT); const a = curRoute(); if (/^\/cart/.test(a)) { WS_CHG.clear(); if (wsCartSync()) cartView(); return; } if (!/^\/wholesale/.test(a)) { WS_CHG.clear(); WS_KEEP = null; return; }
+    const f = document.activeElement, g = app.querySelector("[data-wsx]"), pid = (a.match(/^\/wholesale\/([^~].*)$/) || [])[1], bare = pid ? !app.querySelector("[data-wsi]") : g && !g.querySelector(".wsx-card");
+    if ((!bare && !WS_CHG.size) || /~trash$/.test(a)) { WS_CHG.clear(); return; }
+    if (!bare && (Date.now() - lastAct < 1200 || document.querySelector("[data-sheet]") || (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)))) { WS_FT = setTimeout(wsFresh, 900); return; }
+    WS_KEEP = null; const C = WS_CHG; WS_CHG = new Set();
+    if (/~quick$/.test(a)) { if (![...app.querySelectorAll("[data-wsq]")].some((i) => +i.value)) { WS_SKIP = 1; wsQuick().finally(() => (WS_SKIP = 0)); } return; }
+    if (pid) { if (bare || (C.has(pid) && lastAct < WS_PT)) { WS_SKIP = 1; const y = scrollY; wsProduct(decodeURIComponent(pid)).catch(wsOops).finally(() => { WS_SKIP = 0; scrollTo(0, y); }); } return; } // بلّش يختار؟ ما منعيد الرسم: المنتج نفسو تحدّث من جوّا، فالسعر الجديد بيطلع مع أول كبسة
+    if (bare || (scrollY < 500 && !(app.querySelector("[data-wsx-q]") || {}).value)) { WS_SKIP = 1; const y = scrollY; wholesalePage(a.split("/")[2] || "").catch(wsOops).finally(() => { WS_SKIP = 0; scrollTo(0, y); }); return; }
+    for (const c of app.querySelectorAll(".wsx-card[data-pid]")) if (C.has(c.dataset.pid)) { const x = WSI.find((o) => o.id === c.dataset.pid); c.outerHTML = x ? wsCard(x) : `<article class="card wsx-card wsx-gone" style="min-height:${c.offsetHeight}px"><b>ما عاد موجود بالجملة</b></article>`; }
+    if (WS_REGROUP) WS_REGROUP();
+  }
+  // غلط بالكود وقت الرسم (نسخة محفوظة غريبة مثلاً): منمسحها ومنفتح من جديد مرة، بدل صفحة فاضية
+  function wsOops(e) {
+    try { console.error("[ws]", e); } catch {} if (!/^\/wholesale/.test(curRoute())) return; let n = 0; try { n = Date.now() - (+sessionStorage.getItem("ko_wsoops") || 0) < 60000 ? 1 : 0; sessionStorage.setItem("ko_wsoops", String(Date.now())); } catch { n = 1; }
+    WSI = null; WS_KEEP = null; wsForget(); if (!n) { setTimeout(() => location.reload(), 300); return; }
+    app.innerHTML = `<div class="empty"><b>صار غلط وقت فتح الجملة</b>جرّب كمان مرة، وإذا ضل احكينا عالواتساب.<br><br><button type="button" class="btn btn-dark" onclick="location.reload()">جرّب كمان مرة</button></div>`;
   }
   const wsCs = (x) => (Array.isArray(x.colors) ? x.colors.filter((c) => c && c.name) : []);
   // (15/12/2026) صاحب المتجر: «المنتج يلي فيه ألوان كتير، حط زر اسمو تشكيلة: التاجر بيحط العدد ونحنا منشكّل الألوان». السيرفر بيقبل «تشكيلة…» بدل لون
@@ -4431,7 +4508,8 @@
   const wsOB = (x, act, ic, t, cls = "") => `<button type="button" class="wsx-ob ${cls}" data-wsown="${act}" data-id="${esc(x.id)}">${wsIc(ic)}<span>${t}</span></button>`;
   const wsMore = (x) => [x.ed && !x.job ? wsOB(x, "redesign", "wand", "أعد تصميم الصورة") : "", wsOB(x, "rename", "edit", "غيّر الاسم"), wsOB(x, "model", "hash", "رقم الموديل"), wsOB(x, "sizes", "ruler", "النمر / القياسات"), wsOB(x, "delete", "trash", "احذف المنتج", "del")].join("");
   function wsOwnBar(x, full) {
-    const tags = (x.ok && !x.inbox ? `<span class="wsx-tag ok">${wsIc("ok")}متأكَّد: السعر والصور تمام</span>` : "")
+    const wt = wsWt(x); // (v887) السبب بكلمتين، بدل ما يدوّر ليش ما ظهر
+    const tags = wt ? `<span class="wsx-tag busy">${wsIc(wt === "price" ? "np" : "clock")}مو ظاهر للتجار: ${wt === "box" && wsTwinC(x) ? "يمكن مكرر، في متلو بالجملة بنفس الاسم والسعر. إذا مو مكرر اكبس «انقل»" : WS_WT[wt][0]}</span>` : (x.ok && !x.inbox ? `<span class="wsx-tag ok">${wsIc("ok")}متأكَّد: السعر والصور تمام</span>` : "")
       + (x.inbox ? `<span class="wsx-tag wa">${wsIc("wa")}من الواتساب${!x.ed && !x.job ? " · ناطرة التعديل" : ""}</span>` : "")
       + (wsShoe(x) && !wsSerie(x) ? `<span class="wsx-tag busy">${wsIc("ruler")}بلا نمر: عم ينباع بالقطعة</span>` : "")
       + (x.job || x.jobE ? `<span class="wsx-tag busy">${wsIc("clock")}${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</span>` : x.edw ? `<span class="wsx-tag busy">${wsIc("clock")}ناطر رصيد التعديل</span>` : "");
@@ -4479,15 +4557,15 @@
       else if (act === "delmain") { const po = Array.isArray(x.po) ? x.po : [], cand = ["img4", "img2", "img3"].filter((k) => x[k]).sort((a, c) => ((po.indexOf(a) + 1 || 99) - (po.indexOf(c) + 1 || 99))), ci = wsCs(x).findIndex((c) => c && c.img);
         if (cand.length) { x.img = x[cand[0]]; delete x[cand[0]]; x.nox = [...new Set([...(x.nox || []), cand[0]])]; } else if (ci >= 0) x.img = wsCs(x)[ci].img;
         if (Array.isArray(x.po)) x.po = x.po.filter((k) => k !== "img" && k !== cand[0]); }
-      else if (act === "move") delete x.inbox;
-      else if (act === "price") { if (body.price === "") { delete x.price; delete x.cost; } else if (WS_MARK > 0) { x.cost = +body.price; x.price = wsMarkC(+body.price); } else x.price = +body.price; } // (v771)
+      else if (act === "move") { delete x.inbox; x.edAt = Date.now(); }
+      else if (act === "price") { if (body.price === "") { delete x.price; delete x.cost; } else if (WS_MARK > 0) { x.cost = +body.price; x.price = wsMarkC(+body.price); } else x.price = +body.price; if (j.pub) delete x.inbox; } // (v771)
       else if (act === "ok") x.ok = Date.now();
       else if (act === "unok") delete x.ok;
       else if (act === "delete") { const i = WSI.indexOf(x); if (i >= 0) WSI.splice(i, 1); }
       const pid = (curRoute().match(/^\/wholesale\/([^~].*)$/) || [])[1];
       if (pid) WS_DIRTY.set(id, act);
       if (pid) { if (act === "delete") history.back(); else { const y = window.scrollY; await wholesalePage(decodeURIComponent(pid)); window.scrollTo(0, y); } return; }
-      const vw = wsViewNow(), gone = act === "delete" ? "انحذف (بـ «المحذوف» يومين)" : act === "move" && wsViewNow() === "wa" ? "انتقل للجملة" : ["ok", "unok", "price"].includes(act) && vw != null && wsGrp(x) !== vw ? WS_GRP_TXT[wsGrp(x)] : "";
+      const vw = wsViewNow(), gone = act === "delete" ? "انحذف (بـ «المحذوف» يومين)" : vw === "wait" ? (wsWt(x) ? "" : "✅ صار ظاهر للتجار") : act === "move" && wsViewNow() === "wa" ? "انتقل للجملة" : ["ok", "unok", "price"].includes(act) && vw != null && wsGrp(x) !== vw ? WS_GRP_TXT[wsGrp(x)] : "";
       document.querySelectorAll(`.wsx-card[data-pid="${CSS.escape(id)}"]`).forEach((c) => {
         if (gone) { const h = c.offsetHeight; c.outerHTML = `<article class="card wsx-card wsx-gone" style="min-height:${h}px"><b>${gone}</b></article>`; }
         else c.outerHTML = wsCard(x);
@@ -4568,35 +4646,37 @@
     const kpi = (k, t) => `<a class="wsx-kpi ${k}" href="#/wholesale/~${k}" data-wsx-v="${k}"><i>${wsIc(WS_VIEW_IC[k])}</i><span><b data-n>…</b><small>${t}</small></span></a>`;
     const kpiX = (k, t, h) => `<a class="wsx-kpi ${k}" href="#/wholesale/~${k}"><i>${wsIc(WS_VIEW_IC[k])}</i><span><b class="t">${t}</b><small>${h}</small></span></a>`;
     const head = view
-      ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : (sec.subs || []).length ? "اختار شو بدك من تحت، أو شوف كل منتجات القسم" : "كل منتجات القسم تحت") : { np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
+      ? `<header class="wsx-vhead"><span class="wsx-vic">${wsIc(vIc)}</span><div><h1 class="page-title">${esc(vName)}</h1><small>${sec ? (secSub ? `من قسم «${esc(sec.name)}»` : (sec.subs || []).length ? "اختار شو بدك من تحت، أو شوف كل منتجات القسم" : "كل منتجات القسم تحت") : { wait: "وصلت للموقع، وجنب كل وحدة ليش لسا مو ظاهرة للتجار", np: "منتجات لسا ما إلها سعر", wa: "صور جديدة من مجموعة الواتساب، لسا مو بالجملة", ok: "منتجات أكّدتها: السعر والصور والمنتج تمام", dup: "نفس الصورة أو نفس رقم الموديل، كل مجموعة ورا بعض", trash: "يلي بينحذف بيضل هون يومين، وبترجّعو بكبسة" }[view] || ""}</small></div></header>`
       : `<header class="wsx-hero"><span class="wsx-kick">${wsIc("pkg")}قسم الجملة للتجار</span><h1 class="page-title">كتالوج الجملة</h1><p class="wsx-sub">${WS_OFF.tier.pct > 0 ? "كل ما زدت الكمية بينزل سعر القطعة. " : ""}الأسعار بالدولار، وبكل منتج بتشوف قديش رح تربح.</p>${srchBox}<div data-wsx-pk>${wsPerksH()}</div><div class="wsx-stats" data-wsx-stats></div></header>`;
     const panel = view ? "" : ownT()
-      ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis"><button type="button" class="wsx-kpi offers mk" data-wsx-markup><i>${wsIc("np")}</i><span><b class="t">زيادة على أسعارك</b><small data-wsx-mk>${esc(wsMkTxt())}</small></span></button>${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${(WS_OFF.order || []).length ? `${WS_OFF.order.map((x) => x.pct + "%").join(" · ")} للطلبية` : `${WS_OFF.tier.pct}% من ${WS_OFF.tier.min}`} · ${WS_OFF.loyal.pct}% للدائم</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-bunedit><i>${wsIc("pkg")}</i><span><b class="t">🎁 الباقات</b><small>${WS_BUN.length ? WS_BUN.length + " باقة" : "عمول باقة"}</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-news><i>${wsIc("up")}</i><span><b class="t">📢 وصل جديد</b><small>ابعت للتجار</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-report><i>${wsIc("sort")}</i><span><b class="t">📊 تقرير الجملة</b><small>الموديلات والتجار</small></span></button></div></div>`
+      ? `<div class="wsx-panel"><div class="wsx-ph"><b>لوحة المتابعة</b><small>بتبيّن إلك بس</small></div><div class="wsx-kpis"><button type="button" class="wsx-kpi offers mk" data-wsx-markup><i>${wsIc("np")}</i><span><b class="t">زيادة على أسعارك</b><small data-wsx-mk>${esc(wsMkTxt())}</small></span></button>${kpi("wait", "لسا ما ظهرت")}${kpi("np", "بلا سعر")}${kpi("wa", "صور الواتساب")}${kpi("ok", "تم التأكيد")}${kpiX("dup", "المكرر", "قارن الصور")}${kpiX("trash", "المحذوف", "بيضل يومين")}<button type="button" class="wsx-kpi offers" data-wsx-offers><i>${wsIc("up")}</i><span><b class="t">عروض الجملة</b><small>${(WS_OFF.order || []).length ? `${WS_OFF.order.map((x) => x.pct + "%").join(" · ")} للطلبية` : `${WS_OFF.tier.pct}% من ${WS_OFF.tier.min}`} · ${WS_OFF.loyal.pct}% للدائم</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-bunedit><i>${wsIc("pkg")}</i><span><b class="t">🎁 الباقات</b><small>${WS_BUN.length ? WS_BUN.length + " باقة" : "عمول باقة"}</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-news><i>${wsIc("up")}</i><span><b class="t">📢 وصل جديد</b><small>ابعت للتجار</small></span></button><button type="button" class="wsx-kpi offers" data-wsx-report><i>${wsIc("sort")}</i><span><b class="t">📊 تقرير الجملة</b><small>الموديلات والتجار</small></span></button></div></div>`
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
     // (v765) صاحب المتجر 20/12: «فتت على قسم الملاكمة طلعلي سلايدين (كل الأقسام وأقسام الملاكمة)، بدي شي سهل بدواير واسم بيشبه أقسام الرئيسية بس مو متلها، وتحتها كل منتجات القسم»
     const chips = sec ? `${(sec.subs || []).length ? `<nav class="wsx-subs" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${ownT() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
-    const listHead = view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view && !sec ? " sm" : ""}"><h2>${sec ? esc(secSub ? subNm : "كل منتجات " + sec.name) + " " : view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
+    const listHead = view === "wait" ? `<div class="wsx-why" data-wsx-why></div>` : view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view && !sec ? " sm" : ""}"><h2>${sec ? esc(secSub ? subNm : "كل منتجات " + sec.name) + " " : view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
     app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>${secSub ? ` / <a href="#/wholesale/~sec-${secMain}">${esc(sec.name)}</a>` : ""}` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view ? "" : `<div class="wsx-trader" data-wsx-trader hidden></div><a class="wsx-quick" href="#/wholesale/~quick"><i>${wsIc("bolt")}</i><span><b>طلب سريع</b><small>كل المنتجات بجدول: حط الكمية وابعت</small></span><em>${wsIc("go")}</em></a><div class="wsx-buns" data-wsx-buns hidden></div>`}${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>الأقسام</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (view === "trash") return wsTrash(app.querySelector("[data-wsx]"));
     wsMigrate(); wsCartRender();
     let items = await wsFetch(!(secId && WSI && Date.now() - WSI_AT < 60000)); // التنقّل بين الأقسام بيستعمل نفس البيانات إذا جديدة (أقل من دقيقة)
     const g = app.querySelector("[data-wsx]"); if (!g) return; // الزبون راح لصفحة تانية
     if (items === false) { location.replace("#/account"); return; }
-    if (items === null) { if (WSI && WSI.length) return; g.innerHTML = `<div class="empty"><b>ما قدرنا نجيب منتجات الجملة</b>تأكّد من النت وجرّب كمان مرة.<a href="#/wholesale" data-wsx-retry>جرّب كمان مرة</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
+    if (items === null) { if (WSI && WSI.length) return; g.innerHTML = `<div class="empty"><b>لحظة، عم نوصل للجملة…</b>النت ضعيف أو الموقع عم يتحدّث. عم نجرّب لحالنا، وبتطلع أول ما يرجع.<a href="#/wholesale" data-wsx-retry>جرّب هلق</a></div>`; g.querySelector("[data-wsx-retry]").onclick = (e) => { e.preventDefault(); wholesalePage(); }; return; }
     if (!items.length) { g.innerHTML = `<div class="empty"><b>لسا ما في منتجات جملة</b>بتنضاف من لوحة التحكم ← الجملة.</div>`; return; }
     items = items.slice().sort((a, b) => (+b.edAt || 0) - (+a.edAt || 0)); // (v522) الأحدث تعديلاً فوق، حتى لو وصلت القائمة بترتيب تاني
     // (v525) صندوق الواتساب لصاحب المتجر: الجديد من مجموعة الجملة بيضل هون لحتى ينقلو للأساسي
     // (v533) «بدي زر اسمو واتساب جنب المكرر»: صور الواتساب بقسمها (زر)، مو فوق الصفحة. والمكرر بيقارن الكل (الواتساب مع الجملة)
     // (14/12/2026) صاحب المتجر: «الجملة متل المفرق مجموعات: يلي بلا سعر بمجموعة لحال، والمكرر لحال، وزر تأكيد بينقل المنتج لمجموعة «تم التأكيد»»
     // المجموعات: الكل (مسعّر ولسا ما تأكّد) · 💲 بلا سعر · ✅ تم التأكيد (لصاحب المتجر) · 📥 واتساب · 🔁 المكرر. regroup بتحسبهن من جديد بعد أي تعديل
-    const allItems = items; let inb = [], np = [], okL = [];
-    const lists = () => ({ wa: inb, np, ok: okL, dup: allItems });
+    const allItems = items; let inb = [], np = [], okL = [], wtL = [];
+    const lists = () => ({ wait: wtL, wa: inb, np, ok: okL, dup: allItems });
     const secList = () => allItems.filter((x) => (WSI || []).includes(x) && !x.inbox && wsMinPrice(x) != null && wsSec(x) === secMain && (!secSub || wsSubOf(x) === secSub));
-    const empt = { "": "لسا ما في منتجات جملة", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة", ok: "لسا ما أكّدت ولا منتج: اكبس «أكّد» على أي منتج" };
+    const empt = { "": "لسا ما في منتجات جملة", wait: "كل منتجات الجملة ظاهرة للتجار ✅", wa: "ما في صور جديدة من الواتساب", np: "كل منتجات الجملة مسعّرة", ok: "لسا ما أكّدت ولا منتج: اكبس «أكّد» على أي منتج" };
     const regroup = () => {
       { const mk = app.querySelector("[data-wsx-mk]"); if (mk) mk.textContent = wsMkTxt(); } // (v771)
       const live = allItems.filter((x) => (WSI || []).includes(x));
-      inb = live.filter((x) => x.inbox); const rest = live.filter((x) => !x.inbox);
+      const hid = (x) => WS_OWN && /^(read|edit)$/.test(wsWt(x)); inb = live.filter((x) => x.inbox); const rest = live.filter((x) => !x.inbox && !hid(x)); // (v887) يلي لسا عم يتجهّز بيبيّن لصاحب المتجر بمجموعتو بس
+      wtL = WS_OWN ? live.filter((x) => wsWt(x)).sort((a, b) => ["edit", "read", "price", "box"].indexOf(wsWt(a)) - ["edit", "read", "price", "box"].indexOf(wsWt(b)) || wsBorn(b) - wsBorn(a)) : [];
+      { const w = app.querySelector("[data-wsx-why]"); if (w) w.innerHTML = wsWaitH(wtL); }
       np = rest.filter((x) => wsMinPrice(x) == null); const pr = rest.filter((x) => wsMinPrice(x) != null);
       okL = WS_OWN ? pr.filter((x) => x.ok) : []; items = WS_OWN ? pr.filter((x) => !x.ok) : pr;
       const L = lists();
@@ -4637,7 +4717,7 @@
     // (v517) بحث الجملة: بالاسم أو الموديل أو اللون أو القياس، والأرقام العربية متل الإنكليزية
     const q = app.querySelector("[data-wsx-q]"); if (!q) return;
     const nz = (t) => normWords(String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))).toLowerCase();
-    const srch = view ? cur() : allItems.filter((x) => !x.inbox), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
+    const srch = view ? cur() : allItems.filter((x) => WS_OWN || !x.inbox), hay = new Map(srch.map((x) => [x, nz([x.name, x.model, x.desc, ...(wsCs(x) || []).map((c) => [c && c.name, c && c.model].join(" ")), ...(x.sizes || [])].join(" "))]));
     let wsLast = null;
     q.oninput = () => {
       const w = nz(q.value).split(/\s+/).filter(Boolean);
@@ -4906,12 +4986,12 @@
   async function wsProduct(id) {
     app.onclick = null; app.onchange = null; app.oninput = null;
     let items = WSI;
-    if (!items || !items.some((o) => o.id === id)) { app.innerHTML = `<div class="loading">جاري التحميل…</div>`; items = await wsFetch(true); }
+    if (!items || !items.some((o) => o.id === id)) { app.innerHTML = `<div class="loading">جاري التحميل…</div>`; items = await wsFetch(true, id); }
     if (items === false) { location.replace("#/account"); return; }
     if (curRoute() !== "/wholesale/" + id) return; // الزبون راح لصفحة تانية (الموقع بيستعمل روابط /ar/… مو #)
     const x = (items || []).find((o) => o.id === id);
     if (!x) { app.innerHTML = `<div class="empty"><b>${items === null ? "ما قدرنا نجيب المنتج" : "هالمنتج مو موجود"}</b>${items === null ? "تأكّد من النت وجرّب كمان مرة." : "يمكن انشال من الجملة."}<a href="#/wholesale">رجوع للجملة</a></div>`; return; }
-    document.title = (x.name || "منتج جملة") + " | الجملة";
+    document.title = (x.name || "منتج جملة") + " | الجملة"; WS_PT = Date.now();
     const cs = wsCs(x), sz = Array.isArray(x.sizes) ? x.sizes.filter((s) => String(s).trim()) : [], pics = wsPics(x), many = pics.length > 1;
     const ser = wsSerie(x); // حذاء كرة قدم: الشرا بالسيري (قطعة من كل نمرة)، والعدد = كم سيري
     const st = { ci: cs.length === 1 ? 0 : cs.length > 1 ? -2 : -1, /* -2 = «تشكيلة» (مختارة من الأول) */ si: sz.length === 1 && !ser ? 0 : -1, q: ser ? 1 : 12, custom: false, added: "", sell: null }; // (15/12/2026) البداية دزينة
@@ -6493,7 +6573,7 @@ ${trustH()}
     else if (["predict", "me", "rank", "u", "exlib", "goods", "decide", "build"].includes(a) && !koOwn()) { location.replace("#/account"); return; } // مخفية عن الزباين
     else if (a === "wholesale") { if (!wsVis()) {
       if (!wsAsked && !asCust()) { wsAsked = true; app.innerHTML = '<div class="loading">لحظة…</div>'; acctRestore().then(() => { if (/^\/wholesale/.test(curRoute())) route(null, true); }); return finishRoute(hs, keepScroll, keepY, revisit); } // (v845) يمكن صار تاجر من بعد آخر دخول
-      location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || ""); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
+      location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector(b && b[0] !== "~" ? "[data-wsi]" : `[data-wsx][data-wsx-view="${b ? b.slice(1) : ""}"]`)) return finishRoute(hs, keepScroll, keepY, revisit); wholesalePage(b || "").catch(wsOops); } // (v534) تحديث خلفي لبيانات المتجر ما بيعيد رسم الجملة (كان يعلّق). الجملة: لأرقام محددة بس (السيرفر كمان بيتأكّد)
     else if (a === "me") mePage();
     else if (a === "rank") rankPage(b);
     else if (a === "u" && b) userPage(decodeURIComponent(b));
@@ -6799,28 +6879,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=886"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=887"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=886"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=887"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=886"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=887"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=886"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=887"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;

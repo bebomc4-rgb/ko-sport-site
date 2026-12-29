@@ -266,10 +266,11 @@
   let WSCFG = { prompt: WS_P0, auto: true };
   const wsHash = (t) => { let h = 5381; for (const ch of String(t)) h = (h * 33 + ch.codePointAt(0)) >>> 0; return h.toString(36); };
   const wsPrompt = () => String(WSCFG.prompt || "").trim() || WS_P0;
+  let wsLT = 0, wsRT = 0, wsRN = 0; const wsDel = new Set(); // (v887) يلي انحذف من هون: السيرفر بيحذف هدول بس، ويلي ناقص من اللوحة بلا ما ينحذف (وصل بعد ما انفتحت) بيضل
   async function wsLoad() {
     rowsReset("ws");
     if (WS) return wsRender();
-    try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: !j.cfg.prompt || j.cfg.prompt.trim() === WS_P_OLD ? WS_P0 : j.cfg.prompt, auto: j.cfg.auto !== false }; } catch { WS = []; }
+    try { const j = await api("/api/wholesale"); WS = j.items || []; if (j.cfg) WSCFG = { prompt: !j.cfg.prompt || j.cfg.prompt.trim() === WS_P_OLD ? WS_P0 : j.cfg.prompt, auto: j.cfg.auto !== false }; } catch (er) { WS = null; const bx = $("[data-ws-prog]"); if (bx) { bx.hidden = false; bx.textContent = "عم نوصل لمنتجات الجملة…"; } clearTimeout(wsLT); wsLT = setTimeout(wsLoad, 3000); return; } // (v887) كانت تصير قائمة فاضية، وأول حفظ بعدها كان يمسح الجملة كلها
     const ta = $("[data-ws-prompt]"), au = $("[data-ws-auto]"); if (ta) ta.value = WSCFG.prompt; if (au) au.checked = WSCFG.auto;
     wsRender();
     if (WS.some((x) => x.job)) wsDrive(); // في صور لسا عم تنقرا/تنعدّل بالسيرفر: منساعد ومنعرض التقدّم
@@ -392,8 +393,9 @@
     let files = [...up.files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i.test(f.name)); up.value = "";
     if (!files.length) return toast("ما لقيت صور بهالاختيار");
     files.sort((a, b) => String(a.webkitRelativePath || a.name).localeCompare(String(b.webkitRelativePath || b.name), "ar", { numeric: true }));
-    if (!WS) WS = [];
     const pr = $("[data-ws-prog]"); pr.hidden = false;
+    for (let i = 0; !WS && i < 8; i++) { pr.textContent = "عم نوصل لمنتجات الجملة…"; try { WS = (await api("/api/wholesale")).items || null; } catch {} if (!WS) await new Promise((r) => setTimeout(r, 2500)); }
+    if (!WS) { pr.textContent = "ما قدرنا نوصل للجملة هلق. جرّب بعد شوي."; return; }
     // 1) المكرر: منحسب بصمة كل صورة جديدة ومنقارنها بالموجود وببعضها، قبل أي رفع (ما بيكلّف شي)
     pr.textContent = `🔎 عم دوّر عالمكرر بين ${files.length} صورة…`;
     for (const x of WS) if (!x.ph && (x.orig || x.img)) { try { x.ph = await wsHashOf(await fetch(x.orig || x.img).then((r) => r.blob())); wsDirty = true; } catch {} }
@@ -420,7 +422,7 @@
       while (next < todo.length) {
         const it = todo[next++];
         try {
-          const img = await uploadBlob(await compress(it.f, 2048, 700)); // أعلى دقة: 2048 بكسل وضغط خفيف، لحتى الكتابة الصغيرة تنقرا
+          const bl = await compress(it.f, 2048, 700); let img = ""; for (let k = 0; !img; k++) { try { img = await uploadBlob(bl); } catch (er) { if (k >= 4) throw er; await new Promise((r) => setTimeout(r, [2000, 4000, 8000, 15000][k])); } } // (v887) الموقع عم ينرفع أو النت قطع لحظة: الصورة بترجع ترتفع لحالها. أعلى دقة: 2048 بكسل وضغط خفيف، لحتى الكتابة الصغيرة تنقرا
           const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img, name: "", model: "", price: null, sizes: [], colors: [], job: 1, ...(WSCFG.auto ? { jobE: 1 } : {}), ...(it.ph ? { ph: it.ph } : {}), ...(it.dupWhy ? { dup: "صورة مكررة — " + it.dupWhy } : {}) };
           WS.unshift(x); wsDirty = true; wsRender();
           ++done; wsSaveSoon(); // (v497) كل صورة بتنحفظ عالموقع أول ما ترتفع، بلا ما تستنى «حفظ»
@@ -446,14 +448,15 @@
     const t = e.target.closest && e.target.closest("[data-ws-save],[data-ws-del],[data-ws-re],[data-wcx]"); if (!t || !WS) return;
     if (t.dataset.wsSave != null) return wsSave();
     const it = t.closest("[data-ws-i]"), x = it && WS[+it.dataset.wsI];
-    if (t.dataset.wsDel != null) { if (!confirm("أكيد بدك تحذف هالمنتج من الجملة؟")) return; WS.splice(+t.dataset.wsDel, 1); wsDirty = true; wsRender(); return wsSave(true); }
+    if (t.dataset.wsDel != null) { if (!confirm("أكيد بدك تحذف هالمنتج من الجملة؟")) return; { const g = WS.splice(+t.dataset.wsDel, 1)[0]; if (g && g.id) wsDel.add(g.id); } wsDirty = true; wsRender(); return wsSave(true); }
     if (t.dataset.wcx != null && x) { x.colors.splice(+t.dataset.wcx, 1); wsDirty = true; wsRender(); return wsSaveSoon(); }
     if (t.dataset.wsRe != null && x) { t.disabled = true; t.textContent = "⏳ عم إقرا…"; await wsExtract(x); wsDirty = true; wsRender(); wsSaveSoon(); }
   });
   async function wsSave(quiet) {
     // (v486) كل منتج جملة إلو رقم ثابت من أول حفظ: الطلبات والسلة عم تعتمد عليه (قبل كان السيرفر يعطيه رقم جديد مع كل حفظ لحد ما تتحدّث اللوحة)
     for (const x of WS) if (!x.id) x.id = "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x), cfg: WSCFG }) }); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); } catch (er) { toast("ما انحفظ: " + ((er && er.message) || er)); }
+    const gone = [...wsDel]; clearTimeout(wsRT); try { await api("/api/wholesale", { method: "PUT", body: JSON.stringify({ items: WS.map(({ err, named, cur, ...x }) => x), del: gone, cfg: WSCFG }) }); for (const k of gone) wsDel.delete(k); wsDirty = false; if (!quiet) toast("✅ انحفظت منتجات الجملة"); }
+    catch (er) { if (!wsRN++) toast("ما انحفظ لسا: " + ((er && er.message) || er) + ". عم نجرّب لحالنا، خلّي الصفحة مفتوحة"); wsDirty = true; wsRT = setTimeout(() => wsSaveSoon(), 4000); return; } wsRN = 0; // (v887) الموقع عم ينرفع أو النت قطع: بيرجع يحفظ لحالو لحد ما يزبط
   }
   // سكربت التعديل: حفظ، تشغيل تلقائي، وتطبيق على كل الصور. التأكيد جوّا الزر نفسو (بلا نافذة confirm)
   document.addEventListener("input", (e) => {
@@ -1950,7 +1953,7 @@
   }
   $("[data-save]").onclick = () => saveProducts();
   $("[data-discard]").onclick = () => { products = JSON.parse(saved); dirty.clear(); renderProducts(); };
-  window.addEventListener("beforeunload", (e) => { if (JSON.stringify(products) !== saved && saved) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if ((JSON.stringify(products) !== saved && saved) || (WS && wsDirty)) { e.preventDefault(); e.returnValue = ""; } });
 
   // edit dialog
   const dlg = $("[data-modal]"), ef = $("[data-edit]");
