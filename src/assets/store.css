@@ -4097,7 +4097,8 @@ html[data-kown][data-kth=final] .top .search-btn svg,html[data-kown][data-kth=fi
 #app .wsx-gd-h strong{flex:none;font-size:26px;font-weight:800;line-height:1.1}
 #app .wsx-gd-a .wsx-ot{margin-top:10px}#app .wsx-gd-a .wsx-ot b{font-size:20px}
 #app .wsx-gd-l.on{border-color:#16a34a;background:rgba(22,163,74,.1)}#app .wsx-gd-l.on strong{color:#15803d}html[data-theme=dark] #app .wsx-gd-l.on strong{color:#4ade80}
-@media (min-width:900px){#app .wsx-gd{grid-template-columns:1.4fr 1fr;max-width:640px}}
+#app .wsx-gd-m{padding:9px 12px}#app .wsx-gd-m strong{font-size:20px}
+@media (min-width:900px){#app .wsx-gd{grid-template-columns:1.4fr 1fr;max-width:640px}#app .wsx-gd-m{grid-column:1/-1}}
 #app .wsx-hero .wsx-stats{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:12px 0 0;padding:0;border:0;border-radius:0;background:none;color:var(--muted);font-size:12.5px;font-weight:500}
 #app .wsx-hero .wsx-stats span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px}
 #app .wsx-hero .wsx-stats b{color:var(--c-card-fg);font-size:13px;font-weight:800}
@@ -4131,7 +4132,7 @@ html[data-kown][data-kth=final] .top .search-btn svg,html[data-kown][data-kth=fi
 #app .wsx-cartbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--wsx-b);background:var(--c-card-bg)!important;color:var(--c-card-fg)!important;box-shadow:none}
 #app .wsx-cartbar[hidden]{display:none}
 #app .wsx-cartbar>span{display:inline-flex;align-items:center;gap:7px;font-size:13.5px}
-#app .wsx-cartbar svg{width:18px;height:18px}
+#app .wsx-cartbar svg{width:18px;height:18px;flex:none}#app .wsx-cartbar>span>span{display:block;line-height:1.4}#app .wsx-cartbar small{display:block;font-size:12px;color:var(--muted)}
 #app .wsx-cartbar .btn{height:38px;padding:0 16px;font-size:14px}
 /* لوحة المتابعة (صاحب المتجر) و«بلا سعر» للتجار */
 #app .wsx-panel{margin:0 0 14px;padding:12px;border-radius:var(--radius);border:1px dashed color-mix(in srgb,var(--c-card-fg) 26%,var(--c-card-bg));background:var(--c-card-bg);color:var(--c-card-fg);--muted:color-mix(in srgb,var(--c-card-fg) 60%,var(--c-card-bg))}

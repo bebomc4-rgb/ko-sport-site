@@ -5,7 +5,8 @@ globalThis.fetch = async () => new Response("{}", { status: 503 });
 const { STORE: S, env, ctx, w, acct, tok } = await boot(); let ok = 0, bad = 0;
 const t = (n, c, x) => { c ? ok++ : (bad++, console.log("❌ " + n + (x === undefined ? "" : "  " + JSON.stringify(x).slice(0, 600)))); };
 const O = "0938986875", N = "0933333333", E = "0955555555"; await acct(O, "صاحب المتجر الكريم"); await acct(N, "تاجر جديد تجربة"); await acct(E, "موظف الفرع تجربة");
-await S.put("wholesale:phones", [O, N]); await S.put("brcfg:staff", { [E]: { b: "q", n: "موظف" } });
+await S.put("wholesale:phones", [O, N]); await S.put("wholesale:offers", { v: 2, loyal: { days: 30, pct: 15 }, order: [], min: 0 }); // طلبات هالفحص صغيرة: بلا أقل طلبية (إلها فحصها بـ wsdisc)
+ await S.put("brcfg:staff", { [E]: { b: "q", n: "موظف" } });
 const I = [{ id: "wmj1aaaaaa1", name: "منتج أول", model: "ZX-77", price: 10, img: "/img/a", ed: 1 }, { id: "wmj1aaaaaa0", name: "منتج أقدم", model: "QQ 15", price: 5, img: "/img/b", ed: 1, colors: [{ name: "أحمر", model: "QQ 15R" }] },
   { id: "wmj1aaaaaa2", name: "قياسات", model: "SZ1", price: 4, sizes: ["S", "L"], vars: [{ s: "S", price: 4, model: "SZ1S" }, { s: "L", price: 6, model: "SZ1L" }], img: "/img/d", ed: 1 }, { id: "wmj1aaaaaa3", name: "من الواتساب", model: "WA9", price: 7, img: "/img/e", inbox: 1, wa: 1 }, { id: "wmj1aaaaaa4", name: "بلا رقم", price: 3, img: "/img/f", ed: 1 },
   { id: "wmj1aaaaaa5", name: "قفاز (wa-9k) جلد 1200 غرام", model: "WA-9K", price: 7, img: "/img/g", ed: 1 }, { id: "wmj1aaaaaa6", name: "دمبل 1200 غرام", model: "1200", price: 7, img: "/img/h", ed: 1 }];
