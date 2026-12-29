@@ -61,8 +61,8 @@
   const out = () => location.replace(BASE + "/account"); // مو داخل، أو زبون: صفحة حسابي متل ما كان دايماً
   function route() {
     const p = cur(); if (!PAGE.test(p)) { location.replace(BASE + p); return; }
-    const [, , b = "", sub = ""] = p.split("/"); host.sub = sub; window.scrollTo(0, 0);
-    if (done) {
+    const [, , b = "", sub = ""] = p.split("/"); host.sub = sub; window.scrollTo(0, 0); let stn = 0; try { stn = sub === "print" && (localStorage.getItem("ko_stk") || /[?&]st=/.test(location.search)) ? 1 : 0; } catch (e) {} document.documentElement.classList.toggle("stn", !!stn); // (v892) كمبيوتر الطباعة: مفتاح بيسحب اللصاقات بس، بلا حساب
+    if (stn) host.own = isOwn(); else if (done) {
       const a = acct(); if (!a) { if (T0 == null) return out(); document.title = "كاشير KO SPORT"; app.innerHTML = `<div class="empty"><b>ارجع للتطبيق واكبس على الكاشير مرة تانية</b>وبيفتح لحالو على حسابك. أو سجّل دخول من هون:<br><a class="btn btn-dark" href="${BASE}/account">سجّل دخول</a></div>`; return; }
       host.own = isOwn(); const br = a.account.br || ""; if (!host.own && br && b !== br) { history.replaceState(null, "", `${BASE}/branch/${br}`); return route(); } // الموظف: كاشير فرعو بس
       if (!host.own && !br) return fresh();

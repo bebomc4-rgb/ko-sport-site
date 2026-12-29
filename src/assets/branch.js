@@ -29,10 +29,33 @@
   const live = () => root && root.isConnected;
   const SN = "ko_brs", snapDel = () => { for (const k of Object.keys(localStorage)) if (k.startsWith(SN)) localStorage.removeItem(k); };
 
+  // ---------- اللصاقات الفورية (v892، صاحب المتجر 29/12/2026: «بدي لما دخّل بضاعة جديدة أو اجرد وبدي طالع لصاقات، تكون فورية!!! بدون تدخل مني») ----------
+  // LB = إعداداتها من السيرفر، نفسها لكل أجهزتو: sz القياس، pr السعر عليها، au: 1 = السيرفر نفسو بيبعت طلب الطباعة أول ما ينحفظ (pjAdd بـ _worker.js)، والكمبيوتر بيطبع لحالو (station).
+  let LB = { sz: "40x25", pr: 0, au: 1, ...ls.get("ko_brlb", {}) }; const lbSet = (x) => { if (x) { LB = x; ls.set("ko_brlb", x); } };
+  const lbl = (n) => (n === 1 ? "لصاقة" : n === 2 ? "لصاقتين" : `${n.toLocaleString("en-US")} ${n >= 3 && n <= 10 ? "لصاقات" : "لصاقة"}`);
+  // سطر الحالة بالرسالة نفسها: «عم تنطبع…» ← «عم تطلع من الطابعة ✓»، أو «الكمبيوتر ما رد لسا»
+  const ajH = (op, n) => `<div class="brx-aj" data-aj="${esc(op)}"><span>عم تنطبع ${lbl(n)}…</span></div>`, AJ = new Map(); // AJ = آخر حالة، لأن الرسالة بترجع تنرسم
+  const ajPut = (x, html, ok) => { AJ.set(x.dataset.aj, [html, ok]); x.classList.toggle("ok", !!ok); x.innerHTML = html; }, ajFix = () => $$("[data-aj]").forEach((x) => { const v = AJ.get(x.dataset.aj); if (v) ajPut(x, ...v); });
+  function ajGo(op, n) {
+    const t0 = Date.now(), el = () => (live() ? $(`[data-aj="${op}"]`) : null);
+    (async function tick() {
+      if (!el()) return; let st = ""; if (!document.hidden) try { st = (await api("job?op=" + op, null, 8000)).st; } catch (e) {} const x = el(); if (!x) return;
+      if (st === "d") return ajPut(x, `<span>✓ ${lbl(n)} عم ${n === 1 ? "تطلع" : "يطلعو"} من الطابعة</span><button type="button" class="brx-lk" data-agn="${esc(op)}">كمان مرة</button>`, 1);
+      if (st === "x") return ajPut(x, "<span>انلغت الطباعة.</span>");
+      if (Date.now() - t0 > 40e3) ajPut(x, `<span>الكمبيوتر ما رد لسا. افتح «طباعة اللصاقات» من سطح المكتب، و${n === 1 ? "بتطلع لحالها" : "بيطلعو لحالهن"}.</span>`);
+      setTimeout(tick, Date.now() - t0 < 60e3 ? 2000 : 6000);
+    })();
+  }
+  async function again(x) { // «كمان مرة»: نفس اللصاقات من جديد
+    const op = newOp(), t = x.textContent; x.disabled = true; x.textContent = "لحظة…";
+    try { const j = await api("job", { op, again: x.dataset.agn }), p = x.closest("[data-aj]"); if (p) { if (G && G.msg) G.msg = G.msg.replace(/<div class="brx-aj"[\s\S]*?<\/div>/, ajH(op, j.q)); p.outerHTML = ajH(op, j.q); ajGo(op, j.q); } else { x.textContent = "انبعتت ✓"; H.toast(`عم تنطبع ${lbl(j.q)}`); setTimeout(() => { if (x.isConnected) { x.disabled = false; x.textContent = t; } }, 4000); } }
+    catch (e) { x.disabled = false; x.textContent = t; H.toast(esc(e.message)); }
+  }
+
   async function api(act, body, ms) {
     if (H.ready) { const p = H.ready(); if (p) await p; } // (cash.js) جاي من التطبيق وعم يبدّل التذكرة بدخول
-    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), ms || 25000), pic = body instanceof Blob;
-    let r; try { r = await fetch("/api/branch/" + act, body ? { method: "POST", headers: { "content-type": pic ? body.type : "application/json", authorization: "Bearer " + tok }, body: pic ? body : JSON.stringify(body), signal: ab.signal } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); }
+    const sk = H.sub === "print" ? ls.get("ko_stk", "") : "", tok = sk ? "" : (H.acct() || {}).token || "", hd = sk ? { "x-ko-st": sk } : { authorization: "Bearer " + tok }, ab = new AbortController(), t = setTimeout(() => ab.abort(), ms || 25000), pic = body instanceof Blob;
+    let r; try { r = await fetch("/api/branch/" + act, body ? { method: "POST", headers: { "content-type": pic ? body.type : "application/json", ...hd }, body: pic ? body : JSON.stringify(body), signal: ab.signal } : { headers: hd, cache: "no-store", signal: ab.signal }); }
     catch (e) { const x = new Error("النت ضعيف أو مقطوع، جرّب كمان مرة"); x.net = 1; throw x; } finally { clearTimeout(t); }
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 && H.renew) { const f = H.renew; H.renew = null; await f(); return api(act, body, ms); } // الدخول المحفوظ بهالمتصفح قديم: التذكرة بتجدّدو
@@ -68,12 +91,12 @@
 .brx-li{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}.brx-li:first-child{border-top:0;padding-top:0}
 .brx-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;padding:12px 0;border-top:1px solid var(--line);align-items:center}.brx-line:first-child{border-top:0}
 .brx-line b,.brx-li b{font-weight:700;word-break:break-word}.brx-line .q{grid-column:1/-1;display:flex;gap:8px;align-items:center}
-.brx-line .q button{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:23px;line-height:1;cursor:pointer}.brx-line .q input{width:70px;flex:none;text-align:center;padding:8px 4px}
+.brx-line .q button{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:23px;line-height:1;cursor:pointer}.brx-line .q input{width:70px;flex:none;text-align:center;padding:8px 4px}.brx-line .q .brx-lk{flex:0 1 auto;width:auto;height:auto;min-height:44px;border:0;font-size:14px;line-height:1.4}
 .brx-line .pr{display:flex;align-items:center;gap:6px;flex:1;min-width:0}.brx-line .pr input{width:100%;min-width:64px;flex:1}
 .brx-x{border:0;background:transparent;color:var(--muted);font-size:20px;width:42px;height:42px;cursor:pointer}
 .brx input::placeholder{color:var(--muted)}.brx-sum{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:19px;font-weight:800;border-top:1.5px solid var(--line);padding-top:12px;margin-top:4px}
 .brx-u{display:flex;gap:6px}.brx-u button{padding:6px 12px;min-height:36px;font-size:14px}
-.brx-ok{border-color:var(--green)}.brx .brx-bad{color:var(--red);font-weight:600}html[data-theme=dark] .brx .brx-bad{color:#ff7b82}
+.brx-ok{border-color:var(--green)}.brx-aj{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:10px;font-weight:600;line-height:1.5}.brx-aj span{flex:1;min-width:180px}.brx-aj.ok span{color:var(--green)}.brx-aj .brx-lk{margin:0}.brx .brx-bad{color:var(--red);font-weight:600}html[data-theme=dark] .brx .brx-bad{color:#ff7b82}
 .brx-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.brx-two>*{min-width:0}.brx-k{font-size:27px;font-weight:800;line-height:1.25;font-family:var(--head)}.brx-kv{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
 .brx-lk{border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;font-size:14px;padding:10px 6px;cursor:pointer;flex:none}
 .brx-void{opacity:.55}.brx-void b{text-decoration:line-through}
@@ -121,7 +144,7 @@
     // ok: وصلت المنتجات (محفوظة أو جديدة). wait: باركودات انقرت قبلها. lost: أصناف بالسلة لسا ما عرفناها. did/learn: شو صار بهالجلسة، لحتى ما يضيع لما يوصل الجديد
     const s = (S = { b, own: sn ? sn.own : !!H.own, ok: 0, at: 0, rate: 0, off: 0, items: [], by: new Map(), code: new Map(), stock: {}, nost: 1, today: [], mode: "s", held, cart: [], lost: old && old.mode === "s" && fr12(old) ? old.cart : [], cur: "syp", wait: [], did: [], learn: [], av: {}, act: Date.now() });
     shell(`<div class="crumbs brx-cr" data-cr>${crumb(s)}</div><h1 class="page-title">كاشير ${BR[b]}</h1>
-      <div class="brx-tabs" data-modes>${Object.keys(MODE).map((m) => `<button type="button" data-mode="${m}">${MODE[m].t}</button>`).join("")}</div><p class="brx-note" data-help></p>
+      <div class="brx-tabs" data-modes>${Object.keys(MODE).map((m) => `<button type="button" data-mode="${m}">${MODE[m].t}</button>`).join("")}</div><p class="brx-note" data-help></p><div data-nob></div>
       <div data-cam><button type="button" class="btn btn-dark brx-wide" data-camon>افتح الكاميرا واقرا الباركود</button></div><div class="brx-now" data-now hidden></div><div data-cammsg></div>
       <form class="row" data-find style="margin:10px 0 0;flex-wrap:nowrap"><input data-q autocomplete="off" enterkeyhint="search" inputmode="numeric" placeholder="أو اكتب رقم الباركود" aria-label="رقم الباركود"></form>
       <p class="brx-note" data-net hidden style="margin:12px 0 0"></p><div data-msg style="margin-top:12px"></div><div data-held></div><div class="brx-box" data-cart></div><div class="brx-box" data-today></div>`);
@@ -131,6 +154,7 @@
     root.addEventListener("change", (e) => { const l = S.cart[+(e.target.closest("[data-i]") || { dataset: { i: -1 } }).dataset.i]; if (!l) return; const v = parseFloat(lat(e.target.value));
       if (e.target.matches("[data-qty]") && gunOf(e.target.value)) { const g = gunOf(e.target.value); cart(); return void scan(g); } if (e.target.matches("[data-qty]")) { l.q = Number.isFinite(v) && v >= (S.mode === "c" ? 0 : 1) ? Math.min(100000, Math.round(v)) : l.q; }
       if (e.target.matches("[data-pr]") && Number.isFinite(v) && v >= 0) { const shown = l.p == null ? "" : priceVal(l.p); if (String(shown) !== String(v)) l.p = S.cur === "syp" ? v / S.rate : v; }
+      if (e.target.matches("[data-lbc]")) { l.lb = e.target.checked ? 1 : 0; keep(); const g = $("[data-gt]"); if (g) g.innerHTML = goT(); const c = e.target.parentNode.querySelector("small"); if (c) c.remove(); return; }
       const re = () => { if (!live() || !S || !S.cart) return; if (typing()) { const [a, b] = sums(), h = $("[data-cart] h2"), z = $("[data-cart] .brx-sum"); if (h && z) h.innerHTML = a; if (z) z.innerHTML = b; chT = setTimeout(re, 300); return; } cart(); }; avUp(); clearTimeout(chT); chT = setTimeout(re, 250); }); // الرسم بيتأخر شوي: إذا كتب السعر وكبس «أكّد» فوراً، الزر لازم يضل مكانو لحتى توصل الكبسة (قبل كانت أول كبسة تضيع). وإذا انتقل لخانة تانية: بيستنّى ليخلص، لحتى ما يتسكّر الكيبورد
     if (sn) load(s, sn, 0); else { mode(s.mode); today(); }
     if (AUTO()) startCam(); // (صاحب المتجر: «فورا خليه يفتح كاميرا»)
@@ -139,7 +163,7 @@
   }
   function load(s, j, fresh) { // fresh = من السيرفر هلق، 0 = النسخة المحفوظة
     const b = s.b, was = s.ok ? new Map(s.cart.map((l) => [l.k, nameOf(l.k).price])) : null, J = j.today || [], R = recent(b);
-    s.own = j.own; s.rate = j.rate; s.items = j.items; s.om = j.om || {}; s.by = new Map(j.items.map((x) => [x[0], x])); s.code = new Map(j.codes); s.stock = j.stock || {}; s.nost = j.stock ? 0 : 1; s.off = fresh ? j.now - Date.now() : j.off; s.at = fresh ? Date.now() : j.at;
+    s.own = j.own; lbSet(j.lb); s.rate = j.rate; s.items = j.items; s.om = j.om || {}; s.by = new Map(j.items.map((x) => [x[0], x])); s.code = new Map(j.codes); s.stock = j.stock || {}; s.nost = j.stock ? 0 : 1; s.off = fresh ? j.now - Date.now() : j.off; s.at = fresh ? Date.now() : j.at;
     s.today = [...J.map((o) => R.find((x) => x.op === o.op && x.void) || o), ...R.filter((o) => !J.some((x) => x.op === o.op))].sort((x, y) => y.ts - x.ts);
     if (s.own) for (const r of rec()) { merge(s.items, s.by, r); const nw = r.st === b && isNew(r) && (fresh || r.at > s.at) && !J.some((o) => o.op === r.batch.id.split(":")[1]); for (const [k, q, c] of r.k || []) { s.code.set(c, k); if (nw) s.stock[k] = (s.stock[k] || 0) + q; } } // باركودات انعملت من هالجهاز من شوي، ولوائح السيرفر لسا ما طلّعتها
     for (const [c, k, it] of s.learn) { if (it) merge(s.items, s.by, { item: it }); if (!s.code.has(c)) s.code.set(c, k); }
@@ -170,7 +194,7 @@
     if (S !== s || !live()) return; net(s, 0); load(s, j, 1);
   }
   const priceVal = (p) => (S.cur === "syp" ? Math.round(p * S.rate) : Math.round(p * 100) / 100);
-  function mode(m) { S.mode = m; S.act = Date.now(); $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = inC() ? HELPI : HELP[m]; cart(); }
+  function mode(m) { S.mode = m; S.act = Date.now(); $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = inC() ? HELPI : HELP[m]; const nb = $("[data-nob]"); if (nb) nb.innerHTML = lbM() ? `<a class="btn btn-ghost brx-wide" style="margin-bottom:10px" href="#/branch/${S.b}/tags">ما عليه باركود؟ اختارو وبتنطبع لصاقاتو</a>` : ""; cart(); }
   // نسيو عالوصل أو الجرد، والقائمة فاضية، وما حدا لمسو من 5 دقايق: بيرجع عالبيع لحالو، لحتى أول زبون بعدها ما تنسجّل بيعتو «وصل بضاعة»
   const idle = () => { if (onCashPage() && S.mode !== "s" && !S.cart.length && Date.now() - S.act > 300e3) { mode("s"); msg("<small>رجع الكاشير عالبيع لحالو.</small>"); } };
   function heldBox() { const b = $("[data-held]"); if (!b) return; b.innerHTML = S.ok ? S.held.map((h, i) => `<div class="brx-box"><b>${MODE[h.mode].t} ما تأكّد: ${pcs(h.cart.reduce((a, l) => a + l.q, 0))}</b><small>${h.cart.slice(0, 4).map((l) => esc(full(l.k)) + (l.q !== 1 ? " ×" + l.q : "")).join("، ")}${h.cart.length > 4 ? "…" : ""}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-hk="${i}" style="flex:1">كمّلو</button><button type="button" class="brx-lk" data-hx="${i}">شيلو</button></div></div>`).join("") : ""; }
@@ -215,6 +239,12 @@
   // بـ«وصل بضاعة» ولصاحب المتجر بس. l.c = كلفة القطعة الجديدة (فاضية = متل القديمة، فالمتوسط ما بيتغيّر)، و l.oc = كلفة القديمة إذا ما كانت مكتوبة أبداً، و l.h = كم قطعة كان عندو إذا المخزون مو مجرود (منسألو عنهن بس وقت اللزوم).
   // السيرفر هوي يلي بيحسب وبيحفظ (brAvg). هون بس منفرجيه شو رح يصير، بنفس الحساب. S.av = رد avg لكل منتج: {one، c الكلفة، q كم قطعة بالفرعين، v لكل نوع لحال، m الأنواع المجرودة بهالفرع}
   const inC = () => !!(!T && S && S.cart && S.own && S.mode === "i"), optOf = (k) => k.slice(idOf(k).length + 1), unk = (a, x) => !a.m.includes(optOf(x.k)) && S.stock[x.k] == null;
+  // ---------- لصاقات من الكاشير (v892، لصاحب المتجر بس) ----------
+  // «وصل بضاعة»: صنف باركودو من عنا (200…) ← لصاقة لكل قطعة وصلت، بتنطبع لحالها مع التأكيد. عليه باركود المصنع ← ما بدو (وبيقدر يعلّم المربع). «جرد»: زر «اطبع لصاقة»، كل كبسة لصاقة، والمخزون ما بيتغيّر
+  const lbM = () => !!(!T && S && S.cart && S.own && (S.mode === "i" || S.mode === "c")), fac = (k) => { for (const [c, q] of S.code) if (q === k && !/^200\d{10}$/.test(c)) return 1; return 0; }, lbOn = (l) => l.lb ?? (LB.au && !fac(l.k) ? 1 : 0), lbN = () => (inC() ? S.cart.reduce((a, l) => a + (lbOn(l) ? l.q : 0), 0) : 0);
+  let LQ = new Map(), lqT = 0; const l1T = (k) => { const n = LQ.get(k); return n ? `بتنطبع ${lbl(n)}…` : "اطبع لصاقة"; }, l1Up = () => $$("[data-l1]").forEach((x) => (x.textContent = l1T(x.dataset.l1)));
+  function l1(k) { LQ.set(k, Math.min(500, (LQ.get(k) || 0) + 1)); l1Up(); clearTimeout(lqT); lqT = setTimeout(l1Go, 1100); }
+  async function l1Go() { const L = [...LQ], n = L.reduce((a, x) => a + x[1], 0); LQ = new Map(); if (live()) l1Up(); if (!n) return; H.toast(`عم تنطبع ${lbl(n)}`); try { await api("lab", { op: newOp(), L }); } catch (e) { H.toast("ما انبعتت اللصاقات: " + esc(e.message)); } }
   const AVB = `<div class="brx-av" data-av data-nt><label data-ob hidden><span>والقديمة، بكم كانت القطعة عليك؟</span><input data-oc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="$"></label><label data-hb hidden><span>كم قطعة كان عندك منو قبل هالوصلة؟</span><input data-ho inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0"></label><small data-at></small></div>`;
   function avgOf(l) {
     const id = idOf(l.k), a = S.av[id]; if (!a || !a.id) return null; const [cs, q0] = a.one ? [a.c, a.q] : a.v[optOf(l.k)] || [null, 0], L = S.cart.filter((x) => (a.one ? idOf(x.k) === id : x.k === l.k)), c0 = cs ?? (L.find((x) => x.c != null && x.oc != null) || {}).oc ?? null; let n = q0, q = 0, v = 0;
@@ -238,10 +268,11 @@
   const lineOf = (el) => { const x = el.closest("[data-i]"); return x ? S.cart[+x.dataset.i] : curL(); };
   const avMsg = (L) => (L || []).slice(0, 10).map(({ n, o, a: [c0, c1, q0] }) => `كلفة ${esc(n + (o ? " (" + o + ")" : ""))}: ${c0 == null ? `صارت <b style="display:inline">${usd(c1)}</b>` : c0 === c1 ? `ضلّت ${usd(c1)}` : `كانت ${usd(c0)}${q0 > 0 ? " على " + pcs(q0) : ""}، صارت <b style="display:inline">${usd(c1)}</b>`}`).join("<br>") + ((L || []).length > 10 ? "<br>والباقي بقسم «الكلفة»." : "");
 
+  const S0 = () => (T ? "" : S.mode); // تغيّر النوع (جرد ← بيع): المستطيل بينرسم من جديد
   const nowOm = (l) => { const n = nameOf(l.k); return omH(n.id, n.opt); };
   function now() { // المستطيل: آخر منتج انقرا وعددو
     const b = $("[data-now]"), l = curL(), co = inC() ? "1" : ""; if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; avUp(); return; }
-    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${T ? esc(nm(l)) : fullH(l.k)}</b>${T ? "" : nowOm(l)}<small class="brx-bad" data-over hidden></small><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
+    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co + S0()) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co + S0(); b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${T ? esc(nm(l)) : fullH(l.k)}</b>${T ? "" : nowOm(l)}<small class="brx-bad" data-over hidden></small><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${lbM() && !co ? `<button type="button" class="btn btn-ghost brx-wide" data-l1="${esc(l.k)}" data-nt style="margin-top:9px">${l1T(l.k)}</button>` : ""}${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
     b.hidden = false; const q = b.querySelector("[data-nq]"), ov = b.querySelector("[data-over]"), ot = T ? "" : over(l); ov.hidden = !ot; ov.innerHTML = ot; if (document.activeElement !== q) q.value = l.q; avUp();
   }
   function plus(d) { const l = curL(); if (!l) return false; const q = Math.min(100000, Math.max(minQ(), l.q + d)); if (cam) cam.lr = cam.seen[cam.lc] = Date.now(); if (q === l.q) return true; l.q = q; draw(); if (d > 0) beep(1, "✓ " + nm(l) + " ×" + q, 1); pop(q); return true; }
@@ -272,10 +303,11 @@
     const [hd, sum] = sums();
     box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${hd}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
       <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${nmH(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small>${omH(n.id, n.opt)}<small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : over(l) ? `<span class="brx-bad">${over(l)}</span>` : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small>${lowP(l) ? `<small class="brx-bad">أقل من سعر الموقع: ${both(lowP(l))}</small>` : ""}</div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
-        <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : co ? `<label class="pr"><input data-co inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" value="${l.c ?? ""}" placeholder="الكلفة" aria-label="كلفة القطعة عليك بالدولار"><span>$</span></label>` : ""}</div>${co ? AVB : ""}</div>`; }).join("")}</div>
+        <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : co ? `<label class="pr"><input data-co inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" value="${l.c ?? ""}" placeholder="الكلفة" aria-label="كلفة القطعة عليك بالدولار"><span>$</span></label>` : ""}${lbM() && !co ? `<button type="button" class="brx-lk" data-l1="${esc(l.k)}" style="margin-inline-start:auto">${l1T(l.k)}</button>` : ""}</div>${co ? `${AVB}<label class="brx-ck" style="grid-column:1/-1;min-height:32px" data-nt><input type="checkbox" data-lbc${lbOn(l) ? " checked" : ""}><span>اطبع ${lbl(l.q)}${fac(l.k) && !lbOn(l) ? "<small>عليه باركود المصنع، ما في داعي</small>" : ""}</span></label>` : ""}</div>`; }).join("")}</div>
       ${sl ? `<div class="brx-sum">${sum}</div>` : ""}
-      <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
+      <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px"><span data-gt>${goT()}</span></button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
   }
+  const goT = () => { const n = lbN(); return S.mode === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[S.mode].go + (n ? ` واطبع ${lbl(n)}` : ""); };
   function askLow(L) { // «متأكد؟»: 100 بدل 1,178 بتصير بكبسة
     H.openSheet("السعر أقل من سعر الموقع", `<div class="brx">${L.map((l) => `<div class="brx-li"><div><b>${esc(full(l.k))}</b><small class="brx-bad">كاتب ${both(l.p)}</small><small>سعر الموقع ${both(lowP(l))}</small></div></div>`).join("")}<p style="margin:12px 0"><b>متأكد من السعر؟</b>${S.own ? "" : " صاحب المتجر بيوصلو خبر بهالبيعة."}</p><div class="brx-f"><button type="button" class="btn btn-red brx-wide" data-lwn>لأ، بدي صلّح السعر</button><button type="button" class="btn btn-ghost brx-wide" data-lwy>إي، أكّد البيع بهالسعر</button></div></div>`, (box) => {
       box.addEventListener("click", (e) => { const y = e.target.closest("[data-lwy]"); if (!y && !e.target.closest("[data-lwn]")) return; H.closeSheet(); if (y) return go(1); const i = S.cart.indexOf(L[0]), f = $(`[data-cart] [data-i="${i}"] [data-pr]`); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); f.select(); } });
@@ -285,12 +317,12 @@
     if (!S.cart.length) return; if (sale(S.mode) && S.cart.some((l) => l.p == null)) { H.toast("في صنف بلا سعر، اكتب سعرو أول"); return; } // القائمة بتفضى فوراً، فكبستين ورا بعض ما بيسجّلو مرتين
     const lw = sure === 1 ? [] : S.cart.filter(lowP); if (lw.length) return askLow(lw);
     const m = S.mode, co = inC(), ts = Math.max(Date.now() + S.off, (S.ts || 0) + 2); S.ts = ts; const old = co ? S.cart.filter((l) => l.h > 0 && l.c != null && S.stock[l.k] == null).map((l) => [l.k, l.h]) : []; // old: القطع القديمة يلي ما كانت مجرودة (السيرفر بيسجّلها جرد قبل الوصل بلحظة)
-    const items = S.cart.map((l) => { const n = nameOf(l.k); return { id: n.id, opt: n.opt, q: l.q, ...(sale(m) ? { p: Math.round(l.p * 1e4) / 1e4, sp: n.price } : {}), ...(co && l.c != null ? { c: l.c, ...(l.oc != null ? { oc: l.oc } : {}), ...(old.some((o) => o[0] === l.k) ? { h: l.h } : {}) } : {}) }; });
+    const items = S.cart.map((l) => { const n = nameOf(l.k); return { id: n.id, opt: n.opt, q: l.q, ...(sale(m) ? { p: Math.round(l.p * 1e4) / 1e4, sp: n.price } : {}), ...(co && l.c != null ? { c: l.c, ...(l.oc != null ? { oc: l.oc } : {}), ...(old.some((o) => o[0] === l.k) ? { h: l.h } : {}) } : {}), ...(co && lbOn(l) ? { lb: l.q } : {}) }; });
     const job = { b: S.b, mode: m, op: newOp(), ts, items }; ls.set(QK, [...queue(), job]); // بتنحفظ بالموبايل أول شي، وبعدين بتنبعت: ما بتضيع إذا قطع النت
     if (old.length) { S.did.push({ op: job.op + "h", q: job.op, m: "c", i: old, ts: ts - 1, at: Date.now() }); shift(S.stock, "c", old, 1); }
     const did = { op: job.op, m, i: S.cart.map((l) => [l.k, l.q]), ts, at: Date.now() }; S.did.push(did); shift(S.stock, m, did.i, 1); snapPut(S); S.av = {};
     const tot = S.cart.reduce((a, l) => a + l.p * l.q, 0), cnt = S.cart.reduce((a, l) => a + l.q, 0);
-    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>${items.some((x) => x.c != null) ? `<div data-avm="${job.op}" style="margin-top:6px;line-height:1.7"></div>` : ""}`, 1);
+    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>${items.some((x) => x.lb) ? `<div data-pjm="${job.op}"></div>` : ""}${items.some((x) => x.c != null) ? `<div data-avm="${job.op}" style="margin-top:6px;line-height:1.7"></div>` : ""}`, 1);
     const mm = $("[data-msg]"); if (mm) mm.scrollIntoView({ block: "nearest" }); today(); flush();
   }
   // الطابور: نفس العملية بنفس الرقم والوقت، فلو انبعتت مرتين بتنكتب فوق حالها (ما بتنحسب مرتين)
@@ -299,6 +331,7 @@
     if (flushing) return; flushing = true; let net = false;
     try { for (const job of queue()) { if (job.err) continue; try {
       const j = await api("op", job), N = [j.rec, ...(j.rec0 ? [j.rec0] : [])]; for (const x of [...N].reverse()) remember(job.b, x); ls.set(QK, queue().filter((x) => x.op !== job.op)); if (S && S.b === job.b && S.today) { S.today = [...N, ...S.today.filter((x) => !N.some((y) => y.op === x.op))]; for (const d of S.did) if (d.op === job.op || d.q === job.op) d.at = Date.now(); snapPut(S); }
+      const ln = job.items.reduce((a, x) => a + (x.lb || 0), 0), lm = ln && live() && $(`[data-pjm="${job.op}"]`); if (j.job) { if (lm) { lm.innerHTML = ajH(j.job, ln); ajGo(j.job, ln); } else H.toast(`عم تنطبع ${lbl(ln)}`); } else if (j.lbe) { const t = "البضاعة انسجّلت، بس اللصاقات ما انبعتت. طالعهن من «باركودات ولصاقات»، واختار «ولا فرع»."; if (lm) lm.innerHTML = `<small class="brx-bad">${t}</small>`; else H.toast(t); }
       if (S && S.cart) S.av = {}; if (j.av && j.av.length && live()) { const x = $(`[data-avm="${job.op}"]`); if (x) x.innerHTML = avMsg(j.av); else { const a = j.av[0]; H.toast(`كلفة ${esc(a.n)} صارت ${usd(a.a[1])}`); } }
     } catch (e) { if (e.net) { net = true; break; } ls.set(QK, queue().map((x) => (x.op === job.op ? { ...x, err: e.message } : x))); if (S && S.did) S.did = S.did.filter((x) => x.op !== job.op && x.q !== job.op); } } } finally { flushing = false; }
     if (!live()) return; const s = $("[data-sent]"), L = queue(); if (s) s.textContent = L.some((x) => x.err) ? "" : net ? "النت مقطوع. محفوظة بالموبايل وبتنبعت لحالها، لا تسجّلها مرة تانية." : "وصلت ✓"; today();
@@ -315,7 +348,7 @@
   async function onCash(e) {
     const t = e.target, at = (q) => t.closest(q); let x;
     if ((x = at("[data-mode]"))) { msg(""); return mode(x.dataset.mode); }
-    if (camClick(e)) return;
+    if (camClick(e)) return; if ((x = at("[data-l1]"))) return l1(x.dataset.l1); if ((x = at("[data-agn]"))) return void again(x);
     if ((x = at("[data-nd]"))) { sound(); return void plus(+x.dataset.nd); }
     if ((x = at("[data-cur]"))) { S.cur = x.dataset.cur; return cart(); }
     if (at("[data-go]")) return go();
@@ -564,11 +597,11 @@
   // «منتجات جديدة»: من صورة وكلفة، باركودها فوري، وبيكمّلها وبينشرها بعدين (مفرق / جملة / التنين). «الطباعة» على السيرفر: بيسجّل من الموبايل وبيطبع من الكمبيوتر
   let G = null;
   const TT = { no: "بلا باركود", nw: "منتجات جديدة", pr: "الطباعة" }, idOf = (k) => k.split("|")[0], int = (v) => { const n = Math.round(parseFloat(lat(v))); return n > 0 ? Math.min(5000, n) : 0; };
-  const lbl = (n) => (n === 1 ? "لصاقة" : n === 2 ? "لصاقتين" : `${n.toLocaleString("en-US")} ${n >= 3 && n <= 10 ? "لصاقات" : "لصاقة"}`), sumQ = (L) => L.reduce((a, r) => a + r.q, 0);
+  const sumQ = (L) => L.reduce((a, r) => a + r.q, 0);
   // لوائح السيرفر ممكن تتأخر لحد دقيقة: يلي انعمل من هالجهاز منتذكّرو 10 دقايق (ko_brt)، ويلي انشال من الطباعة كمان (ko_brtx)
   const rec = () => ls.get("ko_brt", []).filter((r) => Date.now() - r.at < 10 * 60e3), gone = () => ls.get("ko_brtx", []).filter((r) => Date.now() - r[1] < 10 * 60e3), pqOf = (L) => { const X = new Set(gone().map((r) => r[0])); return L.filter((t) => !X.has(t.id)); };
   function merge(items, by, r) { const x = by.get(r.item[0]); if (x) x[4] = [...new Set([...x[4], ...r.item[4]])]; else { const n = [...r.item]; n[7] = norm(n[1]); items.unshift(n); by.set(n[0], n); } }
-  const isNew = (r) => Date.now() - r.at < 120e3, hold = (r) => isNew(r) && r.batch.rows.length && pqOf([r.batch]).length; // الدفعة والمخزون من الذاكرة أول دقيقتين بس: بعدها السيرفر هوي الصح (ممكن انطبعت من الكمبيوتر)
+  const isNew = (r) => Date.now() - r.at < 120e3, hold = (r) => !r.au && isNew(r) && r.batch.rows.length && pqOf([r.batch]).length; // الدفعة والمخزون من الذاكرة أول دقيقتين بس: بعدها السيرفر هوي الصح (ممكن انطبعت من الكمبيوتر)
   function fold(r) { merge(G.items, S.by, r); G.has.add(r.item[0]); if (r.nw && !G.ex[r.item[0]] && !G.drafts.some((d) => d[0] === r.item[0])) G.drafts.unshift([r.item[0], r.at]); if (hold(r) && !G.pq.some((t) => t.id === r.batch.id)) G.pq.push(r.batch); }
 
   // ---------- «لون بني قياس 14 و10 و12 عدد 5» ← [{c: "بني", z: "14", q: 5}, …]. بيفهم كذا لون، «41-45»، «5 قطع»، «14 عدد 5 و10 عدد 3»، «من كل واحد 5» ----------
@@ -629,11 +662,11 @@
 
   // ---------- الصفحة ----------
   // (v838) متل الكاشير: آخر نسخة محفوظة (ko_brs_t) بتطلع فوراً، والجديد بيتبدّل بمكانو. تبويب «الطباعة» بيستنّى الجديد دايماً (G.fr)، لحتى ما ينطبع شي انطبع من جهاز تاني
-  function tload(j, fr) { j.items.forEach((x) => (x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])))); S = { own: 1, om: j.om || {}, items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), has: new Set(j.codes.map((c) => idOf(c[1]))) }); rec().reverse().forEach(fold); }
+  function tload(j, fr) { lbSet(j.lb); j.items.forEach((x) => (x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])))); S = { own: 1, om: j.om || {}, items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), wait: j.wait || [], done: j.done || [], pst: j.pst || null, has: new Set(j.codes.map((c) => idOf(c[1]))) }); rec().reverse().forEach(fold); }
   const tagKey = (j) => JSON.stringify([j.items.map((x) => x.slice(0, 7)), j.codes, j.ex, j.drafts, j.cost]);
   async function tags(b, tab) {
     T = null; S = null; document.title = "باركودات ولصاقات"; ls.set("ko_brb", b); shell('<div class="loading">جاري التحميل…</div>'); const me = root, p = ph0(), sn = p && ls.get(SN + "_t", null);
-    const get = async () => { const old = ls.get("ko_brl_print", []); if (old.length) { await api("pq", { add: old.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })) }); ls.set("ko_brl_print", []); } const j = await api("tags"), q = ph0(); if (q) ls.set(SN + "_t", { p: q, at: Date.now(), j: { ...j, pq: [], off: j.now - Date.now() } }); return j; }; // (ko_brl_print: قائمة الطباعة القديمة كانت بالمتصفح)
+    const get = async () => { const old = ls.get("ko_brl_print", []); if (old.length) { await api("pq", { add: old.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })) }); ls.set("ko_brl_print", []); } const j = await api("tags"), q = ph0(); if (q) ls.set(SN + "_t", { p: q, at: Date.now(), j: { ...j, pq: [], wait: [], done: [], off: j.now - Date.now() } }); return j; }; // (ko_brl_print: قائمة الطباعة القديمة كانت بالمتصفح)
     let j = sn && sn.p === p && Date.now() - sn.at < WEEK ? sn.j : null, fr = 0; const kept = j;
     if (!j) { try { j = await get(); fr = 1; } catch (e) { if (me.isConnected) { if (e.st === 401 || e.st === 403) snapDel(); fail(e, () => tags(b, tab)); } return; } }
     if (!me.isConnected) return; const k0 = kept && tagKey(kept);
@@ -642,15 +675,19 @@
     const more = async () => { let n; try { n = await get(); } catch (e) { if (G !== me2 || !live()) return; if (e.st === 401 || e.st === 403) { snapDel(); return fail(e, () => tags(b, tab)); } G.er = e.message; if (G.tab === "pr" && !G.F) tagBody(); return void setTimeout(() => { if (G === me2 && live() && !G.fr) more(); }, 8000); }
       if (G !== me2 || !live()) return; const same = tagKey(n) === k0; G.er = ""; tload(n, 1); const as = !G.ask && asks(); tagCnt(); jobTick(me2); if (G.F || (same && G.tab !== "pr" && !as)) return; const f = document.activeElement; if (f && root.contains(f) && f.matches("[data-tf]")) tagList(); else tagBody(); };
     shell(`<div data-tm><div class="crumbs"><a href="#/branch/${b}">كاشير ${BR[b]}</a></div><h1 class="page-title" style="margin-bottom:10px">باركودات ولصاقات</h1><div class="brx-seg">${Object.keys(TT).map((t) => `<button type="button" data-tt="${t}"></button>`).join("")}</div><div data-tmsg></div><div data-tb></div></div><div data-tx hidden></div>`);
-    root.addEventListener("click", onTag); root.addEventListener("input", onTagIn); root.addEventListener("change", (e) => { const t = e.target; if (t.matches("[data-pf]")) { const L = [...t.files]; t.value = ""; addPh(L); } else if (t.matches("[data-tc]")) { G.c = t.value; G.lim = 40; tagList(); } else if (t.matches("[data-psz],[data-ppr]")) { ls.set("ko_brl_cfg2", { sz: $("[data-psz]").value, pr: $("[data-ppr]").checked ? 1 : 0 }); prn(); } });
+    root.addEventListener("click", onTag); root.addEventListener("input", onTagIn); root.addEventListener("change", (e) => { const t = e.target; if (t.matches("[data-pf]")) { const L = [...t.files]; t.value = ""; addPh(L); } else if (t.matches("[data-tc]")) { G.c = t.value; G.lim = 40; tagList(); } else if (t.matches("[data-psz],[data-ppr],[data-pau]")) lbPut({ sz: $("[data-psz]").value, pr: $("[data-ppr]").checked ? 1 : 0, au: $("[data-pau]").checked ? 1 : 0 }); });
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.matches("[data-say]")) say1(); });
-    tagBody(); if (fr) jobTick(me2); else more(); const iv = setInterval(async () => { if (G !== me2 || !live()) return clearInterval(iv); if (G.tab !== "pr" || !G.fr || document.hidden || G.ask || pqT || (document.activeElement || {}).tagName === "INPUT") return; try { const n = pqOf((await api("pq")).pq); rec().forEach((r) => { if (hold(r) && !n.some((t) => t.id === r.batch.id)) n.push(r.batch); }); if (G === me2 && G.tab === "pr" && !pqT && JSON.stringify(n) !== JSON.stringify(G.pq)) { G.pq = n; tagBody(); } } catch (e) {} }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
+    tagBody(); if (fr) jobTick(me2); else more(); const iv = setInterval(() => { if (G !== me2 || !live()) return clearInterval(iv); if (!document.hidden) pqPull(); }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
+  }
+  async function pqPull() { // تبويب «الطباعة»: الجديد من السيرفر، بلا ما ينمسح شي عم يكتبو
+    const me = G, no = () => G !== me || !live() || G.tab !== "pr" || !G.fr || G.ask || G.F || pqT || (document.activeElement || {}).tagName === "INPUT"; if (no()) return;
+    try { const j = await api("pq"); if (no()) return; const sg = () => JSON.stringify([G.pq, G.wait, G.done, LB, (G.pst || {}).id]), was = sg(), n = pqOf(j.pq); rec().forEach((r) => { if (hold(r) && !n.some((t) => t.id === r.batch.id)) n.push(r.batch); }); lbSet(j.lb); Object.assign(G, { pq: n, wait: j.wait || [], done: j.done || [], pst: j.pst || null }); if (sg() !== was) tagBody(); else pstLine(); } catch (e) {}
   }
   const todo = () => G.items.filter((x) => x[6] !== "g" && !G.has.has(x[0]));
-  function tagCnt() { const N = { no: todo().length, nw: G.drafts.length, pr: G.fr ? sumQ(G.pq.flatMap((t) => t.rows)) : null }; $$("[data-tt]").forEach((x) => { const n = N[x.dataset.tt]; x.classList.toggle("on", x.dataset.tt === G.tab); x.innerHTML = `${TT[x.dataset.tt]}<small>${n == null ? "…" : n.toLocaleString("en-US")}</small>`; }); }
+  function tagCnt() { const N = { no: todo().length, nw: G.drafts.length, pr: G.fr ? sumQ(G.pq.flatMap((t) => t.rows)) + G.wait.reduce((a, w) => a + w[2], 0) : null }; $$("[data-tt]").forEach((x) => { const n = N[x.dataset.tt]; x.classList.toggle("on", x.dataset.tt === G.tab); x.innerHTML = `${TT[x.dataset.tt]}<small>${n == null ? "…" : n.toLocaleString("en-US")}</small>`; }); }
   function tagBody() {
     if (!live() || !$("[data-tb]")) return; tagCnt();
-    $("[data-tmsg]").innerHTML = G.msg ? `<div class="brx-box brx-ok">${G.msg}</div>` : ""; const box = $("[data-tb]");
+    $("[data-tmsg]").innerHTML = G.msg ? `<div class="brx-box brx-ok">${G.msg}</div>` : ""; ajFix(); const box = $("[data-tb]");
     if (G.tab === "pr") return prn();
     if (G.tab === "nw") { box.innerHTML = `<button type="button" class="btn btn-dark brx-wide" data-tnew style="margin-bottom:12px">ضيف منتج جديد</button><p class="brx-note">منتجات ضفتها ولسا ما نزلت عالموقع. باركودها شغّال من هلق، وكمّلها وانشرها وقت ما بدك.</p>${G.drafts.length ? `<div class="brx-sug">${G.drafts.map(([id]) => S.by.get(id)).filter(Boolean).map((x) => `<button type="button" class="brx-pick" data-td="${esc(x[0])}">${img(x[3])}<span>${esc(x[1])}<small>${G.cost[x[0]] != null ? "الكلفة " + usd(G.cost[x[0]]) + " · " : ""}ناقصو السعر والنشر</small></span></button>`).join("")}</div>` : `<p class="brx-note">ما في ولا منتج ناقص.</p>`}`; return; }
     const C = {}; for (const x of todo()) { const c = (G.ex[x[0]] || [])[0] || "مو بالموقع"; C[c] = (C[c] || 0) + 1; } if (G.c && !C[G.c]) G.c = "";
@@ -659,7 +696,7 @@
   function tagList() { // بلا كتابة: يلي لسا بلا باركود. مع كتابة: كل المنتجات (وصلت بضاعة زيادة لمنتج عليه باركود)
     const box = $("[data-tl]"); if (!box) return; const w = norm(G.f).split(" ").filter(Boolean), inC = (x) => !G.c || ((G.ex[x[0]] || [])[0] || "مو بالموقع") === G.c, st = (x) => (G.ex[x[0]] || [0, 1])[1];
     const L = (w.length ? G.items.filter((x) => x[6] !== "g" && inC(x) && w.every((t) => x[7].includes(t))).sort((x, y) => G.has.has(x[0]) - G.has.has(y[0])) : todo().filter(inC).sort((x, y) => st(y) - st(x)));
-    $("[data-tn]").textContent = w.length ? "" : L.length ? "اختار المنتج وطالعلو باركود، وبيروح من هون. عليه باركود من المصنع؟ اقراه بالكاشير واختار اسمو، وما بدو لصاقة." : "كل المنتجات عليها باركود 👌";
+    $("[data-tn]").textContent = w.length ? "" : L.length ? (LB.au ? "اختار المنتج واكتب كم قطعة، ولصاقاتو بتنطبع لحالها." : "اختار المنتج وطالعلو باركود، وبيروح من هون.") + " عليه باركود من المصنع؟ اقراه بالكاشير واختار اسمو، وما بدو لصاقة." : "كل المنتجات عليها باركود 👌";
     box.innerHTML = L.slice(0, G.lim).map((x) => `<button type="button" class="brx-pick" data-tp="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2]), G.has.has(x[0]) ? "عليه باركود ✓" : "", st(x) ? "" : "خلصان بالموقع"].filter(Boolean).join(" · ")}</small>${omH(x[0])}</span></button>`).join("") + (L.length > G.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-tmore>شوف كمان (${L.length - G.lim})</button>` : "") + (w.length && !L.length ? `<p class="brx-note" style="margin:0">ما في منتج بهالاسم. إذا مو بالموقع، ضيفو من «منتج جديد» فوق.</p>` : "");
   }
   // النموذج صفحة لحالها فوق القائمة، وزر الرجوع بالموبايل بيرجّع للقائمة
@@ -681,7 +718,7 @@
       <div class="brx-box"><label class="brx-li" style="border:0;padding:0 0 12px"><div>كلفة القطعة عليك بالدولار<small data-tav>لحساب الربح. إنت بس بتشوفها</small></div><input data-tcst inputmode="decimal" dir="ltr" placeholder="$" value="${esc(F.c)}" style="width:104px;flex:none;text-align:center"></label>
         <div>ضيف العدد على مخزون:</div><div data-whb>${WH(F)}</div>${e ? `<label class="brx-ck" style="margin-top:12px"><input type="checkbox" data-tsite checked><span>عدّل المنتج عالموقع كمان<small>${e[1] ? "اللون أو القياس الجديد بيطلع للزباين." : "بيرجع «متوفر»، ويلي طلبو «خبّرني لما يرجع» بتوصلهن رسالة."}</small></span></label>` : ""}</div>
       <button type="button" class="btn btn-red brx-wide" data-tgo></button><p class="brx-bad" data-terr style="margin:8px 0 0"></p>${x && x[0].startsWith("x:") ? `<button type="button" class="brx-lk" data-td="${esc(x[0])}">السعر والصور والنشر</button>` : ""}`);
-    if (!x) photos(); rows(); if (F.sent) lock(); if (x) tavGet(F);
+    if (!x) photos(); rows(); if (F.sent) lock(); else if (x && F.rows.length === 1) $("[data-rq]").focus(); if (x) tavGet(F); // نوع واحد: الكيبورد بيفتح عالعدد فوراً
   }
   // (v840) وصلت بضاعة لمنتج موجود: الكلفة يلي بيكتبها هي كلفة هالوصلة، والسيرفر بيحسب المتوسط مع يلي عندو (brReceive). هون منفرجيه شو رح تصير. فاضية = ما بتتغيّر. «لصاقات بس» = الكلفة متل ما كتبها
   function tavGet(F) { api("avg?b=" + G.b + "&id=" + encodeURIComponent(F.x[0]), null, 9000).then((j) => { F.av = j.L[0]; if (live() && G.F === F) tav(); }, () => {}); }
@@ -696,7 +733,7 @@
     const F = G.F, box = $("[data-rows]"); if (!box) return;
     box.innerHTML = F.rows.map((r, i) => `<div class="brx-li" style="padding:7px 0"><div>${r.o ? esc(r.o) : "كم قطعة؟"}${r.n && F.e ? "<small>جديد عالموقع</small>" : ""}</div><input data-rq="${i}" inputmode="numeric" placeholder="0" value="${esc(r.q)}" style="width:92px;flex:none;text-align:center" aria-label="${esc("العدد " + r.o)}">${r.n ? `<button type="button" class="brx-x" data-rx="${i}" aria-label="${esc("شيل " + r.o)}">✕</button>` : ""}</div>`).join(""); tot();
   }
-  function tot() { tav(); const n = G.F.rows.reduce((a, r) => a + int(r.q), 0), b = $("[data-tgo]"); if (b && !G.F.busy) b.textContent = G.F.sent ? "ابعت كمان مرة" : n ? "طالع " + lbl(n) : "طالع اللصاقات"; keepNf(); }
+  function tot() { tav(); const n = G.F.rows.reduce((a, r) => a + int(r.q), 0), b = $("[data-tgo]"); if (b && !G.F.busy) b.textContent = G.F.sent ? "ابعت كمان مرة" : (LB.au ? "احفظ واطبع " : "طالع ") + (n ? lbl(n) : "اللصاقات"); keepNf(); }
   function say1() { // الكتابة ← الجدول
     const F = G.F, i = $("[data-sayt]"), er = $("[data-saye]"), t = i.value.trim(); if (!t) return; const R = F.rows, base = R.length === 1 && !R[0].o ? R[0] : null, P = parse(t, { name: F.x ? F.x[1] : F.n, cat: (F.e || [""])[0], opts: R.map((r) => r.o).filter(Boolean) });
     if (!P.rows.length) { er.textContent = "ما فهمت. اكتبها متلاً: أسود قياس L و XL عدد 3"; return; } const hot = new Set();
@@ -727,12 +764,12 @@
     F.busy = 1; bt.disabled = true; bt.textContent = "لحظة…";
     try {
       if (!F.sent) { let im = []; if (F.nw) { im = await phReady(F); if (!F.n.trim() && F.rd && !F.rdone) { bt.textContent = "عم اقرا اسم المنتج…"; await Promise.race([F.rd, nap(12000)]); } }
-        F.sent = { op: newOp(), ts: Date.now() + G.off, b: F.w || G.b, stock: F.w ? 1 : 0, rows: L, cost: cv, ...(F.nw ? { name: F.n.trim(), model: F.m, im } : { id: F.x[0], site: F.e && F.site ? 1 : 0 }) }; }
-      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) costPut(j.item[0], +cv, j.av); fold(r);
+        F.sent = { op: newOp(), ts: Date.now() + G.off, b: F.w || G.b, stock: F.w ? 1 : 0, lb: LB.au ? 1 : 0, rows: L, cost: cv, ...(F.nw ? { name: F.n.trim(), model: F.m, im } : { id: F.x[0], site: F.e && F.site ? 1 : 0 }) }; }
+      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, ...(j.job ? { au: 1 } : {}), st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) costPut(j.item[0], +cv, j.av); fold(r);
       const back = !F.nw && F.site && F.e && F.e[3] ? await api("../wholesale/own", { act: "oos", id: F.e[2], on: false }, 90000).then(() => 1).catch(() => 0) : 1; if (F.e && F.site) { F.e[1] = back ? 1 : F.e[1]; F.e[3] = back ? 0 : F.e[3]; } // جملة «خلصان» ← رجع
       if (F.nw) ls.set(NF, null); const n = sumQ(j.batch.rows); G.last = j.batch.id;
-      G.f = ""; G.msg = `<b>${lbl(n)}: ${nmH(j.item[1])}</b><small>${[j.batch.rows.map((q) => (q.o ? esc(q.o) + " ×" : "×") + q.q).join("، "), F.w ? "انضافو على مخزون " + BR[F.w] + "، ما في داعي تقراهن بـ«وصل بضاعة»" : "", !F.nw && j.av ? avMsg(j.av) : "", j.site ? "تعدّل المنتج عالموقع" : "", F.nw ? "المنتج محفوظ بـ«منتجات جديدة»، كمّلو وانشرو وقت ما بدك" : "", back ? "" : "ما قدرت رجّعو «متوفر» بالجملة، رجّعو من صفحة الجملة"].filter(Boolean).join("<br>")}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-red" data-pnow style="flex:1">اطبعهن هلق</button><button type="button" class="btn btn-ghost" data-topr style="flex:1">قائمة الطباعة</button></div>`;
-      if (live() && G.F === F) formEnd();
+      G.f = ""; G.msg = `<b>${lbl(n)}: ${nmH(j.item[1])}</b><small>${[j.batch.rows.map((q) => (q.o ? esc(q.o) + " ×" : "×") + q.q).join("، "), F.w ? "انضافو على مخزون " + BR[F.w] + "، ما في داعي تقراهن بـ«وصل بضاعة»" : "", !F.nw && j.av ? avMsg(j.av) : "", j.site ? "تعدّل المنتج عالموقع" : "", F.nw ? "المنتج محفوظ بـ«منتجات جديدة»، كمّلو وانشرو وقت ما بدك" : "", back ? "" : "ما قدرت رجّعو «متوفر» بالجملة، رجّعو من صفحة الجملة"].filter(Boolean).join("<br>")}</small>${j.job ? ajH(j.job, n) : `<div class="row" style="margin-top:10px"><button type="button" class="btn btn-red" data-pnow style="flex:1">اطبعهن هلق</button><button type="button" class="btn btn-ghost" data-topr style="flex:1">قائمة الطباعة</button></div>`}`;
+      if (live()) { if (G.F === F) formEnd(); else if (!G.F) tagBody(); } if (j.job) ajGo(j.job, n);
     } catch (e) {
       if (!e.net && F.sent) { F.sent = null; pend(keyF(F), null); } if (!live() || G.F !== F) return; F.busy = 0; bt.disabled = false; if (F.sent && e.st !== 401) return lock(); no(e.message); tot(); }
   }
@@ -767,9 +804,10 @@
   }
 
   // ---------- الطباعة ----------
-  const SZ = { "30x20": "30×20 مم (الأنسب)", "40x25": "40×25 مم", "40x30": "40×30 مم", "50x30": "50×30 مم", "58x40": "58×40 مم", "a24": "ورق A4 لاصق: 24 لصاقة (70×37)", "a40": "ورق A4 لاصق: 40 لصاقة (52.5×29.7)" };
-  const cfg = () => ({ sz: "30x20", pr: 0, ...ls.get("ko_brl_cfg2", {}) }), toL = (r) => ({ k: r.k, code: r.c, name: r.n, opt: r.o, p: r.p, n: r.q }), pqL = () => G.pq.flatMap((t) => t.rows.map((r) => ({ ...r, id: t.id })));
+  const SZ = { "40x25": "40×25 مم (رولك)", "30x20": "30×20 مم", "40x30": "40×30 مم", "50x30": "50×30 مم", "58x40": "58×40 مم", "a24": "ورق A4 لاصق: 24 لصاقة (70×37)", "a40": "ورق A4 لاصق: 40 لصاقة (52.5×29.7)" };
+  const cfg = () => LB, toL = (r) => ({ k: r.k, code: r.c, name: r.n, opt: r.o, p: r.p, n: r.q }), pqL = () => G.pq.flatMap((t) => t.rows.map((r) => ({ ...r, id: t.id })));
   let pqT = 0, pqD = {};
+  async function lbPut(x) { const old = LB; LB = { ...LB, ...x }; prn(); try { lbSet((await api("lbl", x)).lb); } catch (e) { LB = old; H.toast("ما انحفظ: " + esc(e.message)); } if (G && G.tab === "pr" && !G.F) prn(); }
   function pqSet(id, k, q) { // تعديل العدد: بينبعت بعد ثانية (كذا تعديل = طلب واحد)
     G.pq = G.pq.map((t) => (t.id === id ? { ...t, rows: t.rows.map((r) => (r.k === k ? { ...r, q } : r)).filter((r) => r.q > 0) } : t)).filter((t) => t.rows.length); ls.set("ko_brt", ls.get("ko_brt", []).map((r) => (r.batch.id === id ? { ...r, batch: G.pq.find((t) => t.id === id) || { ...r.batch, rows: [] } } : r)));
     pqD[id + "|" + k] = [id, k, q]; clearTimeout(pqT); pqT = setTimeout(async () => { const L = Object.values(pqD); pqD = {}; try { await api("pq", { set: L }); } catch (e) { H.toast("ما انحفظ العدد: " + esc(e.message)); } pqT = 0; }, 1100);
@@ -778,20 +816,27 @@
   function prn() {
     const box = $("[data-tb]"), c = cfg(), L = pqL(), n = sumQ(L); if (!box) return; const [w, h] = dim(c.sz), z = Math.min(w < 34 ? 2.4 : 1.7, 300 / (w * 3.78));
     if (!G.fr) { box.innerHTML = G.er ? `<div class="empty"><b>${esc(G.er)}</b>عم نجرّب لحالنا كل شوي.</div>` : '<div class="loading">عم نجيب قائمة الطباعة…</div>'; return; }
-    const J = jobGet(), jb = J ? jobBox(J) : "";
-    if (!L.length) { box.innerHTML = jb + `<p class="brx-note">ما في لصاقات ناطرة. يلي بتطالعو من الموبايل بيطلع هون لحالو، حتى لو فاتح الصفحة من الكمبيوتر.</p>`; return; }
-    box.innerHTML = `${jb}${G.ask ? `<div class="brx-box brx-ok"><b>انطبعو كلهن مظبوط؟</b><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-askok style="flex:1">إي، شيلهن من هون</button><button type="button" class="btn btn-ghost" data-askno style="flex:1">لأ، خلّيهن</button></div></div>` : ""}<div class="brx-box">${L.map((r) => `<div class="brx-li" data-pi="${esc(r.id)}" data-k="${esc(r.k)}"><div><b>${nmH(r.n)}</b>${r.o ? `<small style="color:inherit;font-weight:600">${esc(r.o)}</small>` : ""}<small><bdi dir="ltr">${esc(r.c)}</bdi></small></div><input data-pn inputmode="numeric" value="${r.q}" style="width:72px;flex:none;text-align:center" aria-label="عدد اللصاقات"><button type="button" class="brx-x" data-px aria-label="شيل">✕</button></div>`).join("")}</div>
-      <div class="brx-box brx-f"><div class="brx-pv" style="width:${Math.round(w * 3.78 * z)}px;height:${Math.round(h * 3.78 * z)}px"><iframe title="شكل اللصاقة" tabindex="-1" scrolling="no" style="width:${w}mm;height:${h}mm;transform:scale(${z.toFixed(3)})"></iframe></div><select data-psz aria-label="قياس اللصاقة">${Object.keys(SZ).map((k) => `<option value="${k}"${k === c.sz ? " selected" : ""}>${SZ[k]}</option>`).join("")}</select><label class="brx-ck"><input type="checkbox" data-ppr${c.pr ? " checked" : ""}><span>اطبع السعر كمان</span></label>${TOUCH() ? `<button type="button" class="btn btn-red brx-wide" data-psend${J ? " disabled" : ""}><span data-pcnt>اطبع ${lbl(n)}</span></button><small>بتطلع من الطابعة الموصولة بالكمبيوتر، إذا صفحة الطباعة مفتوحة عليه.</small><button type="button" class="brx-lk" data-print>الطابعة موصولة بالهاتف؟ اطبع من هون</button>` : `<button type="button" class="btn btn-red brx-wide" data-print><span data-pcnt>اطبع ${lbl(n)}</span></button><a class="btn btn-ghost brx-wide" href="#/branch/${G.b}/print">خلّي هالكمبيوتر يطبع من الهاتف</a>`}<div class="row"><button type="button" class="brx-lk" data-print1>جرّب لصاقة وحدة أول</button><button type="button" class="brx-lk" data-pclear>فضّي القائمة</button></div></div>`;
-    box.querySelector("iframe").srcdoc = sheet([{ ...toL(L[0]), n: 1 }], 1);
+    const J = jobGet(), jb = J ? jobBox(J) : "", W = G.wait, one = ([op, at, q, t, k], b) => `<div class="brx-li"><div><b>${nmH(t)}</b><small>${lbl(q)}${k > 1 ? ` · ${k} أنواع` : ""} · ${dt(at)}</small></div>${b}</div>`;
+    const S1 = L[0] ? toL(L[0]) : { k: "t", code: "2000000000008", name: "لصاقة تجربة KO SPORT", opt: "أسود / 12oz", p: 10 }; // معاينة: أول وحدة ناطرة، أو مثال
+    box.innerHTML = `<p class="brx-note" data-pst>${pstT()}</p>${jb}${W.length ? `<div class="brx-box"><h2>ناطرين الكمبيوتر</h2><p class="brx-note" style="margin:0 0 6px">افتح «طباعة اللصاقات» من سطح المكتب، وبيطلعو لحالهن.</p>${W.map((w) => one(w, `<button type="button" class="brx-lk" data-wx="${esc(w[0])}">الغيها</button>`)).join("")}</div>` : ""}${G.ask ? `<div class="brx-box brx-ok"><b>انطبعو كلهن مظبوط؟</b><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-askok style="flex:1">إي، شيلهن من هون</button><button type="button" class="btn btn-ghost" data-askno style="flex:1">لأ، خلّيهن</button></div></div>` : ""}
+      ${L.length ? `<div class="brx-box"><h2>ناطرين كبسة منك</h2>${L.map((r) => `<div class="brx-li" data-pi="${esc(r.id)}" data-k="${esc(r.k)}"><div><b>${nmH(r.n)}</b>${r.o ? `<small style="color:inherit;font-weight:600">${esc(r.o)}</small>` : ""}<small><bdi dir="ltr">${esc(r.c)}</bdi></small></div><input data-pn inputmode="numeric" value="${r.q}" style="width:72px;flex:none;text-align:center" aria-label="عدد اللصاقات"><button type="button" class="brx-x" data-px aria-label="شيل">✕</button></div>`).join("")}
+        <div class="brx-f" style="margin-top:12px">${TOUCH() ? `<button type="button" class="btn btn-red brx-wide" data-psend${J ? " disabled" : ""}><span data-pcnt>اطبع ${lbl(n)}</span></button><small>بتطلع من الطابعة الموصولة بالكمبيوتر.</small><button type="button" class="brx-lk" data-print>الطابعة موصولة بالهاتف؟ اطبع من هون</button>` : `<button type="button" class="btn btn-red brx-wide" data-print><span data-pcnt>اطبع ${lbl(n)}</span></button>`}<div class="row"><button type="button" class="brx-lk" data-print1>جرّب لصاقة وحدة أول</button><button type="button" class="brx-lk" data-pclear>فضّي القائمة</button></div></div></div>` : !W.length && !J ? `<p class="brx-note">${c.au ? "ما في شي ناطر. أول ما تحفظ أي منتج، لصاقاتو بتنطبع لحالها." : "ما في لصاقات ناطرة. يلي بتطالعو من الموبايل بيطلع هون لحالو، حتى لو فاتح الصفحة من الكمبيوتر."}</p>` : ""}
+      ${G.done.length ? `<div class="brx-box"><h2>آخر الطباعات</h2>${G.done.slice(0, G.dn || 5).map((d) => one(d, `<button type="button" class="brx-lk" data-agn="${esc(d[0])}">كمان مرة</button>`)).join("")}${G.done.length > (G.dn || 5) ? `<button type="button" class="brx-lk" data-dmore>شوف كمان</button>` : ""}</div>` : ""}
+      <div class="brx-box brx-f"><h2 style="margin:0">شكل اللصاقة</h2><div class="brx-pv" style="width:${Math.round(w * 3.78 * z)}px;height:${Math.round(h * 3.78 * z)}px"><iframe title="شكل اللصاقة" tabindex="-1" scrolling="no" style="width:${w}mm;height:${h}mm;transform:scale(${z.toFixed(3)})"></iframe></div><select data-psz aria-label="قياس اللصاقة">${Object.keys(SZ).map((k) => `<option value="${k}"${k === c.sz ? " selected" : ""}>${SZ[k]}</option>`).join("")}</select><label class="brx-ck"><input type="checkbox" data-pau${c.au ? " checked" : ""}><span>اللصاقات بتنطبع لحالها أول ما احفظ<small>من الطابعة الموصولة بالكمبيوتر.</small></span></label><label class="brx-ck"><input type="checkbox" data-ppr${c.pr ? " checked" : ""}><span>اطبع السعر كمان</span></label><button type="button" class="btn btn-ghost brx-wide" data-ptest>اطبع لصاقة تجربة</button>${TOUCH() ? "" : `<a class="brx-lk" href="#/branch/${G.b}/print" style="justify-self:start">صفحة الطباعة تبع هالكمبيوتر</a>`}</div>`;
+    box.querySelector(".brx-pv iframe").srcdoc = sheet([{ ...S1, n: 1 }], 1);
   }
+  const pstT = () => { const x = G.pst; return !x ? "لسا ما في كمبيوتر مركّب للطباعة. افتح الموقع من الكمبيوتر الموصولة عليه الطابعة، وبحسابك بتلاقي «طابعة اللصاقات»." : `كمبيوتر الطباعة${x.n ? ` «${esc(x.n)}»` : ""}: ${x.seen && Date.now() + G.off - x.seen < 40e3 ? "شغّال هلق ✓" : x.seen ? "مسكّر من " + dt(x.seen) : "ما عم نشوفو هلق"}`; }, pstLine = () => { const x = $("[data-pst]"); if (x) x.innerHTML = pstT(); };
   const dim = (sz) => ({ a24: [70, 37], a40: [52.5, 29.7] }[sz] || sz.split("x").map(Number));
 
   const onTagIn = (e) => { const t = e.target, F = G.F; if (t.matches("[data-tf]")) { G.f = t.value; G.lim = 40; return tagList(); } if (t.matches("[data-pn]")) { const li = t.closest("[data-pi]"), v = int(t.value); if (v) { pqSet(li.dataset.pi, li.dataset.k, v); const b = $("[data-pcnt]"); if (b) b.textContent = "اطبع " + lbl(sumQ(pqL())); } return; } if (!F) return;
     if (t.matches("[data-rq]")) { F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); tav(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
   async function onTag(e) {
     const at = (q) => e.target.closest(q), F = G.F; let x;
-    if (at("[data-topr]")) { G.tab = "pr"; G.msg = ""; return tagBody(); }
-    if ((x = at("[data-tt]"))) { G.tab = x.dataset.tt; if (G.tab !== "no") G.msg = ""; return tagBody(); }
+    if (at("[data-topr]")) { G.tab = "pr"; G.msg = ""; tagBody(); return void pqPull(); }
+    if ((x = at("[data-agn]"))) return void again(x); if (at("[data-dmore]")) { G.dn = 15; return prn(); }
+    if ((x = at("[data-wx]"))) { x.disabled = true; try { const r = await api("job", { op: x.dataset.wx, cancel: 1 }); H.toast(r.st === "d" ? "الكمبيوتر أخدها قبل ما تنلغى" : "انلغت"); G.wait = G.wait.filter((w) => w[0] !== x.dataset.wx); tagCnt(); prn(); } catch (er) { x.disabled = false; H.toast(esc(er.message)); } return; }
+    if ((x = at("[data-ptest]"))) { const op = newOp(); x.disabled = true; try { await api("job", { op, ts: Date.now() + (G.off || 0), rows: [{ k: "t", c: "2000000000008", n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], sz: LB.sz, pr: LB.pr }); if (x.isConnected) { const o = x.parentNode.querySelector("[data-aj]"); if (o) o.remove(); x.insertAdjacentHTML("afterend", ajH(op, 1)); ajGo(op, 1); } } catch (er) { H.toast(esc(er.message)); } x.disabled = false; return; }
+    if ((x = at("[data-tt]"))) { G.tab = x.dataset.tt; if (G.tab !== "no") G.msg = ""; tagBody(); return void pqPull(); }
     if (at("[data-tback]")) return formEnd(); if (at("[data-tnew]")) { G.msg = ""; return tform(null); } if ((x = at("[data-tp]"))) { const y = S.by.get(x.dataset.tp); if (!y) return; G.msg = ""; return tform(y); } if ((x = at("[data-td]"))) { G.msg = ""; return pub(x.dataset.td); }
     if (at("[data-tmore]")) { G.lim += 80; return tagList(); }
     if ((x = at("[data-wh]"))) { F.w = x.dataset.wh; $("[data-whb]").innerHTML = WH(F); const c = $("[data-tsite]"); if (c) { F.site = F.w ? 1 : 0; c.checked = !!F.w; } tav(); return; } // لصاقات بس = ما وصلت بضاعة: المنتج عالموقع ما بيتغيّر (ولا بتوصل رسايل «رجع متوفر»)
@@ -848,38 +893,55 @@
     if (G !== me) return; if (late !== !!j.l) { const k = jobGet(); if (k) { jobSet({ ...k, l: late ? 1 : 0 }); jobShow(); } }
     jT = setTimeout(jobTick, next, me);
   }
-  // الكمبيوتر: صفحة بتضل مفتوحة، بتسأل كل 4 ثواني (وكل 20 ثانية من التخزين الأساسي) وبتطبع لحالها. كروم لازم ينفتح بـ --kiosk-printing لحتى ما يسأل كل مرة
+  // الكمبيوتر: صفحة بتضل مفتوحة، بتسأل كل 4 ثواني (كل ثانيتين وهوي عم يدخّل بضاعة، وكل 5 مرات من التخزين الأساسي) وبتطبع لحالها. كروم لازم ينفتح بـ --kiosk-printing لحتى ما يسأل كل مرة
+  // (v892) التركيب: ملف واحد من حسابو (setup.js). بيفتح هالصفحة مع تذكرة (?st=)، وبتنبدل بمفتاح (ko_stk) بيسحب اللصاقات بس: الكمبيوتر ما بيكون فايت على حساب حدا. وكمبيوتر واحد بس بيطبع (pst بالسيرفر)
   const KIOSK = () => `cmd /c start "" ${/Edg\//.test(navigator.userAgent) ? "msedge" : "chrome"} --kiosk-printing --disable-background-timer-throttling --user-data-dir="%LOCALAPPDATA%\\KOPrint" --app=https://ko-sport.online/ar/branch/${T_B}/print`;
   let T_B = "m";
-  function station(b) {
-    T = S = G = null; T_B = b; document.title = "صفحة الطباعة"; const id = newOp(), born = Date.now(); let n = 0, ask = 0, free = null, wl = null; const log = [];
-    shell(`<div data-stn><div class="crumbs"><a href="#/branch/${b}/tags">باركودات ولصاقات</a></div><h1 class="page-title" style="margin-bottom:10px">صفحة الطباعة</h1><div class="brx-box" data-ss><b data-st>عم نوصل…</b><small data-sd style="display:block;margin-top:4px"></small></div><div class="brx-box" data-sl hidden></div>
-      <div class="brx-box"><h2>أول مرة عالكمبيوتر</h2><ol style="margin:0;padding-inline-start:20px;line-height:1.9"><li>خلّي طابعة اللصاقات هي الطابعة الأساسية بالويندوز، وقياس ورقها ${dim(cfg().sz).join("×")} مم.</li><li>اكبس «انسخ الأمر».</li><li>عسطح المكتب: كبسة يمين، «جديد»، «اختصار». الصق الأمر، اكبس «التالي»، وسمّيه «طباعة».</li><li>افتح الاختصار وسجّل دخول بحسابك مرة وحدة. بعدها سكّرو وافتحو من جديد.</li><li>اكبس «اطبع لصاقة تجربة». إذا طلعت لحالها بلا ما يسأل، خلص. من الهاتف بس بتكبس «اطبع».</li></ol><div class="row" style="margin-top:12px"><button type="button" class="btn btn-dark" data-scp style="flex:1">انسخ الأمر</button><button type="button" class="btn btn-ghost" data-stest style="flex:1">اطبع لصاقة تجربة</button></div><code data-cmd dir="ltr" style="display:block;margin-top:10px;font-size:12px;overflow-wrap:anywhere;user-select:all;text-align:left"></code></div></div>`);
-    const me = root, on = () => me.isConnected && root === me, say2 = (t, d, bad) => { $("[data-st]", me).textContent = t; $("[data-sd]", me).textContent = d; $("[data-ss]", me).classList.toggle("brx-ok", !bad); }; $("[data-cmd]", me).textContent = KIOSK();
-    const ready = () => say2("جاهز، ناطر الهاتف", ask ? "المتصفح عم يسأل قبل كل طباعة. لحتى يطبع لحالو، افتح الصفحة من الاختصار (الخطوات تحت)." : "اترك هالصفحة مفتوحة والكمبيوتر صاحي.");
+  async function station(b) {
+    T = S = G = null; T_B = b; document.title = "صفحة الطباعة"; let own = !!H.own && !ls.get("ko_stk", ""), test = 0; const Q = new URLSearchParams(location.search), tk = Q.get("st"), id = newOp(); let sid = ls.get("ko_stid", ""); if (!sid) ls.set("ko_stid", (sid = newOp().slice(0, 14)));
+    if (tk) { // فتحها ملف التركيب
+      history.replaceState(history.state, "", location.pathname); shell('<div class="loading">عم نجهّز الطباعة…</div>'); const me = root;
+      for (let i = 0; ; i++) { try { const j = await api("st-take", { t: tk, n: Q.get("n") || "" }); ls.set("ko_stk", j.key); own = false; test = 1; break; } catch (e) { if (!me.isConnected) return; if (e.net && i < 40) { await nap(3000); continue; } if (!ls.get("ko_stk", "") && !H.own) return fail(e, () => location.reload()); H.toast(esc(e.message)); break; } }
+      if (!me.isConnected) return;
+    }
+    if (TOUCH() && !/Windows NT/.test(navigator.userAgent)) return shell(`<div class="empty"><b>هالصفحة للكمبيوتر الموصولة عليه الطابعة</b>من الموبايل ما بدها شي: احفظ أي منتج وبتنطبع لصاقاتو.<br><a class="btn btn-dark" href="#/branch/${b}/tags" style="margin-top:14px">باركودات ولصاقات</a></div>`);
+    const born = Date.now(); let n = 0, ask = 0, end = 0, wl = null, hot = 0, off = 0; const log = [];
+    const OL = (L) => `<ol style="margin:0;padding-inline-start:20px;line-height:1.9">${L.map((t) => `<li>${t}</li>`).join("")}</ol>`;
+    shell(`<div data-stn>${own ? `<div class="crumbs"><a href="#/branch/${b}/tags">باركودات ولصاقات</a></div>` : ""}<h1 class="page-title" style="margin-bottom:10px">صفحة الطباعة</h1><div class="brx-box" data-ss><b data-st>عم نوصل…</b><small data-sd style="display:block;margin-top:4px"></small><button type="button" class="btn btn-dark" data-son style="margin-top:12px" hidden>اطبع من هون</button></div><button type="button" class="btn btn-ghost brx-wide" data-stest style="margin-bottom:12px">اطبع لصاقة تجربة</button><div class="brx-box" data-sl hidden></div>
+      ${own ? `<div class="brx-box"><h2>خلّي كلشي لحالو</h2><p class="brx-note">ملف واحد بيظبط قياس الطابعة، وبيخلّي هالصفحة تفتح لحالها كل ما يشتغل الكمبيوتر. على هالكمبيوتر أو على أي واحد تاني.</p><div data-setup></div></div>
+      <div class="brx-box"><h2>أو بإيدك</h2>${OL([`خلّي طابعة اللصاقات هي الطابعة الأساسية بالويندوز، وقياس ورقها <span data-ssz>${dim(cfg().sz).join("×")}</span> مم.`, "اكبس «انسخ الأمر».", "عسطح المكتب: كبسة يمين، «جديد»، «اختصار». الصق الأمر، اكبس «التالي»، وسمّيه «طباعة اللصاقات».", "افتح الاختصار وسجّل دخول بحسابك مرة وحدة. بعدها سكّرو وافتحو من جديد."])}<button type="button" class="btn btn-ghost brx-wide" data-scp style="margin-top:12px">انسخ الأمر</button><code data-cmd dir="ltr" style="display:block;margin-top:10px;font-size:12px;overflow-wrap:anywhere;user-select:all;text-align:left"></code></div>` : ""}</div>`);
+    const me = root, on = () => me.isConnected && root === me && !end, say2 = (t, d, bad, bt) => { $("[data-st]", me).textContent = t; $("[data-sd]", me).textContent = d; $("[data-ss]", me).classList.toggle("brx-ok", !bad); $("[data-son]", me).hidden = !bt; };
+    if (own) { $("[data-cmd]", me).textContent = KIOSK(); setupGo($("[data-setup]", me), b); } api("lbl").then((j) => { lbSet(j.lb); const z = $("[data-ssz]", me); if (z) z.textContent = dim(cfg().sz).join("×"); }, () => {});
+    const ready = () => say2("جاهز للطباعة", ask ? "المتصفح عم يسأل قبل كل طباعة. لحتى يطبع لحالو، افتح الصفحة من أيقونة «طباعة اللصاقات» يلي عسطح المكتب." : "اترك هالصفحة مفتوحة والكمبيوتر صاحي. أي منتج بتحفظو من الهاتف، لصاقاتو بتطلع لحالها.");
     async function put(rows, sz, pr) {
       const f = document.createElement("iframe"); f.title = "طباعة"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = sheet(rows.map(toL), 0, 0, { sz, pr }); document.body.appendChild(f); await Promise.race([ld, new Promise((r) => setTimeout(r, 5000))]); await new Promise((r) => setTimeout(r, 250));
-      const t = Date.now(); f.contentWindow.focus(); f.contentWindow.print(); ask = Date.now() - t > 2500 ? 1 : 0; setTimeout(() => f.remove(), 60e3);
+      const t = Date.now(); f.contentWindow.focus(); f.contentWindow.print(); ask = Date.now() - t > 2500 + rows.reduce((a, r) => a + r.q, 0) * 30 ? 1 : 0; setTimeout(() => f.remove(), 60e3);
     }
+    const one = () => { const c = cfg(); return put([{ k: "t", c: "2000000000008", n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], c.sz, c.pr); };
     async function tick() {
-      if (!on()) { if (free) free(); if (wl) wl.release().catch(() => {}); return; } let wait = 4000;
+      if (!on()) { if (wl) wl.release().catch(() => {}); return; } let wait = Date.now() - hot < 600e3 ? 2000 : 4000; // عم يدخّل بضاعة هلق: منسأل أسرع
       try {
-        const { jobs } = await api("jobs" + (n++ % 5 ? "" : "?f=1")); if (!on()) return tick();
+        const q = [n++ % 5 ? "" : "f=1", sid && "st=" + sid].filter(Boolean).join("&"), { jobs, off: o } = await api("jobs?" + q); if (!on()) return tick(); off = !!o;
+        if (o) { say2("الطباعة هلق على كمبيوتر تاني", `اللصاقات عم تطلع من «${o}». الطابعة موصولة هون؟ اكبس الزر.`, 1, 1); return void setTimeout(tick, 8000); }
         for (const j of jobs) {
-          const dn = ls.get("ko_brjd", []); if (dn.includes(j.op)) continue; const k = j.rows.reduce((a, r) => a + r.q, 0); if (!(await api("jobs", { op: j.op, s: id })).ok) continue; if (!on()) return tick();
-          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr); log.unshift([Date.now(), k]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 6).map((x) => `<div class="brx-li"><b>${lbl(x[1])}</b><small>${tm(x[0])}</small></div>`).join("");
+          const dn = ls.get("ko_brjd", []); if (dn.includes(j.op)) continue; const k = j.rows.reduce((a, r) => a + r.q, 0); if (!(await api("jobs", { op: j.op, s: id, st: sid })).ok) continue; if (!on()) return tick();
+          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr); hot = Date.now(); wait = 2000; log.unshift([hot, k, j.rows[0].n, j.rows.length]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");
         }
+        if (test) { test = 0; say2("عم تطلع لصاقة تجربة…", ""); await one(); }
         ready(); if (!jobs.length && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
-      } catch (e) { wait = 8000; if (on()) e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
+      } catch (e) { wait = 8000; if (on()) e.st === 401 && !own ? say2("هالكمبيوتر بدو تركيب من جديد", "من حسابك بالموقع: «شغّل الطابعة على هالكمبيوتر».", 1) : e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
       setTimeout(tick, wait);
     }
     const wake = async () => { try { if (navigator.wakeLock && !document.hidden) wl = await navigator.wakeLock.request("screen"); } catch (e) {} }; document.addEventListener("visibilitychange", function v() { if (!on()) return document.removeEventListener("visibilitychange", v); wake(); });
     me.addEventListener("click", async (e) => {
+      let x; if ((x = e.target.closest("[data-son]"))) { x.disabled = true; try { await api("st-on", { id: sid }); say2("لحظة…", ""); } catch (er) { H.toast(esc(er.message)); } x.disabled = false; }
       if (e.target.closest("[data-scp]")) { try { await navigator.clipboard.writeText(KIOSK()); H.toast("انتسخ ✓"); } catch (er) { const r = document.createRange(); r.selectNodeContents($("[data-cmd]", me)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); H.toast("حدّدتلك الأمر، اكبس Ctrl+C"); } }
-      if (e.target.closest("[data-stest]")) { const c = cfg(); await put([{ k: "t", c: "2000000000008", n: "لصاقة تجربة", o: "أسود / 12oz", p: 10, q: 1 }], c.sz, c.pr); if (free || !navigator.locks) ready(); }
+      if (e.target.closest("[data-stest]")) { await one(); if (!off && !end) ready(); }
     });
-    wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { ifAvailable: true }, (k) => { if (!k) return say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. سكّر هي أو هديك.", 1); return new Promise((r) => { free = r; tick(); }); }); else tick();
+    wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else tick(); // آخر نافذة انفتحت هي يلي بتطبع
   }
+  // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
+  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=892"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;
@@ -895,5 +957,5 @@
     if ((x = at("[data-savecost]"))) { const set = {}; for (const [k, v] of Object.entries(O.ch)) { const n = lat(v).trim(); if (n && !(parseFloat(n) >= 0)) return H.toast("في كلفة مو رقم، صلّحها"); set[k] = n === "" ? "" : parseFloat(n); } return run(async () => { const j = await api("cost", { set }); O.d.cost = j.cost; O.ch = {}; H.toast("انحفظت الكلفة ✓"); if (live()) { x.textContent = "احفظ"; list(); } }); }
   }
 
-  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.own && H.sub === "print" ? station(b) : H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
+  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.sub === "print" && (H.own || ls.get("ko_stk", "") || /[?&]st=/.test(location.search)) ? station(b) : H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
 })();

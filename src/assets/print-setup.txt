@@ -1,0 +1,128 @@
+#KO#
+# KO SPORT: بيجهّز طابعة اللصاقات على هالكمبيوتر (صاحب المتجر بيشغّلو مرة وحدة من حسابو)
+# شو بيعمل: 1) بيلاقي الطابعة  2) بيحط قياس اللصاقة 40×25  3) بيخلّيها الطابعة الأساسية  4) أيقونة على سطح المكتب وبتفتح مع الويندوز  5) بيفتح صفحة الطباعة
+$ErrorActionPreference = 'Stop'
+$KO = @{ t = '__T__'; b = '__B__'; w = 40; h = 25; site = 'https://ko-sport.online'; log = @() }
+if (-not $KoTest) { $KoTest = @{} }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 } catch {}
+
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class KoPrn {
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int DocumentProperties(IntPtr w, IntPtr h, string n, IntPtr o, IntPtr i, int m);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool SetPrinter(IntPtr h, int level, IntPtr p, int c);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SetDefaultPrinter(string n);
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateIC(string d, string n, string o, IntPtr m);
+  [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr d, int i);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr d);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int DeviceCapabilities(string n, string port, short cap, IntPtr o, IntPtr dm);
+  static short S(byte[] b, int o) { return BitConverter.ToInt16(b, o); }
+  static void P(byte[] b, int o, short v) { BitConverter.GetBytes(v).CopyTo(b, o); }
+  static byte[] Doc(IntPtr h, string n, byte[] src) { // src = null: إعدادات الطابعة هلق. غير هيك: التعريف بيراجع يلي بعتناه وبيرجّعو مظبوط
+    int need = DocumentProperties(IntPtr.Zero, h, n, IntPtr.Zero, IntPtr.Zero, 0); if (need <= 0) return null;
+    IntPtr o = Marshal.AllocHGlobal(need + 65536), i = IntPtr.Zero;
+    try { if (src != null) { i = Marshal.AllocHGlobal(src.Length + 65536); Marshal.Copy(src, 0, i, src.Length); }
+      if (DocumentProperties(IntPtr.Zero, h, n, o, i, src == null ? 2 : 10) < 0) return null;
+      int len = (ushort)Marshal.ReadInt16(o, 68) + (ushort)Marshal.ReadInt16(o, 70); byte[] b = new byte[len]; Marshal.Copy(o, b, 0, len); return b; }
+    finally { Marshal.FreeHGlobal(o); if (i != IntPtr.Zero) Marshal.FreeHGlobal(i); }
+  }
+  // عرض وارتفاع مساحة الطباعة وارتفاع اللصاقة كلها، بالميليمتر
+  static double[] Caps(string n, byte[] dm) {
+    IntPtr p = Marshal.AllocHGlobal(dm.Length); Marshal.Copy(dm, 0, p, dm.Length); IntPtr d = CreateIC("WINSPOOL", n, null, p); Marshal.FreeHGlobal(p); if (d == IntPtr.Zero) return null;
+    double x = GetDeviceCaps(d, 88) / 25.4, y = GetDeviceCaps(d, 90) / 25.4; double[] r = new double[] { GetDeviceCaps(d, 8) / x, GetDeviceCaps(d, 10) / y, GetDeviceCaps(d, 111) / y, GetDeviceCaps(d, 88) }; DeleteDC(d); return r;
+  }
+  // قياسات جاهزة بالتعريف قريبة من لصاقتنا: [رقمها، عرض، طول]
+  static System.Collections.Generic.List<int[]> Ready(string n, int w, int l) {
+    System.Collections.Generic.List<int[]> r = new System.Collections.Generic.List<int[]>(); int c = DeviceCapabilities(n, null, 2, IntPtr.Zero, IntPtr.Zero); if (c <= 0 || c > 2000) return r;
+    IntPtr a = Marshal.AllocHGlobal(c * 2 + 64), z = Marshal.AllocHGlobal(c * 8 + 64); try { if (DeviceCapabilities(n, null, 2, a, IntPtr.Zero) > 0 && DeviceCapabilities(n, null, 3, z, IntPtr.Zero) > 0) for (int i = 0; i < c; i++) { int x = Marshal.ReadInt32(z, i * 8), y = Marshal.ReadInt32(z, i * 8 + 4); if (Math.Abs(x - w) <= 30 && Math.Abs(y - l) <= 12) r.Add(new int[] { (ushort)Marshal.ReadInt16(a, i * 2), x, y }); } } finally { Marshal.FreeHGlobal(a); Marshal.FreeHGlobal(z); } return r;
+  }
+  static byte[] Size(byte[] src, int id, int w, int l) {
+    byte[] b = (byte[])src.Clone(); BitConverter.GetBytes((uint)(BitConverter.ToUInt32(b, 72) | 0x1 | 0x2 | 0x4 | 0x8)).CopyTo(b, 72);
+    P(b, 76, 1); P(b, 78, (short)id); P(b, 80, (short)l); P(b, 82, (short)w); for (int i = 102; i < 166; i++) b[i] = 0; if (id == 256) Encoding.Unicode.GetBytes("USER").CopyTo(b, 102); return b;
+  }
+  [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class Lnk { }
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")] interface ILnk {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder f, int c, IntPtr d, int l); void GetIDList(out IntPtr p); void SetIDList(IntPtr p);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder n, int c); void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string n);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder d, int c); void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string d);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder a, int c); void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string a);
+    void GetHotkey(out short h); void SetHotkey(short h); void GetShowCmd(out int s); void SetShowCmd(int s);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder p, int c, out int i); void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string p, int i);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string p, int r); void Resolve(IntPtr h, int f); void SetPath([MarshalAs(UnmanagedType.LPWStr)] string f);
+  }
+  public static void Icon(string file, string exe, string args, string icon, int index) {
+    ILnk l = (ILnk)new Lnk(); l.SetPath(exe); l.SetArguments(args); l.SetWorkingDirectory(System.IO.Path.GetDirectoryName(exe)); l.SetIconLocation(icon, index); l.SetDescription("KO SPORT"); ((System.Runtime.InteropServices.ComTypes.IPersistFile)l).Save(file, true);
+  }
+  public static string Apply(string n, int wmm, int hmm, string priv) {
+    IntPtr h; if (!OpenPrinter(n, out h, IntPtr.Zero)) return "err open " + Marshal.GetLastWin32Error();
+    try {
+      byte[] d = Doc(h, n, null); if (d == null) return "err read"; int ds = (ushort)S(d, 68), ex = (ushort)S(d, 70), dv = (ushort)S(d, 66); string info = "drv " + dv + " extra " + ex + " was " + S(d, 82) + "x" + S(d, 80);
+      byte[] k = null; // نفس تعريف الطابعة يلي انجرّب ومشي: مناخد كل إعداداتو (الغمق، القص، بلا تنقيط)
+      if (priv != "" && ds == 220 && ex == 1304 && dv == 0x702) { k = (byte[])d.Clone(); for (int i = 220; i < k.Length; i++) k[i] = 0; foreach (string r in priv.Split(' ')) { string[] q = r.Split(':'); int o = 220 + Convert.ToInt32(q[0], 16); for (int i = 0; i < q[1].Length; i += 2) k[o++] = Convert.ToByte(q[1].Substring(i, 2), 16); } }
+      byte[] best = null; double bs = 1e9; string bi = ""; System.Collections.Generic.List<int[]> T = new System.Collections.Generic.List<int[]>(); T.Add(new int[] { 256, wmm * 10 + 25, hmm * 10 }); T.Add(new int[] { 256, wmm * 10, hmm * 10 }); T.AddRange(Ready(n, wmm * 10, hmm * 10));
+      foreach (byte[] src in new byte[][] { k, d }) { if (src == null) continue;
+        foreach (int[] w in T) { byte[] m = Doc(h, n, Size(src, w[0], w[1], w[2])); if (m == null) continue; double[] c = Caps(n, m); if (c == null) continue; double s = Math.Abs(c[0] - wmm) + 2 * Math.Abs(c[2] - hmm); if (s < bs - 0.2) { bs = s; best = m; bi = (src == k ? "ko " : "own ") + w[0] + ":" + w[1] + " -> " + c[0].ToString("0.0") + "x" + c[1].ToString("0.0") + "/" + c[2].ToString("0.0") + " dpi " + c[3]; } } }
+      if (best == null || bs > 3) return "err size " + bs.ToString("0.0") + " | " + bi + " | " + info;
+      IntPtr p = Marshal.AllocHGlobal(best.Length), pi = Marshal.AllocHGlobal(IntPtr.Size); Marshal.Copy(best, 0, p, best.Length); Marshal.WriteIntPtr(pi, p); bool ok = SetPrinter(h, 9, pi, 0); int e = Marshal.GetLastWin32Error(); Marshal.FreeHGlobal(p); Marshal.FreeHGlobal(pi);
+      if (!ok) return "err set " + e + " | " + bi + " | " + info;
+      IntPtr z; SendMessageTimeout((IntPtr)0xffff, 0x1B, IntPtr.Zero, n, 2, 1000, out z);
+      double[] f = Caps(n, Doc(h, n, null)); if (f == null || Math.Abs(f[0] - wmm) > 3 || Math.Abs(f[2] - hmm) > 1.5) return "err check | " + bi + " | " + info; return "ok " + bi + " | " + info;
+    } finally { ClosePrinter(h); }
+  }
+}
+'@
+
+$F = New-Object Windows.Forms.Form
+$F.Text = 'KO SPORT'; $F.ClientSize = New-Object Drawing.Size(520, 430); $F.StartPosition = 'CenterScreen'; $F.FormBorderStyle = 'FixedDialog'; $F.MaximizeBox = $false; $F.MinimizeBox = $false; $F.RightToLeft = 'Yes'; $F.RightToLeftLayout = $true; $F.TopMost = $true; $F.BackColor = 'White'; $F.Font = New-Object Drawing.Font('Segoe UI', 11)
+$H1 = New-Object Windows.Forms.Label; $H1.Text = 'عم نجهّز طابعة اللصاقات'; $H1.Font = New-Object Drawing.Font('Segoe UI', 17, [Drawing.FontStyle]::Bold); $H1.SetBounds(24, 20, 472, 40); $F.Controls.Add($H1)
+$TX = New-Object Windows.Forms.Label; $TX.SetBounds(24, 74, 472, 270); $F.Controls.Add($TX)
+$BT = New-Object Windows.Forms.Button; $BT.SetBounds(24, 362, 472, 48); $BT.FlatStyle = 'Flat'; $BT.BackColor = 'Black'; $BT.ForeColor = 'White'; $BT.Font = New-Object Drawing.Font('Segoe UI', 12, [Drawing.FontStyle]::Bold); $BT.Text = 'لحظة…'; $BT.Enabled = $false; $F.Controls.Add($BT)
+$KO.lines = New-Object Collections.ArrayList
+function Say($t, $same) { if ($same -and $KO.lines.Count) { $KO.lines[$KO.lines.Count - 1] = $t } else { [void]$KO.lines.Add($t) }; $TX.Text = ($KO.lines -join "`r`n`r`n"); [Windows.Forms.Application]::DoEvents() }
+function Fin($title, $btn, $again) { $H1.Text = $title; $BT.Text = $btn; $BT.Enabled = $true; $KO.again = $again; [Windows.Forms.Application]::DoEvents() }
+
+function Find-Printer {
+  $all = @(Get-WmiObject Win32_Printer | Where-Object { $_.DriverName -notmatch 'PDF|XPS|OneNote|Fax|Send To' })
+  $KO.log += 'printers ' + (($all | ForEach-Object { $_.Name + ' [' + $_.DriverName + '] ' + $_.PortName + $(if ($_.WorkOffline) { ' off' }) }) -join ' ; ')
+  $all | Where-Object { ($_.Name + ' ' + $_.DriverName) -match '365|xprinter|\bxp-?\d|label|barcode|\btsc\b|zebra|gprinter' -and ($_.Name + ' ' + $_.DriverName) -notmatch '\bxp-?(58|76|80|90)|\bpos-?(58|76|80)|receipt' } | Sort-Object { $n = $_.Name + ' ' + $_.DriverName; $s = 0; if ($n -match '365') { $s += 10 }; if ($n -match 'xprinter|\bxp-') { $s += 5 }; if ($_.PortName -match '^USB') { $s += 3 }; if (-not $_.WorkOffline) { $s += 4 }; - $s } | Select-Object -First 1
+}
+function Find-Browser {
+  foreach ($k in 'HKLM:', 'HKCU:') { $p = (Get-ItemProperty "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" -ErrorAction SilentlyContinue).'(default)'; if ($p -and (Test-Path $p.Trim('"'))) { return $p.Trim('"') } }
+  foreach ($d in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) { if ($d) { $p = Join-Path $d 'Google\Chrome\Application\chrome.exe'; if (Test-Path $p) { return $p } } }
+  foreach ($d in ${env:ProgramFiles(x86)}, $env:ProgramFiles) { if ($d) { $p = Join-Path $d 'Microsoft\Edge\Application\msedge.exe'; if (Test-Path $p) { return $p } } }
+}
+function New-Icon($dir, $exe, $arg) { [KoPrn]::Icon((Join-Path $dir 'طباعة اللصاقات.lnk'), $exe, $arg, "$env:SystemRoot\System32\shell32.dll", 16) }
+function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); [void]$c.UploadData($KO.site + '/api/branch/st-log', 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} }
+
+$PRIV = '0:a40001004d44544e0200000005000000cb00000000190000e40c 20:b80b00007017 2c:dc0500005802 40:feff 5c:370c0000da0c000010270000102700001027000010270000a00a0000c2060000b80600002c04000040010000d200000018000000000010271027102700001027 4a4:6c04010400000000ce18 4bc:020002000000120030 4cc:08000000ffffffff000000000100000050 4e4:b80b 4ec:b80b 4f8:02 500:e08c010001 510:7373737473637404'
+function Go {
+  $KO.lines.Clear(); $H1.Text = 'عم نجهّز طابعة اللصاقات'; $BT.Text = 'لحظة…'; $BT.Enabled = $false; $KO.log = @('win ' + [Environment]::OSVersion.Version + ' ps ' + $PSVersionTable.PSVersion + ' ' + [Globalization.CultureInfo]::CurrentUICulture.Name)
+  try {
+    Say 'عم دوّر على الطابعة…'; $p = Find-Printer
+    if (-not $p) { Say 'ما لقيت طابعة اللصاقات على هالكمبيوتر.' $true; Say 'شغّلها ووصّلها بالكمبيوتر، وتأكد إن تعريفها نازل، واستنّى 10 ثواني، وبعدين اكبس الزر.'; Fin 'الطابعة مو مبيّنة' 'جرّب كمان مرة' $true; Send-Log 0; return }
+    Say ('✓ لقينا الطابعة: ' + $p.Name) $true
+    Say 'عم حط قياس اللصاقة…'; $r = [KoPrn]::Apply($p.Name, $KO.w, $KO.h, $PRIV); $KO.log += 'size ' + $r; $sz = $r -like 'ok*'
+    if ($sz) { Say ('✓ القياس ' + $KO.w + '×' + $KO.h + ' مم') $true } else { Say '✕ ما قدرت حط القياس لحالي. وصل الخبر لـ Claude، احكيلو وبيصلّحها.' $true }
+    try { New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows' -Name LegacyDefaultPrinterMode -Value 1 -PropertyType DWord -Force | Out-Null } catch {} # الويندوز ما بيبدّل الطابعة الأساسية لحالو
+    $d = [KoPrn]::SetDefaultPrinter($p.Name); $KO.log += 'default ' + $d; if ($d) { Say '✓ صارت الطابعة الأساسية' } else { Say '✕ ما قدرت خلّيها الطابعة الأساسية' }
+    $exe = Find-Browser; $KO.log += 'browser ' + $exe; if (-not $exe) { Say '✕ ما لقيت كروم. نزّل كروم، وبعدين اكبس الزر.'; Fin 'بدنا كروم' 'جرّب كمان مرة' $true; Send-Log 0; return }
+    $url = $KO.site + '/ar/branch/' + $KO.b + '/print'; $arg = '--kiosk-printing --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --hide-crash-restore-bubble --disable-features=Translate,TranslateUI --user-data-dir="' + $env:LOCALAPPDATA + '\KOPrint" --app=' + $url
+    New-Icon ([Environment]::GetFolderPath('Desktop')) $exe $arg; Say '✓ أيقونة «طباعة اللصاقات» صارت على سطح المكتب'
+    if (-not $KoTest.nostart) { New-Icon ([Environment]::GetFolderPath('Startup')) $exe $arg; Say '✓ وبتفتح لحالها كل ما يشتغل الكمبيوتر' }
+    $off = $p.WorkOffline; if (-not $KoTest.noopen) { Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) })) }
+    $KO.log += 'done offline ' + $off; Send-Log ([int]$sz)
+    if ($off) { Say 'الطابعة مطفية أو مو موصولة هلق. أول ما تشغّلها بتطبع.'; Fin 'قرّبنا نخلص' 'تمام' $false }
+    elseif ($sz) { Say 'هلق بتطلع لصاقة تجربة. اترك نافذة الطباعة مفتوحة.'; Fin 'خلص، صار كلشي جاهز' 'تمام' $false }
+    else { Fin 'ناقص القياس' 'تمام' $false }
+  } catch { $KO.log += 'EX ' + $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber; Say ('صار خطأ: ' + $_.Exception.Message); Fin 'ما زبطت' 'جرّب كمان مرة' $true; Send-Log 0 }
+}
+$BT.Add_Click({ if ($KO.again) { Go } else { $F.Close() } })
+$F.Add_Shown({ $F.Activate(); Go; if ($KoTest.shot) { $TM.Start() } })
+$TM = New-Object Windows.Forms.Timer; $TM.Interval = 700; $TM.Add_Tick({ $TM.Stop(); $bm = New-Object Drawing.Bitmap($F.Width, $F.Height); $F.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $F.Width, $F.Height))); $bm.Save($KoTest.shot); $F.Close() })
+[void]$F.ShowDialog()
+if ($KoTest.shot) { $KO.log; $KO.lines }
