@@ -17,7 +17,7 @@ export const STUB = {
   // أدوات صاحب المتجر
   ownFabOn: "return false", ownEdit: "return false", ownFab: "", ownTools: "", exlWarm: "", decideTile: "", accAv: 'return ""', accRkH: 'return ""', accRank: "",
   // الجملة: سلة التاجر وحماية الشاشة (التاجر دايماً على النسخة الكاملة)
-  wsFetch: "return Promise.resolve(null)", wsCartSync: "return false", wsGuard: "", wsNudgeH: 'return ""', wsSumH: 'return ""',
+  wsFetch: "return Promise.resolve(null)", wsCartSync: "return false", wsGuard: "", wsSumH: 'return ""',
 };
 // أول سطر من المستمع أو السطر يلي بيشتغل لحالو
 export const DROP = [

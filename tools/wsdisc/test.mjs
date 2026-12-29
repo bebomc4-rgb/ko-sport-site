@@ -12,7 +12,7 @@ const api = async (ph, path, body) => { const r = await w.fetch(new Request("htt
 // قبل أول حفظ من الشباك (أو سجل قديم بلا order): أرقام WS_OFF1
 await S.put("wholesale:offers", { tier: { min: 24, pct: 2 }, loyal: { days: 30, pct: 2 } });
 let [s1, j1] = await api(N, "/api/wholesale"); const cp = (j) => Object.fromEntries(j.items.map((x) => [x.id, x.cap]));
-t("بلا حفظ: 10/15/18 والدائم 15%", j1.offers.order.map((x) => x.from + ":" + x.pct).join() === "500:10,1000:15,2000:18" && j1.offers.loyal.pct === 15 && j1.offers.mix === "max" && !("floor" in j1.offers) && !("real" in j1.offers) && !("g0" in j1.offers), j1.offers);
+t("بلا حفظ: 10/15/18 والدائم 15%", j1.offers.order.map((x) => x.from + ":" + x.pct).join() === "500:10,1000:15,2000:18" && j1.offers.loyal.pct === 15 && j1.offers.tier.pct === 0 && j1.offers.mix === "max" && !("floor" in j1.offers) && !("real" in j1.offers) && !("g0" in j1.offers), j1.offers);
 t("بلا حفظ: القسم المحمي بيوقف عند السعر المكتوب بس", cp(j1).wloc === 13 && cp(j1).wcheap === 13 && cp(j1).wfor === undefined && cp(j1).wsz === undefined, cp(j1));
 await api(O, "/api/wholesale/own", { act: "offers", tier: { min: 24, pct: 2 }, loyal: { days: 30, pct: 2 } }); [s1, j1] = await api(N, "/api/wholesale"); t("حفظ من صفحة قديمة ما بيلغي الأرقام", j1.offers.order.length === 3 && j1.offers.loyal.pct === 15, j1.offers);
 // عروض صاحب المتجر (أرقام تجربة)
@@ -28,17 +28,17 @@ const cars = (((await (await w.fetch(new Request("https://ko-sport.online/api/se
 for (const c of cars) for (const g of c.govs || []) if (!SH && (g.branches || []).length) SH = { carrier: c.id, branch: g.branches[0].name, gov: g.name };
 const order = async (ph, items) => { const b = { items: items.map(([id, qty, s]) => ({ id: "ws:" + id, qty, ...(s ? { s } : {}) })), customer: { name: "تاجر تجربة كامل", phone: ph, governorate: SH.gov, address: "شارع الثورة بناية 5" }, carrier: SH.carrier, branch: SH.branch }; return api(ph, "/api/orders", b); };
 const O1 = async (ph, items) => { if (ph === N) await S.put("wsl:" + N, { ts: 0, key: "" }); const [q, j] = await order(ph, items); const o = j.order || j; return { q, sub: o.subtotal, it: (o.items || []).map((x) => [x.price, x.off || 0, x.opt]), er: j.error, js: JSON.stringify(o) }; };
-let r = await O1(N, [["wfor", 10]]); t("115$ بلا خصم", r.sub === 115 && !r.it[0][1], r);
+let r = await O1(N, [["wfor", 10]]); t("115$ بلا خصم", r.sub === 115 && !r.it[0][1], r); r = await O1(N, [["wcheap", 100]]); t("(v888) 100 قطعة من نفس المنتج، 230$: ولا خصم كمية", r.sub === 230 && !r.it[0][1] && !/كمية/.test(r.js), r);
 r = await O1(N, [["wfor", 20], ["wsz", 20, "L"], ["wfor", 23]]); // 43×11.5 + 20×6.9 = 632.5
 t("632.5$ ← 10%", r.it.every((x) => x[1] === 10) && r.it[0][0] === 10.35 && /طلبية 10%/.test(r.it[0][2]), r);
 r = await O1(N, [["wfor", 23], ["wsz", 23, "S"], ["wfor", 22], ["wfor", 21]]); t("851$ بتلات سطور ← 10% (كل سطر تحت 24 قطعة)", r.it.every((x) => x[1] === 10), r);
-r = await O1(N, [["wfor", 90]]); t("90 قطعة = 1035$ ← 15% + 2% كمية", r.it[0][1] === 17 && r.it[0][0] === 9.55, r);
-r = await O1(N, [["wfor", 180]]); t("2070$ ← 18% + 2%", r.it[0][1] === 20 && r.it[0][0] === 9.2, r);
+r = await O1(N, [["wfor", 90]]); t("90 قطعة = 1035$ ← 15% بس", r.it[0][1] === 15 && r.it[0][0] === 9.78, r);
+r = await O1(N, [["wfor", 180]]); t("2070$ ← 18% بس", r.it[0][1] === 18 && r.it[0][0] === 9.43, r);
 await S.put("wsl:" + D, { ts: Date.now() - 5 * 864e5, key: "order:x" }); await S.put("order:x", { status: "delivered", createdAt: new Date().toISOString(), items: [{ ws: 1 }] });
 r = await O1(D, [["wfor", 5]]); t("الدائم 15% على أي طلبية", r.it[0][1] === 15 && /تاجر دائم 15%/.test(r.it[0][2]), r);
 r = await O1(D, [["wfor", 23], ["wsz", 23, "L"], ["wfor", 22]]); t("الدائم مع 10% طلبية: بياخد الأكبر 15% بس", r.it.every((x) => x[1] === 15), r);
-r = await O1(D, [["wfor", 180]]); t("الدائم فوق 2000$ ← 18%", r.it[0][1] === 20 && /طلبية 18%/.test(r.it[0][2]) && !/دائم/.test(r.it[0][2]), r);
-r = await O1(D, [["wloc", 300], ["wfor", 80]]); t("المنتج بيوقف عند حدّو (ما بينباع بخسارة)", r.it[0][1] === 17 && r.it[0][0] === 4.77 && r.it[0][0] >= 4.75 && /أكبر خصم/.test(r.it[0][2]) && r.it[1][1] === 20, r);
+r = await O1(D, [["wfor", 180]]); t("الدائم فوق 2000$ ← 18%", r.it[0][1] === 18 && /طلبية 18%/.test(r.it[0][2]) && !/دائم/.test(r.it[0][2]), r);
+r = await O1(D, [["wloc", 300], ["wfor", 80]]); t("المنتج بيوقف عند حدّو (ما بينباع بخسارة)", r.it[0][1] === 17 && r.it[0][0] === 4.77 && r.it[0][0] >= 4.75 && /أكبر خصم/.test(r.it[0][2]) && r.it[1][1] === 18, r);
 t("ولا كلفة بجواب الطلب", !/"cost"|"cap"/.test(r.js), r.js.slice(0, 300));
 // «بيجتمعو»
 await api(O, "/api/wholesale/own", { act: "offers", tier: { min: 24, pct: 0 }, loyal: { days: 30, pct: 5 }, order: [{ from: 500, pct: 5 }], mix: "sum", floor: null });

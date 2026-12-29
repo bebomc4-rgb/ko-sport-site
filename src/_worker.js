@@ -804,7 +804,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
         if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
         if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
         const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), o1 = { id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: "", qty: sq, price: ser.price, image: (c1 && c1.img) || x.img, ws: 1 };
-        items.push(o1); wsL.push({ o: o1, b: ser.price, n: sq * ser.n, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c1 ? c1.name : ""), `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`] });
+        items.push(o1); wsL.push({ o: o1, b: ser.price, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c1 ? c1.name : ""), `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`] });
         continue;
       }
       if (sz.length && !sz.some((z) => same(z, size))) return json({ error: `اختار القياس لـ «${x.name}»` }, 400);
@@ -814,7 +814,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
       const c0 = cs.find((c) => same(c.name, col));
       const md = (v && v.model) || x.model || "";
       const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), o0 = { id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: "", qty: wq, price, image: (c0 && c0.img) || x.img, ws: 1 };
-      items.push(o0); wsL.push({ o: o0, b: price, n: wq, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c0 ? c0.name : ""), size] });
+      items.push(o0); wsL.push({ o: o0, b: price, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c0 ? c0.name : ""), size] });
       continue;
     }
     const p = byId.get(it.id);
@@ -827,7 +827,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
   }
   const round = (n) => Math.round(n * 100) / 100;
   if (wsL.length) { const op = wsOrdPct(WOFF, round(wsL.reduce((s, l) => s + l.b * l.o.qty, 0))); // (v885) قيمة الطلبية قبل أي خصم ← نسبتها، نفس حساب السلة (wsProd بـ store.js)
-    for (const { o, b, n, q, cap, t } of wsL) { const d = wsDiscW(WOFF, wsLoyal, b, n, wsVip, q, op, cap); o.price = d.price; o.opt = [...t, d.txt].filter(Boolean).join(" · "); if (d.pct) { o.base = b; o.off = d.pct; } } }
+    for (const { o, b, q, cap, t } of wsL) { const d = wsDiscW(WOFF, wsLoyal, b, wsVip, q, op, cap); o.price = d.price; o.opt = [...t, d.txt].filter(Boolean).join(" · "); if (d.pct) { o.base = b; o.off = d.pct; } } }
   const subtotal = round(items.reduce((s, i) => s + i.price * i.qty, 0));
   if (WOFF && WOFF.min > 0) { const wsT = round(items.filter((i) => i.ws).reduce((s, i) => s + i.price * i.qty, 0)); if (wsT > 0 && wsT < WOFF.min) return json({ error: `الحد الأدنى لطلب الجملة ${WOFF.min}$، ضايلك ${round(WOFF.min - wsT)}$` }, 400); } // (v689)
   const custs = (await env.STORE.get("customers", "json").catch(() => null)) || {};
@@ -4426,18 +4426,19 @@ function wsSerieW(x) {
   return { sizes: L, n: L.length, label: run ? `${L[0]}-${L[L.length - 1]}` : L.join("، "), price: sp == null ? null : Math.round(sp * 100) / 100 };
 }
 // (15/12/2026) صاحب المتجر: «تصميم الجملة يخلّي التاجر ياخد أكبر كمية ويحس إنو رح يربح أكتر إذا اشترى أكتر وبشكل دوري».
-// العروض (هو اختارها): خصم 2% على سعر القطعة إذا أخد 24 قطعة أو أكتر من نفس المنتج، و2% زيادة للتاجر يلي طلب جملة خلال آخر 30 يوم.
+// (v888) صاحب المتجر 29/12/2026: «لا تحط خصم على عدد القطع تبع الـ24، وشيل خصم الـ2 بالمية خلص. حط أول ما تفتح الجملة خصم عام ونسبة التاجر الدائم»: خصم الكمية انلغى نهائياً.
+// tier بالجواب ضلّت (0%) بس مشان صفحة قديمة لساتها مفتوحة عند حدا
 // والخصم على قيمة الطلبية انضاف 28/12/2026 (order). بيتعدّلو من «عروض الجملة» بصفحة الجملة (wholesale:offers). نفس الحساب بـ store.js (wsDiscOf)
-const WS_OFF0 = { tier: { min: 24, pct: 2 }, loyal: { days: 30, pct: 2 } };
+const WS_OFF0 = { loyal: { days: 30, pct: 2 } };
 // (v885) أرقام صاحب المتجر 28/12/2026: «التاجر الدائم دايماً 15%، إلا إذا طلب أكتر من 2000 بصير 18»، والطلبية من 500$ ← 10%، من 1000$ ← 15%، من 2000$ ← 18%.
 // بتمشي لحد أول حفظ من شباك «عروض الجملة». g0: أقسام ما بتنزل تحت السعر المكتوب لحد ما تنكتب كلفتها بالشباك
 const WS_OFF1 = { lp: 15, order: [{ from: 500, pct: 10 }, { from: 1000, pct: 15 }, { from: 2000, pct: 18 }], g0: ["a/a"] };
 // (v689) صاحب المتجر «ساوي الكل» لاقتراحات الجملة: حد أدنى للطلب (دولار، 0 = بلا)، والتاجر المميّز (أرقام + نسبة زيادة)
 async function wsOffers(env) {
-  const o = await env.STORE.get("wholesale:offers", "json").catch(() => null), t = (o && o.tier) || {}, l = (o && o.loyal) || {};
+  const o = await env.STORE.get("wholesale:offers", "json").catch(() => null), l = (o && o.loyal) || {};
   const num = (v, d, a, b) => { const n = +v; return v !== "" && v != null && isFinite(n) && n >= a && n <= b ? n : d; };
   const vp = (o && o.vip) || {}, nw = !o || o.order === undefined;
-  return { tier: { min: Math.round(num(t.min, WS_OFF0.tier.min, 1, 100000)), pct: num(t.pct, WS_OFF0.tier.pct, 0, 30) }, loyal: { days: Math.round(num(l.days, WS_OFF0.loyal.days, 1, 365)), pct: nw ? WS_OFF1.lp : num(l.pct, WS_OFF0.loyal.pct, 0, 30) },
+  return { tier: { min: 24, pct: 0 }, loyal: { days: Math.round(num(l.days, WS_OFF0.loyal.days, 1, 365)), pct: nw ? WS_OFF1.lp : num(l.pct, WS_OFF0.loyal.pct, 0, 30) },
     order: nw ? WS_OFF1.order : wsOrdTiers(o.order), mix: o && o.mix === "sum" ? "sum" : "max", floor: nw ? 0 : num(o.floor, null, 0, 100), real: wsReal(o && o.real), ...(nw ? { g0: WS_OFF1.g0 } : {}),
     min: num(o && o.min, 0, 0, 1e6), vip: { pct: num(vp.pct, 0, 0, 30), phones: (Array.isArray(vp.phones) ? vp.phones : []).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } };
 }
@@ -4451,7 +4452,7 @@ const wsReal = (r) => Object.fromEntries(Object.entries(r && typeof r === "objec
 let WS_CAPM = null;
 async function wsCaps(env, OFF, mk, B) {
   if (!OFF || OFF.floor == null) return () => null;
-  const om = Math.max(0, ...OFF.order.map((t) => t.pct)), top = (OFF.mix === "sum" ? om + OFF.loyal.pct : Math.max(om, OFF.loyal.pct)) + OFF.tier.pct + OFF.vip.pct + Math.max(0, ...(B || []).map((b) => +b.pct || 0)); // أكبر خصم ممكن يجتمع: يلي حدّو فوقو ما بينكتب
+  const om = Math.max(0, ...OFF.order.map((t) => t.pct)), top = (OFF.mix === "sum" ? om + OFF.loyal.pct : Math.max(om, OFF.loyal.pct)) + OFF.vip.pct + Math.max(0, ...(B || []).map((b) => +b.pct || 0)); // أكبر خصم ممكن يجتمع: يلي حدّو فوقو ما بينكتب
   try { const [M, C] = await Promise.all([env.STORE.get("gds:map", "json"), gdsCfg(env)]); if (M) WS_CAPM = { M, wa: C.wa || "" }; } catch {}
   const { M, wa } = WS_CAPM || { M: {}, wa: "" };
   return (x) => { const c = (x.bx && M["x:" + x.bx]) || M["w:" + x.id], k = c ? c[0] + (c[2] ? "/" + c[2] : "") : x.wa ? wa : "", R = OFF.real[k] || { p: 0, u: 0 }, C = OFF.g0 && !OFF.g0.includes(k) ? 0 : Math.max(0, ...[x.cost != null ? x.cost : x.price, ...(x.vars || []).map((v) => v && (v.cost != null ? v.cost : v.price))].map((v) => +v || 0)); if (!(C > 0)) return null;
@@ -4471,10 +4472,10 @@ async function wsLastOrder(env, phone) {
   await env.STORE.put("wsl:" + ph, JSON.stringify({ ts: 0, key: "" }), { expirationTtl: 21600 }).catch(() => {});
   return 0;
 }
-// خصم سطر جملة: الكمية (عدد القطع من نفس المنتج) + التاجر الدائم. السعر بعد الخصم = round(السعر × (100 − النسبة)) / 100 (نفس المتصفح)
-function wsDiscW(OFF, loyalOn, base, pieces, vipOn, bpct, opct, cap) {
-  const tp = OFF && OFF.tier.pct > 0 && pieces >= OFF.tier.min ? OFF.tier.pct : 0, l0 = OFF && loyalOn ? OFF.loyal.pct : 0, o0 = +opct || 0, sum = OFF && OFF.mix === "sum", op = sum || o0 >= l0 ? o0 : 0, lp = sum || l0 > o0 ? l0 : 0, vq = OFF && vipOn ? OFF.vip.pct : 0, bq = +bpct || 0, all = Math.round((tp + lp + vq + bq + op) * 10) / 10, pct = cap != null && all > cap ? cap : all, parts = [];
-  if (tp) parts.push(`كمية ${tp}%`); if (op) parts.push(`طلبية ${op}%`); if (lp) parts.push(`تاجر دائم ${lp}%`); if (vq) parts.push(`تاجر مميّز ${vq}%`); if (bq) parts.push(`باقة ${bq}%`);
+// خصم سطر جملة: خصم الطلبية (العام) أو التاجر الدائم، الأكبر بيناتهن. السعر بعد الخصم = round(السعر × (100 − النسبة)) / 100 (نفس المتصفح)
+function wsDiscW(OFF, loyalOn, base, vipOn, bpct, opct, cap) {
+  const l0 = OFF && loyalOn ? OFF.loyal.pct : 0, o0 = +opct || 0, sum = OFF && OFF.mix === "sum", op = sum || o0 >= l0 ? o0 : 0, lp = sum || l0 > o0 ? l0 : 0, vq = OFF && vipOn ? OFF.vip.pct : 0, bq = +bpct || 0, all = Math.round((lp + vq + bq + op) * 10) / 10, pct = cap != null && all > cap ? cap : all, parts = [];
+  if (op) parts.push(`طلبية ${op}%`); if (lp) parts.push(`تاجر دائم ${lp}%`); if (vq) parts.push(`تاجر مميّز ${vq}%`); if (bq) parts.push(`باقة ${bq}%`);
   return { price: pct ? Math.round(base * (100 - pct)) / 100 : base, pct, txt: !pct ? "" : pct < all ? `خصم ${pct}% (أكبر خصم لهالمنتج)` : "خصم " + parts.join(" + ") };
 }
 // (v689) الباقات: wholesale:bundles = [{id, name, pct, items:[{id, q}]}]. إذا كل منتجات الباقة بالسلة وبالكمية المطلوبة ← خصم الباقة عليهن
@@ -4854,10 +4855,10 @@ async function wholesaleApi(request, env, path, m) {
       return json({ ok: true, markup: n });
     }
     if (act === "pub") { if (b.on) await env.STORE.delete("wholesale:pub"); else await env.STORE.put("wholesale:pub", "0"); return json({ ok: true, on: !!b.on, n: b.on ? await wsPublish(env).catch(() => 0) : 0 }); } // (v887) الجاهز من الواتساب بينزل لحالو، أو بإيدو
-    if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والكمية والأيام
-      const t = b.tier || {}, l = b.loyal || {}, o0 = (await env.STORE.get("wholesale:offers", "json").catch(() => null)) || {}, vp = b.vip || o0.vip || {};
-      const v = { tier: { min: +t.min, pct: +t.pct }, loyal: { days: +l.days, pct: +l.pct }, ...(b.order !== undefined || o0.order !== undefined ? { order: wsOrdTiers(b.order !== undefined ? b.order : o0.order) } : {}), mix: (b.mix || o0.mix) === "sum" ? "sum" : "max", floor: b.floor !== undefined ? (b.floor === "" || b.floor == null ? null : +b.floor) : o0.floor == null ? null : +o0.floor, real: wsReal(b.real !== undefined ? b.real : o0.real), min: b.min != null ? +b.min : +o0.min || 0, vip: { pct: +vp.pct || 0, phones: (Array.isArray(vp.phones) ? vp.phones : String(vp.phones || "").split(/[\s,،]+/)).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } }; // (v689) + الحد الأدنى والتاجر المميّز
-      if (![v.tier.min, v.tier.pct, v.loyal.days, v.loyal.pct, v.min, v.vip.pct].every((n) => isFinite(n) && n >= 0)) return json({ error: "أرقام غلط" }, 400);
+    if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والأيام
+      const l = b.loyal || {}, o0 = (await env.STORE.get("wholesale:offers", "json").catch(() => null)) || {}, vp = b.vip || o0.vip || {};
+      const v = { loyal: { days: +l.days, pct: +l.pct }, ...(b.order !== undefined || o0.order !== undefined ? { order: wsOrdTiers(b.order !== undefined ? b.order : o0.order) } : {}), mix: (b.mix || o0.mix) === "sum" ? "sum" : "max", floor: b.floor !== undefined ? (b.floor === "" || b.floor == null ? null : +b.floor) : o0.floor == null ? null : +o0.floor, real: wsReal(b.real !== undefined ? b.real : o0.real), min: b.min != null ? +b.min : +o0.min || 0, vip: { pct: +vp.pct || 0, phones: (Array.isArray(vp.phones) ? vp.phones : String(vp.phones || "").split(/[\s,،]+/)).map((x) => ordPhone(x)).filter(Boolean).slice(0, 300) } }; // (v689) + الحد الأدنى والتاجر المميّز
+      if (![v.loyal.days, v.loyal.pct, v.min, v.vip.pct].every((n) => isFinite(n) && n >= 0)) return json({ error: "أرقام غلط" }, 400);
       await env.STORE.put("wholesale:offers", JSON.stringify(v)); return json({ ok: true, offers: await wsOffers(env) });
     }
     if (act === "bundles") { // (v689) حفظ الباقات
