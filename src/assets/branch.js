@@ -105,7 +105,7 @@
   function snapGet(b) {
     const p = ph0(), a = p && ls.get(SN, null); if (!a || a.p !== p || !a.items) return null;
     const D = Object.keys(BR).map((x) => [x, ls.get(SN + "_" + x, null)]).filter((x) => x[1] && x[1].p === p && Date.now() - x[1].at < WEEK), me = (D.find((x) => x[0] === b) || [])[1], any = me || (D[0] || [])[1]; if (!any) return null; // أول مرة بفتح الفرع التاني: المنتجات معروفة، والمخزون بيوصل بعد شوي
-    return { own: a.own, items: a.items, codes: a.codes, rate: any.rate, off: any.off, at: any.at, stock: me ? me.stock : null, today: me ? me.today.filter((o) => dayOf(o.ts) === dayOf(Date.now() + any.off)) : [] };
+    return { own: a.own, items: a.items, codes: a.codes, om: a.om, rate: any.rate, off: any.off, at: any.at, stock: me ? me.stock : null, today: me ? me.today.filter((o) => dayOf(o.ts) === dayOf(Date.now() + any.off)) : [] };
   }
   let snT = 0;
   const snapPut = (s) => { clearTimeout(snT); snT = setTimeout(() => { const p = ph0(); if (p && s.ok && !s.nost) ls.set(SN + "_" + s.b, { p, at: s.at, rate: s.rate, off: s.off, stock: s.stock, today: s.today }); }, 500); };
@@ -139,7 +139,7 @@
   }
   function load(s, j, fresh) { // fresh = من السيرفر هلق، 0 = النسخة المحفوظة
     const b = s.b, was = s.ok ? new Map(s.cart.map((l) => [l.k, nameOf(l.k).price])) : null, J = j.today || [], R = recent(b);
-    s.own = j.own; s.rate = j.rate; s.items = j.items; s.by = new Map(j.items.map((x) => [x[0], x])); s.code = new Map(j.codes); s.stock = j.stock || {}; s.nost = j.stock ? 0 : 1; s.off = fresh ? j.now - Date.now() : j.off; s.at = fresh ? Date.now() : j.at;
+    s.own = j.own; s.rate = j.rate; s.items = j.items; s.om = j.om || {}; s.by = new Map(j.items.map((x) => [x[0], x])); s.code = new Map(j.codes); s.stock = j.stock || {}; s.nost = j.stock ? 0 : 1; s.off = fresh ? j.now - Date.now() : j.off; s.at = fresh ? Date.now() : j.at;
     s.today = [...J.map((o) => R.find((x) => x.op === o.op && x.void) || o), ...R.filter((o) => !J.some((x) => x.op === o.op))].sort((x, y) => y.ts - x.ts);
     if (s.own) for (const r of rec()) { merge(s.items, s.by, r); const nw = r.st === b && isNew(r) && (fresh || r.at > s.at) && !J.some((o) => o.op === r.batch.id.split(":")[1]); for (const [k, q, c] of r.k || []) { s.code.set(c, k); if (nw) s.stock[k] = (s.stock[k] || 0) + q; } } // باركودات انعملت من هالجهاز من شوي، ولوائح السيرفر لسا ما طلّعتها
     for (const [c, k, it] of s.learn) { if (it) merge(s.items, s.by, { item: it }); if (!s.code.has(c)) s.code.set(c, k); }
@@ -160,13 +160,13 @@
     if (s.syn) return; s.syn = 1; clearTimeout(s.sT); let j;
     try {
       if (H.ready) { const p = H.ready(); if (p) await p; } const f = H.first; H.first = null;
-      if (f && f.b === s.b) j = f; else { const a = ls.get(SN, null), ok = a && a.p === ph0() && a.items && a.h; j = await api("state?b=" + s.b + (ok ? "&h=" + a.h : "")); if (j.same) { j.items = a.items; j.codes = a.codes; } } // h: المنتجات والباركودات ما تغيّرو؟ السيرفر بيبعت المخزون والحركة بس
+      if (f && f.b === s.b) j = f; else { const a = ls.get(SN, null), ok = a && a.p === ph0() && a.items && a.h; j = await api("state?b=" + s.b + (ok ? "&h=" + a.h : "")); if (j.same) { j.items = a.items; j.codes = a.codes; j.om = a.om; } } // h: المنتجات والباركودات ما تغيّرو؟ السيرفر بيبعت المخزون والحركة بس
     } catch (e) {
       s.syn = 0; if (S !== s || !live()) return;
       const no = e.st === 401 || e.st === 403; if (no && !(s.got && ++s.deny < 3)) { snapDel(); return fail(e, () => cashier(s.b)); } if (!s.ok) return fail(e, () => cashier(s.b)); // بنص الشغل: 3 رفضات ورا بعض (دقيقة) قبل ما يطلع، لحتى ما يطلع من بيعة بسبب عطل ثواني بالسيرفر
       net(s, no ? 2 : 1); s.sT = setTimeout(() => { if (S === s && live()) sync(s); }, no ? 30000 : 12000); return;
     }
-    s.syn = 0; s.got = 1; s.deny = 0; if (!j.same) { const p = ph0(); if (p) ls.set(SN, { p, h: j.h, own: j.own, items: j.items, codes: j.codes }); } // قبل load: هي نسخة السيرفر متل ما هي
+    s.syn = 0; s.got = 1; s.deny = 0; if (!j.same) { const p = ph0(); if (p) ls.set(SN, { p, h: j.h, own: j.own, items: j.items, codes: j.codes, om: j.om }); } // قبل load: هي نسخة السيرفر متل ما هي
     if (S !== s || !live()) return; net(s, 0); load(s, j, 1);
   }
   const priceVal = (p) => (S.cur === "syp" ? Math.round(p * S.rate) : Math.round(p * 100) / 100);
@@ -174,16 +174,21 @@
   // نسيو عالوصل أو الجرد، والقائمة فاضية، وما حدا لمسو من 5 دقايق: بيرجع عالبيع لحالو، لحتى أول زبون بعدها ما تنسجّل بيعتو «وصل بضاعة»
   const idle = () => { if (onCashPage() && S.mode !== "s" && !S.cart.length && Date.now() - S.act > 300e3) { mode("s"); msg("<small>رجع الكاشير عالبيع لحالو.</small>"); } };
   function heldBox() { const b = $("[data-held]"); if (!b) return; b.innerHTML = S.ok ? S.held.map((h, i) => `<div class="brx-box"><b>${MODE[h.mode].t} ما تأكّد: ${pcs(h.cart.reduce((a, l) => a + l.q, 0))}</b><small>${h.cart.slice(0, 4).map((l) => esc(full(l.k)) + (l.q !== 1 ? " ×" + l.q : "")).join("، ")}${h.cart.length > 4 ? "…" : ""}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-hk="${i}" style="flex:1">كمّلو</button><button type="button" class="brx-lk" data-hx="${i}">شيلو</button></div></div>`).join("") : ""; }
-  const find = (q) => { const w = norm(q).split(" ").filter(Boolean); return w.length ? S.items.filter((x) => { x[7] = x[7] || norm(x[1]); return w.every((t) => x[7].includes(t)); }).slice(0, 8) : []; };
+  // (v889) أرقام الموديلات: S.om = {الصنف: [رقم KO، الأساسي، {قياس: أساسيو}]}. التدوير بأي رقم فيهن بيلاقي، والأساسي بيبيّن لصاحب المتجر بس (الموظف بيشوف رقم KO يلي بالاسم)
+  const omS = (o) => (o ? ["KO-" + o[0], "ko" + o[0], o[1], String(o[1] || "").replace(/[\s\-_.#]/g, ""), ...Object.values(o[2] || {})].filter(Boolean).join(" ") : "");
+  const omT = (o, opt) => { if (!o) return ""; const m = (opt && o[2] && Object.entries(o[2]).find(([z]) => String(opt).split(" / ").includes(z)) || [])[1] || o[1]; return `موديل KO-${o[0]}${m ? " · الأساسي " + m : ""}`; };
+  const omH = (id, opt) => { const t = S && S.own && S.om && omT(S.om[id], opt); return t ? `<small><bdi>${esc(t)}</bdi></small>` : ""; };
+  const omK = (t) => lat(t).replace(/[\s\-_.#]/g, "").toLowerCase(), omX = (x, z) => { const o = S.om && S.om[x[0]]; return o && z.length > 2 && [o[0], "ko" + o[0], o[1], ...Object.values(o[2] || {})].some((t) => t && omK(t) === z) ? 1 : 0; };
+  const find = (q) => { const w = norm(q).split(" ").filter(Boolean), z = omK(q); return w.length ? S.items.filter((x) => { x[7] = x[7] || norm(x[1] + " " + omS(S.om && S.om[x[0]])); return w.every((t) => x[7].includes(t)); }).sort((a, b) => omX(b, z) - omX(a, z)).slice(0, 8) : []; }; // يلي رقمو نفس المكتوب بالزبط (KO أو الأساسي) بيطلع أول واحد
   const nmH = (t) => esc(t).replace(/#(\S+)$/, '<bdi dir="ltr" style="white-space:nowrap">#$1</bdi>'); // رقم الموديل بيضل على سطر واحد
-  const pickRow = (x, at) => `<button type="button" class="brx-pick" ${at}="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}${usd(x[2])}</small></span></button>`;
+  const pickRow = (x, at) => `<button type="button" class="brx-pick" ${at}="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}${usd(x[2])}</small>${omH(x[0])}</span></button>`;
   function msg(html, ok) { const m = $("[data-msg]"); if (m) m.innerHTML = html ? `<div class="brx-box${ok ? " brx-ok" : ""}">${html}</div>` : ""; }
 
   // سعر أقل من سعر الموقع بأكتر من 10%، وعدد أكتر من الموجود (25/12/2026): تحذير أحمر، وبيقدر يكمّل
   const lowP = (l) => { const p = nameOf(l.k).price; return S.mode === "s" && l.p != null && p > 0 && l.p < p * LOW - 0.005 ? p : 0; }, both = (p) => (S.rate > 0 ? `${syp(p * S.rate)} (${usd(p)})` : usd(p));
   const over = (l) => { const st = S.stock[l.k]; return !T && !S.nost && st != null && (S.mode === "s" || S.mode === "o") && l.q > st ? (st > 0 ? `الموجود ${pcs(st)}، وإنت كاتب ${l.q}` : "ما بقي منو شي بالمخزون") : ""; };
   // صنف انضاف: نفس الصنف مرتين بيزيد العدد. S.k = آخر باركود انقرا (عليه بتمشي الكبسات والمستطيل)
-  const full = (k) => { const n = nameOf(k); return n.name + (n.opt ? " (" + n.opt + ")" : ""); }, curL = () => (T ? T.log[0] || null : S && S.k && S.cart ? S.cart.find((l) => l.k === S.k) : null), minQ = () => (!T && S.mode === "c" ? 0 : 1);
+  const full = (k) => { const n = nameOf(k); return n.name + (n.opt ? " (" + n.opt + ")" : ""); }, fullH = (k) => { const n = nameOf(k); return nmH(n.name) + (n.opt ? " (" + esc(n.opt) + ")" : ""); }, curL = () => (T ? T.log[0] || null : S && S.k && S.cart ? S.cart.find((l) => l.k === S.k) : null), minQ = () => (!T && S.mode === "c" ? 0 : 1);
   const key = (l) => (T ? l.t : l.k), nm = (l) => (T ? l.x || l.t.slice(0, 60) : full(l.k)), draw = () => (T ? tryBox() : cart()), scan = (c) => (T ? showTry({ t: c, f: "" }) : hit(c)); // نفس الكبسات والمستطيل بالكاشير وبصفحة «جرّب باركود» (T)
   function add(k) {
     let l = S.cart.find((x) => x.k === k); const n = nameOf(k);
@@ -196,7 +201,7 @@
     S.k = ""; now(); if (asking === c) return; // S.k فاضي: كبسة عالصورة ما بتزيد المنتج يلي قبلو بالغلط
     // ممكن انربط أو انعمل من جهاز تاني بعد ما انفتح الكاشير هون: منسأل السيرفر قبل ما نقول «باركود جديد»
     const s0 = S, no = () => { if (S !== s0 || !live() || document.querySelector("[data-sheet]")) return; beep(0, "باركود جديد"); newCode(c); }; if (navigator.onLine === false) return no();
-    asking = c; msg('<small>عم دوّر على الباركود…</small>'); api("code?c=" + encodeURIComponent(c), null, 6000).catch(() => ({})).then((j) => { if (asking === c) asking = ""; if (S !== s0 || !live()) return; msg(""); if (!j.k || !j.item) return no(); learn(c, j.k, j.item); add(j.k); });
+    asking = c; msg('<small>عم دوّر على الباركود…</small>'); api("code?c=" + encodeURIComponent(c), null, 6000).catch(() => ({})).then((j) => { if (asking === c) asking = ""; if (S !== s0 || !live()) return; msg(""); if (!j.k || !j.item) return no(); if (j.om) S.om[j.k.split("|")[0]] = j.om; learn(c, j.k, j.item); add(j.k); });
   }
   let asking = "";
 
@@ -233,9 +238,10 @@
   const lineOf = (el) => { const x = el.closest("[data-i]"); return x ? S.cart[+x.dataset.i] : curL(); };
   const avMsg = (L) => (L || []).slice(0, 10).map(({ n, o, a: [c0, c1, q0] }) => `كلفة ${esc(n + (o ? " (" + o + ")" : ""))}: ${c0 == null ? `صارت <b style="display:inline">${usd(c1)}</b>` : c0 === c1 ? `ضلّت ${usd(c1)}` : `كانت ${usd(c0)}${q0 > 0 ? " على " + pcs(q0) : ""}، صارت <b style="display:inline">${usd(c1)}</b>`}`).join("<br>") + ((L || []).length > 10 ? "<br>والباقي بقسم «الكلفة»." : "");
 
+  const nowOm = (l) => { const n = nameOf(l.k); return omH(n.id, n.opt); };
   function now() { // المستطيل: آخر منتج انقرا وعددو
     const b = $("[data-now]"), l = curL(), co = inC() ? "1" : ""; if (!b) return; if (!l) { b.hidden = true; b.dataset.k = ""; avUp(); return; }
-    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${esc(nm(l))}</b><small class="brx-bad" data-over hidden></small><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
+    if (b.dataset.k !== key(l) || b.dataset.n !== nm(l) || b.dataset.c !== co) { b.dataset.k = key(l); b.dataset.n = nm(l); b.dataset.c = co; b.innerHTML = `<b${T && !l.x ? ' dir="ltr" style="text-align:end;word-break:break-all"' : ""}>${T ? esc(nm(l)) : fullH(l.k)}</b>${T ? "" : nowOm(l)}<small class="brx-bad" data-over hidden></small><small>كل كبسة عالكاميرا = قطعة زيادة، أو اكتب العدد:</small><div class="q"><button type="button" data-nd="1" aria-label="زيد قطعة">+</button><input data-nq inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="العدد"><button type="button" data-nd="-1" aria-label="نقّص قطعة">−</button></div>${co ? `<label class="c"><span>كلفة القطعة عليك</span><input data-nc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="نفسها"><span>$</span></label>${AVB}` : ""}`; }
     b.hidden = false; const q = b.querySelector("[data-nq]"), ov = b.querySelector("[data-over]"), ot = T ? "" : over(l); ov.hidden = !ot; ov.innerHTML = ot; if (document.activeElement !== q) q.value = l.q; avUp();
   }
   function plus(d) { const l = curL(); if (!l) return false; const q = Math.min(100000, Math.max(minQ(), l.q + d)); if (cam) cam.lr = cam.seen[cam.lc] = Date.now(); if (q === l.q) return true; l.q = q; draw(); if (d > 0) beep(1, "✓ " + nm(l) + " ×" + q, 1); pop(q); return true; }
@@ -265,7 +271,7 @@
     if (!L.length) { box.innerHTML = `<h2>${MODE[m].t}</h2><p class="brx-note" style="margin:0">${S.ok ? "لسا ما في أصناف." : "عم توصل المنتجات…"}</p>`; now(); return; }
     const [hd, sum] = sums();
     box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">${hd}</h2>${sl && S.rate > 0 ? `<div class="brx-u"><button type="button" data-cur="syp" class="${S.cur === "syp" ? "on" : ""}">ل.س</button><button type="button" data-cur="usd" class="${S.cur === "usd" ? "on" : ""}">$</button></div>` : ""}</div>
-      <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${esc(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small><small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : over(l) ? `<span class="brx-bad">${over(l)}</span>` : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small>${lowP(l) ? `<small class="brx-bad">أقل من سعر الموقع: ${both(lowP(l))}</small>` : ""}</div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
+      <div>${L.map((l, i) => { const n = nameOf(l.k), st = S.stock[l.k]; return `<div class="brx-line" data-i="${i}">${img(n.img)}<div><b>${nmH(n.name)}</b><small>${[n.opt, SRC[n.src]].filter(Boolean).map(esc).join(" · ")}</small>${omH(n.id, n.opt)}<small>${S.nost ? "…" : st == null ? "المخزون مو مجرود" : over(l) ? `<span class="brx-bad">${over(l)}</span>` : st < 0 ? "المخزون بالناقص، بدو جرد" : `بالمخزون ${pcs(st)}`}</small>${lowP(l) ? `<small class="brx-bad">أقل من سعر الموقع: ${both(lowP(l))}</small>` : ""}</div><button type="button" class="brx-x" data-del aria-label="شيل الصنف">✕</button>
         <div class="q"><button type="button" data-d="1" aria-label="زيد">+</button><input data-qty inputmode="numeric" value="${l.q}" aria-label="العدد"><button type="button" data-d="-1" aria-label="نقّص">−</button>${sl ? `<label class="pr"><input data-pr inputmode="decimal" value="${l.p == null ? "" : priceVal(l.p)}" placeholder="السعر" aria-label="سعر القطعة"><span>${S.cur === "syp" ? "ل.س" : "$"}</span></label>` : co ? `<label class="pr"><input data-co inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" value="${l.c ?? ""}" placeholder="الكلفة" aria-label="كلفة القطعة عليك بالدولار"><span>$</span></label>` : ""}</div>${co ? AVB : ""}</div>`; }).join("")}</div>
       ${sl ? `<div class="brx-sum">${sum}</div>` : ""}
       <button type="button" class="btn btn-red brx-wide" data-go style="margin-top:12px">${m === "o" ? "انقل ل" + BR[oth(S.b)] : MODE[m].go}</button><button type="button" class="brx-lk" data-clear>فضّي القائمة</button>`; now();
@@ -467,9 +473,10 @@
     say(me, me.kt && n - me.kt > 700 ? (me.m > 0.9 ? "بعّد الموبايل شوي" : me.m < 0.2 ? "قرّب شوي، أو كبّر الزووم" : "ثبّت إيدك، وبعّد شوي لتوضح الخطوط") : me.lum != null && me.lum < 40 ? "المكان معتم" + (me.cap && me.cap.torch ? "، شغّل الفلاش" : "، قرّب من الضو") : !T && n - Math.max(me.t0, me.good) > 15000 && Math.floor(n / 5000) % 2 ? "ما عم ينقرا؟ اكتب رقمو تحت" : !me.good || n - me.good > 5000 ? "حط الباركود بالمربع، والموبايل بعيد عنو شبر" : "");
   }
   const FN = { ean13: "باركود منتجات EAN-13", ean8: "باركود منتجات EAN-8", upca: "باركود منتجات UPC-A", upce: "باركود منتجات UPC-E", code128: "Code 128", code39: "Code 39", code93: "Code 93", codabar: "Codabar", itf: "ITF", itf14: "ITF-14", qrcode: "QR", microqrcode: "Micro QR", rmqrcode: "rMQR", datamatrix: "Data Matrix", aztec: "Aztec", pdf417: "PDF417", maxicode: "MaxiCode" }, fmt = (f) => FN[String(f || "").toLowerCase().replace(/[^a-z0-9]/g, "")] || String(f || "");
+  const tOm = (k) => { const i = k.indexOf("|"), t = omT(T.om && T.om[i < 0 ? k : k.slice(0, i)], i < 0 ? "" : k.slice(i + 1)); return t ? " · " + t : ""; };
   function showTry(r) {
     const c = codeOf(r.t), k = c && T.codes && T.codes.get(c), x = k && T.by.get(k.split("|")[0]), old = T.log.find((o) => o.t === r.t), q = old ? Math.min(100000, old.q + 1) : 1;
-    T.log = [{ ...r, q, x: x ? x[1] + (k.includes("|") ? " (" + k.slice(k.indexOf("|") + 1) + ")" : "") : "" }, ...T.log.filter((o) => o.t !== r.t)].slice(0, 15);
+    T.log = [{ ...r, q, x: x ? x[1] + (k.includes("|") ? " (" + k.slice(k.indexOf("|") + 1) + ")" : "") + tOm(k) : "" }, ...T.log.filter((o) => o.t !== r.t)].slice(0, 15);
     tryBox(); beep(1, "✓ " + r.t.slice(0, 60) + (q > 1 ? " ×" + q : "")); pop(q);
   }
   function tryBox() {
@@ -483,7 +490,7 @@
     root.addEventListener("click", (e) => { if (camClick(e)) return; const x = e.target.closest("[data-nd]"); if (x) { sound(); plus(+x.dataset.nd); } });
     if (AUTO() || !navigator.userActivation || navigator.userActivation.hasBeenActive) startCam();
     const iv = setInterval(() => { if (!me.isConnected) return clearInterval(iv); const d = $("[data-diag]"), c = cam; if (!d || !c || !c.v.videoWidth) return; d.textContent = `${c.v.videoWidth}×${c.v.videoHeight} · زووم ${c.z}${c.hw ? "" : " (رقمي)"} · ${c.cnt} قراية بالثانية · الصوت ${FILE ? "ملف" : ac && ac.state === "running" ? "شغّال" : "واقف"}`; c.cnt = 0; }, 1000);
-    api("setup").then((j) => { if (!me.isConnected || !T) return; T.by = new Map(j.items.map((x) => [x[0], x])); T.codes = new Map(j.codes); const l = T.log; T.log = l.map((o) => { const k = T.codes.get(codeOf(o.t)), x = k && T.by.get(k.split("|")[0]); return { ...o, x: x ? x[1] : "" }; }); tryBox(); }).catch(() => {});
+    api("setup").then((j) => { if (!me.isConnected || !T) return; T.by = new Map(j.items.map((x) => [x[0], x])); T.om = j.om || {}; T.codes = new Map(j.codes); const l = T.log; T.log = l.map((o) => { const k = T.codes.get(codeOf(o.t)), x = k && T.by.get(k.split("|")[0]); return { ...o, x: x ? x[1] + tOm(k) : "" }; }); tryBox(); }).catch(() => {});
   }
   function noCam(e) { // (صاحب المتجر: «بلا الصورة»: ما في خيار صورة للباركود. الكاميرا، أو كتابة الرقم)
     const n = (e && e.name) || "", no = /NotAllowed|Security/.test(n), none = /NotFound|Overconstrained|DevicesNotFound/.test(n) || (e && e.message === "none"); stopCam(true);
@@ -529,7 +536,7 @@
   async function setup() {
     const me = root, box = $("[data-body]"); O.f = ""; O.lim = 60; O.ch = {};
     let j; try { j = await api("setup"); } catch (e) { if (me.isConnected) box.innerHTML = `<div class="empty"><b>${esc(e.message)}</b><button type="button" class="btn btn-dark" data-tab="${O.tab}">جرّب كمان مرة</button></div>`; return; }
-    if (!me.isConnected) return; j.items.forEach((x) => { x[8] = x[7]; x[7] = norm(x[1]); }); O.d = j; S = { by: new Map(j.items.map((x) => [x[0], x])) };
+    if (!me.isConnected) return; j.items.forEach((x) => { x[8] = x[7]; x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])); }); O.d = j; S = { own: 1, om: j.om || {}, by: new Map(j.items.map((x) => [x[0], x])) };
     const srch = (p) => `<input data-f autocomplete="off" placeholder="${p}" aria-label="${p}" style="margin-bottom:12px">`;
     if (O.tab === "staff") {
       const L = Object.entries(j.staff);
@@ -547,9 +554,9 @@
   function worth(b) { let n = 0, c = 0, p = 0, nc = 0; for (const [k, q] of Object.entries(O.d.stock[b])) { if (q <= 0) continue; const x = nameOf(k), v = costOf(x.id, x.opt); n += q; p += (x.price || 0) * q; if (v == null) nc += q; else c += v * q; } return `<div class="brx-box"><h2>${BR[b]}</h2><div class="brx-k">${pcs(n)}</div><div class="brx-kv" style="margin-top:8px"><span>كلفتها عليك</span><b>${usd(c)}</b></div><div class="brx-kv"><span>سعر بيعها</span><b>${usd(p)}</b></div>${nc ? `<small class="brx-bad">${pcs(nc)} بلا كلفة، مو محسوبة</small>` : ""}</div>`; }
   function list() {
     const box = $("[data-list]"), j = O.d; if (!box) return; const w = norm(O.f).split(" ").filter(Boolean), ok = (t) => w.every((q) => t.includes(q)); let L, h;
-    if (O.tab === "stock") { L = [...new Set([...Object.keys(j.stock.q), ...Object.keys(j.stock.m)])].map((k) => ({ k, n: nameOf(k), a: j.stock.q[k], b: j.stock.m[k] })).filter((x) => (S.by.has(x.n.id) || x.a || x.b) && ok(norm(x.n.name + " " + x.n.opt))).sort((x, y) => Math.min(x.a ?? 1e9, x.b ?? 1e9) - Math.min(y.a ?? 1e9, y.b ?? 1e9)); const c = (v, t) => `<span class="brx-n${v != null && v <= 0 ? " brx-bad" : ""}"><bdi dir="ltr">${v == null ? "—" : v}</bdi><small>${t}</small></span>`; h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}</div>${c(x.a, "قدسيا")}${c(x.b, "المرجة")}</div>`; }
+    if (O.tab === "stock") { L = [...new Set([...Object.keys(j.stock.q), ...Object.keys(j.stock.m)])].map((k) => ({ k, n: nameOf(k), a: j.stock.q[k], b: j.stock.m[k] })).filter((x) => (S.by.has(x.n.id) || x.a || x.b) && ok(norm(x.n.name + " " + x.n.opt + " " + omS(S.om[x.n.id])))).sort((x, y) => Math.min(x.a ?? 1e9, x.b ?? 1e9) - Math.min(y.a ?? 1e9, y.b ?? 1e9)); const c = (v, t) => `<span class="brx-n${v != null && v <= 0 ? " brx-bad" : ""}"><bdi dir="ltr">${v == null ? "—" : v}</bdi><small>${t}</small></span>`; h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}${omH(x.n.id, x.n.opt)}</div>${c(x.a, "قدسيا")}${c(x.b, "المرجة")}</div>`; }
     else if (O.tab === "cost") { L = j.items.filter((x) => ok(x[7])).sort((x, y) => (costOf(x[0], "") != null) - (costOf(y[0], "") != null)); h = (x) => { const w = x[8] && x[8][0], v = O.ch[x[0]] != null ? O.ch[x[0]] : j.cost[x[0]] != null ? j.cost[x[0]] : "", V = Object.keys(j.cost).filter((k) => k.startsWith(x[0] + "|")).map((k) => esc(k.slice(x[0].length + 1)) + " " + usd(j.cost[k])); return `<div class="brx-li">${img(x[3])}<div><b>${esc(x[1])}</b><small>${SRC[x[6]] ? SRC[x[6]] + " · " : ""}السعر ${usd(x[2])}</small>${V.length ? `<small>كلفة كل نوع: ${V.join("، ")}. إذا كتبت رقم هون، بيصير للكل.</small>` : ""}</div><input data-cost="${esc(x[0])}" inputmode="decimal" dir="ltr" placeholder="${w != null ? w + "$" : "$"}" value="${esc(v)}" aria-label="كلفة ${esc(x[1])}"></div>`; }; }
-    else { L = j.codes.map(([c, k, w, at]) => ({ c, w, at: at || 0, n: nameOf(k) })).filter((x) => ok(norm(x.n.name + " " + x.n.opt + " " + x.c + " " + (x.w || "")))).sort((x, y) => (y.w ? y.at || 1 : 0) - (x.w ? x.at || 1 : 0)); h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}<small><bdi dir="ltr">${esc(x.c)}</bdi></small>${x.w ? `<small><b>ربطو الموظف ${esc(x.w)}</b>${x.at ? " · " + dt(x.at) : ""}</small>` : ""}</div><button type="button" class="brx-lk" data-un="${esc(x.c)}">فكّ</button></div>`; }
+    else { L = j.codes.map(([c, k, w, at]) => ({ c, w, at: at || 0, n: nameOf(k) })).filter((x) => ok(norm(x.n.name + " " + x.n.opt + " " + x.c + " " + (x.w || "") + " " + omS(S.om[x.n.id])))).sort((x, y) => (y.w ? y.at || 1 : 0) - (x.w ? x.at || 1 : 0)); h = (x) => `<div class="brx-li">${img(x.n.img)}<div><b>${esc(x.n.name)}</b>${x.n.opt ? `<small>${esc(x.n.opt)}</small>` : ""}${omH(x.n.id, x.n.opt)}<small><bdi dir="ltr">${esc(x.c)}</bdi></small>${x.w ? `<small><b>ربطو الموظف ${esc(x.w)}</b>${x.at ? " · " + dt(x.at) : ""}</small>` : ""}</div><button type="button" class="brx-lk" data-un="${esc(x.c)}">فكّ</button></div>`; }
     box.innerHTML = L.length ? L.slice(0, O.lim).map(h).join("") + (L.length > O.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-more>شوف كمان (${L.length - O.lim})</button>` : "") : `<p class="brx-note" style="margin:0">${w.length ? "ما في نتايج." : O.tab === "stock" ? "لسا ما انجرد شي. افتح الكاشير واختار «جرد»." : "لسا ما في باركودات. بتنضاف لحالها أول ما ينقرا باركود بالكاشير."}</p>`;
   }
   // ---------- باركودات ولصاقات (v833، صاحب المتجر 24/12/2026): #/branch/<فرع>/tags، لصاحب المتجر بس ----------
@@ -622,7 +629,7 @@
 
   // ---------- الصفحة ----------
   // (v838) متل الكاشير: آخر نسخة محفوظة (ko_brs_t) بتطلع فوراً، والجديد بيتبدّل بمكانو. تبويب «الطباعة» بيستنّى الجديد دايماً (G.fr)، لحتى ما ينطبع شي انطبع من جهاز تاني
-  function tload(j, fr) { j.items.forEach((x) => (x[7] = norm(x[1]))); S = { items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), has: new Set(j.codes.map((c) => idOf(c[1]))) }); rec().reverse().forEach(fold); }
+  function tload(j, fr) { j.items.forEach((x) => (x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])))); S = { own: 1, om: j.om || {}, items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), has: new Set(j.codes.map((c) => idOf(c[1]))) }); rec().reverse().forEach(fold); }
   const tagKey = (j) => JSON.stringify([j.items.map((x) => x.slice(0, 7)), j.codes, j.ex, j.drafts, j.cost]);
   async function tags(b, tab) {
     T = null; S = null; document.title = "باركودات ولصاقات"; ls.set("ko_brb", b); shell('<div class="loading">جاري التحميل…</div>'); const me = root, p = ph0(), sn = p && ls.get(SN + "_t", null);
@@ -653,7 +660,7 @@
     const box = $("[data-tl]"); if (!box) return; const w = norm(G.f).split(" ").filter(Boolean), inC = (x) => !G.c || ((G.ex[x[0]] || [])[0] || "مو بالموقع") === G.c, st = (x) => (G.ex[x[0]] || [0, 1])[1];
     const L = (w.length ? G.items.filter((x) => x[6] !== "g" && inC(x) && w.every((t) => x[7].includes(t))).sort((x, y) => G.has.has(x[0]) - G.has.has(y[0])) : todo().filter(inC).sort((x, y) => st(y) - st(x)));
     $("[data-tn]").textContent = w.length ? "" : L.length ? "اختار المنتج وطالعلو باركود، وبيروح من هون. عليه باركود من المصنع؟ اقراه بالكاشير واختار اسمو، وما بدو لصاقة." : "كل المنتجات عليها باركود 👌";
-    box.innerHTML = L.slice(0, G.lim).map((x) => `<button type="button" class="brx-pick" data-tp="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2]), G.has.has(x[0]) ? "عليه باركود ✓" : "", st(x) ? "" : "خلصان بالموقع"].filter(Boolean).join(" · ")}</small></span></button>`).join("") + (L.length > G.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-tmore>شوف كمان (${L.length - G.lim})</button>` : "") + (w.length && !L.length ? `<p class="brx-note" style="margin:0">ما في منتج بهالاسم. إذا مو بالموقع، ضيفو من «منتج جديد» فوق.</p>` : "");
+    box.innerHTML = L.slice(0, G.lim).map((x) => `<button type="button" class="brx-pick" data-tp="${esc(x[0])}">${img(x[3])}<span>${nmH(x[1])}<small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2]), G.has.has(x[0]) ? "عليه باركود ✓" : "", st(x) ? "" : "خلصان بالموقع"].filter(Boolean).join(" · ")}</small>${omH(x[0])}</span></button>`).join("") + (L.length > G.lim ? `<button type="button" class="btn btn-ghost brx-wide" data-tmore>شوف كمان (${L.length - G.lim})</button>` : "") + (w.length && !L.length ? `<p class="brx-note" style="margin:0">ما في منتج بهالاسم. إذا مو بالموقع، ضيفو من «منتج جديد» فوق.</p>` : "");
   }
   // النموذج صفحة لحالها فوق القائمة، وزر الرجوع بالموبايل بيرجّع للقائمة
   function formOpen(html) { const f = $("[data-tx]"), m = $("[data-tm]"); if (!m.hidden) { G.y = window.scrollY; H.ovOpen("brt", formShut); } m.hidden = true; f.innerHTML = `<button type="button" class="brx-lk" data-tback style="padding:8px 0 12px">‹ رجوع</button>${html}`; f.hidden = false; window.scrollTo(0, 0); }
@@ -669,7 +676,7 @@
     const o = x ? null : ls.get(NF, null), old = o && Date.now() - o.at < 24 * 3600e3 ? o : null, e = (x && G.ex[x[0]]) || null;
     const F = (G.F = x ? { x, e, site: 1, c: "", rows: (x[4].length ? x[4] : [""]).map((t) => ({ o: t, q: "" })), im: [] } : { nw: 1, n: "", c: "", m: "", ...(old || {}), rows: (old && old.rows) || [{ o: "", q: "" }], im: ((old && old.im) || []).map((u) => ({ u: H.imgW(u, 240), url: u })) }); F.w = G.b;
     const ps = pend(keyF(F)); if (ps) { F.sent = ps; F.w = ps.stock ? ps.b : ""; F.c = String(ps.cost || ""); F.rows = ps.rows.map((r) => ({ o: r.opt, q: r.q })); if (F.nw) { F.n = ps.name; F.im = ps.im.map((u) => ({ u: H.imgW(u, 240), url: u })); } }
-    formOpen(`${x ? `<div class="brx-li" style="border:0;padding:0 0 12px">${img(x[3])}<div><b>${nmH(x[1])}</b><small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2])].filter(Boolean).join(" · ")}</small></div></div>` : `<h2 style="margin:0 0 10px">منتج جديد</h2><div class="brx-box"><div class="brx-phs" data-ph></div><input data-nn maxlength="80" placeholder="اسم المنتج" aria-label="اسم المنتج" value="${esc(F.n)}" style="margin-top:12px"><small data-nnote>${F.n ? "" : "فيك تترك الاسم فاضي: بنقراه من الصورة، وبتغيّرو وقت ما بدك."}</small></div>`}
+    formOpen(`${x ? `<div class="brx-li" style="border:0;padding:0 0 12px">${img(x[3])}<div><b>${nmH(x[1])}</b><small>${[SRC[x[6]], x[2] == null ? "" : usd(x[2])].filter(Boolean).join(" · ")}</small>${omH(x[0])}</div></div>` : `<h2 style="margin:0 0 10px">منتج جديد</h2><div class="brx-box"><div class="brx-phs" data-ph></div><input data-nn maxlength="80" placeholder="اسم المنتج" aria-label="اسم المنتج" value="${esc(F.n)}" style="margin-top:12px"><small data-nnote>${F.n ? "" : "فيك تترك الاسم فاضي: بنقراه من الصورة، وبتغيّرو وقت ما بدك."}</small></div>`}
       <div class="brx-box"><h2>كم قطعة، وشو اللون والقياس؟</h2><form class="row" data-say style="flex-wrap:nowrap"><input data-sayt autocomplete="off" placeholder="بني قياس 10 و12 و14 عدد 5" aria-label="اللون والقياس والعدد"><button class="btn btn-dark" style="flex:none">زيد</button></form><p class="brx-note" data-saye style="margin:8px 0 4px">اكتبها متل ما بتحكيها: اللون، القياسات، وكم قطعة من كل واحد.</p><div data-rows></div></div>
       <div class="brx-box"><label class="brx-li" style="border:0;padding:0 0 12px"><div>كلفة القطعة عليك بالدولار<small data-tav>لحساب الربح. إنت بس بتشوفها</small></div><input data-tcst inputmode="decimal" dir="ltr" placeholder="$" value="${esc(F.c)}" style="width:104px;flex:none;text-align:center"></label>
         <div>ضيف العدد على مخزون:</div><div data-whb>${WH(F)}</div>${e ? `<label class="brx-ck" style="margin-top:12px"><input type="checkbox" data-tsite checked><span>عدّل المنتج عالموقع كمان<small>${e[1] ? "اللون أو القياس الجديد بيطلع للزباين." : "بيرجع «متوفر»، ويلي طلبو «خبّرني لما يرجع» بتوصلهن رسالة."}</small></span></label>` : ""}</div>

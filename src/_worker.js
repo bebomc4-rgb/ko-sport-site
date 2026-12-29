@@ -787,6 +787,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
   const wsLoyal = !!(WOFF && wsLast && Date.now() - wsLast <= WOFF.loyal.days * 864e5 && WOFF.loyal.pct > 0);
   const wsVip = !!(WOFF && WOFF.vip.pct > 0 && WOFF.vip.phones.includes(ordPhone(acct.phone))); // (v689)
   const wsBL = WSI ? await wsBundles(env) : [], wsBun = WSI ? wsBundleHits(wsBL, body.items) : new Map(); // (v689) الباقات: id ← نسبة
+  const KOM = WSI ? await komGet(env) : null; // رقم KO بيطلع بسطر الطلب، مو الأساسي
   const wsL = [], wsCap = WSI ? await wsCaps(env, WOFF, await wsMarkup(env), wsBL) : null; // (v885) سطور الجملة: خصمها بينحسب بعد ما نعرف قيمة الطلبية كلها
   for (const it of body.items) {
     if (isWs(it.id)) {
@@ -803,7 +804,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
       if (ser) { // حذاء كرة قدم: السطر = كم سيري، وسعرو سعر السيري كلو (قطعة من كل نمرة)
         if (!same(size, "سيري")) return json({ error: `«${x.name}» بينباع بالسيري بس (قطعة من كل نمرة). شيلو من السلة وضيفو من جديد` }, 400);
         if (ser.price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
-        const c1 = cs.find((c) => same(c.name, col)), md1 = x.model || "", sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), o1 = { id: it.id, name: "جملة: " + x.name + (md1 ? " #" + md1 : ""), opt: "", qty: sq, price: ser.price, image: (c1 && c1.img) || x.img, ws: 1 };
+        const c1 = cs.find((c) => same(c.name, col)), sq = Math.max(1, Math.min(10000, parseInt(it.qty) || 1)), o1 = { id: it.id, name: "جملة: " + komClean(x, x.name) + komTag(KOM, x.id), opt: "", qty: sq, price: ser.price, image: (c1 && c1.img) || x.img, ws: 1 };
         items.push(o1); wsL.push({ o: o1, b: ser.price, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c1 ? c1.name : ""), `سيري ${ser.label} (${ser.n} ${ser.n <= 10 ? "قطع" : "قطعة"})`] });
         continue;
       }
@@ -812,8 +813,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
       const price = v && v.price != null ? v.price : x.price;
       if (price == null) return json({ error: `سعر «${x.name}» مو محدد لسا، تواصل معنا عالواتساب` }, 400);
       const c0 = cs.find((c) => same(c.name, col));
-      const md = (v && v.model) || x.model || "";
-      const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), o0 = { id: it.id, name: "جملة: " + x.name + (md ? " #" + md : ""), opt: "", qty: wq, price, image: (c0 && c0.img) || x.img, ws: 1 };
+      const wq = Math.max(1, Math.min(100000, parseInt(it.qty) || 1)), o0 = { id: it.id, name: "جملة: " + komClean(x, x.name) + komTag(KOM, x.id), opt: "", qty: wq, price, image: (c0 && c0.img) || x.img, ws: 1 };
       items.push(o0); wsL.push({ o: o0, b: price, q: wsBun.get(String(it.id).slice(3)), cap: wsCap(x), t: [colN || (c0 ? c0.name : ""), size] });
       continue;
     }
@@ -918,7 +918,7 @@ async function ordersPost0(request, env, ctx, onSaved, bot) {
   const mails = ((settings.notify && settings.notify.emails) || []).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 5);
   if (env.RESEND_API_KEY && mails.length) {
     const h = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px"><h2>🛒 طلب جديد ${h(id)}</h2><p><b>${h(customer.name)}</b> — ${h(customer.phone)}${customer.email ? " — " + h(customer.email) : ""}${recv ? `<br>📦 الشحن باسم: ${h(recv.name)} — ${h(recv.phone)}` : ""}${loc ? `<br>📍 <a href="https://maps.google.com/?q=${loc.lat},${loc.lng}">اللوكيشن</a>` : ""}<br>${h(customer.governorate)} — ${h(carrier ? carrier.name : "")} ${h(branch ? branch.name : customer.address)}</p><table cellpadding="6" style="border-collapse:collapse">${items.map((i) => `<tr><td>${h(i.name)}${i.opt ? " (" + h(i.opt) + ")" : ""}</td><td>× ${i.qty}</td><td>${settings.currency}${i.price * i.qty}</td></tr>`).join("")}</table>${disc ? `<p>خصم: ${h(disc.name)} −${disc.amount}</p>` : ""}<p><b>المجموع: ${settings.currency}${total}${fee === null ? " + التوصيل" : ""}</b> — الدفع: ${h(pay.name)}</p>${customer.notes ? `<p>ملاحظات: ${h(customer.notes)}</p>` : ""}</div>`;
+    const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;font-size:15px"><h2>🛒 طلب جديد ${h(id)}</h2><p><b>${h(customer.name)}</b> — ${h(customer.phone)}${customer.email ? " — " + h(customer.email) : ""}${recv ? `<br>📦 الشحن باسم: ${h(recv.name)} — ${h(recv.phone)}` : ""}${loc ? `<br>📍 <a href="https://maps.google.com/?q=${loc.lat},${loc.lng}">اللوكيشن</a>` : ""}<br>${h(customer.governorate)} — ${h(carrier ? carrier.name : "")} ${h(branch ? branch.name : customer.address)}</p><table cellpadding="6" style="border-collapse:collapse">${komOwn(KOM, order).items.map((i) => `<tr><td>${h(i.name)}${i.opt ? " (" + h(i.opt) + ")" : ""}</td><td>× ${i.qty}</td><td>${settings.currency}${i.price * i.qty}</td></tr>`).join("")}</table>${disc ? `<p>خصم: ${h(disc.name)} −${disc.amount}</p>` : ""}<p><b>المجموع: ${settings.currency}${total}${fee === null ? " + التوصيل" : ""}</b> — الدفع: ${h(pay.name)}</p>${customer.notes ? `<p>ملاحظات: ${h(customer.notes)}</p>` : ""}</div>`;
     ctx.waitUntil(fetch("https://api.resend.com/emails", {
       method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
       body: JSON.stringify({ from: env.MAIL_FROM || `${settings.store.name || "KO SPORT"} <onboarding@resend.dev>`, to: mails, subject: `طلب جديد ${id} — ${settings.currency}${total}`, html }),
@@ -932,6 +932,7 @@ async function ordersGet(request, env) {
   const url = new URL(request.url);
   const res = await env.STORE.list({ prefix: "order:", limit: 100, cursor: url.searchParams.get("cursor") || undefined });
   const orders = (await Promise.all(res.keys.map((k) => env.STORE.get(k.name, "json")))).filter(Boolean);
+  if (isAdmin(request, env) && orders.some((o) => (o.items || []).some((i) => i.ws))) { const K = await komGet(env); for (const o of orders) for (const i of o.items || []) if (i.ws && /#KO-\d/.test(i.name)) { const m = komOrig(K, i.id, i.opt); if (m) i.om = m; } } // الموديل الأساسي جنب رقم KO، لصاحب المتجر (مو لموظف الطلبات)
   return json({ orders, cursor: res.list_complete ? null : res.cursor });
 }
 
@@ -3674,20 +3675,21 @@ async function brStock(env, ctx, b) {
 }
 // كل يلي ممكن ينباع: مفرق + جملة + يلي مو بالموقع + يلي انحذف من الموقع وإلو باركود. rc = الكلفة المعروفة من الجملة (سعر صاحب المتجر)
 async function brCatalog(env, request, codes) { // codes: لائحة، أو وعد فيها (بتنقرا مع الباقي سوا)
-  const [list, ws, mk, xs, codeL] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:"), codes]), M = new Map(), uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+  const [list, ws, mk, xs, codeL, K] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json").catch(() => null), wsMarkup(env), brList(env, "brx:"), codes, komGet(env)]), M = new Map(), uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
   for (const p of list) { const id = p.bx ? "x:" + p.bx : String(p.id); M.set(id, { id, name: p.name, price: +p.price || 0, img: p.image || (p.images || [])[0] || "", opts: [...new Set(p.options || [])], src: "r", p }); }
   for (const x of Array.isArray(ws) ? ws : []) { if (!x || !x.id || x.inbox) continue;
     const ser = wsSerieW(x), sz = ser ? ser.sizes : (x.sizes || []).map((z) => String(z).trim()).filter(Boolean), cs = [...new Set((x.colors || []).map((c) => String((c && c.name) || "").trim()).filter(Boolean))], opts = [], vp = {}, vc = {}, num = (v) => (v == null || v === "" || !isFinite(+v) ? null : +v);
     for (const c of cs.length ? cs : [""]) for (const z of sz.length ? sz : [""]) { const o = clip([c, z].filter(Boolean).join(" / "), 60); if (!o || opts.includes(o) || opts.length >= 200) continue; opts.push(o);
       const v = z ? (x.vars || []).find((q) => q && String(q.s).trim().toLowerCase() === z.toLowerCase()) : null, pv = v ? num(v.price) : null; if (pv != null) { vc[o] = pv; vp[o] = wsMarkP(pv, mk); } }
-    const raw = num(x.price), id = x.bx ? "x:" + x.bx : "ws:" + x.id, had = M.get(id); if (had) { had.opts = uni(had.opts, opts); had.w = x; continue; } // جملة ومفرق سوا: بالكاشير اسم وسعر المفرق
-    M.set(id, { id, name: clip((x.name || "منتج جملة") + (x.model ? " #" + x.model : ""), 120), price: raw == null ? null : wsMarkP(raw, mk), img: x.img || "", opts, vp, vc, rc: raw, src: "w", w: x }); }
+    const raw = num(x.price), id = x.bx ? "x:" + x.bx : "ws:" + x.id, had = M.get(id), kr = komRow(K, x.id), om = kr && kr.slice(0, 3); if (had) { had.opts = uni(had.opts, opts); had.w = x; had.om = om; continue; } // جملة ومفرق سوا: بالكاشير اسم وسعر المفرق
+    M.set(id, { id, name: clip(komClean(x, x.name || "منتج جملة") + komTag(K, x.id), 120), price: raw == null ? null : wsMarkP(raw, mk), img: x.img || "", opts, vp, vc, rc: raw, src: "w", w: x, om }); }
   const big = new Map(await Promise.all(xs.filter((k) => k.metadata && k.metadata.big).map(async (k) => [k.name, ((await env.STORE.get(k.name, "json").catch(() => null)) || {}).o || []])));
   for (const k of xs) { const d = k.metadata, id = "x:" + k.name.slice(4), o = big.get(k.name) || (d && d.o) || []; if (!d || !d.n) continue; const had = M.get(id); if (had) { had.opts = uni(had.opts, o); continue; } M.set(id, { id, name: d.n, price: d.p == null ? null : +d.p, img: d.im || "", opts: o, src: "x" }); }
   for (const c of codeL || []) { const d = c.metadata; if (!d || !d.k) continue; const j = d.k.indexOf("|"), id = j < 0 ? d.k : d.k.slice(0, j), o = j < 0 ? "" : d.k.slice(j + 1); let g = M.get(id);
     if (!g) M.set(id, (g = { id, name: d.nm || id, price: d.pr == null ? null : +d.pr, img: "", opts: [], src: "g" })); if (o && !g.opts.includes(o)) g.opts = [...g.opts, o]; }
   return M;
 }
+const brOm = (cat) => { const o = {}; for (const x of cat.values()) if (x.om) o[x.id] = x.om; return o; }; // {الصنف: [رقم KO، الأساسي، {قياس: أساسيو}]}: للتدوير بالكاشير، وبيبيّن لصاحب المتجر بس
 const brPrice = (x, opt) => (x.vp && x.vp[opt] != null ? x.vp[opt] : x.price);
 const brCost = (x, opt, cost) => { const C = cost || {}, v = C[x.id + "|" + opt] ?? C[x.id]; return v != null ? +v : x.vc && x.vc[opt] != null ? x.vc[opt] : x.rc != null ? x.rc : null; };
 // سعر المفرق بعد الخصومات يلي بتنطبق لحالها (متل الموقع)
@@ -3839,8 +3841,8 @@ const brPq = async (env) => (await Promise.all((await brList(env, "brp:")).slice
 async function brState(env, request, ctx, b, own, w, h) {
   const codesP = brList(env, "brb:"), setP = getSettings(env, request), rateP = setP.then((S) => fxRate(env, ctx, S)).catch(() => 0);
   const [st, codes, S, cat, rate] = await Promise.all([brStock(env, ctx, b), codesP, setP, brCatalog(env, request, codesP), rateP]);
-  const net = brNet(S), today = brDay(Date.now()), items = [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)), L = codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), sig = (await sha(JSON.stringify([items, L]))).slice(0, 16);
-  return { now: Date.now(), b, name: BR[b], own, rate, h: sig, ...(h === sig ? { same: 1 } : { items, codes: L }), stock: st.stock, today: st.ops.filter((o) => o.day === today && (own || o.w === w)).slice(-60).reverse().map((o) => brHide(o, own)) };
+  const net = brNet(S), today = brDay(Date.now()), items = [...cat.values()].map((x) => brRow(x, x.p ? net(x.p) : x.price)), L = codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), om = brOm(cat), sig = (await sha(JSON.stringify([items, L, om]))).slice(0, 16);
+  return { now: Date.now(), b, name: BR[b], own, rate, h: sig, ...(h === sig ? { same: 1 } : { items, codes: L, om }), stock: st.stock, today: st.ops.filter((o) => o.day === today && (own || o.w === w)).slice(-60).reverse().map((o) => brHide(o, own)) };
 }
 const brAvOut = (res, cat) => Object.entries(res).map(([key, a]) => { const x = cat.get(key.split("|")[0]); return { key, n: x ? x.name : "", o: key.includes("|") ? key.slice(key.indexOf("|") + 1) : "", a }; });
 const brHide = (o, own) => (own ? o : { ...o, i: o.i.map(([k, q, p, , sp]) => (p == null || !(o.m === "s" || o.m === "r") ? [k, q] : sp == null ? [k, q, p] : [k, q, p, null, sp])) }); // الموظف ما بتوصلو الكلفة أبداً
@@ -3886,7 +3888,7 @@ async function branchApi(request, env, path, m, ctx) {
     const c = brCode(U.searchParams.get("c")), md = c && (await env.STORE.getWithMetadata("brb:" + c)).metadata; if (!md || !md.k) return json({ ok: true, k: "" }, 200, no);
     const id = md.k.split("|")[0], [cat, S] = await Promise.all([brCatalog(env, request, [{ metadata: md }]), getSettings(env, request)]); let x = cat.get(id);
     if (x && x.src === "g" && id.startsWith("x:")) { const d = await brxGet(env, id.slice(2)); if (d) x = { ...brxRow(id.slice(2), d), opts: [...new Set([...(d.o || []), ...x.opts])] }; } // منتج جديد من ثواني: القوائم بالتخزين لسا ما طلّعتو
-    return json({ ok: true, k: md.k, item: x ? brRow(x, x.p ? brNet(S)(x.p) : x.price) : null }, 200, no);
+    return json({ ok: true, k: md.k, ...(x && x.om ? { om: x.om } : {}), item: x ? brRow(x, x.p ? brNet(S)(x.p) : x.price) : null }, 200, no);
   }
   if (act === "op" && m === "POST") {
     if (needB()) return bad(needB(), 403);
@@ -3945,7 +3947,7 @@ async function branchApi(request, env, path, m, ctx) {
     const cur = (await env.STORE.getWithMetadata("brb:" + code)).metadata, k = String(p.id) + (opt ? "|" + opt : "");
     if (cur && cur.k && cur.k !== k && !own) return bad("هالباركود مربوط بمنتج تاني، صاحب المتجر بس بيغيّرو", 409);
     await env.STORE.put("brb:" + code, "1", { metadata: { k, ...who, at: Date.now(), nm: clip(p.name, 90), pr: brPrice(p, opt) } });
-    if (!own && !(cur && cur.k)) { const at = Date.now(), one = { key: `brl:${at}:${code}`, md: { c: code, nm: clip(p.name, 90), o: opt, p: brPrice(p, opt), n: who.n, b: mine, at } }; await env.STORE.put(one.key, "1", { metadata: one.md, expirationTtl: 3 * 86400 }); later(ctx, brLinkTell(env, request, one)); } // خبر لصاحب المتجر
+    if (!own && !(cur && cur.k)) { const at = Date.now(), one = { key: `brl:${at}:${code}`, md: { c: code, nm: clip(p.name, 90) + (p.om && p.om[1] ? ` (الأساسي: ${(p.om[2] && p.om[2][opt]) || p.om[1]})` : ""), o: opt, p: brPrice(p, opt), n: who.n, b: mine, at } }; await env.STORE.put(one.key, "1", { metadata: one.md, expirationTtl: 3 * 86400 }); later(ctx, brLinkTell(env, request, one)); } // خبر لصاحب المتجر
     return json({ ok: true, code, k }, 200, no);
   }
   // من هون وتحت: صاحب المتجر بس
@@ -3973,7 +3975,7 @@ async function branchApi(request, env, path, m, ctx) {
     const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat] = await Promise.all([codesP, brCostGet(env), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP)]), n = {}, ex = {};
     for (const p of list) if (p.category) n[p.category] = (n[p.category] || 0) + 1;
     for (const x of cat.values()) if (x.p || x.w) ex[x.id] = [x.p ? x.p.category || "" : "جملة", (x.p ? x.p.inStock : !x.w.oos) ? 1 : 0, x.w ? x.w.id : "", x.w && x.w.oos ? 1 : 0];
-    return json({ now: Date.now(), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: brCostOut(cost), mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
+    return json({ now: Date.now(), om: brOm(cat), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k]), cost: brCostOut(cost), mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq,
       drafts: xs.filter((k) => k.metadata && k.metadata.n && !ex["x:" + k.name.slice(4)]).map((k) => ["x:" + k.name.slice(4), k.metadata.at || 0]).sort((x, y) => y[1] - x[1]) }, 200, no);
   }
   if (act === "avg" && m === "GET") { // (v840) avg?b=&id=&id=…: كلفة كل منتج هلق وكم قطعة منو بالفرعين، لحتى يشوف المتوسط وهوي عم يكتب
@@ -4077,7 +4079,7 @@ async function branchApi(request, env, path, m, ctx) {
   }
   if (act === "setup" && m === "GET") { // الموظفين والكلفة ومخزون الفرعين والباركودات
     const [staff, cost, q, mm, codes] = await Promise.all([brStaff(env, true), brCostGet(env).catch(() => null), brStock(env, ctx, "q"), brStock(env, ctx, "m"), brList(env, "brb:")]), cat = [...(await brCatalog(env, request, codes)).values()];
-    return json({ staff, cost: brCostOut(cost), stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map(({ name, metadata: d }) => [name.slice(4), d.k, ...(d.w && d.w !== "admin" && !PRED_TESTERS.includes(d.w) ? [d.n || d.w, d.at || 0] : [])]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
+    return json({ staff, om: Object.fromEntries(cat.filter((x) => x.om).map((x) => [x.id, x.om])), cost: brCostOut(cost), stock: { q: q.stock, m: mm.stock }, codes: codes.filter((k) => k.metadata && k.metadata.k).map(({ name, metadata: d }) => [name.slice(4), d.k, ...(d.w && d.w !== "admin" && !PRED_TESTERS.includes(d.w) ? [d.n || d.w, d.at || 0] : [])]), items: cat.map((x) => [...brRow(x, x.price), x.rc != null || (x.vc && Object.keys(x.vc).length) ? [x.rc, x.vc] : 0]) }, 200, no);
   }
   if (act === "staff" && m === "POST") {
     const ph = ordPhone(body.phone); if (!ACCT_PH.test(ph)) return bad("رقم الموبايل مو صحيح");
@@ -4116,7 +4118,7 @@ async function goodsApi(request, env, path, m, ctx) {
   if (!isAdmin(request, env, "owner") && !(a && PRED_TESTERS.includes(a.phone))) return bad(a ? "هالصفحة مو متاحة لحسابك" : "سجّل دخول من جديد", a ? 403 : 401);
   const act = path.slice("/api/goods/".length), now = Math.floor(Date.now() / 1000), body = m === "POST" ? (await request.json().catch(() => null)) || {} : {};
   if (act === "state" && m === "GET") {
-    const [list, ws, cfg, map, mk] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), gdsCfg(env), env.STORE.get("gds:map", "json"), wsMarkup(env).catch(() => 0)]), M = new Map();
+    const [list, ws, cfg, map, mk, K] = await Promise.all([getProducts(env, request), env.STORE.get("wholesale:items", "json"), gdsCfg(env), env.STORE.get("gds:map", "json"), wsMarkup(env).catch(() => 0), komGet(env)]), M = new Map(), md = (x) => [komNo(K, x.id), clip(x.model, 60)].filter(Boolean).join(" · ");
     if (!Array.isArray(list) || !Array.isArray(ws)) return bad("ما قدرنا نقرا كل المنتجات، جرّب كمان مرة", 503); // أحسن من عدد ناقص
     // [المنتج، الاسم، الصورة، النوع (r مفرق، w جملة، b التنين)، قسمو بالمفرق، الموديل، 1 = من الواتساب، ملاحظة (h مخفي عن الزباين، i لسا بصندوق الواتساب)،
     //  الأسعار بالدولار {r مفرق، w جملة متل ما بتبيّن للتجار، f 1 = «من» (سعر غير لكل قياس)، c سعر صاحب المتجر}، الصورة الأصلية قبل التعديل، وقت وصولو من الواتساب بالثواني، صفحاتو (لـ x: بس، لأن المفتاح ما بيقول رقمو)] (v842)
@@ -4125,8 +4127,8 @@ async function goodsApi(request, env, path, m, ctx) {
     for (const x of ws) {
       if (!x || !x.id) continue; const k = x.bx ? "x:" + x.bx : "w:" + x.id, had = M.get(k), P = [x.price, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.price)].map(num).filter((v) => v != null), lo = Math.min(...P);
       const pr = P.length ? { w: wsMarkP(lo, mk), ...(new Set(P).size > 1 ? { f: 1 } : {}), ...(mk > 0 ? { c: lo } : {}) } : {}, og = x.orig && x.orig !== x.img ? x.orig : "", at = +x.waAt > 0 ? Math.round(+x.waAt / 1000) : 0;
-      if (had) { had[3] = "b"; had[5] = clip(x.model, 60); had[8] = { ...had[8], ...pr }; had[9] = og; had[10] = at; had[11].push("w:" + x.id); continue; }
-      M.set(k, [k, clip(x.name, 120), x.img || "", "w", "", clip(x.model, 60), x.wa ? 1 : 0, x.inbox ? "i" : "", ...more(k, "w:" + x.id, pr, og, at)]);
+      if (had) { had[3] = "b"; had[5] = md(x); had[8] = { ...had[8], ...pr }; had[9] = og; had[10] = at; had[11].push("w:" + x.id); continue; }
+      M.set(k, [k, clip(x.name, 120), x.img || "", "w", "", md(x), x.wa ? 1 : 0, x.inbox ? "i" : "", ...more(k, "w:" + x.id, pr, og, at)]);
     }
     return json({ now, cfg, items: [...M.values()], map: map || {} }, 200, no);
   }
@@ -4499,11 +4501,40 @@ function wsMarkItem(x, m, own) {
 const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref", "pb"]);
 // (v845) صاحب المتجر اختار: منتج الجملة بلا سعر مخفي عن التاجر، وأول ما ينكتب سعرو بيطلع لحالو (هو لساتو بيشوفو بـ «بلا سعر»)
 const wsPriced = (x) => +x.price > 0 || (Array.isArray(x.vars) && x.vars.some((v) => v && +v.price > 0));
-function wsForTrader(x) {
+function wsForTrader(x, K) { // K = أرقام KO: التاجر ما بيوصلو رقم الموديل الأساسي أبداً
   const o = {}; for (const k of Object.keys(x)) if (!WS_PRIV.has(k)) o[k] = x[k];
-  if (Array.isArray(x.colors)) o.colors = x.colors.map((c) => { if (!c || typeof c !== "object") return c; const { box, orig, src, ph, ...r } = c; return r; });
-  if (Array.isArray(x.vars)) o.vars = x.vars.map((v) => { if (!v || typeof v !== "object") return v; const { cost, ...r } = v; return r; });
+  o.model = komNo(K, x.id); o.name = komClean(x, x.name); if (x.desc) o.desc = komClean(x, x.desc);
+  if (Array.isArray(x.colors)) o.colors = x.colors.map((c) => { if (!c || typeof c !== "object") return c; const { box, orig, src, ph, model, ...r } = c; return r; });
+  if (Array.isArray(x.vars)) o.vars = x.vars.map((v) => { if (!v || typeof v !== "object") return v; const { cost, model, ...r } = v; return r; });
   return o;
+}
+// ---------- أرقام موديلات KO (صاحب المتجر 28/12/2026) ----------
+// «بدي يظهر للزباين موديلات جديدة، أرقام مخصصة لـ KO لكن مربوطة برقم الموديل الأساسي، بحيث إذا حطيت الأساسي يطلع تبعي أو العكس، وكمان الباركود يطلعلي التنين».
+// wholesale:kom = {n: آخر رقم، i: {id المنتج: [رقم KO، الأساسي، {قياس: أساسيو} أو 0، الاسم]}}. بيكتبو النبض بس (komTick).
+// الرقم للمنتج كلو (كل قياساتو)، وما بيتغيّر أبداً، وما بينعطى لمنتج تاني. المنتج يلي انحذف بيضل محفوظ هون لحتى تضل الطلبات القديمة مفهومة.
+// الأساسي ما بيوصل لتاجر ولا زبون: بيشوفو صاحب المتجر بس (وبالكاشير الموظف بيقدر يدوّر عليه، بس ما بيبيّنلو)
+const KOM0 = 2000; let KOM_C = null, KOM_T = 0;
+async function komGet(env) {
+  if (KOM_C && Date.now() - KOM_T < 60e3) return KOM_C;
+  let v = await env.STORE.get("wholesale:kom", "json").catch(() => null); if (!v) v = await komTick(env).catch(() => null); // أول مرة بس
+  if (v && v.i) { KOM_C = v; KOM_T = Date.now(); } return KOM_C || { n: KOM0, i: {} };
+}
+const komRow = (K, id) => (K && K.i[String(id == null ? "" : id).replace(/^ws:/, "")]) || null;
+const komNo = (K, id) => { const r = komRow(K, id); return r ? "KO-" + r[0] : ""; }, komTag = (K, id) => { const n = komNo(K, id); return n ? " #" + n : ""; };
+// إذا الأساسي مكتوب كمان جوّا الاسم (حروف وأرقام، متل AB-12): بينشال من يلي بيوصل للتاجر والزبون. رقم لحالو (متل 12) ما منلمسو، ممكن يكون وزن أو قياس
+const komClean = (x, t) => { const s0 = String(t || ""); let s = s0; for (const m of [x.model, ...(Array.isArray(x.vars) ? x.vars : []).map((v) => v && v.model), ...(Array.isArray(x.colors) ? x.colors : []).map((c) => c && c.model)]) { const q = String(m || "").trim(); if (q.length > 3 && /\d/.test(q) && /[a-z]/i.test(q)) for (let i; (i = s.toLowerCase().indexOf(q.toLowerCase())) >= 0; ) s = s.slice(0, i) + " " + s.slice(i + q.length); } return s === s0 ? s0 : s.replace(/[(\[]\s*[)\]]/g, " ").replace(/\s{2,}/g, " ").replace(/^[\s#:·-]+|[\s#:·-]+$/g, "") || "منتج"; };
+const komOrig = (K, id, opt) => { const r = komRow(K, id); if (!r) return ""; const o = String(opt || "").split(" · "); for (const [z, m] of Object.entries(r[2] || {})) if (m && o.includes(z)) return m; return r[1] || ""; };
+const komOwn = (K, o) => ({ ...o, items: (o.items || []).map((i) => { const m = i.ws && /#KO-\d/.test(i.name) ? komOrig(K, i.id, i.opt) : ""; return m ? { ...i, name: `${i.name} (الأساسي: ${m})` } : i; }) }); // للرسايل يلي بتروح لصاحب المتجر بس
+async function komTick(env) {
+  const [L, cur, at] = await Promise.all([env.STORE.get("wholesale:items", "json"), env.STORE.get("wholesale:kom", "json"), env.STORE.get("wholesale:komAt")]);
+  if (!Array.isArray(L) || (!cur && at)) return null; // القائمة موجودة وما انقرت هالمرة: ما منبلّش من أول وجديد
+  const K = cur && cur.i ? cur : { n: KOM0, i: {} }; let ch = 0;
+  for (const x of L.filter((x) => x && x.id && !x.inbox).sort((a, b) => (a.id < b.id ? -1 : 1))) { // الرقم الداخلي بيبلّش بوقت الإضافة، فالترتيب = الأقدم أول
+    const m = clip(x.model, 60), n = clip(x.name, 80), z = {}, r = K.i[x.id]; for (const v of Array.isArray(x.vars) ? x.vars : []) { const q = v && clip(v.model, 60); if (q && q !== m && v.s) z[String(v.s).trim()] = q; }
+    const w = [r ? r[0] : ++K.n, m || (r && r[1]) || "", Object.keys(z).length ? z : 0, n || (r && r[3]) || ""]; if (!r || JSON.stringify(r) !== JSON.stringify(w)) { K.i[x.id] = w; ch++; }
+  }
+  if (ch) { await env.STORE.put("wholesale:kom", JSON.stringify(K)); if (!at) await env.STORE.put("wholesale:komAt", String(Date.now())); }
+  KOM_C = K; KOM_T = Date.now(); return K;
 }
 // (v887) صاحب المتجر 29/12/2026: «لما صار رفع الموقع وقفت الجملة وما عاد أظهر شي، لازم ما توقف نهائياً أثناء الرفع أو التعديل».
 // أول لحظات النشر التخزين أوقات ما بيجاوب. قبل كان الجواب «مو متاحة» (فالصفحة تطلع عالحساب) أو قائمة فاضية. هلق: منعيد المحاولة، وبعدها آخر نسخة سليمة بذاكرة السيرفر،
@@ -4660,7 +4691,7 @@ async function wholesaleApi(request, env, path, m) {
     const { floor: _f, real: _r, g0: _g, ...offPub } = offers, offersOut = isAdmin(request, env, "owner") || WS_PHONES0.includes((me || {}).phone) ? offers : own0 || staff0 ? offPub : { ...offPub, vip: { pct: offers.vip.pct, phones: [] } }, bundles = await wsBundles(env).catch(() => []); // (v885) حماية الربح (floor/real) لصاحب المتجر بس، ولا حتى لموظف
     const mk = await wsMarkup(env), capOf = isExt ? () => null : await wsCaps(env, offers, mk, bundles), itemsMk = staff || !(mk > 0) ? items : items.map((x) => wsMarkItem(x, mk, own)); // (v771)
     const capX = new Map(items.map((x) => [x.id, capOf(x)])), wCap = (x) => (capX.get(x.id) == null ? x : { ...x, cap: capX.get(x.id) });
-    const itemsOut = own || staff ? itemsMk.map(wCap) : itemsMk.filter(wsPriced).map(wsForTrader).map(wCap); // (v843) بلا الصورة الأصلية ولا أي معلومة عن المورّد. (v845) وبلا يلي ما إلو سعر
+    const K = isExt ? null : await komGet(env), itemsOut = own || staff ? itemsMk.map(wCap).map((x) => (komNo(K, x.id) ? { ...x, km: komNo(K, x.id) } : x)) : itemsMk.filter(wsPriced).map((x) => wsForTrader(x, K)).map(wCap); // (v843) بلا الصورة الأصلية ولا أي معلومة عن المورّد. (v845) وبلا يلي ما إلو سعر
     let secs; if (own && !staff) { const c = await gdsCfg(env).catch(() => ({ g: [] })), M = (WS_CAPM && WS_CAPM.M) || (await env.STORE.get("gds:map", "json").catch(() => null)) || {}, n = {}; for (const x of items0) { const g = (x.bx && M["x:" + x.bx]) || M["w:" + x.id]; if (g && g[0] !== "-") { const k = g[0] + (g[2] ? "/" + g[2] : ""); n[k] = (n[k] || 0) + 1; } } secs = c.g.flatMap((g) => [[g.k, g.n], ...(g.s || []).map((s) => [g.k + "/" + s.k, s.n])]).filter(([k]) => n[k]).map(([k, t]) => [k, t, n[k]]).sort((a, b) => b[2] - a[2]).slice(0, 8); } // (v885) لحسابو بس: أقسام الفرز يلي فيها جملة (لحماية الربح)
     return json({ items: itemsOut, own, ...(pubOn == null ? {} : { pub: pubOn }), ...(own ? { markup: mk } : {}), ...(secs ? { secs } : {}), offers: offersOut, loyal: { last, vip: vipMe }, sold, bundles, ...(cfg ? { cfg } : {}) }, 200, { "cache-control": "private, no-store" });
   }
@@ -4875,7 +4906,7 @@ async function wholesaleApi(request, env, path, m) {
       const all = ((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).filter((x) => x.on !== false && !x.inbox && x.price != null);
       const cut = Date.now() - 7 * 864e5, nw = all.filter((x) => (+x.at || +x.edAt || 0) > cut);
       if (!nw.length) return json({ error: "ما في منتجات جملة جديدة بآخر 7 أيام" }, 400);
-      const names = nw.slice(0, 5).map((x) => "• " + (x.name || "منتج") + (x.model ? " #" + x.model : "")).join("\n");
+      const K = await komGet(env), names = nw.slice(0, 5).map((x) => "• " + komClean(x, x.name || "منتج") + komTag(K, x.id)).join("\n");
       if (b.dry) return json({ ok: true, n: nw.length, to: (await wsPhones(env)).length, text: names });
       const phones = (await wsPhones(env)).slice(0, 100); let sent = 0;
       for (const ph of phones) { const a = await env.STORE.get("acct:" + ph, "json").catch(() => null); if (a && a.blocked) continue; const first = String((a && a.name) || "").split(" ")[0];
@@ -4885,8 +4916,8 @@ async function wholesaleApi(request, env, path, m) {
     if (act === "oos") { // (v689) «خلص / رجع»: لما يرجع بتوصل رسالة لكل تاجر طلب «خبّرني لما يرجع»
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], x = all.find((o) => o.id === id); if (!x) return json({ error: "المنتج مو موجود" }, 404);
       const on = !!b.on; if (on) x.oos = 1; else delete x.oos; await env.STORE.put("wholesale:items", JSON.stringify(all));
-      if (!on) { const W = (await env.STORE.get("wholesale:wait", "json").catch(() => null)) || {}, L = W[id] || []; delete W[id]; await env.STORE.put("wholesale:wait", JSON.stringify(W));
-        for (const ph of L.slice(0, 100)) { await botSign(env, "notify", "963" + ph.replace(/^0/, ""), `أهلاً 👋\n🔔 رجع توفّر بالجملة: ${x.name || "منتج"}${x.model ? " #" + x.model : ""}\nاطلبو من هون:\nhttps://ko-sport.online/#/wholesale/${x.id}`).catch(() => false); await new Promise((r) => setTimeout(r, 1200)); }
+      if (!on) { const W = (await env.STORE.get("wholesale:wait", "json").catch(() => null)) || {}, L = W[id] || [], K = await komGet(env); delete W[id]; await env.STORE.put("wholesale:wait", JSON.stringify(W));
+        for (const ph of L.slice(0, 100)) { await botSign(env, "notify", "963" + ph.replace(/^0/, ""), `أهلاً 👋\n🔔 رجع توفّر بالجملة: ${komClean(x, x.name || "منتج")}${komTag(K, x.id)}\nاطلبو من هون:\nhttps://ko-sport.online/#/wholesale/${x.id}`).catch(() => false); await new Promise((r) => setTimeout(r, 1200)); }
         return json({ ok: true, x, told: L.length }); }
       return json({ ok: true, x });
     }
@@ -6566,7 +6597,8 @@ async function orderItemsGet(request, env) {
   if (!/^KO-\d{4}-[A-Z0-9]{4}$/.test(id)) return json({ error: "رقم طلب غلط" }, 400);
   const key = await env.STORE.get("orderid:" + id); if (!key) return json({ error: "الطلب مو موجود" }, 404);
   const o = await env.STORE.get(key, "json"); if (!o) return json({ error: "الطلب مو موجود" }, 404);
-  return json({ id: o.id, createdAt: o.createdAt, items: o.items.map((i) => ({ id: i.id, name: i.name, opt: i.opt, qty: i.qty, price: i.price, image: i.image })), subtotal: o.subtotal, discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, bundle: o.bundle || null, fee: o.delivery ? o.delivery.fee : null, total: o.total, display: o.display || null, status: o.status });
+  const K = o.items.some((i) => i.ws) && (await ownReq(request, env).catch(() => false)) ? await komGet(env) : null; // رقم الموديل الأساسي لصاحب المتجر بس (الرابط بيقدر يفتحو أي حدا معو)
+  return json({ id: o.id, createdAt: o.createdAt, items: o.items.map((i) => ({ id: i.id, name: i.name, opt: i.opt, qty: i.qty, price: i.price, image: i.image, ...(K && i.ws && komOrig(K, i.id, i.opt) ? { om: komOrig(K, i.id, i.opt) } : {}) })), subtotal: o.subtotal, discount: o.discount ? { name: o.discount.name, amount: o.discount.amount } : null, bundle: o.bundle || null, fee: o.delivery ? o.delivery.fee : null, total: o.total, display: o.display || null, status: o.status });
 }
 
 // the Telegram message of a new order (its number), kept for an hour: the edge cache answers at once
@@ -7041,7 +7073,7 @@ async function snapshot(env, kind, why) {
 //   bk:<يوم>:<قسم>:<جزء> = مضغوط [[مفتاح، قيمة، metadata]…]   bk:<يوم>: = الفهرس {at, c عدد كل قسم, p أجزاء كل قسم}   bk:job = وين وصلت   bk:undo:… = يلي كان موجود قبل الترجيع
 // بتضل 15 يوم، ونسخة السبت 10 أسابيع (بتنمسح لحالها). مفتاح جديد مهم لازم ينزاد هون بـ BK_G، وإلا ما بيكون إلو نسخة
 const BK_G = {
-  wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph", "wholesale:adds", "wholesale:pub"], p: ["wsl:"], n: "wholesale:items" },
+  wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph", "wholesale:adds", "wholesale:pub", "wholesale:kom", "wholesale:komAt"], p: ["wsl:"], n: "wholesale:items" },
   orders: { t: "الطلبات", u: "طلب", k: ["sales"], p: ["order:", "orderid:", "acctord2:"], n: "order:" },
   accounts: { t: "الزباين", u: "حساب", k: ["customers", "likes", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "lk:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
   branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
@@ -7834,7 +7866,7 @@ async function heartbeat(request, env, ctx) {
   await pagesDel(env).catch(() => {});
   if (await env.STORE.get("stk:due")) await stockRun(env, 0).catch(() => {});
   await brLinkTell(env, request).catch(() => {}); // باركودات ربطوها الموظفين من شوي
-  await wsAudit(env, request).catch(() => {}); // (v887) الجملة: الجاهز بينزل لحالو، والضايع بيرجع
+  await wsAudit(env, request).catch(() => {}); await komTick(env).catch(() => {}); // (v887) الجملة: الجاهز بينزل لحالو، والضايع بيرجع. وبعدها كل منتج جديد بياخد رقم KO
   await dcdTick(env, request).catch(() => {}); // «بدها نظرتك»: خربطات جديدة ← واتساب لصاحب المتجر
   await bkTick(env).catch((e) => env.STORE.put("bk:err", new Date().toISOString() + " " + String((e && e.message) || e).slice(0, 200)).catch(() => {})); // (v853) النسخة اليومية
   if (mig6Done) await qdSync(env).catch(() => {});

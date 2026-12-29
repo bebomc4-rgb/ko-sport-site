@@ -70,7 +70,7 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
       const x = { k, n: n || "", im, t, mod, wa, fl, pr, og, at, ln: ln || [k.replace(/~\d+$/, "")], cs: [] }, cn = []; // cs = أقسامو بالموقع (بنفس تقسيم المفرق والجملة)
       if (t !== "w") { x.cs.push(["r|" + (c || "بدون قسم"), H.catLabel(c || "بدون قسم"), 0]); cn.push(c); }
       if (t !== "r") { const [m, b] = H.wsCat({ name: n }).split("_"), sc = H.wsSecOf(m), sn = sc && H.wsSubName(sc, b); x.cs.push(["w|" + m, sc ? sc.name : m, 0]); if (sn) x.cs.push(["w|" + m + "_" + b, sn, 1]); }
-      x.o = x.cs[x.cs.length - 1][1]; x.h = norm([x.n, mod].concat(x.cs.map((q) => q[1]), cn).join(" ")); return x;
+      x.o = x.cs[x.cs.length - 1][1]; x.h = norm([x.n, mod, String(mod || "").replace(/-/g, "")].concat(x.cs.map((q) => q[1]), cn).join(" ")); return x;
     }).sort((a, b) => col.compare(a.o, b.o) || col.compare(a.n, b.n)); // المتشابهين جنب بعض: أسهل للفرز
     S = s; setCfg({ g: (j.cfg && j.cfg.g) || [], wa: (j.cfg && j.cfg.wa) || "" });
   }
@@ -191,7 +191,7 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
     const pics = [x.og && [x.og, "الصورة الأصلية"], x.im && [x.im, x.og ? "صورتو بالموقع" : ""]].filter(Boolean), c = x.pr && x.pr.c, row = (t, v) => (v ? `<div><dt>${t}</dt><dd>${v}</dd></div>` : "");
     const day = (t) => { const d = new Date(t * 1000); return `<bdi dir="ltr">${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}</bdi>`; }, page = (l) => `<a class="btn btn-dark" href="${esc((l[0] === "w" ? "#/wholesale/" : "#/p/") + encodeURIComponent(l.slice(2)))}">${x.ln.length > 1 ? (l[0] === "w" ? "فوت على صفحتو بالجملة ›" : "فوت على صفحتو بالمفرق ›") : "فوت على صفحة المنتج ›"}</a>`;
     H.openSheet(x.n || "منتج", `<div class="gds-big">${pics.length ? `<div class="gds-ph">${pics.map(([u, t], i) => `<button type="button" data-ph="${i}" aria-label="كبّر الصورة"><img src="${esc(H.imgW(u, 720))}" alt="${esc(t)}">${t ? `<em>${t}</em>` : ""}</button>`).join("")}</div>` : ""}
-      <dl class="gds-dl">${row("السعر", (prices(x) || `<span class="no">${NOP}</span>`) + (c != null ? ` · سعرك ${usd(c)}` : ""))}${row("الموديل", x.mod && `<bdi>${esc(x.mod)}</bdi>`)}${row("القسم", [TY[x.t], x.cs[x.cs.length - 1][1], x.fl === "h" ? "مخفي عن الزباين" : ""].filter(Boolean).map(esc).join(" · "))}${row("وصل", x.wa && "من الواتساب" + (x.at ? " " + day(x.at) : "") + (x.fl === "i" ? "، ولسا بالصندوق" : ""))}</dl>
+      <dl class="gds-dl">${row("السعر", (prices(x) || `<span class="no">${NOP}</span>`) + (c != null ? ` · سعرك ${usd(c)}` : ""))}${row("الموديل", x.mod && `<bdi>${esc(x.mod.replace(" · ", " · الأساسي "))}</bdi>`)}${row("القسم", [TY[x.t], x.cs[x.cs.length - 1][1], x.fl === "h" ? "مخفي عن الزباين" : ""].filter(Boolean).map(esc).join(" · "))}${row("وصل", x.wa && "من الواتساب" + (x.at ? " " + day(x.at) : "") + (x.fl === "i" ? "، ولسا بالصندوق" : ""))}</dl>
       <div class="gds-in">${x.ln.map(page).join("")}</div><h3>لوين بدك تحطو؟</h3><div class="gds-to">${[].concat(...S.cfg.g.map(dest)).map(b).join("")}${b(["-", "بلا فرز", ""])}</div></div>`, (el) => {
       el.addEventListener("click", (e) => { const q = e.target.closest("[data-to]"), ph = e.target.closest("[data-ph]"); if (ph) return view(pics.map((p) => p[0]), +ph.dataset.ph, x.n); if (e.target.closest("a")) back = shown || 1; if (!q) return; H.closeSheet(); if (q.dataset.to !== at) assign([x.k], q.dataset.to); }); });
   }

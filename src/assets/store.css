@@ -3146,7 +3146,7 @@ html[data-theme=dark] .wsx-secchips a.on{background:#c9a45c;color:#111;border-co
 .wsx-mlist .wsx-ob .wsi{width:20px;height:20px;color:#9a7a2c}
 .wsx-mlist .wsx-ob.del .wsi{color:#dc2626}
 .wsx-msheet{display:grid;gap:10px;padding-bottom:6px}
-.wsx-mmd{justify-self:start;color:var(--muted,#777);font-weight:700}
+.wsx-bm{font-weight:400;opacity:.85}#app .wsx-card .wsx-mdl .wsx-bm{display:block;white-space:normal;overflow-wrap:anywhere}.wsx-mmd{justify-self:start;color:var(--muted,#777);font-weight:700}
 .wsx-own.full{gap:8px}
 .wsx-own.full .wsx-acts .wsx-ob{height:40px;font-size:13.5px}
 .wsx-own.full .wsx-mlist .wsx-ob{height:44px;font-size:14px}
