@@ -1367,7 +1367,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=889"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=890"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -3265,12 +3265,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=889"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=890"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=889"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=890"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4088,7 +4088,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=889";
+    const url = "/exlib-print.html?v=890";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -4277,7 +4277,7 @@
   // بأي مجموعة المنتج: wa واتساب، np بلا سعر، ok تم التأكيد (لصاحب المتجر)، "" الكل
   // (v887) ليش المنتج لسا مو ظاهر للتجار (نفس wsWait بـ _worker.js، غيّر التنين سوا): read عم ينقرا · edit ناطر تعديل الصورة · price بلا سعر · box جاهز وناطر «انقل» · "" ظاهر
   const wsWt = (x) => (x.job && !x.rd ? "read" : !x.ed && (x.inbox || x.wa || x.job || x.jobE || x.edw) ? "edit" : !(wsMinPrice(x) > 0) ? "price" : x.inbox ? "box" : "");
-  const wsTwinC = (x) => (String(x.model || "").trim() ? null : (WSI || []).find((o) => o.id !== x.id && !o.inbox && norm(o.name) === norm(x.name) && wsMinPrice(o) === wsMinPrice(x))); // بلا رقم موديل ومتلو موجود = يمكن مكرر (نفسها wsSame بالسيرفر)
+  const wsTwinC = (x) => (x.nodup || String(x.model || "").trim() ? null : (WSI || []).find((o) => o.id !== x.id && !o.inbox && norm(o.name) === norm(x.name) && wsMinPrice(o) === wsMinPrice(x))); // بلا رقم موديل ومتلو موجود = يمكن مكرر (نفسها wsSame بالسيرفر)
   const WS_WT = { read: ["عم ينقرا الاسم والسعر من الصورة", "بيخلص لحالو بدقايق"], edit: ["ناطر تعديل الصورة", "افتح إيدج عالكمبيوتر وخلّي إضافة الصور شغّالة، وبيخلصو لحالهن وبيظهرو"], price: ["بلا سعر", "حط السعر وبيظهر فوراً"], box: ["بصندوق الواتساب", "اكبس «انقل للجملة» وبيظهر"] };
   const wsGrp = (x) => (x.inbox ? "wa" : wsMinPrice(x) == null ? "np" : WS_OWN && x.ok ? "ok" : "");
   const wsViewNow = () => { const m = curRoute().match(/^\/wholesale\/~([\w-]+)/), v = m ? m[1] : ""; return v === "dup" || /^sec-/.test(v) ? null : v; };
@@ -4406,6 +4406,19 @@
     const n = {}; for (const x of L) { const k = wsWt(x); n[k] = (n[k] || 0) + 1; }
     return `${["edit", "read", "price", "box"].filter((k) => n[k]).map((k) => `<div class="wsx-wtr"><b>${n[k]}</b><span>${WS_WT[k][0]}<small>${WS_WT[k][1]}</small></span></div>`).join("")}<label class="wsx-wtr"><input type="checkbox" data-wsx-pub${WS_PUB ? " checked" : ""}><span>الجاهز من صور الواتساب بينزل للجملة لحالو<small>صورتو معدّلة وإلو اسم وسعر. إذا طفيتو، بيستنى كبسة «انقل»</small></span></label>`;
   }
+  // (v890) صور الواتساب يلي انحسبت مكررة (wsRejAdd بالسيرفر): الجديدة جنب المنتج يلي شبّهناها فيه، وبيضيف الغلط بكبسة. بتنجاب لما تفتح الصفحة
+  const WS_RJ = { same: "نفس المنتج، والصورة تانية", model: "نفس رقم الموديل", twin: "نفس الاسم والسعر والشكل", side: "انضافت صورة تانية لنفس المنتج", del: "متل منتج حذفتو قبل" };
+  async function wsRej() {
+    const b = app.querySelector("[data-wsx-rej]"); if (!b) return; let j; try { j = await wsOwnPost({ act: "rejs" }); } catch { return; } if (!b.isConnected) return;
+    const im = (u, t) => `<figure><img src="${esc(imgW(u, 240))}" alt="" loading="lazy" decoding="async"><figcaption>${t}</figcaption></figure>`;
+    const row = (r) => `<div class="wsx-rjr" data-rji="${esc(r.i)}">${im(r.u, "الجديدة")}${r.o && r.o.im ? im(r.o.im, "الموجودة") : ""}<div><b>${WS_RJ[r.w] || "مكررة"}</b><small>${r.o ? esc(r.o.n || "منتج") + (r.o.km || r.o.m ? ` · ${wsMdH({ km: r.o.km, model: r.o.m })}` : "") : r.n ? esc(r.n) : ""}</small><small><bdi dir="ltr">${new Date(r.at).toLocaleString("en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</bdi></small><button type="button" class="wsx-ob okb" data-rj="rejadd"><span>${r.w === "side" ? "منتج لحالو، ضيفو" : "مو مكررة، ضيفها"}</span></button><button type="button" class="wsx-ob" data-rj="rejno"><span>${r.w === "side" ? "تمام" : "مكررة، شيلها"}</span></button></div></div>`;
+    const box = (L, t, s, k) => (L.length ? `<details class="wsx-rj"><summary class="wsx-wtr"><b>${L.length}</b><span>${t}<small>${s}</small></span></summary>${L.map(row).join("")}<button type="button" class="wsx-ob" data-rj="*" data-k="${k}"><span>شيل الكل من هالقائمة</span></button></details>` : "");
+    b.innerHTML = box(j.L.filter((r) => r.w !== "side"), "صور وصلت من الواتساب وانحسبت مكررة", "اكبس لتشوفهن. إذا في وحدة منتج جديد، ضيفها بكبسة", "dup") + box(j.L.filter((r) => r.w === "side"), "صور انضافت لمنتج موجود (قدّام وورا)", "إذا في وحدة منتج لحالو، افصلها بكبسة", "side");
+  }
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest && e.target.closest("[data-rj]"); if (!t || t.disabled) return; const r = t.closest("[data-rji]"), d = t.closest("details"), all = t.dataset.rj === "*"; if (all && !confirm("شيل كل الصور من هالقائمة؟ المنتجات الموجودة ما بيصير عليها شي.")) return;
+    t.disabled = true; try { await wsOwnPost(all ? { act: "rejno", i: "*", k: t.dataset.k } : { act: t.dataset.rj, i: r.dataset.rji }); if (t.dataset.rj === "rejadd") { toast("✅ انضافت، وعم تتجهّز"); WS_KEEP = null; wsFetch(true).then(() => /~wait$/.test(curRoute()) && wholesalePage("~wait").catch(wsOops)); } else if (all) wsRej(); else { r.remove(); const c = d.querySelector("summary b"); if (c) c.textContent = Math.max(0, +c.textContent - 1); if (c && c.textContent === "0") d.remove(); } } catch (er) { t.disabled = false; toast("ما زبط: " + esc(er.message)); }
+  });
   document.addEventListener("change", async (e) => {
     const t = e.target.closest && e.target.closest("[data-wsx-pub]"); if (!t) return; t.disabled = true;
     try { const j = await wsOwnPost({ act: "pub", on: t.checked }); WS_PUB = j.on; toast(j.on ? (j.n ? `✅ نزل ${j.n} للجملة` : "✅ الجاهز بينزل لحالو") : "بيستنى كبسة «انقل»"); if (j.n) { WS_KEEP = null; wsFetch(true).then(() => /~wait$/.test(curRoute()) && wholesalePage("~wait").catch(wsOops)); } } catch (er) { t.checked = !t.checked; toast("ما زبط: " + esc(er.message)); } t.disabled = false;
@@ -4515,7 +4528,7 @@
   const wsMore = (x) => [x.ed && !x.job ? wsOB(x, "redesign", "wand", "أعد تصميم الصورة") : "", wsOB(x, "rename", "edit", "غيّر الاسم"), wsOB(x, "model", "hash", "رقم الموديل الأساسي"), wsOB(x, "sizes", "ruler", "النمر / القياسات"), wsOB(x, "delete", "trash", "احذف المنتج", "del")].join("");
   function wsOwnBar(x, full) {
     const wt = wsWt(x); // (v887) السبب بكلمتين، بدل ما يدوّر ليش ما ظهر
-    const tags = wt ? `<span class="wsx-tag busy">${wsIc(wt === "price" ? "np" : "clock")}مو ظاهر للتجار: ${wt === "box" && wsTwinC(x) ? "يمكن مكرر، في متلو بالجملة بنفس الاسم والسعر. إذا مو مكرر اكبس «انقل»" : WS_WT[wt][0]}</span>` : (x.ok && !x.inbox ? `<span class="wsx-tag ok">${wsIc("ok")}متأكَّد: السعر والصور تمام</span>` : "")
+    const tags = wt ? `<span class="wsx-tag busy">${wsIc(wt === "price" ? "np" : "clock")}مو ظاهر للتجار: ${wt === "box" && x.dup ? "يمكن مكرر. " + esc(String(x.dup).replace(/\s*—\s*تأكّد.*$/, "")) + ". إذا مو مكرر اكبس «انقل»" : wt === "box" && wsTwinC(x) ? "يمكن مكرر، في متلو بالجملة بنفس الاسم والسعر. إذا مو مكرر اكبس «انقل»" : WS_WT[wt][0]}</span>` : (x.ok && !x.inbox ? `<span class="wsx-tag ok">${wsIc("ok")}متأكَّد: السعر والصور تمام</span>` : "")
       + (x.inbox ? `<span class="wsx-tag wa">${wsIc("wa")}من الواتساب${!x.ed && !x.job ? " · ناطرة التعديل" : ""}</span>` : "")
       + (wsShoe(x) && !wsSerie(x) ? `<span class="wsx-tag busy">${wsIc("ruler")}بلا نمر: عم ينباع بالقطعة</span>` : "")
       + (x.job || x.jobE ? `<span class="wsx-tag busy">${wsIc("clock")}${x.rd ? "عم يتعدّل" : "عم ينقرا الموديل"}…</span>` : x.edw ? `<span class="wsx-tag busy">${wsIc("clock")}ناطر رصيد التعديل</span>` : "");
@@ -4659,7 +4672,7 @@
       : `<div class="wsx-kpis one">${kpi("np", "بلا سعر")}</div>`;
     // (v765) صاحب المتجر 20/12: «فتت على قسم الملاكمة طلعلي سلايدين (كل الأقسام وأقسام الملاكمة)، بدي شي سهل بدواير واسم بيشبه أقسام الرئيسية بس مو متلها، وتحتها كل منتجات القسم»
     const chips = sec ? `${(sec.subs || []).length ? `<nav class="wsx-subs" data-wsx-subs aria-label="أقسام ${esc(sec.name)}"></nav>` : ""}${ownT() ? `<div class="wsx-npnote" data-wsx-npnote hidden></div>` : ""}` : "";
-    const listHead = view === "wait" ? `<div class="wsx-why" data-wsx-why></div>` : view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view && !sec ? " sm" : ""}"><h2>${sec ? esc(secSub ? subNm : "كل منتجات " + sec.name) + " " : view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
+    const listHead = view === "wait" ? `<div class="wsx-why" data-wsx-why></div><div class="wsx-why" data-wsx-rej></div>` : view === "dup" || view === "trash" ? "" : `<div class="wsx-sh${view && !sec ? " sm" : ""}"><h2>${sec ? esc(secSub ? subNm : "كل منتجات " + sec.name) + " " : view ? "" : "كل منتجات الجملة "}<small data-wsx-cnt></small></h2>${sortSel}</div>`;
     app.innerHTML = `<section class="wsx wsx2"><div class="crumbs"><a href="#/">الرئيسية</a> / ${view ? `<a href="#/wholesale">الجملة</a>${secSub ? ` / <a href="#/wholesale/~sec-${secMain}">${esc(sec.name)}</a>` : ""}` : `<a href="#/account">حسابي</a>`}</div>${head}<div class="wsx-cartbar" data-wsx-cart hidden></div>${view ? "" : `<div class="wsx-trader" data-wsx-trader hidden></div><a class="wsx-quick" href="#/wholesale/~quick"><i>${wsIc("bolt")}</i><span><b>طلب سريع</b><small>كل المنتجات بجدول: حط الكمية وابعت</small></span><em>${wsIc("go")}</em></a><div class="wsx-buns" data-wsx-buns hidden></div>`}${view && view !== "trash" ? srchBox : ""}${chips}${panel}${view ? "" : `<div class="wsx-sh"><h2>الأقسام</h2></div><div class="wsx-secs" data-wsx-secs></div>`}${listHead}<div class="grid wsx-grid" data-wsx data-wsx-view="${view}">${!view && WSI && WSI.length ? wsSortL(WSI.filter((x) => !x.inbox && wsMinPrice(x) != null && !(WS_OWN && x.ok))).slice(0, 24).map(wsCard).join("") : `<div class="loading">${view === "dup" ? "عم دوّر عالمكرر…" : "جاري التحميل…"}</div>`}</div></section>`;
     if (view === "trash") return wsTrash(app.querySelector("[data-wsx]"));
     wsMigrate(); wsCartRender();
@@ -4682,7 +4695,7 @@
       const live = allItems.filter((x) => (WSI || []).includes(x));
       const hid = (x) => WS_OWN && /^(read|edit)$/.test(wsWt(x)); inb = live.filter((x) => x.inbox); const rest = live.filter((x) => !x.inbox && !hid(x)); // (v887) يلي لسا عم يتجهّز بيبيّن لصاحب المتجر بمجموعتو بس
       wtL = WS_OWN ? live.filter((x) => wsWt(x)).sort((a, b) => ["edit", "read", "price", "box"].indexOf(wsWt(a)) - ["edit", "read", "price", "box"].indexOf(wsWt(b)) || wsBorn(b) - wsBorn(a)) : [];
-      { const w = app.querySelector("[data-wsx-why]"); if (w) w.innerHTML = wsWaitH(wtL); }
+      { const w = app.querySelector("[data-wsx-why]"); if (w) { w.innerHTML = wsWaitH(wtL); const q = app.querySelector("[data-wsx-rej]"); if (q && !q.dataset.on) { q.dataset.on = "1"; wsRej(); } } }
       np = rest.filter((x) => wsMinPrice(x) == null); const pr = rest.filter((x) => wsMinPrice(x) != null);
       okL = WS_OWN ? pr.filter((x) => x.ok) : []; items = WS_OWN ? pr.filter((x) => !x.ok) : pr;
       const L = lists();
@@ -6880,28 +6893,28 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=889"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=890"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=889"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=890"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=889"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=890"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=889"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=890"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;

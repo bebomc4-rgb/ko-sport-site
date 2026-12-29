@@ -4330,7 +4330,7 @@ async function dcdTell(env, S, L) {
 async function dcdDrop(env, L) {
   const t = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}, at = Date.now(); for (const x of L) t[x.id] = at; await env.STORE.put("wholesale:tomb", JSON.stringify(t));
   const ph = L.map((x) => x.ph).filter((h) => /^[0-9a-f]{16}$/.test(h || "")); if (ph.length) await env.STORE.put("wholesale:delph", JSON.stringify([...((await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []).filter((h) => !ph.includes(h)), ...ph].slice(-20000)));
-  const tr = await wsTrashGet(env), add = L.filter((x) => !tr.some((o) => o.x.id === x.id)).map((x) => ({ x, at })); if (add.length) await env.STORE.put("wholesale:trash", JSON.stringify([...add, ...tr].slice(0, 300)));
+  await wsDelU(env, L); const tr = await wsTrashGet(env), add = L.filter((x) => !tr.some((o) => o.x.id === x.id)).map((x) => ({ x, at })); if (add.length) await env.STORE.put("wholesale:trash", JSON.stringify([...add, ...tr].slice(0, 300)));
 }
 async function dcdBack(env, ids) {
   const tr = await wsTrashGet(env), L = ids.map((i) => (tr.find((o) => o.x.id === i) || {}).x); if (L.some((x) => !x)) return false;
@@ -4498,7 +4498,7 @@ function wsMarkItem(x, m, own) {
   return y;
 }
 // (v843) شو بيوصل للتاجر من المنتج. orig/sides/cmp/box = صور المورّد (عليها سعرو وموديلو)، والباقي شغل داخلي: ما بينبعت شي منهن لمتصفحو
-const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref", "pb"]);
+const WS_PRIV = new Set(["orig", "sides", "cmp", "ph", "phs", "err2", "err", "wa", "waAt", "edp", "edv", "edw", "ecAt", "ecBy", "jt", "jw", "job", "jobE", "jobAt", "rd", "dup", "nox", "nog", "inbox", "from", "oldUrl", "cost", "src", "sup", "note", "ref", "pb", "mc", "mt", "lk", "nodup"]);
 // (v845) صاحب المتجر اختار: منتج الجملة بلا سعر مخفي عن التاجر، وأول ما ينكتب سعرو بيطلع لحالو (هو لساتو بيشوفو بـ «بلا سعر»)
 const wsPriced = (x) => +x.price > 0 || (Array.isArray(x.vars) && x.vars.some((v) => v && +v.price > 0));
 function wsForTrader(x, K) { // K = أرقام KO: التاجر ما بيوصلو رقم الموديل الأساسي أبداً
@@ -4567,7 +4567,7 @@ const wsWait = (x) => (x.job && !x.rd ? "read" : !x.ed && (x.inbox || x.wa || x.
 // الجاهز من صندوق الواتساب (صورتو معدّلة وإلو اسم وسعر) بينزل للجملة لحالو. wholesale:pub = "0" بيرجّعها متل قبل (بإيدو)
 const wsReady = (x) => !!(x && x.inbox && x.ed && !x.job && !x.dup && String(x.name || "").trim() && wsPriced(x)), wsPubOn = async (env) => (await env.STORE.get("wholesale:pub").catch(() => null)) !== "0";
 // بلا رقم موديل، وفي بالجملة منتج بنفس الاسم والسعر: يمكن مكرر، فبيستنى صاحب المتجر بدل ما ينزل لحالو (نفسها wsTwinC بـ store.js)
-const wsSame = (all, x) => !String(x.model || "").trim() && all.some((o) => o.id !== x.id && !o.inbox && normAr(o.name) === normAr(x.name) && +o.price === +x.price);
+const wsSame = (all, x) => !x.nodup && !String(x.model || "").trim() && all.some((o) => o.id !== x.id && !o.inbox && normAr(o.name) === normAr(x.name) && +o.price === +x.price);
 const wsPub1 = (x, at) => { delete x.inbox; x.pb = at; x.edAt = at; };
 async function wsPublish(env) {
   if (!(await wsPubOn(env))) return 0; let ids = null;
@@ -4585,17 +4585,37 @@ async function wsAddMark(env, L) {
   for (const k of Object.keys(A)) if (!(A[k] && A[k].at > at - WS_ADD_MS)) delete A[k]; for (const x of L) A[x.id] = { at, x };
   await env.STORE.put("wholesale:adds", JSON.stringify(Object.fromEntries(Object.entries(A).sort((a, b) => b[1].at - a[1].at).slice(0, 400)))).catch(() => {});
 }
+// منتج جديد من صورة واتساب: بينضاف فوق، وبيتأكد إنو انكتب. false = لسا ما بيّن بالقائمة، بس محفوظ بـ wholesale:adds وبيرجع مع أول قراءة
+async function wsAddNew(env, x, had) {
+  await wsAddMark(env, [x]);
+  for (let t = 0; t < 4; t++) {
+    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
+    if (!all.length && had) { await new Promise((r) => setTimeout(r, 800)); continue; } // (v846) القراءة فشلت: ما منكتب قائمة فاضية فوق كل المنتجات
+    const has = all.some((o) => o.id === x.id); if (!has) all.unshift(x); if (!has || !t) await env.STORE.put("wholesale:items", JSON.stringify(all)).catch(() => {}); // أول مرة منكتبها دايماً: القراية بترجّع كمان يلي بـ wholesale:adds بس
+    await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
+    if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === x.id)) return true;
+  }
+  return false;
+}
+// (v890) صور وصلت من الواتساب وانحسبت مكررة، ومو أكيدين 100%: بتضل أسبوعين بصفحة «لسا ما ظهرت» (صورتها جنب المنتج يلي شبّهناها فيه)، وصاحب المتجر بيضيف الغلط بكبسة.
+// why: same نفس المنتج بحكم مقارنة الصور · model نفس رقم الموديل · twin بلا موديل ونفس الاسم والسعر والصورة · side انحسبت صورة تانية لنفس المنتج · del قريبة من منتج محذوف
+const REJ_S = 15 * 86400;
+// صورة كل منتج محذوف مع بصمتو: إذا وصلت صورة قريبة منها بتنقارن الصورتين، بدل ما نحكم من البصمة لحالها
+async function wsDelU(env, L) { const M = L.filter((x) => x && /^[0-9a-f]{16}$/.test(x.ph || "") && (x.orig || x.img)); if (!M.length) return; const U = (await env.STORE.get("wholesale:delu", "json").catch(() => null)) || {}; for (const x of M) { delete U[x.ph]; U[x.ph] = x.orig || x.img; } await env.STORE.put("wholesale:delu", JSON.stringify(Object.fromEntries(Object.entries(U).slice(-3000)))).catch(() => {}); }
+async function wsImgTtl(env, u, keep) { const k = "img:" + String(u || "").replace(/^\/img\//, ""), v = await env.STORE.getWithMetadata(k, "arrayBuffer").catch(() => null); if (!v || !v.value) return false; await env.STORE.put(k, v.value, { ...(v.metadata ? { metadata: v.metadata } : {}), ...(keep ? {} : { expirationTtl: REJ_S }) }); return true; } // keep = بترجع دايمة
+async function wsRejAdd(env, e) { const at = Date.now(), L = ((await env.STORE.get("wholesale:rej", "json").catch(() => null)) || []).filter((r) => r && at - r.at < 14 * 864e5 && r.u !== e.u); L.unshift({ i: newKey().slice(0, 12), at, ...e }); await env.STORE.put("wholesale:rej", JSON.stringify(L.slice(0, 400))); }
 // منتجات كانت بنسخة آخر 6 أيام، وراحت من القائمة بلا ما ينكبس «احذف» عليها بالموقع: بتنحط بـ «المحذوف» (يومين) ليقرّر صاحب المتجر. كل نسخة يومية بتنفحص مرة
 async function wsLost(env, A) {
   const now = Date.now(), all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; if (!all.length) return 0;
+  if (A.v !== 2) { A.v = 2; A.bk = {}; } // (v890) الفحص صار أدق: منرجع نمرق مرة على آخر نسخ
   const seen = A.bk || {}, day = (n) => new Date(now + 3 * 3600e3 - n * 864e5).toISOString().slice(0, 10), F = new Map(); let n = 0;
   for (let d = 6; d >= 0; d--) {
     const D = day(d); if (seen[D]) continue; const raw = await env.STORE.get(`bk:${D}:wholesale:1`, "arrayBuffer").catch(() => null); if (!raw) continue; seen[D] = 1;
     const e = (await bkUnzip(raw).catch(() => [])).find((r) => r[0] === "wholesale:items"); let L = []; try { L = JSON.parse(e[1]); } catch {} for (const x of Array.isArray(L) ? L : []) if (x && x.id) F.set(x.id, x);
   }
   A.bk = Object.fromEntries(Object.entries(seen).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 10)); if (!F.size) return 0;
-  const have = new Set(all.map((x) => x.id)), tb = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}, tr = await wsTrashGet(env), dl = new Set((await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []), md = new Set(all.map((x) => String(x.model || "").replace(/\s+/g, "").toLowerCase()).filter(Boolean));
-  const miss = [...F.values()].filter((x) => !have.has(x.id) && !tb[x.id] && !tr.some((o) => o.x.id === x.id) && !(x.ph && dl.has(x.ph)) && !(x.model && md.has(String(x.model).replace(/\s+/g, "").toLowerCase())));
+  const have = new Set(all.map((x) => x.id)), tb = (await env.STORE.get("wholesale:tomb", "json").catch(() => null)) || {}, tr = await wsTrashGet(env), dl = new Set((await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []), twin = (x) => wsMdl(x.model) && all.some((o) => wsMdl(o.model) === wsMdl(x.model) && (!o.ph || !x.ph || wsHam(o.ph, x.ph) <= 10)); // (v890) نفس رقم الموديل وصورة بعيدة = تصميم تاني، مو نفس المنتج
+  const miss = [...F.values()].filter((x) => !have.has(x.id) && !tb[x.id] && !tr.some((o) => o.x.id === x.id) && !(x.ph && dl.has(x.ph)) && !twin(x));
   if (miss.length) { await env.STORE.put("wholesale:trash", JSON.stringify([...miss.slice(0, 150).map((x) => ({ x, at: now, lost: 1 })), ...tr].slice(0, 300))); n = miss.length; }
   return n;
 }
@@ -4607,12 +4627,12 @@ async function wsAudit(env, request) {
   const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [], W = { read: [], edit: [], price: [], box: [] }; let vis = 0;
   for (const x of all) { const w = wsWait(x); if (w) W[w].push(x); else if (x.on !== false) vis++; }
   const born = (x) => +x.waAt || Date.parse(x.at || "") || parseInt(String(x.id).slice(1, 9), 36) || 0, late = (L, h) => L.filter((x) => { const t = born(x); return t && now - t > h * 3600e3; });
-  const ed = late(W.edit, 3), pr = W.price.filter((x) => now - born(x) < 10 * 864e5), rd = late(W.read, 2), sig = String(ed.length + pr.length + rd.length + W.box.length + A.lost), hr = new Date(now + 3 * 3600e3).getUTCHours();
-  const due = !A.told ? all.length > 0 : hr >= 9 && hr < 22 && now - A.told > 20 * 3600e3 && (ed.length || rd.length || pr.length || W.box.length || A.lost) && sig !== A.sig;
+  const ed = late(W.edit, 3), pr = W.price.filter((x) => now - born(x) < 10 * 864e5), rd = late(W.read, 2), RJ = ((await env.STORE.get("wholesale:rej", "json").catch(() => null)) || []).filter((r) => r && !/^(model|side)$/.test(r.why) && r.at > (+A.told || 0)).length, sig = String(ed.length + pr.length + rd.length + W.box.length + A.lost + RJ), hr = new Date(now + 3 * 3600e3).getUTCHours();
+  const due = !A.told ? all.length > 0 : hr >= 9 && hr < 22 && now - A.told > 20 * 3600e3 && (ed.length || rd.length || pr.length || W.box.length || A.lost || RJ) && sig !== A.sig;
   if (due) {
     const n = (k, one, two, many, one2) => (k === 1 ? one : k === 2 ? two : `${k} ${k <= 10 ? many : one2}`), P = (k) => n(k, "منتج واحد", "منتجين", "منتجات", "منتج"), R = [];
     if (W.edit.length) R.push(`• ${P(W.edit.length)}: الصورة لسا ما تعدّلت. افتح إيدج عالكمبيوتر وخلّي إضافة الصور شغّالة، وبيخلصو لحالهن`);
-    if (W.price.length) R.push(`• ${P(W.price.length)}: بلا سعر. حط السعر وبيظهر فوراً`); if (W.read.length) R.push(`• ${P(W.read.length)}: عم ينقرا الاسم والسعر من الصورة`); if (W.box.length) R.push(`• ${P(W.box.length)}: بصندوق الواتساب، ناطر كبسة «انقل» (يمكن مكرر، أو التنزيل التلقائي مطفي)`);
+    if (W.price.length) R.push(`• ${P(W.price.length)}: بلا سعر. حط السعر وبيظهر فوراً`); if (W.read.length) R.push(`• ${P(W.read.length)}: عم ينقرا الاسم والسعر من الصورة`); if (W.box.length) R.push(`• ${P(W.box.length)}: بصندوق الواتساب، ناطر كبسة «انقل» (يمكن مكرر، أو التنزيل التلقائي مطفي)`); if (RJ) R.push(`• ${n(RJ, "صورة واتساب وحدة", "صورتين واتساب", "صور واتساب", "صورة واتساب")}: انحسبت مكررة. إذا في وحدة منتج جديد، ضيفها بكبسة`);
     const text = `📦 منتجات الجملة\n\n✅ ظاهر للتجار: ${P(vis)}${A.pub ? `\n🆕 نزل لحالو من صندوق الواتساب: ${P(A.pub)}` : ""}${R.length ? `\n\nلسا مو ظاهر:\n${R.join("\n")}` : "\n\nكل المنتجات ظاهرة، ما في شي ناطر."}${A.lost ? `\n\n↩ ${P(A.lost)} راحو من القائمة بلا ما تحذفهن من الموقع. حطيتن بـ «المحذوف» يومين: إذا بدك ياهن اكبس «رجّع»\nhttps://ko-sport.online/ar/wholesale/~trash` : ""}${R.length ? "\n\nكل منتج مع السبب:\nhttps://ko-sport.online/ar/wholesale/~wait" : ""}`;
     if (await botSign(env, "notify", "963938986875", text).catch(() => false)) { A.told = now; A.sig = sig; A.pub = A.lost = 0; }
   }
@@ -4793,8 +4813,9 @@ async function wholesaleApi(request, env, path, m) {
   if (path === "/api/wholesale/origs" && m === "GET") {
     const U = new URL(request.url), ts = +U.searchParams.get("ts") || 0;
     if (!(await botVerify(env, `wsorigs|${ts}`, U.searchParams.get("sig") || "", ts))) return denied();
-    const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    return json(all.map((x) => ({ id: x.id, u: x.orig || x.img, name: x.name || "", model: x.model || "", wa: x.wa ? 1 : 0 })).filter((x) => x.u), 200, { "cache-control": "no-store" });
+    // (v890) صاحب المتجر: «في منتجات جديدة ما ظهرت، ليش؟». البوت كان يرمي الصورة عندو إذا شكلها قريب من أي منتج (10 فروق من 64)، وصور المورّد كلها بنفس القالب،
+    // فمنتجات جديدة كانت تنحسب مكررة وما حدا يعرف. هلق البوت ما بيقارن شي (لائحة فاضية): كل صورة بتوصل لـ bot-add، وهونيك القرار، والمشكوك فيه بيبيّن لصاحب المتجر
+    return json([], 200, { "cache-control": "no-store" });
   }
   if (path === "/api/wholesale/bot-add" && m === "POST") {
     const b = await request.json().catch(() => ({})), ts = +b.ts || 0, ph = String(b.ph || "").toLowerCase();
@@ -4803,35 +4824,41 @@ async function wholesaleApi(request, env, path, m) {
     const hx = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((v) => v.toString(16).padStart(2, "0")).join("");
     if (!(await botVerify(env, `wsadd|${ts}|${hx}|${ph}`, b.sig, ts))) return denied();
     const ham = (a, c) => { let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(c[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
-    const valid = /^[0-9a-f]{16}$/.test(ph);
+    const okH = (h) => /^[0-9a-f]{16}$/.test(h || ""), valid = okH(ph);
     const all0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-    const hit = valid && all0.find((x) => /^[0-9a-f]{16}$/.test(x.ph || "") && ham(x.ph, ph) <= 6);
+    // (v890) فرق 2 من 64 بالأكتر = نفس الصورة بالزبط انبعتت مرة تانية. أكتر من هيك = صورة تانية يمكن بس شكلها قريب (قبل كان 6، ومع آلاف الصور المحفوظة كان أي قفاز جديد ينحسب مكرر)
+    const hit = valid && all0.find((x) => okH(x.ph) && ham(x.ph, ph) <= 2);
     if (hit) return json({ ok: true, dup: true, id: hit.id, name: (hit.name || "منتج") + (hit.model ? " #" + hit.model : "") });
     // (v682) صاحب المتجر: «المنتجات يلي حذفتها اذا رجعت وصلت لا ترفعها، اكتب تم حذفها سابقاً» — بصمات المحذوف محفوظة للأبد (wholesale:delph) + يلي بالمحذوف هلق
-    if (valid && (await wsDelPhs(env)).some((h) => ham(h, ph) <= 6)) return json({ ok: true, dup: true, deleted: true, name: "تم حذفها سابقاً" });
+    const del = valid ? (await wsDelPhs(env)).reduce((n, h) => Math.min(n, ham(h, ph)), 64) : 64; if (del <= 2) return json({ ok: true, dup: true, deleted: true, name: "تم حذفها سابقاً" });
     // (v542) صورة واتساب انسحبت قبل (حتى لو انحذفت بعدين لأنو موديلها موجود، أو صاحب المتجر حذفها): ما ترجع تنسحب مع سحب الرسائل القديمة
-    const seen = (await env.STORE.get("wholesale:waseen", "json").catch(() => null)) || [];
-    if (valid && seen.some((h) => /^[0-9a-f]{16}$/.test(h) && ham(h, ph) <= 6)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
-    if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen", JSON.stringify(seen.slice(-8000))); }
-    const key = newKey(); await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
+    // (v890) بتنكتب بس لما تخلص (انضافت أو انحسبت مكررة): إذا الطلب انقطع بالنص، البوت بيرجع يبعتها (قبل كانت تنكتب أول شي فالمنتج يضيع للأبد).
+    // waseen2 = لائحة جديدة: القديمة فيها كمان صور انمحت غلط لأنو رقم موديلها موجود، فإذا رجعت وصلت بتاخد فرصة تانية
+    const seen = (await env.STORE.get("wholesale:waseen2", "json").catch(() => null)) || [], mark = async () => { if (valid) { seen.push(ph); await env.STORE.put("wholesale:waseen2", JSON.stringify(seen.slice(-8000))).catch(() => {}); } };
+    if (valid && seen.some((h) => okH(h) && ham(h, ph) <= 2)) return json({ ok: true, dup: true, name: "صورة انسحبت قبل" });
+    const key = newKey(), u = `/img/${key}`, rej = async (e) => { await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" }, expirationTtl: REJ_S }); await wsRejAdd(env, { u, ...(valid ? { ph } : {}), ...e }); await mark(); };
+    // شكلها قريب من شي محذوف: ما منضيفها (قاعدتو)، بس بتبيّنلو بصفحة «لسا ما ظهرت»
+    // وإذا صورة المحذوف لساتها محفوظة (wholesale:delu)، Gemini بيقارن: منتج تاني = بيكمّل متل أي جديد
+    if (del <= 6) {
+      const U = { ...Object.fromEntries((await wsTrashGet(env)).filter((o) => okH(o.x.ph)).map((o) => [o.x.ph, o.x.orig || o.x.img])), ...((await env.STORE.get("wholesale:delu", "json").catch(() => null)) || {}) }, P = [...new Set(await wsDelPhs(env))].filter((h) => ham(h, ph) <= 6), K = P.filter((h) => U[h]).slice(0, 5), st = {};
+      const old = K.length ? await wsWhichSame(env, K.map((h) => ({ img: U[h] })), buf, st).catch(() => null) : null;
+      if (old || !st.ok || K.length < P.length) { await rej({ why: "del" }); return json({ ok: true, dup: true, deleted: true, name: "تم حذفها سابقاً" }); }
+    }
     // (v690) صورة تانية لنفس المنتج (قدّام/ورا): إذا Gemini قال نفس المنتج ← بتنضاف لصورو بدل منتج جديد
     // (v846) منقارنها بآخر 4 منتجات وصلو بآخر 6 دقايق، مو بس الأخير: أحياناً بينبعتو كل الصور من قدّام وبعدين كلهن من ورا
+    // (v890) ومع أقرب 4 منتجات بالشكل، بنفس السؤال: نفس المنتج = مكررة (وبتبيّنلو)، غير هيك = منتج جديد. ما قدر يقارن؟ (lk) بتنضاف، وبترجع تنقارن بعد القراية (wsCmp)
     const near = all0.filter((o) => o.wa && o.waAt && Date.now() - o.waAt < 6 * 60e3 && (o.sides || []).length < 3).sort((p, q) => q.waAt - p.waAt).slice(0, 4);
-    const cand = near.length ? await wsWhichSame(env, near, buf).catch(() => null) : null;
+    const like = valid ? all0.filter((x) => okH(x.ph) && !near.includes(x)).map((x) => [ham(x.ph, ph), x]).filter(([d]) => d <= 10).sort((p, q) => p[0] - q[0]).slice(0, 4).map((e) => e[1]) : [];
+    const ask = {}, cand = near.length || like.length ? await wsWhichSame(env, [...near, ...like], buf, ask).catch(() => null) : null;
+    if (cand && like.includes(cand)) { await rej({ why: "same", of: cand.id }); return json({ ok: true, dup: true, id: cand.id, name: (cand.name || "منتج") + (cand.model ? " #" + cand.model : "") }); }
+    await env.STORE.put(`img:${key}`, buf, { metadata: { type: "image/jpeg" } });
     if (cand) {
-      const u = `/img/${key}`, r = await wsEdit(env, cand.id, (x) => { x.sides = [...(x.sides || []), u].slice(0, 3); x.waAt = Date.now(); }, (x) => (x.sides || []).includes(u));
-      if (r.x) return json({ ok: true, merged: true, id: cand.id, name: (cand.name || "منتج") + " (صورة تانية لنفس المنتج)" });
+      const r = await wsEdit(env, cand.id, (x) => { x.sides = [...(x.sides || []), u].slice(0, 3); x.waAt = Date.now(); }, (x) => (x.sides || []).includes(u));
+      if (r.x) { await wsRejAdd(env, { u, ...(valid ? { ph } : {}), why: "side", of: cand.id }); await mark(); return json({ ok: true, merged: true, id: cand.id, name: (cand.name || "منتج") + " (صورة تانية لنفس المنتج)" }); } // (v890) إذا طلعت منتج لحالو بيفصلها بكبسة
     }
     const cfg = (await env.STORE.get("wholesale:cfg", "json").catch(() => null)) || {};
-    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, waAt: Date.now(), ...(valid ? { ph } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
-    await wsAddMark(env, [x]);
-    for (let t = 0; t < 4; t++) {
-      const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
-      if (!all.length && all0.length) { await new Promise((r) => setTimeout(r, 800)); continue; } // (v846) القراءة فشلت: ما منكتب قائمة فاضية فوق كل المنتجات
-      if (!all.some((o) => o.id === x.id)) { all.unshift(x); await env.STORE.put("wholesale:items", JSON.stringify(all)).catch(() => {}); }
-      await new Promise((r) => setTimeout(r, 250 + Math.random() * 400));
-      if (((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).some((o) => o.id === x.id)) return json({ ok: true, id: x.id });
-    }
+    const x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: `/img/${key}`, name: "", model: "", price: null, sizes: [], colors: [], job: 1, jobE: 1, wa: 1, inbox: 1, waAt: Date.now(), ...(valid ? { ph } : {}), ...(like.length && !ask.ok ? { lk: 1 } : {}) }; // (v548) «الصورة الجديدة عدّلها فوراً»: المكرر صار ينفلتر قبل (البوت بيقارن بالأصلية، والموديل بينقرا قبل التعديل)، فالجديدة بتتعدّل لحالها // wa = جاي من مجموعة الواتساب: ما بيبيّن للزباين قبل ما يتعدّل
+    const now1 = await wsAddNew(env, x, all0.length); await mark(); if (now1) return json({ ok: true, id: x.id });
     return json({ ok: true, id: x.id, later: true }); // (v887) محفوظ بـ wholesale:adds، فبيطلع بالقائمة مع أول قراءة (قبل كان «ما زبط» والمنتج بيضيع)
   }
   // (v525) صاحب المتجر من حسابو بالمتجر (0938986875): انقل من صندوق الواتساب للأساسي، احذف، غيّر الاسم، أعد التصميم (والقديمة بتضل لتقارن)، خلّي الجديدة / رجّع القديمة
@@ -4884,6 +4911,16 @@ async function wholesaleApi(request, env, path, m) {
       if (String(b.pct == null ? "" : b.pct).trim() === "" || !isFinite(n) || n < 0 || n > 300) return json({ error: "اكتب نسبة من 0 لـ 300" }, 400);
       if (n > 0) await env.STORE.put("wholesale:markup", String(n)); else await env.STORE.delete("wholesale:markup");
       return json({ ok: true, markup: n });
+    }
+    if (/^rej/.test(act)) { // (v890) صور الواتساب يلي انحسبت مكررة: rejs القائمة · rejadd مو مكررة، ضيفها · rejno مكررة فعلاً (بتنشال من القائمة)
+      const R = ((await env.STORE.get("wholesale:rej", "json").catch(() => null)) || []).filter((r) => r && Date.now() - r.at < 14 * 864e5), put = (L) => env.STORE.put("wholesale:rej", JSON.stringify(L));
+      if (act === "rejs") { const M = new Map(((await env.STORE.get("wholesale:items", "json").catch(() => null)) || []).map((x) => [x.id, x])), K = await komGet(env); return json({ ok: true, L: [...R.filter((r) => r.why !== "side").slice(0, 120), ...R.filter((r) => r.why === "side").slice(0, 60)].map((r) => { const o = r.of && M.get(r.of); return { i: r.i, at: r.at, u: r.u, w: r.why, ...(r.x ? { n: r.x.name || "", m: r.x.model || "", p: r.x.price ?? null } : {}), ...(o ? { o: { id: o.id, n: o.name || "", m: o.model || "", km: komNo(K, o.id), im: o.orig || o.img, p: o.price ?? null } } : {}) }; }), n: R.length }); }
+      if (act === "rejno") { await put(b.i === "*" ? R.filter((r) => b.k && (r.why === "side") !== (b.k === "side")) : R.filter((r) => r.i !== b.i)); return json({ ok: true }); }
+      const r = R.find((q) => q.i === b.i); if (!r || act !== "rejadd") return json({ error: "انشالت من القائمة" }, 404); if (!(await wsImgTtl(env, r.u, 1))) return json({ error: "الصورة انمسحت، ابعتها مرة تانية" }, 410);
+      if (r.why === "side" && r.of) await wsEdit(env, r.of, (x) => { x.sides = (x.sides || []).filter((u) => u !== r.u); }, (x) => !(x.sides || []).includes(r.u));
+      if (r.why === "del" && r.ph) { const D = (await env.STORE.get("wholesale:delph", "json").catch(() => null)) || []; if (D.includes(r.ph)) await env.STORE.put("wholesale:delph", JSON.stringify(D.filter((h) => h !== r.ph))); }
+      const d = r.x && String(r.x.name || "").trim() ? r.x : null, x = { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), img: r.u, name: "", model: "", price: null, sizes: [], colors: [], ...(d || {}), wa: 1, inbox: 1, nodup: 1, waAt: Date.now(), ...(r.ph ? { ph: r.ph } : {}), ...(d ? { rd: 1 } : { job: 1, jobE: 1 }) };
+      await wsAddNew(env, x, true); if (x.job) await env.STORE.put("wholesale:pend", "1").catch(() => {}); await put(R.filter((q) => q.i !== r.i)); return json({ ok: true, id: x.id });
     }
     if (act === "pub") { if (b.on) await env.STORE.delete("wholesale:pub"); else await env.STORE.put("wholesale:pub", "0"); return json({ ok: true, on: !!b.on, n: b.on ? await wsPublish(env).catch(() => 0) : 0 }); } // (v887) الجاهز من الواتساب بينزل لحالو، أو بإيدو
     if (act === "offers") { // (15/12/2026) «عروض الجملة»: صاحب المتجر بيغيّر النسب والأيام
@@ -4944,7 +4981,7 @@ async function wholesaleApi(request, env, path, m) {
       const r = await wsReadPhoto(env, x.orig || x.img, String(b.colors || "").slice(0, 2000)); return json(r.error ? { error: r.error } : { ok: true, model: r.model, x: r.x }, r.error ? 503 : 200);
     }
     let tombX = null; // (v679) الحذف: منسجّل المنتج بالمحذوفات أول شي، فما عاد شي يرجّعو
-    if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); await wsDelPhMark(env, tombX.ph, true); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
+    if (act === "delete") { const a0 = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || []; tombX = a0.find((o) => o.id === id) || null; if (!tombX) return json({ error: "المنتج مو موجود" }, 404); await wsTombSet(env, id, true); await wsDelPhMark(env, tombX.ph, true); await wsDelU(env, [tombX]); const tr = await wsTrashGet(env); if (!tr.some((o) => o.x && o.x.id === id)) { tr.unshift({ x: tombX, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } return json({ ok: true, deleted: true }); }
     for (let t = 0; t < 4; t++) {
       const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || [];
       const i = all.findIndex((x) => x.id === id); if (i < 0) return json({ error: "المنتج مو موجود" }, 404);
@@ -5085,7 +5122,7 @@ async function wholesaleApi(request, env, path, m) {
       }).filter((e) => e[1])),
       // (14/12/2026) «تم التأكيد» وترتيب الصور بيتغيّرو بس من الموقع (/api/wholesale/own)، فحفظ اللوحة ما بيمسحهن
       ...(+((srv.get(x.id) || {}).ok) ? { ok: +srv.get(x.id).ok } : {}), ...(Array.isArray((srv.get(x.id) || {}).po) ? { po: srv.get(x.id).po } : {}), ...((srv.get(x.id) || {}).bx ? { bx: srv.get(x.id).bx } : {}), // (v833) bx = المنتج الجديد بالكاشير
-      ...Object.fromEntries(["sides", "waAt", "hid", "nog", "img5", "img6", "img7"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
+      ...Object.fromEntries(["sides", "waAt", "hid", "nog", "img5", "img6", "img7", "mc", "mt", "lk", "nodup"].map((k) => [k, (srv.get(x.id) || {})[k]]).filter((e) => e[1] != null)), // (v846) اللوحة ما بتعرفهن، فكان حفظها يمحيهن (صور الألوان يلي انحذفت ترجع، والجهة التانية تضيع)
       ...(/^\/img\/[\w-]{4,80}$/.test(x.orig || "") ? { orig: x.orig } : {}), // الصورة الأصلية قبل التعديل: منعدّل منها دايماً، ومنها منقصّ الألوان // الصورة انعدّلت بالذكاء: ما منرجع نعدّلها (قبل v481 كانت هالعلامة تضيع بالحفظ فتنعدّل وتندفع من جديد)
       at: x.at || new Date().toISOString() })).filter((x) => x.img);
     if (dropL.length) await dcdDrop(env, dropL).catch(() => {}); { const nw = clean.filter((x) => !srv.has(x.id)); if (nw.length) await wsAddMark(env, nw); } clean.unshift(...keepL);
@@ -5196,25 +5233,26 @@ async function wsWorkOne(env, request) {
       x.vars = Array.isArray(o.vars) ? o.vars.map((v) => ({ s: String(v.size || v.s || "").trim(), price: v.price == null || v.price === "" || !isFinite(+v.price) ? null : +v.price, model: String(v.model || "").trim() })).filter((v) => v.s && (v.price != null || v.model)) : [];
       x.colors = Array.isArray(o.colors) && o.colors.length > 1 ? o.colors.map((c) => ({ name: String(c.name || ""), hex: String(c.hex || "#888888"), box: Array.isArray(c.box) ? c.box : null })) : [];
       x.rd = 1;
-      const nm = (v) => String(v || "").replace(/\s+/g, "").toLowerCase();
-      const same = x.model && all0.find((o2) => o2.id !== x.id && o2.model && nm(o2.model) === nm(x.model));
-      if (same) x.dup = "نفس رقم الموديل تبع: " + (same.name || "منتج") + " #" + same.model + " — تأكّد إنو مو مكرر";
-      // (v525) صاحب المتجر: «صور الواتساب: أول شي يقرا رقم الموديل؛ إذا موجود لا يعدّل ولا يسجّل». منمسحو هون قبل أي تعديل
-      // (v846) المنتج يلي بلا رقم موديل كان ينضاف مرة تانية (أحذية التزلج): إذا في منتج بنفس الاسم تقريباً ونفس السعر، منقارن الصورتين
-      const twin = x.wa && !same ? await wsTwin(env, x, all0).catch(() => null) : null;
-      if (x.wa && (same || twin)) {
-        const o = same || twin, rest = all0.filter((o2) => o2.id !== x.id), u = x.orig || x.img;
-        // وصلو سوا (قدّام وورا) والمقارنة وقت الوصول ما اشتغلت: منضمّ الصورة لنفس المنتج. غير هيك مكرر
-        const join = !same && o.wa && x.waAt && Math.abs((+o.waAt || 0) - x.waAt) < 15 * 60e3 && (o.sides || []).length < 3 && !!(await wsEdit(env, o.id, (y) => { y.sides = [...(y.sides || []), u].slice(0, 3); }, (y) => (y.sides || []).includes(u))).x;
-        await wsTombSet(env, x.id, true); // مو كتابة القائمة من جديد: نسخة قديمة منها كانت ترجّع المكرر
-        if (same && /^\/img\//.test(x.img || "")) await env.STORE.delete("img:" + x.img.slice(5)).catch(() => {});
-        if (twin && !join) { const tr = await wsTrashGet(env); tr.unshift({ x: { ...x, job: undefined, jobE: undefined, jobAt: undefined }, at: Date.now() }); await env.STORE.put("wholesale:trash", JSON.stringify(tr.slice(0, 300))); } // إذا طلع مو مكرر: «المحذوف ← رجّعو» خلال يومين
-        const lg = (await env.STORE.get("wholesale:walog", "json").catch(() => null)) || [];
-        lg.unshift({ at: Date.now(), model: x.model, name: x.name, of: o.name || "", ...(twin ? { pic: 1 } : {}), ...(join ? { join: o.id } : {}) }); await env.STORE.put("wholesale:walog", JSON.stringify(lg.slice(0, 200)));
-        await wsPendSet(env, rest);
-        return { ok: true, did: x.id, skipped: same ? "dup-model" : join ? "joined" : "dup-photo", left: rest.filter((o2) => o2.job).length };
-      }
+      if (x.wa && !x.nodup) x.mc = 1; // ناطر المقارنة: مكرر أو جديد؟ (nodup = صاحب المتجر قال «مو مكررة»)
+      else { const nm = wsMdl(x.model), same = !x.nodup && nm && all0.find((o2) => o2.id !== x.id && wsMdl(o2.model) === nm); if (same) x.dup = wsDupT(same); }
     }
+  }
+  // (v525) صاحب المتجر: «صور الواتساب: أول شي يقرا رقم الموديل؛ إذا موجود لا يعدّل ولا يسجّل»
+  // (v890) بس المورّد بيحط نفس الرقم لكذا تصميم (26/12: 13 من 15 طلعو تصاميم مختلفة)، فالرقم لحالو كان يمحي منتجات جديدة وما حدا يعرف. هلق منقارن الصورة مع يلي إلهن نفس الرقم:
+  // نفس المنتج = بينشال وبيبيّن بقائمة «انحسبت مكررة»، وتصميم تاني = منتج جديد. ما قدر يقارن؟ بيرجع يجرّب كل 3 دقايق لحد ساعتين، وبعدها بينضاف وعليه «يمكن مكرر» لكبستو
+  let wait = 0;
+  if (x.rd && x.mc) {
+    const c = await wsCmp(env, x, all0), o = c.hit;
+    if (o) {
+      const rest = all0.filter((o2) => o2.id !== x.id), u = x.orig || x.img;
+      // وصلو سوا (قدّام وورا) والمقارنة وقت الوصول ما اشتغلت: منضمّ الصورة لنفس المنتج. غير هيك مكرر
+      const join = o.wa && x.waAt && Math.abs((+o.waAt || 0) - x.waAt) < 15 * 60e3 && (o.sides || []).length < 3 && !!(await wsEdit(env, o.id, (y) => { y.sides = [...(y.sides || []), u].slice(0, 3); }, (y) => (y.sides || []).includes(u))).x;
+      // الصورة ومعلوماتها بيضلّو أسبوعين بصفحة «لسا ما ظهرت»: إذا طلعت مو مكررة بيضيفها بكبسة. وبعدها بس منشيل المنتج (مو كتابة القائمة من جديد: نسخة قديمة منها كانت ترجّع المكرر)
+      if (!join) await wsImgTtl(env, u); await wsRejAdd(env, { u, ...(x.ph ? { ph: x.ph } : {}), why: join ? "side" : c.why, of: o.id, x: Object.fromEntries(["name", "model", "price", "sizes", "vars", "colors"].map((k) => [k, x[k]])) });
+      await wsTombSet(env, x.id, true); await wsPendSet(env, rest);
+      return { ok: true, did: x.id, skipped: join ? "joined" : c.why === "model" ? "dup-model" : "dup-photo", left: rest.filter((o2) => o2.job).length };
+    }
+    if (c.na && (x.mt || 0) < 40) { x.mt = (x.mt || 0) + 1; wait = 1; } else { if (c.na) x.dup = wsDupT(c.na); delete x.mc; delete x.mt; delete x.lk; }
   }
   const prompt = String(cfg.prompt || "").trim();
   // (v645) صاحب المتجر 15/12/2026: «لما حط بالموقع أعد تصميمها خلّيها على Google Flow مو Gemini؛ هلق وقّفو، Google Flow أحسن».
@@ -5257,11 +5295,12 @@ async function wsWorkOne(env, request) {
   if (x.ed) delete x.edw;
   x.jt = (x.jt || 0) + (err.length ? 1 : 0);
   const waitRead = !x.rd && readErr && money(readErr); // القراءة رجعت 429/402: بتضل بالطابور
-  const done = (!err.length && !waitRead) || x.jt >= 3;
+  const done = !wait && ((!err.length && !waitRead) || x.jt >= 3);
   if (done) { delete x.job; delete x.jobAt; delete x.jobE; if (err.length) x.err2 = err.join(" — ").slice(0, 300); else delete x.err2; }
+  else if (wait) x.jobAt = now + 1; // المقارنة بترجع بعد 3 دقايق، وباقي الطابور بيكمّل
   else { delete x.jobAt; x.err2 = err.join(" — ").slice(0, 300); }
   // (v846) القراءة بتاخد لحد دقيقة، وكنا نكتب نسختنا القديمة فوق المنتج: الصورة التانية يلي انضمّت (sides) أو النقل من الصندوق كانو يضيعو. هلق بس يلي تغيّر هون
-  const JK = new Set(["job", "jobAt", "jobE", "jt", "jw", "rd", "err2", "dup", "edw"]), chg = [...new Set([...Object.keys(snap), ...Object.keys(x)])].filter((k) => JSON.stringify(snap[k]) !== JSON.stringify(x[k]));
+  const JK = new Set(["job", "jobAt", "jobE", "jt", "jw", "rd", "err2", "dup", "edw", "mc", "mt", "lk"]), chg = [...new Set([...Object.keys(snap), ...Object.keys(x)])].filter((k) => JSON.stringify(snap[k]) !== JSON.stringify(x[k]));
   await wsEdit(env, x.id, (o) => { for (const k of chg) { if (!JK.has(k) && JSON.stringify(o[k]) !== JSON.stringify(snap[k])) continue; if (x[k] === undefined) delete o[k]; else o[k] = x[k]; } }, (o) => !!o.job === !!x.job && !!o.rd === !!x.rd && (+o.jobAt || 0) !== now, 4);
   const all = (await env.STORE.get("wholesale:items", "json").catch(() => null)) || all0;
   if (done) await wsPendSet(env, all);
@@ -8790,12 +8829,22 @@ const wsPicOf = async (env, u) => { const v = u ? await env.STORE.get("img:" + S
 const wsPart = (b) => ({ inline_data: { mime_type: imgType(b), data: b64Of(b) } });
 // (v690) صاحب المتجر: «أحياناً بينبعت تيشرت صورة من قدّام وصورة من ورا، كل جهة بصورة. اعرف إنو التنين منتج واحد وضيفهن سوا».
 // أي منتج من هالقائمة هو نفس المنتج يلي بالصورة الجديدة؟ بيرجّع المنتج، أو null (ولا واحد، أو الفحص ما اشتغل ← منتج لحالو)
-async function wsWhichSame(env, items, buf) {
+async function wsWhichSame(env, items, buf, st = {}) { // st.ok = 1 إذا Gemini جاوب فعلاً (null لحالها ما بتفرّق بين «ولا واحد» و«ما قدر يقارن»)
   const L = []; for (const o of items) { const b = await wsPicOf(env, o.orig || o.img); if (b) L.push([o, b]); }
   if (!L.length) return null;
   const o = await wsAskPics(env, [{ text: "Photos from a wholesale sports shop WhatsApp group. The numbered photos are products that were already added. The NEW photo just arrived." }, ...L.flatMap(([, b], i) => [{ text: `PHOTO ${i + 1}:` }, wsPart(b)]), { text: "NEW photo:" }, wsPart(buf), { text: 'Which numbered photo shows the SAME single product model as the NEW photo (for example the front and the back of the same t-shirt, or the same item from another angle or a close-up of it)? A different product, model, design or colour is NOT the same. If none, or if you are not sure, answer 0. Answer ONLY JSON: {"same":<number>}' }], 40, 15000);
-  const k = o && Number.isInteger(+o.same) ? +o.same : 0;
+  const k = o && Number.isInteger(+o.same) ? +o.same : 0; if (o && o.same != null && Number.isInteger(+o.same)) st.ok = 1;
   return k > 0 && L[k - 1] ? L[k - 1][0] : null;
+}
+const wsMdl = (v) => String(v || "").replace(/\s+/g, "").toLowerCase(), wsDupT = (o) => (o.model ? "نفس رقم الموديل تبع: " + (o.name || "منتج") + " #" + o.model : "شكلها متل: " + (o.name || "منتج")) + " — تأكّد إنو مو مكرر";
+const wsHam = (a, b) => { if (!/^[0-9a-f]{16}$/.test(a || "") || !/^[0-9a-f]{16}$/.test(b || "")) return 64; let n = 0; for (let i = 0; i < 16; i++) { let v = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (v) { n += v & 1; v >>= 1; } } return n; };
+// (v890) منتج وصل من الواتساب وانقرا: مكرر؟ hit = المنتج الموجود (why: model أو same أو twin)، na = ما قدرنا نقارن مع هالمنتج، وفاضي = منتج جديد
+async function wsCmp(env, x, all) {
+  const m = wsMdl(x.model), S = m ? all.filter((o) => o.id !== x.id && wsMdl(o.model) === m) : [], near = x.lk ? all.filter((o) => o.id !== x.id && !S.includes(o) && wsHam(o.ph, x.ph) <= 10) : [];
+  const L = [...S.sort((a, b) => wsHam(a.ph, x.ph) - wsHam(b.ph, x.ph)).slice(0, 5), ...near.sort((a, b) => wsHam(a.ph, x.ph) - wsHam(b.ph, x.ph)).slice(0, 3)];
+  if (!L.length) { const o = await wsTwin(env, x, all).catch(() => null); return o ? { hit: o, why: "twin" } : {}; }
+  const buf = await wsPicOf(env, x.orig || x.img), ask = {}, o = buf ? await wsWhichSame(env, L, buf, ask).catch(() => null) : null;
+  return o ? { hit: o, why: S.includes(o) ? "model" : "same" } : ask.ok ? {} : { na: L[0] };
 }
 // منتج واتساب بلا رقم موديل: في متلو بالجملة؟ (نفس الاسم تقريباً ونفس السعر، وبعدين الصورتين لنفس المنتج)
 async function wsTwin(env, x, all) {
