@@ -862,7 +862,7 @@
   function ean(code) { const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"], PAR = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"], inv = (t) => t.replace(/./g, (q) => (q === "1" ? "0" : "1")), rev = (t) => [...t].reverse().join(""); let b = "101"; for (let i = 1; i < 7; i++) b += PAR[+code[0]][i - 1] === "L" ? L[+code[i]] : rev(inv(L[+code[i]])); b += "01010"; for (let i = 7; i < 13; i++) b += inv(L[+code[i]]); return b + "101"; }
   // شكل اللصاقة (v894، صاحب المتجر 30/12/2026: «شكل الدراغون هوي نفسو الباركود»). الرسمات بـ lblart.js (من tools/labels/art.py)، بتتحمّل لصاحب المتجر بس ولما تلزم، وإذا ما وصلت بتطلع اللصاقة العادية
   const ST = ["عادي", "التنين هوي الباركود", "التنين، ووجهو أسود", "التنين جنب الباركود"], stOk = (sz) => { const [w, h] = dim(sz); return w >= 40 && h >= 25; }; // لصاقة أصغر: العادي بس
-  let artP = 0; const art = () => (window.KOArt ? Promise.resolve() : (artP = artP || new Promise((r) => { const e = document.createElement("script"); e.src = "/assets/lblart.js?v=895"; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })));
+  let artP = 0; const art = () => (window.KOArt ? Promise.resolve() : (artP = artP || new Promise((r) => { const e = document.createElement("script"); e.src = "/assets/lblart.js?v=896"; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })));
   let CV = 0; const FNT = "Arial,Tahoma,sans-serif", tw = (t) => { CV = CV || document.createElement("canvas").getContext("2d"); CV.font = "700 100px " + FNT; return CV.measureText(t).width / 96; }; // (96 = 4% احتياط: الخط الصغير عالطابعة بيطلع أعرض شوي)
   function fit(t, W, H, max, min) { const L = t.split(/ +/).filter(Boolean).map(tw), sp = tw(" "); for (let f = max; f > min; f -= 0.5) { let n = 1, x = 0, big = 0; for (const q of L) { if (q * f > W) big = 1; if (x && x + (sp + q) * f > W) { n++; x = q * f; } else x += (x ? sp + q : q) * f; } if (!big && n * 1.17 * f <= H) return f; } return min; } // أكبر خط بيساع النص بمربعو
   // إنكليزي وأرقام جوّا العربي بترتيبهن الصح («12 oz» مو «oz 12»)، ومقاس متل «42-43» ما بينقسم على سطرين
@@ -900,7 +900,7 @@
 
   // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
   // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
-  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=895".slice(3); // (tools/release.sh بيزيد الرقم)
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=896".slice(3); // (tools/release.sh بيزيد الرقم)
   const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
   function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), sz: c.sz, pr: c.pr, rows: P.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
   const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
@@ -909,7 +909,7 @@
   function jobDone(j) { jobSet(null); const ids = j.ids.filter((i) => G.pq.some((t) => t.id === i)); H.toast("وصلت للكمبيوتر، عم تنطبع ✓"); if (ids.length) G.ask = ids; if (!G.F && G.tab === "pr") { tagBody(); window.scrollTo(0, 0); } }
   let jT = 0;
   async function jobTick(me) {
-    clearTimeout(jT); const j = jobGet(); if (!j || G !== me || !live()) return; const late = Date.now() - j.at > 90e3; let next = 2500, err = null;
+    clearTimeout(jT); const j = jobGet(); if (!j || G !== me || !live()) return; const late = Date.now() - j.at > 90e3; let next = 900, err = null;
     try {
       if (j.st === "s") { await api("job", { op: j.op, ts: j.ts, rows: j.rows, sz: j.sz, pr: j.pr }); if (G !== me || (jobGet() || {}).op !== j.op) return; jobSet({ ...j, st: "w", rows: 0 }); jobShow(); }
       else if (!document.hidden) { const r = await api("job?op=" + j.op); if (G !== me || !live() || (jobGet() || {}).op !== j.op) return; if (r.st === "d") return jobDone(j); if (r.st === "x") { jobSet(null); return jobShow(); } if (Date.now() - j.at > J_OLD) { jobSet(null); H.toast("ما انطبعو: الكمبيوتر ما رد. اللصاقات لسا بالقائمة."); return jobShow(); } }
@@ -944,13 +944,13 @@
     }
     const one = () => { const c = cfg(); return put([{ k: "t", c: "2000000000008", n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], c.sz, c.pr, c.st); };
     async function tick() {
-      if (!on()) { if (wl) wl.release().catch(() => {}); return; } let wait = Date.now() - hot < 600e3 ? 2000 : 4000; // عم يدخّل بضاعة هلق: منسأل أسرع
+      if (!on()) { if (wl) wl.release().catch(() => {}); return; } let wait = Date.now() - hot < 600e3 ? 700 : 1200; // (v896) صاحب المتجر: «تنطبع فوراً بدون أي تأخير» — منسأل كل أقل من ثانية (كان 2000/4000)
       try {
         const q = [n++ % 5 ? "" : "f=1", sid && "st=" + sid].filter(Boolean).join("&"), { jobs, off: o, v } = await api("jobs?" + q); if (!on()) return tick(); off = !!o; if (v > VER && !jobs.length && !test) { let u = [0, 0, 0]; try { u = JSON.parse(sessionStorage.ko_up) || u; } catch (e) {} if (u[0] !== v) u = [v, 0, 0]; if (u[1] < 5 && Date.now() - u[2] > 9000) { try { sessionStorage.ko_up = JSON.stringify([v, u[1] + 1, Date.now()]); return location.reload(); } catch (e) {} } } // نزل إصدار جديد (أول مرة بتفتح النسخة المحفوظة، والتانية الجديدة)
         if (o) { say2("الطباعة هلق على كمبيوتر تاني", `اللصاقات عم تطلع من «${o}». الطابعة موصولة هون؟ اكبس الزر.`, 1, 1); return void setTimeout(tick, 8000); }
         for (const j of jobs) {
           const dn = ls.get("ko_brjd", []); if (dn.includes(j.op)) continue; const k = j.rows.reduce((a, r) => a + r.q, 0); if (!(await api("jobs", { op: j.op, s: id, st: sid })).ok) continue; if (!on()) return tick();
-          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr, j.st); hot = Date.now(); wait = 2000; log.unshift([hot, k, j.rows[0].n, j.rows.length]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");
+          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr, j.st); hot = Date.now(); wait = 700; log.unshift([hot, k, j.rows[0].n, j.rows.length]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");
         }
         if (test) { test = 0; say2("عم تطلع لصاقة تجربة…", ""); await one(); }
         ready(); if (!jobs.length && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
@@ -966,7 +966,7 @@
     wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else tick(); // آخر نافذة انفتحت هي يلي بتطبع
   }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
-  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=895"; s.onload = go; document.head.appendChild(s); }
+  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=896"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;
