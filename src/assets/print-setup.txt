@@ -126,24 +126,30 @@ function Find-Browser {
 }
 function New-Icon($dir, $exe, $arg) { [KoPrn]::Icon((Join-Path $dir 'طباعة اللصاقات.lnk'), $exe, $arg, "$env:SystemRoot\System32\shell32.dll", 16) }
 # (v897) صاحب المتجر 30/12/2026: «بدي أول ما يشتغل الكمبيوتر تشتغل الطابعة، وفور ما تتصل كمان تشتغل لحالها، ما بدي ضل اكبس على الملف».
-# مهمة ويندوز بتفتح صفحة الطباعة لحالها: مع كل دخول (تشغيل)، وكل دقيقة بتتأكد — إذا النافذة مسكّرة والطابعة انوصلت، بتفتحها. ما بتفتح تنتين (بتفحص إذا مفتوحة). بلا صلاحية مدير.
+# حارس بمجلد بدء التشغيل (بلا أي صلاحية مدير — Task Scheduler كان بيعطي «Access is denied» للمستخدم العادي، صاحب المتجر 30/12).
+# watch.ps1 بيضل شغّال بالخلفية مخفي: كل ~12 ثانية إذا صفحة الطباعة مسكّرة بيفتحها لحالو (مثلاً فور ما توصل الطابعة). مرة وحدة بس (mutex). بيبلّش هلق وكل تشغيل (من .vbs بالStartup).
 function Set-AutoOpen($exe, $arg) {
   if ($KoTest.noauto) { return }
   try {
     $dir = Join-Path $env:LOCALAPPDATA 'KOPrint'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $tpl = @'
 $ErrorActionPreference = 'SilentlyContinue'
-$o = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*KOPrint*' -and $_.CommandLine -like '*--app=*' })
-if ($o.Count) { return }
-Start-Process '__EXE__' -ArgumentList '__ARG__'
+$mx = New-Object System.Threading.Mutex($false, 'Local\KOPrintWatch')
+if (-not $mx.WaitOne(0)) { exit }
+$exe = '__EXE__'; $arg = '__ARG__'
+while ($true) {
+  $o = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*KOPrint*' -and $_.CommandLine -like '*--app=*' })
+  if (-not $o.Count) { Start-Process $exe -ArgumentList $arg; Start-Sleep -Seconds 8 }
+  Start-Sleep -Seconds 12
+}
 '@
     $body = $tpl.Replace('__EXE__', ($exe -replace "'", "''")).Replace('__ARG__', ($arg -replace "'", "''"))
     $wf = Join-Path $dir 'watch.ps1'; [IO.File]::WriteAllText($wf, $body, (New-Object Text.UTF8Encoding $false))
-    $tr = 'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $wf + '"'
-    & schtasks /Create /F /TN 'KO SPORT Print' /SC MINUTE /MO 1 /TR $tr 2>&1 | Out-Null
-    & schtasks /Create /F /TN 'KO SPORT Print Boot' /SC ONLOGON /TR $tr 2>&1 | Out-Null
-    $KO.log += 'autotask ' + $LASTEXITCODE
-  } catch { $KO.log += 'autotask ' + $_.Exception.Message }
+    $vbs = 'CreateObject("WScript.Shell").Run "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""' + $wf + '""", 0, False'
+    $sp = Join-Path ([Environment]::GetFolderPath('Startup')) 'KO SPORT Print.vbs'; [IO.File]::WriteAllText($sp, $vbs, (New-Object Text.UTF8Encoding $false))
+    Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', $wf -WindowStyle Hidden
+    $KO.log += 'autowatch ok'
+  } catch { $KO.log += 'autowatch ' + $_.Exception.Message }
 }
 function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); $KO.wc += @($c); $c.UploadDataAsync([Uri]($KO.site + '/api/branch/st-log'), 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} } # بالخلفية: النافذة ما بتعلّق إذا النت ضعيف
 
