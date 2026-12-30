@@ -57,16 +57,18 @@ if ($B) {
   New-Item -ItemType Directory -Force "$Desk\Seagull\12.9" | Out-Null; $cs = [IO.File]::ReadAllText("$Root\win\wizard.cs").Replace('@@DRV@@', $best); Add-Type -OutputAssembly "$Desk\Seagull\12.9\DriverWizard.exe" -OutputType ConsoleApplication -TypeDefinition $cs
   Start-Sleep 9; Shot 'driver-found'; Press; Start-Sleep 5; Shot 'driver-run'; Get-Content "$Root\wizard.txt" -ErrorAction SilentlyContinue; Start-Sleep 64; Shot 'driver-manual'; Press; Start-Sleep 24; Shot 'driver-ok'; Get-Content "$Root\wizard.txt" -ErrorAction SilentlyContinue; Status 'driver'; Check 'driver: label printed' $script:Got; Check 'driver: silent, then its window' ((Get-Content "$Root\wizard.txt") -join ',' -eq '[install|/autodetect],[]')
   Press; Start-Sleep 2; Check 'window closes' (@(Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'KO_SELF' }).Count -eq 0)
-  # 7) autostart: opens on login and when the printer connects, without clicking the file (v897)
+  # 7) autostart: a background watcher (Startup folder, no admin) reopens the print page when the printer connects (v898)
   Sec 'autoconnect'; KillAll; Start-Sleep 2
   Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2
-  RunBat $B 'auto' $false '' $true; Start-Sleep 9; Status 'auto'
-  Check 'auto: task registered' ([bool](Get-ScheduledTask -TaskName 'KO SPORT Print' -ErrorAction SilentlyContinue))
-  $wf = "$env:LOCALAPPDATA\KOPrint\watch.ps1"; Check 'auto: watch file written' (Test-Path $wf)
-  $op = (Mains).Count; powershell -NoProfile -ExecutionPolicy Bypass -File $wf; Start-Sleep 5; Check 'auto: no duplicate while open' ((Mains).Count -eq $op -and $op -ge 1)
-  KillAll; Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3
-  Check 'auto: window was closed' ((Mains).Count -eq 0)
-  powershell -NoProfile -ExecutionPolicy Bypass -File $wf; Start-Sleep 7; Shot 'auto-reopen'; Check 'auto: reopens by itself when closed' ((Mains).Count -ge 1)
-  schtasks /Delete /F /TN 'KO SPORT Print' 2>&1 | Out-Null; schtasks /Delete /F /TN 'KO SPORT Print Boot' 2>&1 | Out-Null
+  RunBat $B 'auto' $false '' $true; Start-Sleep 10; Status 'auto'   # setup starts the watcher and opens the window
+  Check 'auto: watch file written' (Test-Path "$env:LOCALAPPDATA\KOPrint\watch.ps1")
+  Check 'auto: startup launcher written' (Test-Path (Join-Path $StartD 'KO SPORT Print.vbs'))
+  Check 'auto: watcher running' (@(Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'KOPrint\\watch' }).Count -ge 1)
+  Check 'auto: no duplicate while open' ((Mains).Count -eq 1)
+  # close the window — the watcher must reopen it by itself within ~20s
+  Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep 22; Shot 'auto-reopen'; Check 'auto: reopens by itself when closed' ((Mains).Count -ge 1)
+  Start-Sleep 14; Check 'auto: still no duplicate' ((Mains).Count -eq 1)
+  KillAll; Remove-Item (Join-Path $StartD 'KO SPORT Print.vbs') -Force -ErrorAction SilentlyContinue
 }
 Sec 'end'; Get-Content "$Root\srv.err" -ErrorAction SilentlyContinue | Select-Object -First 12; exit 0
