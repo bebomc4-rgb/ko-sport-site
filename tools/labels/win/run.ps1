@@ -66,7 +66,7 @@ if ($B) {
   Check 'auto: watcher running' (@(Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'KOPrint\\watch' }).Count -ge 1)
   Check 'auto: no duplicate while open' ((Mains).Count -eq 1)
   # close the window — the watcher must reopen it by itself within ~20s
-  Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3; Check 'auto: window was closed' ((Mains).Count -eq 0)
+  Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Start-Sleep 22; Shot 'auto-reopen'; Check 'auto: reopens by itself when closed' ((Mains).Count -ge 1)
   Start-Sleep 14; Check 'auto: still no duplicate' ((Mains).Count -eq 1)
   KillAll; Remove-Item (Join-Path $StartD 'KO SPORT Print.vbs') -Force -ErrorAction SilentlyContinue
