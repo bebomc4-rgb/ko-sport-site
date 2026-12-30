@@ -19,6 +19,8 @@ public static class KoPrn {
   [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateIC(string d, string n, string o, IntPtr m);
   [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr d, int i);
   [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr d);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, string l, uint f, uint t, out IntPtr r);
   [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern int DeviceCapabilities(string n, string port, short cap, IntPtr o, IntPtr dm);
   static short S(byte[] b, int o) { return BitConverter.ToInt16(b, o); }
@@ -81,48 +83,87 @@ $F = New-Object Windows.Forms.Form
 $F.Text = 'KO SPORT'; $F.ClientSize = New-Object Drawing.Size(520, 430); $F.StartPosition = 'CenterScreen'; $F.FormBorderStyle = 'FixedDialog'; $F.MaximizeBox = $false; $F.MinimizeBox = $false; $F.RightToLeft = 'Yes'; $F.RightToLeftLayout = $true; $F.TopMost = $true; $F.BackColor = 'White'; $F.Font = New-Object Drawing.Font('Segoe UI', 11)
 $H1 = New-Object Windows.Forms.Label; $H1.Text = 'عم نجهّز طابعة اللصاقات'; $H1.Font = New-Object Drawing.Font('Segoe UI', 17, [Drawing.FontStyle]::Bold); $H1.SetBounds(24, 20, 472, 40); $F.Controls.Add($H1)
 $TX = New-Object Windows.Forms.Label; $TX.SetBounds(24, 74, 472, 270); $F.Controls.Add($TX)
-$BT = New-Object Windows.Forms.Button; $BT.SetBounds(24, 362, 472, 48); $BT.FlatStyle = 'Flat'; $BT.BackColor = 'Black'; $BT.ForeColor = 'White'; $BT.Font = New-Object Drawing.Font('Segoe UI', 12, [Drawing.FontStyle]::Bold); $BT.Text = 'لحظة…'; $BT.Enabled = $false; $F.Controls.Add($BT)
+$BT = New-Object Windows.Forms.Button; $BT.SetBounds(24, 362, 472, 48); $BT.FlatStyle = 'Flat'; $BT.BackColor = 'Black'; $BT.ForeColor = 'White'; $BT.Font = New-Object Drawing.Font('Segoe UI', 12, [Drawing.FontStyle]::Bold); $F.Controls.Add($BT)
 $KO.lines = New-Object Collections.ArrayList
 function Say($t, $same) { if ($same -and $KO.lines.Count) { $KO.lines[$KO.lines.Count - 1] = $t } else { [void]$KO.lines.Add($t) }; $TX.Text = ($KO.lines -join "`r`n`r`n"); [Windows.Forms.Application]::DoEvents() }
-function Fin($title, $btn, $again) { $H1.Text = $title; $BT.Text = $btn; $BT.Enabled = $true; $KO.again = $again; [Windows.Forms.Application]::DoEvents() }
+function Wait-Btn($t) { $BT.Text = $t; $BT.BackColor = 'Gainsboro'; $BT.Enabled = $false } # (كتابة الزر المطفي ما بتبيّن عالأسود)
+function Fin($title, $btn, $act) { $H1.Text = $title; $BT.Text = $btn; $BT.BackColor = 'Black'; $BT.Enabled = $true; $KO.act = $act; [Windows.Forms.Application]::DoEvents() } # act: go = جرّب، drv = ركّب التعريف، فاضي = سكّر
 
+$LBL = '365|xprinter|\bxp-?\d|label|barcode|\btsc\b|zebra|gprinter'; $RCP = '\bxp-?(58|76|80|90)|\bpos-?(58|76|80)|receipt'
 function Find-Printer {
+  $KO.live = @(try { Get-WmiObject Win32_PnPEntity -Filter "DeviceID LIKE 'USBPRINT%'" | Where-Object { $_.DeviceID -match $LBL -and $_.DeviceID -notmatch 'XP-?(58|76|80|90)|POS-?(58|76|80)' } | ForEach-Object { $_.DeviceID } } catch {}) # الموصولة هلق بالـ USB، ولو ما إلها تعريف
+  $lp = @($KO.live | ForEach-Object { if ($_ -match '(USB\d+)$') { $matches[1] } })
   $all = @(Get-WmiObject Win32_Printer | Where-Object { $_.DriverName -notmatch 'PDF|XPS|OneNote|Fax|Send To' })
-  $KO.log += 'printers ' + (($all | ForEach-Object { $_.Name + ' [' + $_.DriverName + '] ' + $_.PortName + $(if ($_.WorkOffline) { ' off' }) }) -join ' ; ')
-  $all | Where-Object { ($_.Name + ' ' + $_.DriverName) -match '365|xprinter|\bxp-?\d|label|barcode|\btsc\b|zebra|gprinter' -and ($_.Name + ' ' + $_.DriverName) -notmatch '\bxp-?(58|76|80|90)|\bpos-?(58|76|80)|receipt' } | Sort-Object { $n = $_.Name + ' ' + $_.DriverName; $s = 0; if ($n -match '365') { $s += 10 }; if ($n -match 'xprinter|\bxp-') { $s += 5 }; if ($_.PortName -match '^USB') { $s += 3 }; if (-not $_.WorkOffline) { $s += 4 }; - $s } | Select-Object -First 1
+  $KO.seen = 'printers ' + (($all | ForEach-Object { $_.Name + ' [' + $_.DriverName + '] ' + $_.PortName + $(if ($_.WorkOffline) { ' off' }) }) -join ' ; ') + ' | usb ' + ($KO.live -join ' ; ')
+  $all | Where-Object { $x = $_.Name + ' ' + $_.DriverName; ($x -match $LBL -or $lp -contains $_.PortName) -and $x -notmatch $RCP } | Sort-Object { $n = $_.Name + ' ' + $_.DriverName; $s = 0; if ($lp -contains $_.PortName) { $s += 20 }; if ($n -match '365') { $s += 10 }; if ($n -match 'xprinter|\bxp-') { $s += 5 }; if ($_.PortName -match '^USB') { $s += 3 }; if (-not $_.WorkOffline) { $s += 4 }; - $s } | Select-Object -First 1
 }
+function Find-Wizard { # ملف تعريف الطابعة إذا نازل على هالكمبيوتر وما تركّب
+  $D = [Environment]::GetFolderPath('Desktop'), (Join-Path $env:USERPROFILE 'Downloads'), ($env:SystemDrive + '\')
+  foreach ($r in $D) { foreach ($m in 'Seagull*\DriverWizard.exe', 'Seagull*\*\DriverWizard.exe', 'Xprinter*\DriverWizard.exe') { $x = Get-ChildItem (Join-Path $r $m) -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($x) { return $x.FullName } } }
+  foreach ($r in $D) { $x = Get-ChildItem $r -Filter 'xprinter*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^xprinter[_ -]?\d' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($x) { return $x.FullName } }
+}
+# ما في طابعة: بيقول شو الناقص بالزبط، وبيضل يفتّش لحالو كل كم ثانية ($WT)
+function No-Printer {
+  $w = ''; $k = 'off'; if ($KO.live.Count) { $w = [string](Find-Wizard); $k = $(if ($w) { 'drv' } else { 'nodrv' }) }
+  if ($KO.wait -and $k -eq $KO.kind) { return }; $KO.kind = $k; $KO.wiz = $w; $KO.dt = $null; $KO.lines.Clear()
+  if ($k -eq 'off') { Say 'ما لقيت طابعة اللصاقات على هالكمبيوتر.'; Say 'شغّلها، ووصّل شريطها بالكمبيوتر. أول ما تبيّن بكمّل لحالي.'; Fin 'الطابعة مو مبيّنة' 'جرّب كمان مرة' 'go' }
+  else { Say 'الطابعة موصولة، بس تعريفها مو مركّب على هالكمبيوتر.'
+    if ($w) { Say 'اكبس الزر ليتركّب. إذا الويندوز سأل، اكبس Yes («نعم»). أول ما يخلص بكمّل لحالي.'; Fin 'ناقص تعريف الطابعة' 'ركّب التعريف' 'drv' }
+    else { Say 'انسخ مجلد Seagull من سطح المكتب بالكمبيوتر الأول (بفلاشة)، وحطو على سطح المكتب هون. بكمّل لحالي.'; Fin 'ناقص تعريف الطابعة' 'جرّب كمان مرة' 'go' } }
+  $KO.wait = 1; $KO.log += 'none ' + $k + ' ' + $w; Send-Log 0
+}
+function Install-Driver { # أول مرة لحالو (أمر موثّق من صاحب التعريف)، وإذا ما زبط بتنفتح نافذتو
+  $KO.tries++; Wait-Btn 'عم يتركّب التعريف…'; $F.TopMost = $false
+  try { if ($KO.tries -eq 1 -and $KO.wiz -match 'DriverWizard\.exe$') { Start-Process $KO.wiz -ArgumentList 'install /autodetect' } else { Start-Process $KO.wiz }; $KO.dt = Get-Date; $KO.log += 'driver run ' + $KO.tries } catch { $KO.log += 'driver ' + $_.Exception.Message; Driver-Again }
+}
+function Driver-Again { $KO.dt = $null; $KO.lines.Clear(); Say 'التعريف ما تركّب لحالو.'; Say 'اكبس الزر، وبتنفتح نافذة التعريف: Next لحتى الآخر. أول ما يخلص بكمّل لحالي.'; Fin 'ناقص تعريف الطابعة' 'افتح ملف التعريف' 'drv' }
+# نافذة الطباعة القديمة وصفحتها المحفوظة: لحتى تفتح النسخة الجديدة دغري (هالمجلد إلنا بس، مو كروم تبعو)
+function Close-Old { try { $o = @(Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match '--user-data-dir="?[^"]*\\KOPrint(["\s\\]|$)' }); if ($o.Count) { $o | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 1500 }; $w = $env:LOCALAPPDATA + '\KOPrint\Default\Service Worker'; if (Test-Path $w) { Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue }; $KO.log += 'old ' + $o.Count } catch {} }
 function Find-Browser {
   foreach ($k in 'HKLM:', 'HKCU:') { $p = (Get-ItemProperty "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" -ErrorAction SilentlyContinue).'(default)'; if ($p -and (Test-Path $p.Trim('"'))) { return $p.Trim('"') } }
   foreach ($d in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) { if ($d) { $p = Join-Path $d 'Google\Chrome\Application\chrome.exe'; if (Test-Path $p) { return $p } } }
   foreach ($d in ${env:ProgramFiles(x86)}, $env:ProgramFiles) { if ($d) { $p = Join-Path $d 'Microsoft\Edge\Application\msedge.exe'; if (Test-Path $p) { return $p } } }
 }
 function New-Icon($dir, $exe, $arg) { [KoPrn]::Icon((Join-Path $dir 'طباعة اللصاقات.lnk'), $exe, $arg, "$env:SystemRoot\System32\shell32.dll", 16) }
-function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); [void]$c.UploadData($KO.site + '/api/branch/st-log', 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} }
+function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); $KO.wc += @($c); $c.UploadDataAsync([Uri]($KO.site + '/api/branch/st-log'), 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} } # بالخلفية: النافذة ما بتعلّق إذا النت ضعيف
 
 $PRIV = '0:a40001004d44544e0200000005000000cb00000000190000e40c 20:b80b00007017 2c:dc0500005802 40:feff 5c:370c0000da0c000010270000102700001027000010270000a00a0000c2060000b80600002c04000040010000d200000018000000000010271027102700001027 4a4:6c04010400000000ce18 4bc:020002000000120030 4cc:08000000ffffffff000000000100000050 4e4:b80b 4ec:b80b 4f8:02 500:e08c010001 510:7373737473637404'
-function Go {
-  $KO.lines.Clear(); $H1.Text = 'عم نجهّز طابعة اللصاقات'; $BT.Text = 'لحظة…'; $BT.Enabled = $false; $KO.log = @('win ' + [Environment]::OSVersion.Version + ' ps ' + $PSVersionTable.PSVersion + ' ' + [Globalization.CultureInfo]::CurrentUICulture.Name)
+function Go { if ($KO.busy) { return }; $KO.busy = 1; $KO.wait = 0; $KO.job = ''; try { Go1 } finally { $KO.busy = 0 } }
+function Go1 {
+  $KO.lines.Clear(); $H1.Text = 'عم نجهّز طابعة اللصاقات'; Wait-Btn 'لحظة…'; $KO.log = @('win ' + [Environment]::OSVersion.Version + ' ps ' + $PSVersionTable.PSVersion + ' ' + [Globalization.CultureInfo]::CurrentUICulture.Name)
   try {
-    Say 'عم دوّر على الطابعة…'; $p = Find-Printer
-    if (-not $p) { Say 'ما لقيت طابعة اللصاقات على هالكمبيوتر.' $true; Say 'شغّلها ووصّلها بالكمبيوتر، وتأكد إن تعريفها نازل، واستنّى 10 ثواني، وبعدين اكبس الزر.'; Fin 'الطابعة مو مبيّنة' 'جرّب كمان مرة' $true; Send-Log 0; return }
+    Say 'عم دوّر على الطابعة…'; $p = Find-Printer; $KO.log += $KO.seen; if (-not $p) { No-Printer; return }
     Say ('✓ لقينا الطابعة: ' + $p.Name) $true
     Say 'عم حط قياس اللصاقة…'; $r = [KoPrn]::Apply($p.Name, $KO.w, $KO.h, $PRIV); $KO.log += 'size ' + $r; $sz = $r -like 'ok*'
     if ($sz) { Say ('✓ القياس ' + $KO.w + '×' + $KO.h + ' مم') $true } else { Say '✕ ما قدرت حط القياس لحالي. وصل الخبر لـ Claude، احكيلو وبيصلّحها.' $true }
     try { New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows' -Name LegacyDefaultPrinterMode -Value 1 -PropertyType DWord -Force | Out-Null } catch {} # الويندوز ما بيبدّل الطابعة الأساسية لحالو
     $d = [KoPrn]::SetDefaultPrinter($p.Name); $KO.log += 'default ' + $d; if ($d) { Say '✓ صارت الطابعة الأساسية' } else { Say '✕ ما قدرت خلّيها الطابعة الأساسية' }
-    $exe = Find-Browser; $KO.log += 'browser ' + $exe; if (-not $exe) { Say '✕ ما لقيت كروم. نزّل كروم، وبعدين اكبس الزر.'; Fin 'بدنا كروم' 'جرّب كمان مرة' $true; Send-Log 0; return }
+    $exe = Find-Browser; $KO.log += 'browser ' + $exe; if (-not $exe) { Say '✕ ما لقيت كروم. نزّل كروم، وبعدين اكبس الزر.'; Fin 'بدنا كروم' 'جرّب كمان مرة' 'go'; Send-Log 0; return }
     $url = $KO.site + '/ar/branch/' + $KO.b + '/print'; $arg = '--kiosk-printing --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --hide-crash-restore-bubble --disable-features=Translate,TranslateUI --user-data-dir="' + $env:LOCALAPPDATA + '\KOPrint" --app=' + $url
     New-Icon ([Environment]::GetFolderPath('Desktop')) $exe $arg; Say '✓ أيقونة «طباعة اللصاقات» صارت على سطح المكتب'
     if (-not $KoTest.nostart) { New-Icon ([Environment]::GetFolderPath('Startup')) $exe $arg; Say '✓ وبتفتح لحالها كل ما يشتغل الكمبيوتر' }
-    $off = $p.WorkOffline; if (-not $KoTest.noopen) { Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) })) }
+    $off = $p.WorkOffline; if (-not $KoTest.noopen) { Close-Old; Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) })) }
     $KO.log += 'done offline ' + $off; Send-Log ([int]$sz)
-    if ($off) { Say 'الطابعة مطفية أو مو موصولة هلق. أول ما تشغّلها بتطبع.'; Fin 'قرّبنا نخلص' 'تمام' $false }
-    elseif ($sz) { Say 'هلق بتطلع لصاقة تجربة. اترك نافذة الطباعة مفتوحة.'; Fin 'خلص، صار كلشي جاهز' 'تمام' $false }
-    else { Fin 'ناقص القياس' 'تمام' $false }
-  } catch { $KO.log += 'EX ' + $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber; Say ('صار خطأ: ' + $_.Exception.Message); Fin 'ما زبطت' 'جرّب كمان مرة' $true; Send-Log 0 }
+    $KO.job = $p.Name; $KO.js = $null; $KO.stuck = 0
+    if ($off) { Say 'الطابعة مطفية أو مو موصولة هلق. أول ما تشغّلها بتطبع.'; Fin 'قرّبنا نخلص' 'تمام' '' }
+    elseif ($sz) { Say 'هلق بتطلع لصاقة تجربة. اترك نافذة الطباعة مفتوحة.'; Fin 'خلص، صار كلشي جاهز' 'تمام' '' }
+    else { Fin 'ناقص القياس' 'تمام' '' }
+  } catch { $KO.log += 'EX ' + $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber; Say ('صار خطأ: ' + $_.Exception.Message); Fin 'ما زبطت' 'جرّب كمان مرة' 'go'; Send-Log 0 }
 }
-$BT.Add_Click({ if ($KO.again) { Go } else { $F.Close() } })
-$F.Add_Shown({ $F.Activate(); Go; if ($KoTest.shot) { $TM.Start() } })
+$BT.Add_Click({ if ($KO.act -eq 'go') { Go } elseif ($KO.act -eq 'drv') { Install-Driver } else { $F.Close() } })
+# كل 4 ثواني: 1) ناطرين الطابعة أو تعريفها: أول ما تبيّن منكمّل لحالنا  2) لصاقة التجربة واقفة بالطابور: منقول شو يعمل
+$WT = New-Object Windows.Forms.Timer; $WT.Interval = 4000; $WT.Add_Tick({
+  if ($KO.busy) { return }; $KO.busy = 1; $go = $false
+  try {
+    if ($KO.wait) { if (Find-Printer) { $go = $true } elseif ($KO.dt) { if (((Get-Date) - $KO.dt).TotalSeconds -gt 60) { Driver-Again } } elseif (-not $KO.tries -or $KO.kind -ne 'drv') { No-Printer } }
+    elseif ($KO.job) { $n = $KO.job + ','; $j = @(Get-WmiObject Win32_PrintJob | Where-Object { $_.Name.StartsWith($n) })
+      if (-not $j.Count) { $KO.js = $null; if ($KO.stuck) { $KO.stuck = 0; Say '✓ مشي الحال، الطابعة ردّت.' $true; Fin 'خلص، صار كلشي جاهز' 'تمام' '' } }
+      elseif (-not $KO.js) { $KO.js = Get-Date } elseif (-not $KO.stuck -and ((Get-Date) - $KO.js).TotalSeconds -ge 14) { $KO.stuck = 1; $KO.log += 'stuck ' + $j[0].JobStatus + ' ' + $j[0].Status; Say 'اللصاقة واقفة وما عم تطلع: تأكد إن الطابعة شغّالة، وفيها لصاقات، وغطاها مسكّر. إذا ضلّت واقفة، طفّيها وشغّلها.' $true; Fin 'الطابعة ما عم ترد' 'تمام' ''; Send-Log 1 } }
+  } catch {} finally { $KO.busy = 0 }
+  if ($go) { $F.TopMost = $true; $F.Activate(); Go }
+})
+$F.Add_Shown({ [void][KoPrn]::ShowWindow($F.Handle, 9); $F.WindowState = 'Normal'; $a = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $F.Location = New-Object Drawing.Point(($a.X + [Math]::Max(0, ($a.Width - $F.Width) / 2)), ($a.Y + [Math]::Max(0, ($a.Height - $F.Height) / 2))); [void][KoPrn]::SetForegroundWindow($F.Handle); $F.Activate(); Go; # ملف الـ bat بيشغّلنا مصغّرين، فمنظهّر النافذة ومنحطها بالنص
+  $WT.Start(); if ($KoTest.shot) { $TM.Start() } })
 $TM = New-Object Windows.Forms.Timer; $TM.Interval = 700; $TM.Add_Tick({ $TM.Stop(); $bm = New-Object Drawing.Bitmap($F.Width, $F.Height); $F.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $F.Width, $F.Height))); $bm.Save($KoTest.shot); $F.Close() })
 [void]$F.ShowDialog()
 if ($KoTest.shot) { $KO.log; $KO.lines }
