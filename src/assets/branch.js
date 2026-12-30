@@ -862,7 +862,7 @@
   function ean(code) { const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"], PAR = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"], inv = (t) => t.replace(/./g, (q) => (q === "1" ? "0" : "1")), rev = (t) => [...t].reverse().join(""); let b = "101"; for (let i = 1; i < 7; i++) b += PAR[+code[0]][i - 1] === "L" ? L[+code[i]] : rev(inv(L[+code[i]])); b += "01010"; for (let i = 7; i < 13; i++) b += inv(L[+code[i]]); return b + "101"; }
   // شكل اللصاقة (v894، صاحب المتجر 30/12/2026: «شكل الدراغون هوي نفسو الباركود»). الرسمات بـ lblart.js (من tools/labels/art.py)، بتتحمّل لصاحب المتجر بس ولما تلزم، وإذا ما وصلت بتطلع اللصاقة العادية
   const ST = ["عادي", "التنين هوي الباركود", "التنين، ووجهو أسود", "التنين جنب الباركود"], stOk = (sz) => { const [w, h] = dim(sz); return w >= 40 && h >= 25; }; // لصاقة أصغر: العادي بس
-  let artP = 0; const art = () => (window.KOArt ? Promise.resolve() : (artP = artP || new Promise((r) => { const e = document.createElement("script"); e.src = "/assets/lblart.js?v=894"; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })));
+  let artP = 0; const art = () => (window.KOArt ? Promise.resolve() : (artP = artP || new Promise((r) => { const e = document.createElement("script"); e.src = "/assets/lblart.js?v=895"; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })));
   let CV = 0; const FNT = "Arial,Tahoma,sans-serif", tw = (t) => { CV = CV || document.createElement("canvas").getContext("2d"); CV.font = "700 100px " + FNT; return CV.measureText(t).width / 96; }; // (96 = 4% احتياط: الخط الصغير عالطابعة بيطلع أعرض شوي)
   function fit(t, W, H, max, min) { const L = t.split(/ +/).filter(Boolean).map(tw), sp = tw(" "); for (let f = max; f > min; f -= 0.5) { let n = 1, x = 0, big = 0; for (const q of L) { if (q * f > W) big = 1; if (x && x + (sp + q) * f > W) { n++; x = q * f; } else x += (x ? sp + q : q) * f; } if (!big && n * 1.17 * f <= H) return f; } return min; } // أكبر خط بيساع النص بمربعو
   // إنكليزي وأرقام جوّا العربي بترتيبهن الصح («12 oz» مو «oz 12»)، ومقاس متل «42-43» ما بينقسم على سطرين
@@ -900,7 +900,7 @@
 
   // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
   // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
-  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=894".slice(3); // (tools/release.sh بيزيد الرقم)
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=895".slice(3); // (tools/release.sh بيزيد الرقم)
   const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
   function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), sz: c.sz, pr: c.pr, rows: P.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
   const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
@@ -966,7 +966,7 @@
     wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else tick(); // آخر نافذة انفتحت هي يلي بتطبع
   }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
-  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=894"; s.onload = go; document.head.appendChild(s); }
+  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=895"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;

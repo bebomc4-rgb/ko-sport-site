@@ -3881,9 +3881,9 @@ async function stOf(env, request) { // مفتاح كمبيوتر الطباعة 
   const hs = await stSha(m[2]); if (!r.v || r.v.h !== hs) { const e = await pjGet("stn:" + m[1]); if (!e || e.h !== hs) return { bad: 1 }; r = { t: Date.now(), v: { h: e.h }, n: e.n }; stMem.set(m[1], r); } // (انركّب من جديد من ثواني، وKV لسا على المفتاح القديم)
   return { id: m[1], n: r.n || "كمبيوتر" };
 }
-async function stTake(env, body) { // الصفحة يلي فتحها الملف: تذكرة ← مفتاح. نفس الملف مرة تانية = نفس الكمبيوتر بمفتاح جديد
+async function stTake(env, body, colo) { // الصفحة يلي فتحها الملف: تذكرة ← مفتاح. نفس الملف مرة تانية = نفس الكمبيوتر بمفتاح جديد
   const k = "brst:" + (await stSha(String(body.t || ""))), x = await env.STORE.get(k, "json"); if (!x) return null; const id = x.id || newKey().slice(0, 12), sec = newKey() + newKey(), n = stName(body.n || x.n || ""), at = Date.now(), v = { h: await stSha(sec) };
-  await env.STORE.put("brstn:" + id, JSON.stringify(v), { metadata: { n, at } }); stMem.set(id, { t: at, v, n }); await pjPut("stn:" + id, { h: v.h, n }); await env.STORE.put(k, JSON.stringify({ ...x, id, n, took: at }), { expirationTtl: 7 * 86400 }); await pjPut("tk:" + k, { id, n, took: at }); await pstSet(env, { id, n, at }); return { key: id + "." + sec, id, n };
+  await env.STORE.put("brstn:" + id, JSON.stringify(v), { metadata: { n, at } }); stMem.set(id, { t: at, v, n }); await pjPut("stn:" + id, { h: v.h, n }); await env.STORE.put(k, JSON.stringify({ ...x, id, n, took: at, ...(colo ? { colo } : {}) }), { expirationTtl: 7 * 86400 }); await pjPut("tk:" + k, { id, n, took: at }); await pstSet(env, { id, n, at }); return { key: id + "." + sec, id, n };
 }
 const pstView = async (env) => { const v = await pstGet(env); if (!v) return null; const s = (await pjGet("seen")) || {}; return { id: v.id, n: v.n, seen: s.id === v.id ? s.at : 0 }; };
 const brPq = async (env) => (await Promise.all((await brList(env, "brp:")).slice(-200).map(async (k) => { const v = await env.STORE.get(k.name, "json"); return v && Array.isArray(v.rows) && v.rows.length ? { id: k.name.slice(4), b: v.b, rows: v.rows } : null; }))).filter(Boolean);
@@ -3914,7 +3914,7 @@ async function branchApi(request, env, path, m, ctx) {
   const no = { "cache-control": "no-store" }, bad = (error, st) => json({ error }, st || 400, no), U = new URL(request.url), act0 = path.slice("/api/branch/".length);
   if (m === "POST" && (act0 === "st-take" || act0 === "st-log")) { // (v892) بلا حساب: التذكرة بالملف هي الإذن
     if (await throttle(request, "brst", 40, 3600)) return bad("جرّبت كتير، استنى شوي", 429); const q = (await request.json().catch(() => null)) || {}; if (!/^[a-z0-9]{30,64}$/.test(String(q.t || ""))) return bad("الطلب مو صحيح");
-    if (act0 === "st-take") { const r = await stTake(env, q); return r ? json({ ok: true, ...r }, 200, no) : bad("الملف قديم. نزّلو من جديد من حسابك.", 410); }
+    if (act0 === "st-take") { const r = await stTake(env, q, (request.cf || {}).colo); return r ? json({ ok: true, ...r }, 200, no) : bad("الملف قديم. نزّلو من جديد من حسابك.", 410); }
     const h = await stSha(String(q.t)); if (!(await env.STORE.get("brst:" + h))) return bad("الملف قديم", 410); const L = { ok: q.ok ? 1 : 0, log: clip(q.log, 3000), n: stName(q.n), lat: Date.now() }; await env.STORE.put("brsl:" + h, JSON.stringify(L), { expirationTtl: 7 * 86400 }); await pjPut("lg:" + h, L); return json({ ok: true }, 200, no);
   }
   const stn = await stOf(env, request); if (stn && stn.bad) return stn.net ? bad("السيرفر مشغول، عم نجرّب من جديد", 503) : bad("هالكمبيوتر انشال من الطباعة", 401);
@@ -4048,6 +4048,10 @@ async function branchApi(request, env, path, m, ctx) {
   if (act === "pq" && m === "GET") { const [pq, P, lb, pst] = await Promise.all([brPq(env), brPj(env, ctx), brLbl(env), pstView(env)]); return json({ pq, ...P, lb, pst }, 200, no); }
   if (act === "st-on" && m === "POST") { const id = stn ? stn.id : String(body.id || ""); if (!/^[a-z0-9]{8,20}$/.test(id)) return bad("الطلب مو صحيح"); await pstSet(env, { id, n: stn ? stn.n : "", at: Date.now() }); return json({ ok: true }, 200, no); } // «اطبع من هون»
   if (act === "st-new" && m === "POST") { const t = newKey() + newKey(); await env.STORE.put("brst:" + (await stSha(t)), JSON.stringify({ at: Date.now() }), { expirationTtl: 7 * 86400 }); return json({ ok: true, t }, 200, no); } // ملف التركيب: تذكرة جديدة
+  if (act === "st-get" && m === "GET" && !U.searchParams.get("t")) { // (v895) بلا تذكرة: آخر الملفات يلي انفتحت وشو صار فيهن، ووين آخر مرة سأل كمبيوتر الطباعة (لصاحب المتجر، لنعرف شو مشكلة كمبيوتر تاني بلا ما نشوفو)
+    const L = await Promise.all((await brList(env, "brst:")).slice(0, 80).map(async (k) => { const h = k.name.slice(5); return Object.assign({}, ...(await Promise.all([env.STORE.get(k.name, "json"), env.STORE.get("brsl:" + h, "json"), pjGet("lg:" + h)])).filter(Boolean)); })), w = (x) => Math.max(x.took || 0, x.lat || 0, x.at || 0);
+    return json({ last: L.sort((x, y) => w(y) - w(x)).slice(0, 6), pst: await env.STORE.get("brcfg:pst", "json"), seen: await pjGet("seen"), colo: (request.cf || {}).colo || "" }, 200, no);
+  }
   if (act === "st-get" && m === "GET") { const h = await stSha(String(U.searchParams.get("t") || "")), k = "brst:" + h, R = await Promise.all([env.STORE.get("brsl:" + h, "json"), env.STORE.get(k, "json"), pjGet("lg:" + h), pjGet("tk:" + k)]), x = Object.assign({}, ...R.filter(Boolean)); return json({ took: x.took || 0, n: x.n || "", ok: x.ok, lat: x.lat || 0, log: x.log || "" }, 200, no); } // شو صار بالملف
   if (act === "lbl") { // إعدادات اللصاقات: القياس، السعر، و«بتنطبع لحالها»
     const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = [1, 2, 3].includes(+body.st) ? +body.st : 0; await env.STORE.put("brcfg:lbl", JSON.stringify(c)); } return json({ lb: c }, 200, no);
