@@ -28,8 +28,8 @@ $port = 9222; foreach ($b in @($CH, $ED)) { if (-not $b) { continue }; $port++; 
 $Desk = [Environment]::GetFolderPath('Desktop'); $StartD = [Environment]::GetFolderPath('Startup')
 function KillAll { Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'KO_SELF' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Get-WmiObject Win32_Process -Filter "Name='chrome.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 1 }
 function LogTail($n) { Write-Host ((Web '/__log').Split("`n") | Where-Object { $_ -match 'st-|/print' } | Select-Object -Last $n | Out-String) }
-function RunBat($src, $tag, $zone, $pre) {
-  Sec "run $tag"; $f = "$D\KO-SPORT-Print.bat"; $t = [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8); if ($pre) { $t = $t.Replace("`$ErrorActionPreference = 'Stop'", "$pre`r`n`$ErrorActionPreference = 'Stop'") }; [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding $false)); if ($zone) { Set-Content $f -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
+function RunBat($src, $tag, $zone, $pre, $auto) {
+  Sec "run $tag"; $f = "$D\KO-SPORT-Print.bat"; $t = [IO.File]::ReadAllText($src, [Text.Encoding]::UTF8); $inj = $(if (-not $auto) { 'if(-not $KoTest){$KoTest=@{}}; $KoTest.noauto=$true' + "`r`n" }) + $pre; if ($inj) { $t = $t.Replace("`$ErrorActionPreference = 'Stop'", "$inj`r`n`$ErrorActionPreference = 'Stop'") }; [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding $false)); if ($zone) { Set-Content $f -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
   Start-Process explorer.exe -ArgumentList "`"$f`""; Start-Sleep 3
   if ($zone) { Shot "$tag-ask"; $sh = New-Object -ComObject WScript.Shell; if ($sh.AppActivate('Open File - Security Warning')) { Start-Sleep -Milliseconds 400; $sh.SendKeys('%r'); Write-Host 'pressed Run' } } }
 Add-Type -Namespace KoM -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);'
@@ -57,5 +57,16 @@ if ($B) {
   New-Item -ItemType Directory -Force "$Desk\Seagull\12.9" | Out-Null; $cs = [IO.File]::ReadAllText("$Root\win\wizard.cs").Replace('@@DRV@@', $best); Add-Type -OutputAssembly "$Desk\Seagull\12.9\DriverWizard.exe" -OutputType ConsoleApplication -TypeDefinition $cs
   Start-Sleep 9; Shot 'driver-found'; Press; Start-Sleep 5; Shot 'driver-run'; Get-Content "$Root\wizard.txt" -ErrorAction SilentlyContinue; Start-Sleep 64; Shot 'driver-manual'; Press; Start-Sleep 24; Shot 'driver-ok'; Get-Content "$Root\wizard.txt" -ErrorAction SilentlyContinue; Status 'driver'; Check 'driver: label printed' $script:Got; Check 'driver: silent, then its window' ((Get-Content "$Root\wizard.txt") -join ',' -eq '[install|/autodetect],[]')
   Press; Start-Sleep 2; Check 'window closes' (@(Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'KO_SELF' }).Count -eq 0)
+  # 7) autostart: opens on login and when the printer connects, without clicking the file (v897)
+  Sec 'autoconnect'; KillAll; Start-Sleep 2
+  Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2
+  RunBat $B 'auto' $false '' $true; Start-Sleep 9; Status 'auto'
+  Check 'auto: task registered' ([bool](Get-ScheduledTask -TaskName 'KO SPORT Print' -ErrorAction SilentlyContinue))
+  $wf = "$env:LOCALAPPDATA\KOPrint\watch.ps1"; Check 'auto: watch file written' (Test-Path $wf)
+  $op = (Mains).Count; powershell -NoProfile -ExecutionPolicy Bypass -File $wf; Start-Sleep 5; Check 'auto: no duplicate while open' ((Mains).Count -eq $op -and $op -ge 1)
+  KillAll; Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3
+  Check 'auto: window was closed' ((Mains).Count -eq 0)
+  powershell -NoProfile -ExecutionPolicy Bypass -File $wf; Start-Sleep 7; Shot 'auto-reopen'; Check 'auto: reopens by itself when closed' ((Mains).Count -ge 1)
+  schtasks /Delete /F /TN 'KO SPORT Print' 2>&1 | Out-Null; schtasks /Delete /F /TN 'KO SPORT Print Boot' 2>&1 | Out-Null
 }
 Sec 'end'; Get-Content "$Root\srv.err" -ErrorAction SilentlyContinue | Select-Object -First 12; exit 0

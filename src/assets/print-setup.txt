@@ -125,6 +125,26 @@ function Find-Browser {
   foreach ($d in ${env:ProgramFiles(x86)}, $env:ProgramFiles) { if ($d) { $p = Join-Path $d 'Microsoft\Edge\Application\msedge.exe'; if (Test-Path $p) { return $p } } }
 }
 function New-Icon($dir, $exe, $arg) { [KoPrn]::Icon((Join-Path $dir 'طباعة اللصاقات.lnk'), $exe, $arg, "$env:SystemRoot\System32\shell32.dll", 16) }
+# (v897) صاحب المتجر 30/12/2026: «بدي أول ما يشتغل الكمبيوتر تشتغل الطابعة، وفور ما تتصل كمان تشتغل لحالها، ما بدي ضل اكبس على الملف».
+# مهمة ويندوز بتفتح صفحة الطباعة لحالها: مع كل دخول (تشغيل)، وكل دقيقة بتتأكد — إذا النافذة مسكّرة والطابعة انوصلت، بتفتحها. ما بتفتح تنتين (بتفحص إذا مفتوحة). بلا صلاحية مدير.
+function Set-AutoOpen($exe, $arg) {
+  if ($KoTest.noauto) { return }
+  try {
+    $dir = Join-Path $env:LOCALAPPDATA 'KOPrint'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $tpl = @'
+$ErrorActionPreference = 'SilentlyContinue'
+$o = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*KOPrint*' -and $_.CommandLine -like '*--app=*' })
+if ($o.Count) { return }
+Start-Process '__EXE__' -ArgumentList '__ARG__'
+'@
+    $body = $tpl.Replace('__EXE__', ($exe -replace "'", "''")).Replace('__ARG__', ($arg -replace "'", "''"))
+    $wf = Join-Path $dir 'watch.ps1'; [IO.File]::WriteAllText($wf, $body, (New-Object Text.UTF8Encoding $false))
+    $tr = 'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $wf + '"'
+    & schtasks /Create /F /TN 'KO SPORT Print' /SC MINUTE /MO 1 /TR $tr 2>&1 | Out-Null
+    & schtasks /Create /F /TN 'KO SPORT Print Boot' /SC ONLOGON /TR $tr 2>&1 | Out-Null
+    $KO.log += 'autotask ' + $LASTEXITCODE
+  } catch { $KO.log += 'autotask ' + $_.Exception.Message }
+}
 function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); $KO.wc += @($c); $c.UploadDataAsync([Uri]($KO.site + '/api/branch/st-log'), 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} } # بالخلفية: النافذة ما بتعلّق إذا النت ضعيف
 
 $PRIV = '0:a40001004d44544e0200000005000000cb00000000190000e40c 20:b80b00007017 2c:dc0500005802 40:feff 5c:370c0000da0c000010270000102700001027000010270000a00a0000c2060000b80600002c04000040010000d200000018000000000010271027102700001027 4a4:6c04010400000000ce18 4bc:020002000000120030 4cc:08000000ffffffff000000000100000050 4e4:b80b 4ec:b80b 4f8:02 500:e08c010001 510:7373737473637404'
@@ -141,7 +161,7 @@ function Go1 {
     $exe = Find-Browser; $KO.log += 'browser ' + $exe; if (-not $exe) { Say '✕ ما لقيت كروم. نزّل كروم، وبعدين اكبس الزر.'; Fin 'بدنا كروم' 'جرّب كمان مرة' 'go'; Send-Log 0; return }
     $url = $KO.site + '/ar/branch/' + $KO.b + '/print'; $arg = '--kiosk-printing --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --hide-crash-restore-bubble --disable-features=Translate,TranslateUI --user-data-dir="' + $env:LOCALAPPDATA + '\KOPrint" --app=' + $url
     New-Icon ([Environment]::GetFolderPath('Desktop')) $exe $arg; Say '✓ أيقونة «طباعة اللصاقات» صارت على سطح المكتب'
-    if (-not $KoTest.nostart) { New-Icon ([Environment]::GetFolderPath('Startup')) $exe $arg; Say '✓ وبتفتح لحالها كل ما يشتغل الكمبيوتر' }
+    if (-not $KoTest.nostart) { New-Icon ([Environment]::GetFolderPath('Startup')) $exe $arg; Set-AutoOpen $exe $arg; Say '✓ وبتفتح لحالها كل ما يشتغل الكمبيوتر وكل ما توصل الطابعة' }
     $off = $p.WorkOffline; if (-not $KoTest.noopen) { Close-Old; Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) })) }
     $KO.log += 'done offline ' + $off; Send-Log ([int]$sz)
     $KO.job = $p.Name; $KO.js = $null; $KO.stuck = 0
