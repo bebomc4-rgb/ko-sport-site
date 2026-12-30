@@ -139,7 +139,7 @@
 
 <!-- تلقائي: من هون -->
 
-من الكود يوم ko-v893. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
+من الكود يوم ko-v894. الأرقام = رقم السطر. إذا الكود تغيّر من بعدها، دوّر على اسم الدالة.
 
 ### صفحات المتجر (`src/assets/store.js`، دالة `route()`)
 
@@ -211,101 +211,101 @@
 | `/api/` | `resolveRole` | 42 |
 | `/api/accounts` | `accountsList` | 2992 |
 | `/api/accounts/idreq` | `acctIdReq` | 2981 |
-| `/api/acct` | `banAlert` | 10150 |
+| `/api/acct` | `banAlert` | 10151 |
 | `/api/acct/logout` | `newKey` | 61 |
-| `/api/admin/backup-download` | `backupsApi` | 7249 |
-| `/api/admin/backups` | `backupsApi` | 7249 |
-| `/api/admin/backups/daily` | `backupsApi` | 7249 |
-| `/api/admin/backups/restore` | `backupsApi` | 7249 |
-| `/api/admin/backups/restore-day` | `backupsApi` | 7249 |
+| `/api/admin/backup-download` | `backupsApi` | 7250 |
+| `/api/admin/backups` | `backupsApi` | 7250 |
+| `/api/admin/backups/daily` | `backupsApi` | 7250 |
+| `/api/admin/backups/restore` | `backupsApi` | 7250 |
+| `/api/admin/backups/restore-day` | `backupsApi` | 7250 |
 | `/api/admin/products` | `getProducts` | 66 |
 | `/api/admin/settings` | `getSettings` | 251 |
-| `/api/ai/describe` | `aiDescribe` | 5469 |
-| `/api/ai/image-edit` | `aiImageEdit` | 6775 |
-| `/api/ai/spell` | `aiSpell` | 5527 |
-| `/api/bans` | `bansApi` | 10144 |
+| `/api/ai/describe` | `aiDescribe` | 5470 |
+| `/api/ai/image-edit` | `aiImageEdit` | 6776 |
+| `/api/ai/spell` | `aiSpell` | 5528 |
+| `/api/bans` | `bansApi` | 10145 |
 | `/api/bot/job` | `botJob` | 1613 |
 | `/api/bot/order` | `botOrder` | 638 |
 | `/api/branch/` | `branchApi` | 3913 |
 | `/api/cartlive` | `cartLiveSave` | 1322 |
 | `/api/carts` | `cartSave` | 1308 |
 | `/api/carts/` | `cartDelete` | 1354 |
-| `/api/catalog` | `catalogApi` | 6906 |
-| `/api/catalog.txt` | `catalogApi` | 6906 |
-| `/api/catalog/search` | `catalogApi` | 6906 |
+| `/api/catalog` | `catalogApi` | 6907 |
+| `/api/catalog.txt` | `catalogApi` | 6907 |
+| `/api/catalog/search` | `catalogApi` | 6907 |
 | `/api/coupon` | `couponCheck` | 1286 |
 | `/api/customers` | `customersApi` | 3505 |
 | `/api/customers/` | `customersApi` | 3505 |
-| `/api/decide/` | `decideApi` | 4440 |
+| `/api/decide/` | `decideApi` | 4441 |
 | `/api/diag` | `ownReq` | 957 |
 | `/api/diag/purge` | `ownReq` | 957 |
 | `/api/discounts/used` | `discountsUsed` | 1302 |
-| `/api/exlib/` | `exlibApi` | 9444 |
+| `/api/exlib/` | `exlibApi` | 9445 |
 | `/api/fn` | `fnApi` | 2676 |
 | `/api/funnel` | `funnelApi` | 2689 |
-| `/api/gallery/copy` | `galleryCopy` | 5709 |
-| `/api/gallery/scan` | `galleryScan` | 5688 |
-| `/api/goods/` | `goodsApi` | 4191 |
+| `/api/gallery/copy` | `galleryCopy` | 5710 |
+| `/api/gallery/scan` | `galleryScan` | 5689 |
+| `/api/goods/` | `goodsApi` | 4192 |
 | `/api/hit` | `hitApi` | 2713 |
 | `/api/hits` | `hitsApi` | 2724 |
-| `/api/home/own` | `homeOwn` | 9384 |
-| `/api/images` | `imageUpload` | 5387 |
-| `/api/images/fetch` | `imageFetch` | 5844 |
+| `/api/home/own` | `homeOwn` | 9385 |
+| `/api/images` | `imageUpload` | 5388 |
+| `/api/images/fetch` | `imageFetch` | 5845 |
 | `/api/like` | `likePost` | 1108 |
-| `/api/media` | `mediaUpload` | 5404 |
-| `/api/names` | `namesApi` | 7795 |
+| `/api/media` | `mediaUpload` | 5405 |
+| `/api/names` | `namesApi` | 7796 |
 | `/api/nutri` | `acctFromReq` | 1439 |
 | `/api/nutri/pic` | `acctFromReq` | 1439 |
-| `/api/order-items` | `orderItemsGet` | 6712 |
-| `/api/order-thumb` | `orderThumb` | 6761 |
+| `/api/order-items` | `orderItemsGet` | 6713 |
+| `/api/order-thumb` | `orderThumb` | 6762 |
 | `/api/pred` | `predApi` | 2485 |
 | `/api/pred-pics` | `ownReq` | 957 |
 | `/api/pred/` | `predApi` | 2485 |
 | `/api/pred/pass` | `hmac` | 1426 |
 | `/api/product-info` | `productInfo` | 536 |
 | `/api/products` | `productsGet` | 507 |
-| `/api/push/` | `pushApi` | 6318 |
-| `/api/rate` | `fxApi` | 6455 |
+| `/api/push/` | `pushApi` | 6319 |
+| `/api/rate` | `fxApi` | 6456 |
 | `/api/reviews` | `reviewsPost` | 1198 |
 | `/api/social/` | `socialApi` | 1032 |
 | `/api/staff` | `staffApi` | 3532 |
 | `/api/staff/` | `staffApi` | 3532 |
 | `/api/status` | `statusApi` | 3556 |
 | `/api/studies` | `ownReq` | 957 |
-| `/api/studies/ext-img` | `studiesExtApi` | 9394 |
-| `/api/studies/ext-next` | `studiesExtApi` | 9394 |
+| `/api/studies/ext-img` | `studiesExtApi` | 9395 |
+| `/api/studies/ext-next` | `studiesExtApi` | 9395 |
 | `/api/studies/logo` | `ownReq` | 957 |
 | `/api/studies/tick` | `ownReq` | 957 |
 | `/api/subs` | `subsApi` | 2734 |
 | `/api/telegram-test` | `telegramTest` | 3565 |
 | `/api/track` | `orderTrack` | 1272 |
-| `/api/wholesale` | `wholesaleApi` | 4745 |
-| `/api/wholesale/bot-add` | `wholesaleApi` | 4745 |
-| `/api/wholesale/claim` | `wholesaleApi` | 4745 |
-| `/api/wholesale/extkey` | `wholesaleApi` | 4745 |
-| `/api/wholesale/extlog` | `wholesaleApi` | 4745 |
-| `/api/wholesale/extract` | `wholesaleApi` | 4745 |
-| `/api/wholesale/notify` | `wholesaleApi` | 4745 |
-| `/api/wholesale/origs` | `wholesaleApi` | 4745 |
-| `/api/wholesale/own` | `wholesaleApi` | 4745 |
-| `/api/wholesale/queue` | `wholesaleApi` | 4745 |
-| `/api/wholesale/set-ed` | `wholesaleApi` | 4745 |
-| `/api/wholesale/shot` | `wholesaleApi` | 4745 |
-| `/api/wholesale/stats` | `wholesaleApi` | 4745 |
-| `/api/wholesale/trash` | `wholesaleApi` | 4745 |
-| `/api/wholesale/work` | `wholesaleApi` | 4745 |
-| `/api/wuilt/collections` | `wuiltCollections` | 5600 |
-| `/api/wuilt/products` | `wuiltProducts` | 5563 |
-| `/api/yg` | `ygApi` | 6684 |
+| `/api/wholesale` | `wholesaleApi` | 4746 |
+| `/api/wholesale/bot-add` | `wholesaleApi` | 4746 |
+| `/api/wholesale/claim` | `wholesaleApi` | 4746 |
+| `/api/wholesale/extkey` | `wholesaleApi` | 4746 |
+| `/api/wholesale/extlog` | `wholesaleApi` | 4746 |
+| `/api/wholesale/extract` | `wholesaleApi` | 4746 |
+| `/api/wholesale/notify` | `wholesaleApi` | 4746 |
+| `/api/wholesale/origs` | `wholesaleApi` | 4746 |
+| `/api/wholesale/own` | `wholesaleApi` | 4746 |
+| `/api/wholesale/queue` | `wholesaleApi` | 4746 |
+| `/api/wholesale/set-ed` | `wholesaleApi` | 4746 |
+| `/api/wholesale/shot` | `wholesaleApi` | 4746 |
+| `/api/wholesale/stats` | `wholesaleApi` | 4746 |
+| `/api/wholesale/trash` | `wholesaleApi` | 4746 |
+| `/api/wholesale/work` | `wholesaleApi` | 4746 |
+| `/api/wuilt/collections` | `wuiltCollections` | 5601 |
+| `/api/wuilt/products` | `wuiltProducts` | 5564 |
+| `/api/yg` | `ygApi` | 6685 |
 | `/id/` | `idReviewPage` | 2835 |
-| `/img/` | `imageGet` | 5763 |
-| `/imgs/` | `imagesGet` | 5780 |
+| `/img/` | `imageGet` | 5764 |
+| `/imgs/` | `imagesGet` | 5781 |
 | `/map` | `getSettings` | 251 |
-| `/media/` | `mediaGet` | 5416 |
-| `/p/` | `productByAlias` | 7299 |
+| `/media/` | `mediaGet` | 5417 |
+| `/p/` | `productByAlias` | 7300 |
 | `/pimg` | `predImg` | 2648 |
-| `/predict` | `pmOk` | 6390 |
-| `/products.json` | `catalogApi` | 6906 |
+| `/predict` | `pmOk` | 6391 |
+| `/products.json` | `catalogApi` | 6907 |
 | `/review` | `getSettings` | 251 |
 
 ### أقسام `src/_worker.js`
@@ -341,33 +341,33 @@
 - 3745: الكلفة ومتوسطها (v840، صاحب المتجر 24/12/2026: «إذا ضفت كمية جديدة وحصّلتها بسعر أقل، اجمع كل الكمية وقسّمها على عدد ال…
 - 3870: كمبيوتر الطباعة (v892، صاحب المتجر 29/12/2026: «بدي بس افتح الموقع عالكمبيوتر التاني، وينعمل كلشي كلشي لحالو»)
 - 3899: أخبار الفرعين لصاحب المتجر (25/12/2026)
-- 4181: فرز البضاعة (24/12/2026، v839)
-- 4242: عرض قسم من الجملة للزباين (v868، صاحب المتجر 27/12/2026: «كلشي بهالقسم زيد عليه 10% مربح واعرضو للزباين لما قلك»)
-- 4313: «بدها نظرتك» (v864، صاحب المتجر 26/12/2026: «كلشي هيك خربطة أو ما عرفتو حطو بقائمة مخصصة بالموقع وعطيني تنبيه واتس وأنا…
-- 4489: الجملة (1/12/2026، صاحب المتجر: «صفحة خاصة للجملة… هلق ما بدي ياها تظهر غير لرقم 0938986875»)
-- 4587: أرقام موديلات KO (صاحب المتجر 28/12/2026)
-- 4640: منتجات الجملة الجديدة: كلها لازم تظهر (v887، صاحب المتجر: «في منتجات جديدة جملة ما ظهرت، ليش؟ تأكد إنو كلشي عم ينرفع وع…
-- 5400: /api/media: uploaded songs and videos
-- 5467: /api/ai/describe: product description + specs written by Cloudflare Workers AI
-- 5517: /api/ai/spell: spelling mistakes only (the Syrian dialect stays as it is)
-- 5558: /api/gallery: extra product photos from the old Wuilt pages
-- 6048: colour engine: every surface has its own background + text, and text is never allowed to vanish
-- 6229: Web Push notifications (VAPID + RFC 8291 aes128gcm, WebCrypto only — free, no 3rd-party service)
-- 6417: dollar → Syrian pound (new) rate, read from sp-today.com and kept in KV
-- 6467: the order as a message (Telegram): name / phone / where to / the order (+ link) / totals / note
-- 6510: يلا غو: أجرة التوصيل التقريبية من ساحة قدسيا (صاحب المتجر، 6 تشرين التاني 2026)
-- 6774: /api/ai/image-edit: edit a product photo with words (Google Gemini «Nano Banana»; needs GEMINI_API_KEY)
-- 6825: router
-- 6826: catalogue for the WhatsApp bot (and any other app): products with real photos, prices and links
-- 6937: SEO: every product / category page gets its own title, description, link and structured data
-- 7187: (v853) نسخة احتياطية كل يوم: الجملة، الطلبات، الحسابات، الفرعين، المنتجات والإعدادات
-- 7789: (v856) تصليح أسماء منتجات دفعة وحدة، بعد موافقة صاحب المتجر
-- 8035: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
-- 8647: آخر الدراسات (صاحب المتجر 24/11/2026): منشورات متل فيسبوك
-- 8808: صورة لكل دراسة (طلب صاحب المتجر 25/11/2026)
-- 9081: صور حقيقية من Unsplash (25/11/2026، صاحب المتجر: «في صور فيها أخطاء باليدين والأصابع، جيبها جاهزة من الإنترنت»)
-- 9319: لوغو المجلة بالدائرة جنب اسمها
-- 9376: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
+- 4182: فرز البضاعة (24/12/2026، v839)
+- 4243: عرض قسم من الجملة للزباين (v868، صاحب المتجر 27/12/2026: «كلشي بهالقسم زيد عليه 10% مربح واعرضو للزباين لما قلك»)
+- 4314: «بدها نظرتك» (v864، صاحب المتجر 26/12/2026: «كلشي هيك خربطة أو ما عرفتو حطو بقائمة مخصصة بالموقع وعطيني تنبيه واتس وأنا…
+- 4490: الجملة (1/12/2026، صاحب المتجر: «صفحة خاصة للجملة… هلق ما بدي ياها تظهر غير لرقم 0938986875»)
+- 4588: أرقام موديلات KO (صاحب المتجر 28/12/2026)
+- 4641: منتجات الجملة الجديدة: كلها لازم تظهر (v887، صاحب المتجر: «في منتجات جديدة جملة ما ظهرت، ليش؟ تأكد إنو كلشي عم ينرفع وع…
+- 5401: /api/media: uploaded songs and videos
+- 5468: /api/ai/describe: product description + specs written by Cloudflare Workers AI
+- 5518: /api/ai/spell: spelling mistakes only (the Syrian dialect stays as it is)
+- 5559: /api/gallery: extra product photos from the old Wuilt pages
+- 6049: colour engine: every surface has its own background + text, and text is never allowed to vanish
+- 6230: Web Push notifications (VAPID + RFC 8291 aes128gcm, WebCrypto only — free, no 3rd-party service)
+- 6418: dollar → Syrian pound (new) rate, read from sp-today.com and kept in KV
+- 6468: the order as a message (Telegram): name / phone / where to / the order (+ link) / totals / note
+- 6511: يلا غو: أجرة التوصيل التقريبية من ساحة قدسيا (صاحب المتجر، 6 تشرين التاني 2026)
+- 6775: /api/ai/image-edit: edit a product photo with words (Google Gemini «Nano Banana»; needs GEMINI_API_KEY)
+- 6826: router
+- 6827: catalogue for the WhatsApp bot (and any other app): products with real photos, prices and links
+- 6938: SEO: every product / category page gets its own title, description, link and structured data
+- 7188: (v853) نسخة احتياطية كل يوم: الجملة، الطلبات، الحسابات، الفرعين، المنتجات والإعدادات
+- 7790: (v856) تصليح أسماء منتجات دفعة وحدة، بعد موافقة صاحب المتجر
+- 8036: مكتبة التمارين الخاصة (صاحب المتجر 21/11/2026)
+- 8648: آخر الدراسات (صاحب المتجر 24/11/2026): منشورات متل فيسبوك
+- 8809: صورة لكل دراسة (طلب صاحب المتجر 25/11/2026)
+- 9082: صور حقيقية من Unsplash (25/11/2026، صاحب المتجر: «في صور فيها أخطاء باليدين والأصابع، جيبها جاهزة من الإنترنت»)
+- 9320: لوغو المجلة بالدائرة جنب اسمها
+- 9377: رئيسية صاحب المتجر بالنسخة النهائية (v872، 28/12/2026)
 
 ### أقسام `src/assets/store.js`
 
@@ -416,14 +416,14 @@
 
 المفتاح ← أول سطر، وكم مرة
 
-`acct:` 643×43 · `acct:botpub` 1666×2 · `acct:linkok:` 3409×3 · `acct:lpend:` 3462×5 · `acct:otpip:` 3382×4 · `acct:otpkey` 1498×3 · `acct:otpn:` 3382×4 · `acct:otpwait:` 3192×6 · `acct:pend:` 3393×7 · `acct:recent` 2765×4 · `acct:secret` 1386×2 · `acct:secrets` 1390 · `acct:st:` 234×2 · `acct:sus1` 2940×2 · `acct:sus2` 2950×2 · `acct:wadone:` 3299 · `acct:waearly:` 3282×3 · `acct:waip:` 3274×2 · `acct:waNames5` 2771×3 · `acct:wapend:` 3037×9 · `acctid:` 2987×6 · `acctord2:` 2785×4 · `acctsus:` 2927×3 · `bak:` 7266 · `bak:pre-` 7270×22 · `bak:pre-names1:products` 7777 · `bak:pre-pages1:settings` 7900 · `bak:pre-pages2:settings` 7913 · `bak:pre-photos1:products` 7970 · `bak:qdsync-` 8020 · `ban:ips` 10134×4 · `ban:log` 10143×3 · `ban:who` 10137×6 · `bk:` 4689×4 · `bk:20` 7253 · `bk:err` 7988 · `bk:job` 7205×3 · `bk:undo:` 7243 · `bot:catsig` 6903×2 · `brb:` 3703×8 · `brcfg:cost` 3751×2 · `brcfg:lbl` 3848×2 · `brcfg:pst` 3876×3 · `brcfg:staff` 3638×2 · `brd:` 3857×2 · `brj:` 3851 · `brk:` 3671×2 · `brk1:` 3843×2 · `brkg:` 3671×2 · `brl-at` 3906×2 · `brp:` 3829×8 · `brperf:` 3942×2 · `brsl:` 3918×2 · `brst:` 3918×2 · `brstn:` 3880×2 · `brx:` 3717×4 · `cart:` 883×4 · `cmt:tell` 988×2 · `customers` 833×9 · `dcd:ask` 4390×3 · `dcd:at` 4432×2 · `dcd:done` 4390×2 · `dcd:n` 4435×5 · `dcd:told` 4435×4 · `disc_used` 836×5 · `exlib:ar` 8226×7 · `exlib:ar_bak_import` 8509×2 · `exlib:arfail` 8332×6 · `exlib:arv` 8227×11 · `exlib:cfg` 8259×2 · `exlib:edits` 8225×5 · `exlib:f:` 8052×3 · `exlib:index` 8217×3 · `exlib:merge` 9496×3 · `exlib:pb` 9513×2 · `exlib:pcov` 4450×3 · `exlib:prog` 8415×5 · `exlib:progar` 8551 · `exlib:progarv` 8552 · `exlib:progdar` 8553 · `exlib:progdarv` 8554 · `exlib:progdfail` 8566 · `exlib:progfail` 8565 · `exlib:translation:lock` 8595×3 · `exlib:wsw` 9492×4 · `fx:usd` 4391×4 · `gds:bak` 4221×2 · `gds:cfg` 4190×2 · `gds:map` 4197×9 · `gds:show` 4263×3 · `hb:at` 7977×3 · `hits:` 2729 · `hk:done:1` 7751×2 · `img:` 1061×21 · `img:fd-` 8862×3 · `img:p` 9264×2 · `imgw:` 90×2 · `indexnow:last2` 6138×3 · `indexnow:result` 6144×2 · `ios:apps` 6351×3 · `jlogo3:` 9328×2 · `jlogo3:x:` 9330×2 · `lc:` 1343 · `lc:p:` 884 · `lc:s:` 883×2 · `likes` 1125×2 · `likes:at` 1126 · `likes:chg` 1116 · `lk:` 1115 · `locdiag:` 3104×3 · `locreq:` 3236×5 · `locres:` 3248×2 · `med:` 5413×2 · `mig:names1` 7771×2 · `mig:names1:h` 7774×2 · `mig:pages2` 7909×2 · `names:chk` 7807×2 · `names:done:` 7814 · `names:keep` 7813×3 · `note:` 9927×4 · `note:studies-all` 9358×2 · `nutri:` 9938×2 · `nutri:picq` 8881×2 · `order:` 933×3 · `orderid:` 871×6 · `ordershot:` 898×3 · `ordertg:` 6726×2 · `ordrid:` 607×2 · `pbpdf:` 9458×3 · `pimg:` 2644 · `pimg:idx` 2640×2 · `pred:ath` 2418×3 · `pred:board` 1008×8 · `pred:build` 2623×2 · `pred:cfg` 1960×6 · `pred:cp:` 1991 · `pred:errs` 2480×2 · `pred:infoerr` 2492×3 · `pred:matches` 1959×4 · `pred:me:` 1040×2 · `pred:n:` 2006 · `pred:nm` 2403×3 · `pred:pic2` 2327×4 · `pred:picks:` 1998 · `pred:pics:at` 9355×4 · `pred:sync` 2382×5 · `pred:tar` 1915×3 · `pred:wimg` 2408×3 · `pred:wn` 2436×3 · `products` 67×14 · `push:cfg` 6262×2 · `push:log` 6350×3 · `push:subs` 6263×4 · `push:vapid` 6253×2 · `qdsync:at` 7999×3 · `qdsync:last` 8003×2 · `reviews` 514×7 · `reviews:old` 1175×2 · `revs:at` 1178 · `revs:chg` 1193 · `rv:x:` 1079 · `sales` 887×4 · `settings` 197×46 · `simg:c:` 9051×3 · `soc:pts` 1008×4 · `staff` 49×4 · `stk:any` 1577×2 · `stk:due` 1578×5 · `stk:last` 1572 · `stk:lock` 1579×3 · `stkw:` 1558 · `studies:at` 8751×3 · `studies:bad` 8766×3 · `studies:err` 8757×4 · `studies:exj:` 9408×4 · `studies:ext:n` 9438×2 · `studies:idx` 8765×8 · `studies:imgs6` 9168×8 · `studies:list` 8752×2 · `studies:q` 8678×3 · `studies:seen` 8752 · `studies:ups:ok` 9210×2 · `studies:ups:rl2` 9152×2 · `studies:ups2:heal` 9171×2 · `studies:ups2:q:` 9241 · `studies:ups2:used` 9210×2 · `studies:ups2:ver` 9288×2 · `studies:wait` 8754×3 · `study:` 8793×18 · `subs` 1771×7 · `subs:seed2` 1783×2 · `subs:seed3` 1774×2 · `subs:seed4` 1776×2 · `subs:seed5` 1778×2 · `subs:tick` 1804×2 · `wadiag:` 3294×2 · `wholesale:` 4634×6 · `wholesale:adds` 4660×2 · `wholesale:aud` 4700×2 · `wholesale:bundles` 4560×2 · `wholesale:cfg` 4777×5 · `wholesale:chk` 4955×3 · `wholesale:claim:` 5067×3 · `wholesale:delph` 4408×10 · `wholesale:delu` 4680×3 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4817×4 · `wholesale:items` 784×57 · `wholesale:kom` 4595×3 · `wholesale:komAt` 4605×2 · `wholesale:lastwork` 4955 · `wholesale:markup` 4567×3 · `wholesale:newsAt` 5029 · `wholesale:notifyAt` 4833×2 · `wholesale:offers` 4516×3 · `wholesale:pend` 4955×5 · `wholesale:pendAt` 5243×2 · `wholesale:phones` 4563×3 · `wholesale:pub` 4644×3 · `wholesale:redoAt` 4809×2 · `wholesale:rej` 4682×5 · `wholesale:rej:` 5070 · `wholesale:sav:` 4873 · `wholesale:sold` 877×3 · `wholesale:tomb` 4407×9 · `wholesale:trash` 1754×8 · `wholesale:wait` 4961×4 · `wholesale:waseen2` 4913×2 · `wsl:` 876×4 · `yg:osm` 6624×4
+`acct:` 643×43 · `acct:botpub` 1666×2 · `acct:linkok:` 3409×3 · `acct:lpend:` 3462×5 · `acct:otpip:` 3382×4 · `acct:otpkey` 1498×3 · `acct:otpn:` 3382×4 · `acct:otpwait:` 3192×6 · `acct:pend:` 3393×7 · `acct:recent` 2765×4 · `acct:secret` 1386×2 · `acct:secrets` 1390 · `acct:st:` 234×2 · `acct:sus1` 2940×2 · `acct:sus2` 2950×2 · `acct:wadone:` 3299 · `acct:waearly:` 3282×3 · `acct:waip:` 3274×2 · `acct:waNames5` 2771×3 · `acct:wapend:` 3037×9 · `acctid:` 2987×6 · `acctord2:` 2785×4 · `acctsus:` 2927×3 · `bak:` 7267 · `bak:pre-` 7271×22 · `bak:pre-names1:products` 7778 · `bak:pre-pages1:settings` 7901 · `bak:pre-pages2:settings` 7914 · `bak:pre-photos1:products` 7971 · `bak:qdsync-` 8021 · `ban:ips` 10135×4 · `ban:log` 10144×3 · `ban:who` 10138×6 · `bk:` 4690×4 · `bk:20` 7254 · `bk:err` 7989 · `bk:job` 7206×3 · `bk:undo:` 7244 · `bot:catsig` 6904×2 · `brb:` 3703×8 · `brcfg:cost` 3751×2 · `brcfg:lbl` 3848×2 · `brcfg:pst` 3876×3 · `brcfg:staff` 3638×2 · `brd:` 3857×2 · `brj:` 3851 · `brk:` 3671×2 · `brk1:` 3843×2 · `brkg:` 3671×2 · `brl-at` 3906×2 · `brp:` 3829×8 · `brperf:` 3942×2 · `brsl:` 3918×2 · `brst:` 3918×2 · `brstn:` 3880×2 · `brx:` 3717×4 · `cart:` 883×4 · `cmt:tell` 988×2 · `customers` 833×9 · `dcd:ask` 4391×3 · `dcd:at` 4433×2 · `dcd:done` 4391×2 · `dcd:n` 4436×5 · `dcd:told` 4436×4 · `disc_used` 836×5 · `exlib:ar` 8227×7 · `exlib:ar_bak_import` 8510×2 · `exlib:arfail` 8333×6 · `exlib:arv` 8228×11 · `exlib:cfg` 8260×2 · `exlib:edits` 8226×5 · `exlib:f:` 8053×3 · `exlib:index` 8218×3 · `exlib:merge` 9497×3 · `exlib:pb` 9514×2 · `exlib:pcov` 4451×3 · `exlib:prog` 8416×5 · `exlib:progar` 8552 · `exlib:progarv` 8553 · `exlib:progdar` 8554 · `exlib:progdarv` 8555 · `exlib:progdfail` 8567 · `exlib:progfail` 8566 · `exlib:translation:lock` 8596×3 · `exlib:wsw` 9493×4 · `fx:usd` 4392×4 · `gds:bak` 4222×2 · `gds:cfg` 4191×2 · `gds:map` 4198×9 · `gds:show` 4264×3 · `hb:at` 7978×3 · `hits:` 2729 · `hk:done:1` 7752×2 · `img:` 1061×21 · `img:fd-` 8863×3 · `img:p` 9265×2 · `imgw:` 90×2 · `indexnow:last2` 6139×3 · `indexnow:result` 6145×2 · `ios:apps` 6352×3 · `jlogo3:` 9329×2 · `jlogo3:x:` 9331×2 · `lc:` 1343 · `lc:p:` 884 · `lc:s:` 883×2 · `likes` 1125×2 · `likes:at` 1126 · `likes:chg` 1116 · `lk:` 1115 · `locdiag:` 3104×3 · `locreq:` 3236×5 · `locres:` 3248×2 · `med:` 5414×2 · `mig:names1` 7772×2 · `mig:names1:h` 7775×2 · `mig:pages2` 7910×2 · `names:chk` 7808×2 · `names:done:` 7815 · `names:keep` 7814×3 · `note:` 9928×4 · `note:studies-all` 9359×2 · `nutri:` 9939×2 · `nutri:picq` 8882×2 · `order:` 933×3 · `orderid:` 871×6 · `ordershot:` 898×3 · `ordertg:` 6727×2 · `ordrid:` 607×2 · `pbpdf:` 9459×3 · `pimg:` 2644 · `pimg:idx` 2640×2 · `pred:ath` 2418×3 · `pred:board` 1008×8 · `pred:build` 2623×2 · `pred:cfg` 1960×6 · `pred:cp:` 1991 · `pred:errs` 2480×2 · `pred:infoerr` 2492×3 · `pred:matches` 1959×4 · `pred:me:` 1040×2 · `pred:n:` 2006 · `pred:nm` 2403×3 · `pred:pic2` 2327×4 · `pred:picks:` 1998 · `pred:pics:at` 9356×4 · `pred:sync` 2382×5 · `pred:tar` 1915×3 · `pred:wimg` 2408×3 · `pred:wn` 2436×3 · `products` 67×14 · `push:cfg` 6263×2 · `push:log` 6351×3 · `push:subs` 6264×4 · `push:vapid` 6254×2 · `qdsync:at` 8000×3 · `qdsync:last` 8004×2 · `reviews` 514×7 · `reviews:old` 1175×2 · `revs:at` 1178 · `revs:chg` 1193 · `rv:x:` 1079 · `sales` 887×4 · `settings` 197×46 · `simg:c:` 9052×3 · `soc:pts` 1008×4 · `staff` 49×4 · `stk:any` 1577×2 · `stk:due` 1578×5 · `stk:last` 1572 · `stk:lock` 1579×3 · `stkw:` 1558 · `studies:at` 8752×3 · `studies:bad` 8767×3 · `studies:err` 8758×4 · `studies:exj:` 9409×4 · `studies:ext:n` 9439×2 · `studies:idx` 8766×8 · `studies:imgs6` 9169×8 · `studies:list` 8753×2 · `studies:q` 8679×3 · `studies:seen` 8753 · `studies:ups:ok` 9211×2 · `studies:ups:rl2` 9153×2 · `studies:ups2:heal` 9172×2 · `studies:ups2:q:` 9242 · `studies:ups2:used` 9211×2 · `studies:ups2:ver` 9289×2 · `studies:wait` 8755×3 · `study:` 8794×18 · `subs` 1771×7 · `subs:seed2` 1783×2 · `subs:seed3` 1774×2 · `subs:seed4` 1776×2 · `subs:seed5` 1778×2 · `subs:tick` 1804×2 · `wadiag:` 3294×2 · `wholesale:` 4635×6 · `wholesale:adds` 4661×2 · `wholesale:aud` 4701×2 · `wholesale:bundles` 4561×2 · `wholesale:cfg` 4778×5 · `wholesale:chk` 4956×3 · `wholesale:claim:` 5068×3 · `wholesale:delph` 4409×10 · `wholesale:delu` 4681×3 · `wholesale:extkeys` 55×4 · `wholesale:extlog` 4818×4 · `wholesale:items` 784×57 · `wholesale:kom` 4596×3 · `wholesale:komAt` 4606×2 · `wholesale:lastwork` 4956 · `wholesale:markup` 4568×3 · `wholesale:newsAt` 5030 · `wholesale:notifyAt` 4834×2 · `wholesale:offers` 4517×3 · `wholesale:pend` 4956×5 · `wholesale:pendAt` 5244×2 · `wholesale:phones` 4564×3 · `wholesale:pub` 4645×3 · `wholesale:redoAt` 4810×2 · `wholesale:rej` 4683×5 · `wholesale:rej:` 5071 · `wholesale:sav:` 4874 · `wholesale:sold` 877×3 · `wholesale:tomb` 4408×9 · `wholesale:trash` 1754×8 · `wholesale:wait` 4962×4 · `wholesale:waseen2` 4914×2 · `wsl:` 876×4 · `yg:osm` 6625×4
 
 ### الملفات
 
 | الملف | أسطر | شو هوي |
 |---|---|---|
 | `src/404.html` | 5 | الصفحة مو موجودة / KO SPORT |
-| `src/_worker.js` | 10192 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
+| `src/_worker.js` | 10193 | KO SPORT — server code (Cloudflare Pages "advanced mode"). |
 | `src/admin.html` | 1057 | لوحة تحكم KO SPORT |
 | `src/cash.html` | 21 | كاشير KO SPORT |
 | `src/exlib-print.html` | 60 | برنامجي — PDF |
@@ -440,9 +440,9 @@
 | `src/teams-ar.txt` | 1406 | أسماء الفرق والمنتخبات والبلدان والمدن بالعربي لقسم التوقعات (صاحب المتجر 25/12/2026، رقم 23): الاسم الإنكليزي متل ما بيجي من الم… |
 | `src/assets/admin.css` | 1172 |  |
 | `src/assets/admin.js` | 4148 |  |
-| `src/assets/branch.js` | 962 | KO SPORT — مبيعات الفرعين وكاشير الباركود (صاحب المتجر 24/12/2026). |
+| `src/assets/branch.js` | 987 | KO SPORT — مبيعات الفرعين وكاشير الباركود (صاحب المتجر 24/12/2026). |
 | `src/assets/cash.css` | 43 | (v838) غلاف الكاشير السريع (cash.html). الهوية من predict.html بالحرف، وتحتها أسماء متغيّرات المتجر يلي بيستعملها branch.js |
-| `src/assets/cash.js` | 91 | KO SPORT — غلاف الكاشير السريع (v838، صاحب المتجر 24/12/2026: «فتح الكاشير جداً بطيء، بدي أسرع شي بالعالم»). |
+| `src/assets/cash.js` | 94 | KO SPORT — غلاف الكاشير السريع (v838، صاحب المتجر 24/12/2026: «فتح الكاشير جداً بطيء، بدي أسرع شي بالعالم»). |
 | `src/assets/decide.js` | 118 | KO SPORT — «بدها نظرتك» (صاحب المتجر 26/12/2026: «كلشي هيك خربطة أو ما عرفتو حطو بقائمة مخصصة بالموقع وعطيني تنبيه واتس وأنا بشوف… |
 | `src/assets/exlib.js` | 288 | أيقونات مكتبة التمارين (21/11/2026): مجسّم للعضلة المشغّلة (بتنبض بالذهبي) ورمز لكل أداة. |
 | `src/assets/foods.js` | 484 | أصناف التغذية الزيادة، والكوكتيلات، والوجبات الجاهزة (صاحب المتجر 28/12/2026: «ضيف أكلات أكتر من هيك بكتير وكوكتيلات ووجبات جاهزة… |
@@ -454,6 +454,7 @@
 | `src/assets/gym.js` | 570 | قسم التمرين (صاحب المتجر 24/11/2026): مجسّم العضلات، التنين الأسود (المدرّب)، آخر الدراسات، والتغذية. |
 | `src/assets/imgstudio.js` | 141 | KOStudio — product photo studio in the dashboard: |
 | `src/assets/kohome.js` | 149 | KO SPORT — أقسام صاحب المتجر بالرئيسية (28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… |
+| `src/assets/lblart.js` | 3 | رسمات لصاقات KO SPORT (v894). الملف بيطلع من tools/labels/art.py، لا تعدّلو بالإيد. a = حدود التنين، f = نفسو والوجه أسود، c = وي… |
 | `src/assets/media.js` | 434 | KO SPORT media engine |
 | `src/assets/packs.js` | 82 | Complete store templates ("packs"): look + behaviour + home page + conversion features, from the first visit to the order. |
 | `src/assets/print-setup.txt` | 170 | KO# |

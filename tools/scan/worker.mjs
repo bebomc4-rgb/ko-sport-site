@@ -1,5 +1,5 @@
 // KO SPORT — قارئ الباركود، عامل بالخلفية (الصفحة ما بتعلّق). ZXing-C++ عن طريق zxing-wasm 3.1.9 (MIT / Apache-2.0) + engine.mjs.
-// البناء (بمجلد فاضي): npm i zxing-wasm@3.1.9 esbuild، وانسخ tools/scan/*.mjs جنبو، وبعدين:
+// البناء (بمجلد فاضي): npm i zxing-wasm@3.1.9 esbuild@0.27.2، وانسخ tools/scan/*.mjs جنبو، وبعدين:
 //   npx esbuild worker.mjs --bundle --minify --format=iife --target=es2020 --outfile=scan-worker.js   ← src/assets/scan-worker.js
 //   cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm                                           ← src/assets/zxing_reader.wasm (build.mjs بينسخو لـ dist/assets)
 //   ومع كل تغيير هون: زيد رقم scan-worker.js?v= بـ branch.js

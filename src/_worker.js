@@ -3620,7 +3620,7 @@ const MAX_IMG = 3 * 1024 * 1024;
 //     m: s بيع، r مرتجع، i وصل بضاعة، c جرد، o نقل للفرع التاني (بينكتب معو i بالفرع التاني بنفس الرقم، f = الفرع المقابل) | w رقم مين سجّل، n اسمو، r سعر الدولار | الجزء «~» = العملية ملغية
 //   brb:<باركود> = {k: صنف، nm اسمو، pr سعرو (لو انحذف من الموقع بيضل معروف)، g: 1 = باركود طبعناه نحنا (200…)}   brx:<رقم> = منتج مو بالموقع (metadata للقوائم السريعة: {n, p, o, im أول صورة, at, big: 1 = الأنواع كتار فهي بالقيمة}، والقيمة JSON كاملة {n, d وصف, im[], o[], p سعر المفرق, wp سعر الجملة, cat, mod موديل, at, r رقمو بالمفرق, w رقمو بالجملة})   brk:<فرع> = {to: يوم، s: {صنف: كمية}} (لقطة المخزون)   brcfg:staff = {رقم: {b, n}}   brcfg:cost = {منتج: كلفة$}
 //   brp:<ts13>:<op> = دفعة ناطرة الطباعة {b, rows: [{k, c باركود, n اسم, o نوع, p سعر, q عدد}]} (v833، على السيرفر: بيسجّل من الموبايل وبيطبع من الكمبيوتر)
-//   brcfg:lbl = {sz قياس اللصاقة، pr السعر عليها، au: 1 = بتنطبع لحالها أول ما يحفظ}   ·   brj:<وقت>:<op> = طلب طباعة ناطر الكمبيوتر   ·   brk1:<op> = الكمبيوتر أخدو   ·   brd:<op> = انطبع (أسبوعين، لزر «كمان مرة») (v892، شوف pjAdd)
+//   brcfg:lbl = {sz قياس اللصاقة، pr السعر عليها، st شكلها (ST بـ branch.js)، au: 1 = بتنطبع لحالها أول ما يحفظ}   ·   brj:<وقت>:<op> = طلب طباعة ناطر الكمبيوتر   ·   brk1:<op> = الكمبيوتر أخدو   ·   brd:<op> = انطبع (أسبوعين، لزر «كمان مرة») (v892، شوف pjAdd)
 //   منتج جديد (x:<رقم>) انتشر عالموقع: المنتج بالمفرق والجملة فيه bx = الرقم، وبالكاشير بيضل x:<رقم> لحتى الباركودات والمخزون والكلفة ما تتغيّر
 // رقم المنتج: مفرق = رقمو بالموقع، جملة = ws:<رقم>، مو بالموقع = x:<رقم>. «صنف» = رقم المنتج، وإذا إلو خيار: رقم المنتج|الخيار. المخزون هون لحالو: ما بيغيّر «متوفر/خالص» بالموقع ولا بيلمس كاش الزباين.
 const BR = { q: "فرع قدسيا", m: "فرع المرجة" };
@@ -3844,7 +3844,7 @@ const pjState = async (env, op) => (await pjGet("s:" + op)) || (await env.STORE.
 const pjSet = async (env, op, v) => { await env.STORE.put("brk1:" + op, JSON.stringify(v), { expirationTtl: 9 * 86400 }); await pjPut("s:" + op, v); }; // (لازم يضل أطول من عمر الطلب، لحتى ما ينطبع مرتين)
 // (v892، صاحب المتجر 29/12/2026: «بدي لما دخّل بضاعة جديدة أو اجرد وبدي طالع لصاقات، تكون فورية!!! بدون تدخل مني») كل حفظ بيعمل طلب طباعة لحالو بالسيرفر نفسو (au: 1)،
 // فالهاتف ما بيستنّى ولا بيكبس شي. الكمبيوتر مسكّر؟ الطلب بينطرو أسبوع، وأول ما تنفتح صفحة الطباعة بينطبع. الطلب يلي بينبعت بالإيد (بلا au) نص ساعة متل ما كان.
-const BR_LBL = { sz: "40x25", pr: 0, au: 1 }, PJ_SZ = /^(\d\dx\d\d|a24|a40)$/, pjLive = (j) => !!j && j.at > Date.now() - (j.au ? PJ_AUTO : PJ_OLD), pjQ = (rows) => rows.reduce((a, r) => a + r.q, 0);
+const BR_LBL = { sz: "40x25", pr: 0, au: 1, st: 0 }, PJ_SZ = /^(\d\dx\d\d|a24|a40)$/, pjLive = (j) => !!j && j.at > Date.now() - (j.au ? PJ_AUTO : PJ_OLD), pjQ = (rows) => rows.reduce((a, r) => a + r.q, 0);
 const brLbl = async (env) => ({ ...BR_LBL, ...((await env.STORE.get("brcfg:lbl", "json").catch(() => null)) || {}) }); // قياس اللصاقة والسعر: وحدة لكل أجهزتو
 async function pjAdd(env, j) { // نفس الطلب مرتين (نت ضعيف) = مرة وحدة
   if (!j.rows.length || (await pjState(env, j.op))) return;
@@ -4050,7 +4050,7 @@ async function branchApi(request, env, path, m, ctx) {
   if (act === "st-new" && m === "POST") { const t = newKey() + newKey(); await env.STORE.put("brst:" + (await stSha(t)), JSON.stringify({ at: Date.now() }), { expirationTtl: 7 * 86400 }); return json({ ok: true, t }, 200, no); } // ملف التركيب: تذكرة جديدة
   if (act === "st-get" && m === "GET") { const h = await stSha(String(U.searchParams.get("t") || "")), k = "brst:" + h, R = await Promise.all([env.STORE.get("brsl:" + h, "json"), env.STORE.get(k, "json"), pjGet("lg:" + h), pjGet("tk:" + k)]), x = Object.assign({}, ...R.filter(Boolean)); return json({ took: x.took || 0, n: x.n || "", ok: x.ok, lat: x.lat || 0, log: x.log || "" }, 200, no); } // شو صار بالملف
   if (act === "lbl") { // إعدادات اللصاقات: القياس، السعر، و«بتنطبع لحالها»
-    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; await env.STORE.put("brcfg:lbl", JSON.stringify(c)); } return json({ lb: c }, 200, no);
+    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = [1, 2, 3].includes(+body.st) ? +body.st : 0; await env.STORE.put("brcfg:lbl", JSON.stringify(c)); } return json({ lb: c }, 200, no);
   }
   if (act === "pq" && m === "POST") { // قائمة الطباعة: تعديل عدد (0 = شيلو)، شيل دفعات، أو إضافة (لصاقات كانت محفوظة بالمتصفح قبل v833)
     const okId = (i) => /^\d{13}:[a-z0-9]{10,30}$/.test(i);
@@ -4073,7 +4073,8 @@ async function branchApi(request, env, path, m, ctx) {
     }
     if (act === "jobs" && m === "GET") { // صفحة الطباعة عم تسأل. f=1: من KV كمان
       let L = await pjWait(env, ctx, !!U.searchParams.get("f"));
-      if (L.some((j) => j.au)) { const c = await brLbl(env); L = L.map((j) => (j.au ? { ...j, sz: c.sz, pr: c.pr } : j)); } return json({ jobs: L }, 200, no); // القياس متل ما هوي مختار هلق
+      if (L.length) { const c = await brLbl(env); L = L.map((j) => ({ ...j, sz: c.sz, pr: c.pr, st: c.st })); } // القياس والشكل متل ما هنن مختارين هلق، لكل الطلبات (v894: هاتف لسا على نسخة قديمة كان يبعت 30×20، فتطلع اللصاقة أصغر من الرول)
+      return json({ jobs: L, v: await siteV(env, request) }, 200, no);
     }
     if (!good) return bad("الطلب مو صحيح");
     const st = await pjState(env, op);

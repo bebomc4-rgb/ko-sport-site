@@ -38,6 +38,9 @@
   function go(p, rep) { if (!PAGE.test(p)) { location.href = BASE + p; return; } if (OV.st.length) { rep = depth() > 0; OV.st.length = 0; } history[rep ? "replaceState" : "pushState"]({}, "", BASE + p); route(); }
   document.addEventListener("click", (e) => { if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a) return; e.preventDefault(); go(a.getAttribute("href").slice(1)); });
   addEventListener("popstate", () => { if (!ovPop()) route(); });
+  // (v894) نزل إصدار جديد وهوي فاتح «باركودات ولصاقات» ولسا ما لمس شي: منفتح الجديد دغري (كانت أول فتحة بعد كل إصدار بتضل عالقديم). الكاشير لأ: ممكن يكون عم يبيع بالكاميرا بلا ما يلمس
+  let hand = 0; for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { hand = 1; }, { capture: true, passive: true });
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.koUpgrade && !hand && /\/tags$/.test(cur())) location.reload(); });
 
   // ---------- جاي من التطبيق: ?t=<تذكرة>.<o صاحب المتجر أو s موظف><بصمة الرقم> ----------
   // الحساب محفوظ بهالمتصفح من قبل (نفس البصمة)؟ منفتح فوراً بلا ولا طلب، والتذكرة بتضل احتياط إذا الدخول القديم بطل صالح (renew)

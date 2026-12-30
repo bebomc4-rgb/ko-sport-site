@@ -24,6 +24,16 @@ async function one(read, raw, b, up) {
   const c = readEan([raw[2], raw[1], raw[3]].filter(Boolean), up, [f], CURVES); return good(c) && (same(c.t) === same(q.text) || c.gap > 0.25) ? { t: c.t, f: c.f, sure: 1 } : null;
 }
 
+// (v894) باركود مقصوص على شكل رسمة (لصاقة التنين): في شريط واحد بس كل خطوطو كاملة، والباقي رسمة. سطور متقاربة فوق وتحت، ويلي بيضلو متل بعض ورا بعض (وفيهن خطوط باركود كاملة) هنن الشريط
+async function strip(read, g, W, H, r, R) { // R = للصعب: سطور الشريط بتنضاف لإلو إذا ما انقرت دغري
+  const len = r.lu * 1.3 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), N = 27, st = Math.max(1.3 * r.lv, 0.75 * r.lu) / (N - 1), avg = Math.max(2, Math.min(6, Math.round(st * 0.8))), raw = [], B = [], S = []; let q = [];
+  const like = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] === b[i]) n++; return n / a.length; }, end = () => { if (q.length > 2) S.push(q); q = []; };
+  for (let k = 0; k < N; k++) { const L = row(g, W, H, r.cx, r.cy, r.th, len, up, (k - (N - 1) / 2) * st, avg, 1), b = binar(L, 0.12, 0); let n = 0; if (b) for (let i = 1; i < b.length; i++) if (b[i] !== b[i - 1]) n++; raw.push(L); B.push(b); if (n < 40 || n > 100) { end(); continue; } if (q.length && like(B[k - 1], b) < 0.8) end(); q.push(k); }
+  end(); S.sort((a, b) => b.length - a.length);
+  for (const L of S.slice(0, 2)) { const P = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => L[Math.round(f * (L.length - 1))]), T = P.map((k) => raw[k]), o = await one(read, T, [...new Set(P)].map((k) => B[k]), up); if (o && o.sure) return o; R.push({ raw: T, up, r: { ...r, lu: len / 1.15 - 14 }, runs: 58 }); }
+  return null;
+}
+
 export async function lines(read, g0, W0, H0, tick = 0, deep = false, info = {}) {
   // عالموبايل البطيء: الإطار ما بياخد أكتر من ربع ثانية (المناطق مرتّبة من النص، فالمهم بينقرا أول)
   const t0 = performance.now(), past = (ms) => !deep && performance.now() - t0 > ms;
@@ -33,9 +43,11 @@ export async function lines(read, g0, W0, H0, tick = 0, deep = false, info = {})
   const R = []; let late = null; info.k = 0;
   for (const { g, W, H, z, r } of Z) { if (past(130)) break;
     const len = r.lu * 1.15 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), avg = Math.max(3, Math.min(10, Math.round(r.lv / 8))), raw = AT.map((t) => row(g, W, H, r.cx, r.cy, r.th, len, up, t * r.lv, avg, 1)), b = raw.map((L) => binar(L, 0.12, 0)).filter(Boolean); if (b.length < 2) continue;
-    let runs = 0; for (const L of b) { let n = 0; for (let i = 1; i < L.length; i++) if (L[i] !== L[i - 1]) n++; runs = Math.max(runs, n); } if (runs < 16) continue;
+    let runs = 0, few = 1e9; for (const L of b) { let n = 0; for (let i = 1; i < L.length; i++) if (L[i] !== L[i - 1]) n++; runs = Math.max(runs, n); few = Math.min(few, n); } if (runs < 16) continue;
     if (runs >= 24) { info.k++; info.m = Math.max(info.m || 0, (r.lu * z) / Math.max(W0, H0)); }
     const o = await one(read, raw, b, up); if (o && o.sure) return o; late = late || o;
+    if (runs > 36 && (runs - few > 5 || b.length < 5) && !past(110)) { // (سطورو مو متل بعض = رسمة، مو باركود عادي مغبّش: ما منضيّع وقت)
+      const o2 = await strip(read, g, W, H, r, R); if (o2) return o2; }
     R.push({ raw, up, r, runs });
   }
   if (late) return late;
