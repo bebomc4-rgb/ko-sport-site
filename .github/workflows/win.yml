@@ -5,33 +5,18 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: node build.mjs && mkdir -p out && cp dist/_worker.js out/new.mjs && cp -r dist out/new.mjs.d && rm out/new.mjs.d/_worker.js && cp -r tools win out/ && cp src/assets/print-setup.txt src/assets/setup.js out/ && ls out
-      - uses: actions/upload-artifact@v4
-        with: { name: site, path: out, retention-days: 1 }
-  win:
-    needs: build
+  def:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
-      - uses: actions/download-artifact@v4
-        with: { name: site, path: C:\ko }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm i --prefix C:\ko html-rewriter-wasm@0.4.1 --no-audit --no-fund
-        shell: cmd
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\run.ps1
-        env: { KO_DEF: "${{ matrix.os == 'windows-2025' && '1' || '' }}" }
+      - uses: actions/checkout@v4
+      - run: New-Item -ItemType Directory -Force C:\ko | Out-Null; Copy-Item -Recurse win C:\ko\win; Copy-Item src\assets\print-setup.txt C:\ko
+        shell: powershell
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\def.ps1
         shell: cmd
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 10
