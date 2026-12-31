@@ -1,7 +1,7 @@
 // KO SPORT — محرّك قراية الباركود. (1) الباركود الخطّي بأي زاوية وأي بُعد: locate ← سطور مستقيمة ← قراية ← تأكيد بطريقتين مستقلّتين،
 // (2) الـ QR بنص القياس (جزئين من الألف من الثانية)، (3) باقي أنواع العالم بمحرّك ZXing-C++ على الصورة كلها (العامل التاني).
 // النتيجة {t: النص، f: النوع، sure}. sure = 0 يعني لازم تنقرا مرتين متل بعض قبل ما تنقبل.
-import { gray, half, locate, row, binar, sharpen, smooth, norm, pack, wiener, conv } from "./core.mjs";
+import { gray, half, locate, peaks, row, binar, sharpen, smooth, norm, pack, wiener, conv } from "./core.mjs";
 import { readEan, bitsOf, fitEdges } from "./ean.mjs";
 const LINE = { formats: ["AllLinear"], tryHarder: true, tryRotate: false, tryInvert: false, tryDownscale: false, maxNumberOfSymbols: 2, minLineCount: 4 };
 const FULL = { tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 4 };
@@ -26,11 +26,17 @@ async function one(read, raw, b, up) {
 
 // (v894) باركود مقصوص على شكل رسمة (لصاقة التنين): في شريط واحد بس كل خطوطو كاملة، والباقي رسمة. سطور متقاربة فوق وتحت، ويلي بيضلو متل بعض ورا بعض (وفيهن خطوط باركود كاملة) هنن الشريط
 async function strip(read, g, W, H, r, R) { // R = للصعب: سطور الشريط بتنضاف لإلو إذا ما انقرت دغري
-  const len = r.lu * 1.3 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), N = 27, st = Math.max(1.3 * r.lv, 0.75 * r.lu) / (N - 1), avg = Math.max(2, Math.min(6, Math.round(st * 0.8))), raw = [], B = [], S = []; let q = [];
-  const like = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] === b[i]) n++; return n / a.length; }, end = () => { if (q.length > 2) S.push(q); q = []; };
-  for (let k = 0; k < N; k++) { const L = row(g, W, H, r.cx, r.cy, r.th, len, up, (k - (N - 1) / 2) * st, avg, 1), b = binar(L, 0.12, 0); let n = 0; if (b) for (let i = 1; i < b.length; i++) if (b[i] !== b[i - 1]) n++; raw.push(L); B.push(b); if (n < 40 || n > 100) { end(); continue; } if (q.length && like(B[k - 1], b) < 0.8) end(); q.push(k); }
+  const len = r.lu * 1.7 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), N = 41, h0 = Math.round((len / 2 - 0.42 * r.lu) * up), h1 = Math.round((len / 2 + 0.42 * r.lu) * up), st = Math.max(1.3 * r.lv, 0.75 * r.lu) / (N - 1), avg = Math.max(2, Math.min(6, Math.round(st * 0.8))), raw = [], B = [], S = [], NE = []; let q = [];
+  const like = (a, b) => { let n = 0; for (let i = h0; i < h1; i++) if (a[i] === b[i]) n++; return n / (h1 - h0); }, end = () => { if (q.length > 2) S.push(q); q = []; };
+  for (let k = 0; k < N; k++) { const L = row(g, W, H, r.cx, r.cy, r.th, len, up, (k - (N - 1) / 2) * st, avg, 1), b = binar(L, 0.12, 0); let n = 0; if (b) for (let i = 1; i < b.length; i++) if (b[i] !== b[i - 1]) n++; raw.push(L); B.push(b); NE.push(n); if (n < 32 || n > 100) { end(); continue; } if (q.length && like(B[k - 1], b) < 0.8) end(); q.push(k); }
   end(); S.sort((a, b) => b.length - a.length);
-  for (const L of S.slice(0, 2)) { const P = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => L[Math.round(f * (L.length - 1))]), T = P.map((k) => raw[k]), o = await one(read, T, [...new Set(P)].map((k) => B[k]), up); if (o && o.sure) return o; R.push({ raw: T, up, r: { ...r, lu: len / 1.15 - 14 }, runs: 58 }); }
+  // (v899) كلمة KO: الحروف فوق الشريط بتشبهو، فأول شي السطور يلي فيها كل الخطوط: 22 خط (8 خانات) أو 30 (13 خانة)، يعني 44 أو 60 حافة. ومناخد من بيناتهن سطور أنعم
+  const C = []; for (let k = 0, a = 0, w = 0; k <= N; k++) { const n = NE[k], v = n >= 43 && n <= 47 ? 8 : n >= 59 && n <= 63 ? 13 : 0; if (v !== w) { if (w) C.push([a, k - 1]); a = k; w = v; } } C.sort((x, y) => y[1] - y[0] - x[1] + x[0]);
+  for (const [a, z] of C.slice(0, 2)) { const T = [a - 0.35, a + (z - a) * 0.25, (a + z) / 2, z - (z - a) * 0.25, z + 0.35].map((k) => row(g, W, H, r.cx, r.cy, r.th, len, up, (k - (N - 1) / 2) * st, avg, 1)), b = T.map((x) => binar(x, 0.12, 0)).filter(Boolean); if (b.length > 1) { const o = await one(read, T, b, up); if (o && o.sure) return o; } }
+  for (const L of S.slice(0, 3)) { const P = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => L[Math.round(f * (L.length - 1))]), U = [...new Set(P)];
+    for (const q of [len, r.lu * 2.6 + 16]) { // ما انقرا؟ يمكن المنطقة ناقصة من طرف: نفس السطور أطول
+      const lg = q !== len, u = lg ? Math.min(4, Math.max(1, Math.ceil(1000 / q))) : up, T = lg ? U.map((k) => row(g, W, H, r.cx, r.cy, r.th, q, u, (k - (N - 1) / 2) * st, avg, 1)) : P.map((k) => raw[k]), b = lg ? T.map((x) => binar(x, 0.12, 0)).filter(Boolean) : U.map((k) => B[k]);
+      if (b.length < 2) continue; const o = await one(read, T, b, u); if (o && o.sure) return o; if (!lg) R.push({ raw: T, up, r: { ...r, lu: len / 1.15 - 14 }, runs: 58 }); } }
   return null;
 }
 
@@ -41,14 +47,16 @@ export async function lines(read, g0, W0, H0, tick = 0, deep = false, info = {})
   // كل المناطق بكل القياسات، والأقرب لنص الصورة أول (إذا في باركودين عالعلبة بيربح يلي بالنص)
   const Z = []; LV.forEach(([g, W, H, z], k) => { for (const r of locate(g, W, H)) Z.push({ g, W, H, z, r, o: Math.round((Math.hypot(r.cx * z - W0 / 2, r.cy * z - H0 / 2) / Math.min(W0, H0)) * 7) * 3 + [1, 0, 2][k] }); }); Z.sort((a, b) => a.o - b.o);
   const R = []; let late = null; info.k = 0;
-  for (const { g, W, H, z, r } of Z) { if (past(130)) break;
-    const len = r.lu * 1.15 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), avg = Math.max(3, Math.min(10, Math.round(r.lv / 8))), raw = AT.map((t) => row(g, W, H, r.cx, r.cy, r.th, len, up, t * r.lv, avg, 1)), b = raw.map((L) => binar(L, 0.12, 0)).filter(Boolean); if (b.length < 2) continue;
-    let runs = 0, few = 1e9; for (const L of b) { let n = 0; for (let i = 1; i < L.length; i++) if (L[i] !== L[i - 1]) n++; runs = Math.max(runs, n); few = Math.min(few, n); } if (runs < 16) continue;
-    if (runs >= 24) { info.k++; info.m = Math.max(info.m || 0, (r.lu * z) / Math.max(W0, H0)); }
-    const o = await one(read, raw, b, up); if (o && o.sure) return o; late = late || o;
-    if (runs > 36 && (runs - few > 5 || b.length < 5) && !past(110)) { // (سطورو مو متل بعض = رسمة، مو باركود عادي مغبّش: ما منضيّع وقت)
-      const o2 = await strip(read, g, W, H, r, R); if (o2) return o2; }
-    R.push({ raw, up, r, runs });
+  for (const { g, W, H, z, r: r0 } of Z) { if (past(130)) break; let r = r0, D = null;
+    for (let t = 0; t < 3; t++) { // t > 0: رسمة، نفس المنطقة بزاوية الخطوط بالزبط (إطار إي وإطار لأ، لحتى ما يبطّئ باقي الباركودات)
+      if (t) { if (tick % 2 && !deep) break; D = D || peaks(g, W, H, r0).filter((d) => Math.abs(d) >= 0.03); if (t > D.length || past(110)) break; r = { ...r0, th: r0.th + D[t - 1] }; }
+      const len = r.lu * 1.15 + 16, up = Math.min(4, Math.max(1, Math.ceil(1000 / len))), avg = Math.max(3, Math.min(10, Math.round(r.lv / 8))), raw = AT.map((k) => row(g, W, H, r.cx, r.cy, r.th, len, up, k * r.lv, avg, 1)), b = raw.map((L) => binar(L, 0.12, 0)).filter(Boolean);
+      let runs = 0, few = 1e9; for (const L of b) { let n = 0; for (let i = 1; i < L.length; i++) if (L[i] !== L[i - 1]) n++; runs = Math.max(runs, n); few = Math.min(few, n); } const ok = b.length > 1 && runs >= 16; if (!ok && !t) continue;
+      if (runs >= 24 && !t) { info.k++; info.m = Math.max(info.m || 0, (r.lu * z) / Math.max(W0, H0)); }
+      if (ok) { const o = await one(read, raw, b, up); if (o && o.sure) return o; late = late || o; R.push({ raw, up, r, runs }); }
+      // رسمة (سطورو مو متل بعض، أو زاويتو مجرورة)، مو باركود عادي مغبّش: ما منضيّع وقت
+      if ((t || (runs > 28 && (runs - few > 5 || b.length < 5))) && !past(110)) { const o2 = await strip(read, g, W, H, r, R); if (o2) return o2; }
+    }
   }
   if (late) return late;
   // الصعب (مغبّش، بعيد، مهزوز): مقارنة شكل الخطوط للـ EAN/UPC، وشحذ لباقي الأنواع

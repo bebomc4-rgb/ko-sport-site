@@ -79,6 +79,66 @@ public static class KoPrn {
 }
 '@
 
+# (v901، صاحب المتجر 31/12/2026: «بدي يوصل الباركود ويطلع عالطابعة بنص ثانية») «الباب»: نافذة الطباعة بتعطيه صورة اللصاقة جاهزة، وهوي بيسلّمها للطابعة دغري (كروم لحالو بياخد من نص لثانية ونص لكل لصاقة).
+# بيشتغل جوّا الحارس (watch.ps1). بيسمع من هالكمبيوتر بس (127.0.0.1)، وما بيرد إلا على موقعنا، وما بيعمل شي غير إنو يطبع
+$DOOR = @'
+using System; using System.Collections.Generic; using System.IO; using System.Net; using System.Net.Sockets; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+public static class KoDoor {
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDC(string d, string n, string o, IntPtr m);
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateIC(string d, string n, string o, IntPtr m);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr d);
+  [DllImport("gdi32.dll")] static extern int GetDeviceCaps(IntPtr d, int i);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct DI { public int cb; public string n; public string o; public string t; public int f; }
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern int StartDoc(IntPtr d, ref DI i);
+  [DllImport("gdi32.dll", SetLastError = true)] static extern int StartPage(IntPtr d);
+  [DllImport("gdi32.dll", SetLastError = true)] static extern int EndPage(IntPtr d);
+  [DllImport("gdi32.dll", SetLastError = true)] static extern int EndDoc(IntPtr d);
+  [DllImport("gdi32.dll")] static extern int AbortDoc(IntPtr d);
+  [DllImport("gdi32.dll", SetLastError = true)] static extern int StretchDIBits(IntPtr d, int x, int y, int w, int h, int sx, int sy, int sw, int sh, byte[] b, byte[] i, uint u, uint r);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool GetDefaultPrinter(StringBuilder b, ref int n);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string n, out IntPtr h, IntPtr d);
+  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);
+  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool GetPrinter(IntPtr h, int l, IntPtr b, int c, out int n);
+  static string Site = "", Dir = "", WarmN = ""; static IntPtr Warm = IntPtr.Zero; static readonly object Lock = new object(); static readonly Dictionary<string, string> Done = new Dictionary<string, string>(); static readonly Queue<string> Old = new Queue<string>();
+  static string Def() { int n = 512; StringBuilder b = new StringBuilder(n); return GetDefaultPrinter(b, ref n) ? b.ToString() : ""; }
+  static string Q(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
+  // q = كم أمر ناطر بالطابور، a وs = حالة الطابعة متل ما بيعطيها الويندوز
+  static string Wait(string p) { IntPtr h; if (!OpenPrinter(p, out h, IntPtr.Zero)) return ""; try { int n; GetPrinter(h, 2, IntPtr.Zero, 0, out n); if (n <= 0) return ""; IntPtr b = Marshal.AllocHGlobal(n + 64); try { int k; if (!GetPrinter(h, 2, b, n, out k)) return ""; int o = IntPtr.Size * 13; return ",\"a\":" + (uint)Marshal.ReadInt32(b, o) + ",\"s\":" + (uint)Marshal.ReadInt32(b, o + 20) + ",\"q\":" + Marshal.ReadInt32(b, o + 24); } finally { Marshal.FreeHGlobal(b); } } finally { ClosePrinter(h); } }
+  static string Info() { string p = Def(); if (p == "") return "{\"ok\":0}"; if (WarmN != p) { IntPtr z = Warm; Warm = CreateIC("WINSPOOL", p, null, IntPtr.Zero); WarmN = p; if (z != IntPtr.Zero) DeleteDC(z); } IntPtr d = CreateIC("WINSPOOL", p, null, IntPtr.Zero); /* (Warm: التعريف بيضل محمّل، فأول طباعة ما بتتأخر) */ if (d == IntPtr.Zero) return "{\"ok\":0,\"p\":" + Q(p) + "}"; string r = "{\"ok\":1,\"v\":1,\"p\":" + Q(p) + ",\"w\":" + GetDeviceCaps(d, 8) + ",\"h\":" + GetDeviceCaps(d, 10) + ",\"x\":" + GetDeviceCaps(d, 88) + ",\"y\":" + GetDeviceCaps(d, 90) + Wait(p) + "}"; DeleteDC(d); return r; }
+  static int U(byte[] q, int o) { return q[o] | q[o + 1] << 8; }
+  static byte[] Head(int w, int h) { byte[] b = new byte[48]; BitConverter.GetBytes(40).CopyTo(b, 0); BitConverter.GetBytes(w).CopyTo(b, 4); BitConverter.GetBytes(-h).CopyTo(b, 8); b[12] = 1; b[14] = 1; b[40] = b[41] = b[42] = 255; return b; }
+  // q = كم لصاقة مختلفة، وبعدها لكل وحدة: كم نسخة، عرض، طول (نقاط)، والصورة (بت لكل نقطة، 1 = أسود)
+  static string Print(string id, byte[] q) {
+    lock (Lock) {
+      string was; if (Done.TryGetValue(id, out was)) return was; string p = Def(), r; System.Diagnostics.Stopwatch t = System.Diagnostics.Stopwatch.StartNew(); if (p == "") return "{\"ok\":0,\"er\":\"none\"}";
+      IntPtr d = CreateDC("WINSPOOL", p, null, IntPtr.Zero); if (d == IntPtr.Zero) return "{\"ok\":0,\"er\":\"open " + Marshal.GetLastWin32Error() + "\"}"; int pages = 0, job = 0; bool open = false;
+      try {
+        int W = GetDeviceCaps(d, 8), H = GetDeviceCaps(d, 10), k = U(q, 0), o = 2, all = 0; DI i = new DI(); i.cb = Marshal.SizeOf(typeof(DI)); i.n = "KO SPORT";
+        for (int a = 0; a < k; a++) { int w = U(q, o + 2), h = U(q, o + 4); if (Math.Abs(w - W) > 8 || Math.Abs(h - H) > 8) throw new Exception("size " + W + "x" + H); all += U(q, o); o += 6 + (w + 7) / 8 * h; } if (all > 5000) throw new Exception("many"); if (o != q.Length) throw new Exception("data");
+        job = StartDoc(d, ref i); if (job <= 0) throw new Exception("doc " + Marshal.GetLastWin32Error()); open = true; o = 2;
+        for (int a = 0; a < k; a++) { int n = U(q, o), w = U(q, o + 2), h = U(q, o + 4), row = (w + 7) / 8, st = (w + 31) / 32 * 4; o += 6; byte[] b = new byte[st * h], hd = Head(w, h); for (int y = 0; y < h; y++) Buffer.BlockCopy(q, o + y * row, b, y * st, row); o += row * h;
+          for (int c = 0; c < n; c++) { if (StartPage(d) <= 0) throw new Exception("page " + Marshal.GetLastWin32Error()); StretchDIBits(d, (W - w) / 2, (H - h) / 2, w, h, 0, 0, w, h, b, hd, 0, 0x00CC0020); if (EndPage(d) <= 0) throw new Exception("end " + Marshal.GetLastWin32Error()); pages++; } }
+        if (EndDoc(d) <= 0) throw new Exception("enddoc " + Marshal.GetLastWin32Error()); open = false; r = "{\"ok\":1,\"job\":" + job + ",\"n\":" + pages + ",\"ms\":" + t.ElapsedMilliseconds + "}"; Done[id] = r; Old.Enqueue(id); if (Old.Count > 400) Done.Remove(Old.Dequeue());
+      } catch (Exception e) { if (open) AbortDoc(d); r = "{\"ok\":0,\"er\":" + Q(e.Message) + "}"; } finally { DeleteDC(d); }
+      return r;
+    }
+  }
+  static int Find(byte[] b, int n) { for (int i = 3; i < n; i++) if (b[i] == 10 && b[i - 1] == 13 && b[i - 2] == 10 && b[i - 3] == 13) return i + 1; return -1; }
+  static string Hd(string h, string k) { foreach (string l in h.Split('\n')) if (l.StartsWith(k + ":", StringComparison.OrdinalIgnoreCase)) return l.Substring(k.Length + 1).Trim(); return ""; }
+  static void One(object x) {
+    try { using (TcpClient c = (TcpClient)x) { c.NoDelay = true; c.ReceiveTimeout = c.SendTimeout = 6000; NetworkStream s = c.GetStream(); MemoryStream m = new MemoryStream(); byte[] b = new byte[65536]; int end = -1, len = 0; string h = "";
+      while (true) { int n = s.Read(b, 0, b.Length); if (n <= 0) return; m.Write(b, 0, n); if (end < 0) { end = Find(m.GetBuffer(), (int)m.Length); if (end > 0) { h = Encoding.ASCII.GetString(m.GetBuffer(), 0, end); int.TryParse(Hd(h, "Content-Length"), out len); if (len < 0 || len > 9000000) return; } else if (m.Length > 32000) return; } if (end > 0 && m.Length >= end + len) break; }
+      string[] l = h.Split('\n')[0].Trim().Split(' '); string or = Hd(h, "Origin"), ho = Hd(h, "Host"), r; bool good = or != "" && Array.IndexOf(Site.Split(' '), or) >= 0 && (ho.StartsWith("127.0.0.1:") || ho.StartsWith("localhost:")); int code = 200; if (good && Dir != "") { string d = Dir; Dir = ""; try { File.WriteAllText(Path.Combine(d, "door.hit"), "1"); } catch { } }
+      if (!good) { code = 403; r = "{}"; } else if (l[0] == "OPTIONS") r = ""; else if (l[0] == "GET" && l[1] == "/i") r = Info(); else if (l[0] == "POST" && l[1].StartsWith("/p?")) { byte[] q = new byte[len]; Buffer.BlockCopy(m.GetBuffer(), end, q, 0, len); r = Print(l[1].Substring(3), q); } else { code = 404; r = "{}"; }
+      byte[] o = Encoding.UTF8.GetBytes(r), z = Encoding.ASCII.GetBytes("HTTP/1.1 " + code + " OK\r\n" + (good ? "Access-Control-Allow-Origin: " + or + "\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Local-Network: true\r\nAccess-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Headers: content-type\r\nAccess-Control-Max-Age: 7200\r\n" : "") + "Vary: Origin\r\nCache-Control: no-store\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: " + o.Length + "\r\nConnection: close\r\n\r\n");
+      byte[] all = new byte[z.Length + o.Length]; z.CopyTo(all, 0); o.CopyTo(all, z.Length); s.Write(all, 0, all.Length); s.Flush(); c.Client.Shutdown(SocketShutdown.Send); } } catch { }
+  }
+  public static string Start(int port, string site, string dir) {
+    try { Site = site; Dir = dir; TcpListener t = new TcpListener(IPAddress.Loopback, port); t.Start(); Thread th = new Thread(delegate () { while (true) { try { ThreadPool.QueueUserWorkItem(One, t.AcceptTcpClient()); } catch { Thread.Sleep(200); } } }); th.IsBackground = true; th.Start(); ThreadPool.QueueUserWorkItem(delegate(object o) { try { Info(); } catch { } }); return "ok"; } catch (Exception e) { return "err " + e.Message; }
+  }
+}
+'@
+
 $F = New-Object Windows.Forms.Form
 $F.Text = 'KO SPORT'; $F.ClientSize = New-Object Drawing.Size(520, 430); $F.StartPosition = 'CenterScreen'; $F.FormBorderStyle = 'FixedDialog'; $F.MaximizeBox = $false; $F.MinimizeBox = $false; $F.RightToLeft = 'Yes'; $F.RightToLeftLayout = $true; $F.TopMost = $true; $F.BackColor = 'White'; $F.Font = New-Object Drawing.Font('Segoe UI', 11)
 $H1 = New-Object Windows.Forms.Label; $H1.Text = 'عم نجهّز طابعة اللصاقات'; $H1.Font = New-Object Drawing.Font('Segoe UI', 17, [Drawing.FontStyle]::Bold); $H1.SetBounds(24, 20, 472, 40); $F.Controls.Add($H1)
@@ -118,7 +178,8 @@ function Install-Driver { # أول مرة لحالو (أمر موثّق من ص�
 }
 function Driver-Again { $KO.dt = $null; $KO.lines.Clear(); Say 'التعريف ما تركّب لحالو.'; Say 'اكبس الزر، وبتنفتح نافذة التعريف: Next لحتى الآخر. أول ما يخلص بكمّل لحالي.'; Fin 'ناقص تعريف الطابعة' 'افتح ملف التعريف' 'drv' }
 # نافذة الطباعة القديمة وصفحتها المحفوظة: لحتى تفتح النسخة الجديدة دغري (هالمجلد إلنا بس، مو كروم تبعو)
-function Close-Old { try { $o = @(Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match '--user-data-dir="?[^"]*\\KOPrint(["\s\\]|$)' }); if ($o.Count) { $o | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 1500 }; $w = $env:LOCALAPPDATA + '\KOPrint\Default\Service Worker'; if (Test-Path $w) { Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue }; $KO.log += 'old ' + $o.Count } catch {} }
+function Close-Old { try { $o = @(Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match '--user-data-dir="?[^"]*\\KOPrint(["\s\\]|$)' }); if ($o.Count) { $o | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 1500 }; $w = $env:LOCALAPPDATA + '\KOPrint\Default\Service Worker'; if (Test-Path $w) { Remove-Item $w -Recurse -Force -ErrorAction SilentlyContinue }; $KO.log += 'old ' + $o.Count
+  $w = $env:LOCALAPPDATA + '\KOPrint\Default\Preferences'; if ((Test-Path $w) -and [IO.File]::ReadAllText($w) -match '"(loopback_network|local_network_access|local_network)":\{"[^"]*":\{[^{}]*"setting":2') { Remove-Item $w -Force -ErrorAction SilentlyContinue; $KO.log += 'unblock' } } catch {} } # (انكبس Block على سؤال «الباب»: منمحي الجواب لحتى يرجع يسأل)
 function Find-Browser {
   foreach ($k in 'HKLM:', 'HKCU:') { $p = (Get-ItemProperty "$k\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" -ErrorAction SilentlyContinue).'(default)'; if ($p -and (Test-Path $p.Trim('"'))) { return $p.Trim('"') } }
   foreach ($d in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) { if ($d) { $p = Join-Path $d 'Google\Chrome\Application\chrome.exe'; if (Test-Path $p) { return $p } } }
@@ -128,27 +189,33 @@ function New-Icon($dir, $exe, $arg) { [KoPrn]::Icon((Join-Path $dir 'طباعة 
 # (v897) صاحب المتجر 30/12/2026: «بدي أول ما يشتغل الكمبيوتر تشتغل الطابعة، وفور ما تتصل كمان تشتغل لحالها، ما بدي ضل اكبس على الملف».
 # حارس بمجلد بدء التشغيل (بلا أي صلاحية مدير — Task Scheduler كان بيعطي «Access is denied» للمستخدم العادي، صاحب المتجر 30/12).
 # watch.ps1 بيضل شغّال بالخلفية مخفي: كل ~12 ثانية إذا صفحة الطباعة مسكّرة بيفتحها لحالو (مثلاً فور ما توصل الطابعة). مرة وحدة بس (mutex). بيبلّش هلق وكل تشغيل (من .vbs بالStartup).
+# (v901) وجوّاه «الباب» ($DOOR): door.txt = فتح ولا لأ، door.hit = نافذة الطباعة وصلت لعندو (يعني انكبس Allow)
 function Set-AutoOpen($exe, $arg) {
-  if ($KoTest.noauto) { return }
+  $KO.door = ''; if ($KoTest.noauto) { return }
   try {
-    $dir = Join-Path $env:LOCALAPPDATA 'KOPrint'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $dir = Join-Path $env:LOCALAPPDATA 'KOPrint'; New-Item -ItemType Directory -Force -Path $dir | Out-Null; $utf = New-Object Text.UTF8Encoding $false
+    Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'KOPrint\\watch\.ps1' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } # الحارس القديم: بيمنع الجديد يشتغل
+    Remove-Item (Join-Path $dir 'door.txt'), (Join-Path $dir 'door.hit') -Force -ErrorAction SilentlyContinue; [IO.File]::WriteAllText((Join-Path $dir 'door.cs'), $DOOR, $utf)
     $tpl = @'
 $ErrorActionPreference = 'SilentlyContinue'
 $mx = New-Object System.Threading.Mutex($false, 'Local\KOPrintWatch')
 if (-not $mx.WaitOne(0)) { exit }
-$exe = '__EXE__'; $arg = '__ARG__'
+$exe = '__EXE__'; $arg = '__ARG__'; $dir = '__DIR__'
+try { Add-Type -TypeDefinition ([IO.File]::ReadAllText("$dir\door.cs", [Text.Encoding]::UTF8)) -ErrorAction Stop; $r = [KoDoor]::Start(47113, '__SITE__', $dir) } catch { $r = 'err ' + $_.Exception.Message }
+[IO.File]::WriteAllText("$dir\door.txt", $r); Start-Sleep -Seconds 12
 while ($true) {
   $o = @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" | Where-Object { $_.CommandLine -like '*KOPrint*' -and $_.CommandLine -like '*--app=*' })
   if (-not $o.Count) { Start-Process $exe -ArgumentList $arg; Start-Sleep -Seconds 8 }
   Start-Sleep -Seconds 12
 }
 '@
-    $body = $tpl.Replace('__EXE__', ($exe -replace "'", "''")).Replace('__ARG__', ($arg -replace "'", "''"))
-    $wf = Join-Path $dir 'watch.ps1'; [IO.File]::WriteAllText($wf, $body, (New-Object Text.UTF8Encoding $false))
+    $body = $tpl.Replace('__EXE__', ($exe -replace "'", "''")).Replace('__ARG__', ($arg -replace "'", "''")).Replace('__DIR__', ($dir -replace "'", "''")).Replace('__SITE__', $KO.site)
+    $wf = Join-Path $dir 'watch.ps1'; [IO.File]::WriteAllText($wf, $body, (New-Object Text.UTF8Encoding $true)) # (BOM: اسم المستخدم ممكن يكون عربي)
     $vbs = 'CreateObject("WScript.Shell").Run "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""' + $wf + '""", 0, False'
-    $sp = Join-Path ([Environment]::GetFolderPath('Startup')) 'KO SPORT Print.vbs'; [IO.File]::WriteAllText($sp, $vbs, (New-Object Text.UTF8Encoding $false))
+    $sp = Join-Path ([Environment]::GetFolderPath('Startup')) 'KO SPORT Print.vbs'; [IO.File]::WriteAllText($sp, $vbs, [Text.Encoding]::Unicode)
     Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', $wf -WindowStyle Hidden
-    $KO.log += 'autowatch ok'
+    $dtx = Join-Path $dir 'door.txt'; for ($i = 0; $i -lt 60 -and -not (Test-Path $dtx); $i++) { Start-Sleep -Milliseconds 150; [Windows.Forms.Application]::DoEvents() }; if (Test-Path $dtx) { Start-Sleep -Milliseconds 80; $KO.door = [IO.File]::ReadAllText($dtx) }
+    $KO.log += 'autowatch ok door ' + $KO.door
   } catch { $KO.log += 'autowatch ' + $_.Exception.Message }
 }
 function Send-Log($ok) { if (-not $KO.t -or $KO.t -like '__*') { return }; try { $e = { param($x) '"' + ([string]$x).Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", ' ') + '"' }; $j = '{"t":' + (& $e $KO.t) + ',"ok":' + [int]$ok + ',"n":' + (& $e $env:COMPUTERNAME) + ',"log":' + (& $e ($KO.log -join "`n")) + '}'; $c = New-Object Net.WebClient; $c.Headers.Add('content-type', 'application/json; charset=utf-8'); $KO.wc += @($c); $c.UploadDataAsync([Uri]($KO.site + '/api/branch/st-log'), 'POST', [Text.Encoding]::UTF8.GetBytes($j)) } catch {} } # بالخلفية: النافذة ما بتعلّق إذا النت ضعيف
@@ -168,10 +235,11 @@ function Go1 {
     $url = $KO.site + '/ar/branch/' + $KO.b + '/print'; $arg = '--kiosk-printing --no-first-run --no-default-browser-check --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --hide-crash-restore-bubble --disable-features=Translate,TranslateUI --user-data-dir="' + $env:LOCALAPPDATA + '\KOPrint" --app=' + $url
     New-Icon ([Environment]::GetFolderPath('Desktop')) $exe $arg; Say '✓ أيقونة «طباعة اللصاقات» صارت على سطح المكتب'
     if (-not $KoTest.nostart) { New-Icon ([Environment]::GetFolderPath('Startup')) $exe $arg; Set-AutoOpen $exe $arg; Say '✓ وبتفتح لحالها كل ما يشتغل الكمبيوتر وكل ما توصل الطابعة' }
-    $off = $p.WorkOffline; if (-not $KoTest.noopen) { Close-Old; Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) })) }
+    $off = $p.WorkOffline; if (-not $KoTest.noopen) { Close-Old; Start-Process $exe -ArgumentList ($arg + $(if ($KO.t -notlike '__*') { '?st=' + $KO.t + '&n=' + [Uri]::EscapeDataString($env:COMPUTERNAME) + '&d=' + [int]($KO.door -eq 'ok') })) }
     $KO.log += 'done offline ' + $off; Send-Log ([int]$sz)
-    $KO.job = $p.Name; $KO.js = $null; $KO.stuck = 0
+    $KO.job = $p.Name; $KO.js = $null; $KO.stuck = 0; $KO.hit = [int]($KO.door -ne 'ok')
     if ($off) { Say 'الطابعة مطفية أو مو موصولة هلق. أول ما تشغّلها بتطبع.'; Fin 'قرّبنا نخلص' 'تمام' '' }
+    elseif ($sz -and -not $KO.hit) { Say 'كبسة أخيرة: فوق بنافذة الطباعة طلع سؤال. اكبس Allow («السماح»)، وبتطلع لصاقة تجربة.'; Fin 'بقي كبسة وحدة' 'تمام' ''; $a = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $F.Location = New-Object Drawing.Point(($a.Right - $F.Width - 12), ($a.Bottom - $F.Height - 12)) } # (عالطرف: السؤال ما يتغطّى)
     elseif ($sz) { Say 'هلق بتطلع لصاقة تجربة. اترك نافذة الطباعة مفتوحة.'; Fin 'خلص، صار كلشي جاهز' 'تمام' '' }
     else { Fin 'ناقص القياس' 'تمام' '' }
   } catch { $KO.log += 'EX ' + $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber; Say ('صار خطأ: ' + $_.Exception.Message); Fin 'ما زبطت' 'جرّب كمان مرة' 'go'; Send-Log 0 }
@@ -182,7 +250,8 @@ $WT = New-Object Windows.Forms.Timer; $WT.Interval = 4000; $WT.Add_Tick({
   if ($KO.busy) { return }; $KO.busy = 1; $go = $false
   try {
     if ($KO.wait) { if (Find-Printer) { $go = $true } elseif ($KO.dt) { if (((Get-Date) - $KO.dt).TotalSeconds -gt 60) { Driver-Again } } elseif (-not $KO.tries -or $KO.kind -ne 'drv') { No-Printer } }
-    elseif ($KO.job) { $n = $KO.job + ','; $j = @(Get-WmiObject Win32_PrintJob | Where-Object { $_.Name.StartsWith($n) })
+    elseif ($KO.job) { if (-not $KO.hit -and (Test-Path (Join-Path $env:LOCALAPPDATA 'KOPrint\door.hit'))) { $KO.hit = 1; $KO.log += 'door hit'; Say '✓ تمام. هلق بتطلع لصاقة تجربة، واترك نافذة الطباعة مفتوحة.' $true; Fin 'خلص، صار كلشي جاهز' 'تمام' ''; Send-Log 1 }
+      $n = $KO.job + ','; $j = @(Get-WmiObject Win32_PrintJob | Where-Object { $_.Name.StartsWith($n) })
       if (-not $j.Count) { $KO.js = $null; if ($KO.stuck) { $KO.stuck = 0; Say '✓ مشي الحال، الطابعة ردّت.' $true; Fin 'خلص، صار كلشي جاهز' 'تمام' '' } }
       elseif (-not $KO.js) { $KO.js = Get-Date } elseif (-not $KO.stuck -and ((Get-Date) - $KO.js).TotalSeconds -ge 14) { $KO.stuck = 1; $KO.log += 'stuck ' + $j[0].JobStatus + ' ' + $j[0].Status; Say 'اللصاقة واقفة وما عم تطلع: تأكد إن الطابعة شغّالة، وفيها لصاقات، وغطاها مسكّر. إذا ضلّت واقفة، طفّيها وشغّلها.' $true; Fin 'الطابعة ما عم ترد' 'تمام' ''; Send-Log 1 } }
   } catch {} finally { $KO.busy = 0 }

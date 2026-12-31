@@ -63,13 +63,13 @@ export function readEan(rows, up, syms = ["ean13", "ean8", "upce"], curve = [[0,
   for (const sym of syms) {
     // أول سطرين: بحث كامل (الاتجاه، درجة الضباب، الانحناء)، والباقي على نفس الاختيار
     let best = null; const S = pre.map(({ r0, C }) => spans(C, r0, up, MODS[sym]));
-    for (let ri = 0; ri < Math.min(2, pre.length); ri++) { if (best && best.cost < 0.02) break; for (const [x0, x1] of S[ri]) { if (best && best.cost < 0.012) break; const r0 = pre[ri].r0, n = r0.length, m = (x1 - x0) / MODS[sym], N = level(r0, Math.round(m * 7));
+    for (let ri = 0; ri < Math.min(2, pre.length); ri++) { if (best && best.cost < 0.02) break; for (const [x0, x1] of S[ri]) { if (best && best.cost < 0.012) break; const r0 = pre[ri].r0, n = r0.length, m = (x1 - x0) / MODS[sym], N = level(r0, Math.round(m * 12));
       if (guard(N, x0, m, TT[1].S[0], 0) > 0.16 || guard(N, x0, m, TT[1].E[0], MODS[sym] - 3) > 0.16) continue;
       for (const k of curve) { if (best && best.cost < 0.02) break; const A = warp(N, x0, x1, k), R = Float32Array.from(A).reverse(); let d0 = null; for (const dir of [0, 1]) { const r = dp(dir ? R : A, dir ? n - 1 - x1 : x0, m, sym, TT[1]); if (r && (!d0 || r.cost < d0.cost)) d0 = { cost: r.cost, dir, si: 1, k, m }; } if (!d0) continue;
         for (const si of [0, 2, 3, 4]) { if (d0.cost < 0.006) break; if (si === 3 && d0.si !== 2) break; if (si === 4 && d0.si !== 3) break; const r = dp(d0.dir ? R : A, d0.dir ? n - 1 - x1 : x0, m, sym, TT[si]); if (r && r.cost < d0.cost) { d0.cost = r.cost; d0.si = si; } } if (!best || d0.cost < best.cost) best = d0; } } }
     if (!best || best.cost > 0.08) continue;
     let cost = 0, cnt = 0, digs = null; const votes = new Map();
-    pre.forEach(({ r0 }, ri) => { let b = null; const n = r0.length; for (const [x0, x1] of S[ri]) { const m = (x1 - x0) / MODS[sym]; if (Math.abs(m / best.m - 1) > 0.06) continue; const N = warp(level(r0, Math.round(m * 7)), x0, x1, best.k), r = dp(best.dir ? N.reverse() : N, best.dir ? n - 1 - x1 : x0, m, sym, TT[best.si]); if (r && (!b || r.cost < b.cost)) b = r; }
+    pre.forEach(({ r0 }, ri) => { let b = null; const n = r0.length; for (const [x0, x1] of S[ri]) { const m = (x1 - x0) / MODS[sym]; if (Math.abs(m / best.m - 1) > 0.06) continue; const N = warp(level(r0, Math.round(m * 12)), x0, x1, best.k), r = dp(best.dir ? N.reverse() : N, best.dir ? n - 1 - x1 : x0, m, sym, TT[best.si]); if (r && (!b || r.cost < b.cost)) b = r; }
       if (!b || b.cost > 0.09) return; cost += b.cost; cnt++; const f = finish(sym, b.digs); if (f) votes.set(f.t, (votes.get(f.t) || 0) + 1); if (!digs) digs = b.digs.map((d) => Float32Array.from(d, (v) => Math.min(v, 1.2))); else b.digs.forEach((d, i) => { for (let j = 0; j < d.length; j++) digs[i][j] += Math.min(d[j], 1.2); }); });
     if (!cnt) continue; const f = finish(sym, digs); if (!f) continue; const c = { t: f.t, f: f.f, cost: cost / cnt, gap: f.gap / cnt, n: cnt, votes: votes.get(f.t) || 0, blur: SIG[best.si], m: best.m / up }; if (!out || c.cost < out.cost) out = c;
   }

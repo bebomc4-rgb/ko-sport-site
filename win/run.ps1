@@ -60,7 +60,16 @@ if ($B) {
   # 7) autostart: a background watcher (Startup folder, no admin) reopens the print page when the printer connects (v898)
   Sec 'autoconnect'; KillAll; Start-Sleep 2
   Get-WmiObject Win32_Process -Filter "Name='chrome.exe' OR Name='msedge.exe'" | Where-Object { $_.CommandLine -match 'KOPrint' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2
-  RunBat $B 'auto' $false '' $true; Start-Sleep 10; Status 'auto'   # setup starts the watcher and opens the window
+  # an old watcher (v898, no fast helper) is still running: the new file must replace it (v901)
+  $kd = "$env:LOCALAPPDATA\KOPrint"; New-Item -ItemType Directory -Force $kd | Out-Null; [IO.File]::WriteAllText("$kd\watch.ps1", '$mx = New-Object System.Threading.Mutex($false, "Local\KOPrintWatch"); if (-not $mx.WaitOne(0)) { exit }; while ($true) { Start-Sleep 5 }'); $ow = Start-Process powershell -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "$kd\watch.ps1" -WindowStyle Hidden -PassThru; Start-Sleep 3
+  RunBat $B 'auto' $false '' $true; Start-Sleep 5; Shot 'auto-5s'; Start-Sleep 9; Shot 'auto-14s'; Status 'auto'   # setup starts the watcher and opens the window
+  Check 'auto: label printed' $script:Got; Check 'auto: old watcher replaced' ($ow.HasExited)
+  # 7b) the fast helper (v901): the print window hands it the picture of the label, no Chrome printing
+  $dx = Get-Content "$kd\door.txt" -ErrorAction SilentlyContinue; Write-Host "DOOR $dx"; Check 'door: open' ($dx -eq 'ok'); Check 'door: the print window reached it' (Test-Path "$kd\door.hit"); $sn = Web '/__kv?p=brcfg:seen'; Write-Host "SEEN $sn"; Check 'door: phone sees it is fast' ($sn -match 'd\\*":1')
+  $T = @(); foreach ($i in 1..4) { Remove-Item "$OutD\label.out" -Force -ErrorAction SilentlyContinue; $sw = [Diagnostics.Stopwatch]::StartNew(); [void](Web '/__own?a=lab' ('{"op":"opdoortest' + $i + '000000","L":[["a2|أسود / 12oz",1]]}')); while ($sw.ElapsedMilliseconds -lt 9000 -and -not ((Test-Path "$OutD\label.out") -and (Get-Item "$OutD\label.out").Length -gt 0)) { Start-Sleep -Milliseconds 5 }; $T += $sw.ElapsedMilliseconds; Start-Sleep 3 }; Write-Host "DOORMS $($T -join ' ')"; Check 'door: 4 labels, each under 1.5 s' (@($T | Where-Object { $_ -lt 1500 }).Count -eq 4); Keep 'door-label'
+  try { [void](New-Object Net.WebClient).DownloadString('http://127.0.0.1:47113/i'); Check 'door: refuses other sites' $false } catch { Check 'door: refuses other sites' ($_.Exception.Message -match '403') }
+  # the Startup launcher itself (what runs after a restart): kill the watcher, run the .vbs, the helper comes back
+  Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'KOPrint\\watch' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Remove-Item "$kd\door.txt" -Force; Start-Process wscript -ArgumentList "`"$(Join-Path $StartD 'KO SPORT Print.vbs')`""; Start-Sleep 9; Check 'auto: startup launcher starts the helper' ((Get-Content "$kd\door.txt" -ErrorAction SilentlyContinue) -eq 'ok')
   Check 'auto: watch file written' (Test-Path "$env:LOCALAPPDATA\KOPrint\watch.ps1")
   Check 'auto: startup launcher written' (Test-Path (Join-Path $StartD 'KO SPORT Print.vbs'))
   Check 'auto: watcher running' (@(Get-WmiObject Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match 'KOPrint\\watch' }).Count -ge 1)

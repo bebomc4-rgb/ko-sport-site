@@ -40,6 +40,16 @@ export function locate(g, W, H, max = 4, B = 16) {
   return out;
 }
 
+// (v899) زاوية الخطوط بالزبط. برسمة (تنين، لوغو KO) الحدود المايلة بتجرّ المعدّل لعندها كم درجة، فمناخد أقوى زاويتين قراب منو: خطوط الباركود كلها بنفس الزاوية. بترجّع الفروقات بالراديان
+export function peaks(g, W, H, r) {
+  const h = new Float32Array(65), ux = Math.cos(r.th), uy = Math.sin(r.th), a = r.lu * 0.6, b = Math.max(r.lv * 0.7, r.lu * 0.25), st = Math.max(1, Math.sqrt((4 * a * b) / 9000)), K = 180 / Math.PI;
+  for (let v = -b; v <= b; v += st) for (let u = -a; u <= a; u += st) { const x = Math.round(r.cx + u * ux - v * uy), y = Math.round(r.cy + u * uy + v * ux); if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+    const p = y * W + x, gx = 2 * (g[p + 1] - g[p - 1]) + g[p + 1 - W] - g[p - 1 - W] + g[p + 1 + W] - g[p - 1 + W], gy = 2 * (g[p + W] - g[p - W]) + g[p + W - 1] - g[p - W - 1] + g[p + W + 1] - g[p - W + 1], m = gx * gx + gy * gy; if (m < 4000) continue; let d = Math.atan2(gy, gx) - r.th; d = (d - Math.PI * Math.round(d / Math.PI)) * K; if (d > -30 && d < 30) h[Math.round(d) + 32] += Math.sqrt(m); }
+  const w = h.map((_, i) => (i < 2 || i > 62 ? 0 : h[i - 2] + 2 * h[i - 1] + 3 * h[i] + 2 * h[i + 1] + h[i + 2])), O = []; let top = 0;
+  for (let k = 0; k < 2; k++) { let bi = 0; for (let i = 2; i < 63; i++) if (w[i] > w[bi] && !O.some((o) => Math.abs(o - i) < 6)) bi = i; if (!bi || w[bi] < 0.35 * top) break; top = top || w[bi]; O.push(bi); }
+  return O.map((bi) => { let n = 0, c = 0; for (let i = Math.max(0, bi - 2); i <= Math.min(64, bi + 2); i++) { n += h[i]; c += h[i] * (i - 32); } return n ? c / n / K : 0; });
+}
+
 // سطر مستقيم من الصورة باتجاه القراية: معدّل avg سطر جنب بعض، مكبّر up مرة
 export function row(g, W, H, cx, cy, th, len, up, off, avg, stp) {
   const n = Math.round(len * up), ux = Math.cos(th) / up, uy = Math.sin(th) / up, vx = -Math.sin(th), vy = Math.cos(th), L = new Float32Array(n);
