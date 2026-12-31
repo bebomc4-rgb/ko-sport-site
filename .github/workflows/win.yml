@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: New-Item -ItemType Directory -Force C:\ko | Out-Null; Copy-Item -Recurse win C:\ko\win; Copy-Item src\assets\print-setup.txt C:\ko
         shell: powershell
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\runf.ps1
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\door.ps1
         shell: cmd
         continue-on-error: true
         timeout-minutes: 9
