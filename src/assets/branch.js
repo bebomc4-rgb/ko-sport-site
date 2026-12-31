@@ -36,16 +36,31 @@
   // سطر الحالة بالرسالة نفسها: «عم تنطبع…» ← «عم تطلع من الطابعة ✓»، أو «الكمبيوتر ما رد لسا»
   const ajH = (op, n) => `<div class="brx-aj" data-aj="${esc(op)}"><span>عم تنطبع ${lbl(n)}…</span></div>`, AJ = new Map(); // AJ = آخر حالة، لأن الرسالة بترجع تنرسم
   const ajPut = (x, html, ok) => { AJ.set(x.dataset.aj, [html, ok]); x.classList.toggle("ok", !!ok); x.innerHTML = html; }, ajFix = () => $$("[data-aj]").forEach((x) => { const v = AJ.get(x.dataset.aj); if (v) ajPut(x, ...v); });
-  function ajGo(op, n) {
-    const t0 = Date.now(), el = () => (live() ? $(`[data-aj="${op}"]`) : null); let q = 0;
+  const secs = (ms) => (ms > 0 && ms < 60e3 ? `وصلت بـ ${ms < 950 ? (Math.max(1, Math.round(ms / 100)) / 10).toFixed(1) + " ثانية" : ms < 1500 ? "ثانية" : ms < 2500 ? "ثانيتين" : Math.round(ms / 1000) + (ms < 10500 ? " ثواني" : " ثانية")}` : "");
+  // (v900) السيرفر بيضل ماسك السؤال وبيجاوب أول ما الكمبيوتر ياخدها، فالخبر بيطلع بلحظتو. الرسالة ممكن تنرسم بعد ما يوصل الجواب: AJ بيتذكّرو
+  const AW = new Set(); function ajGo(op, n) {
+    if (AW.has(op)) return; AW.add(op); const t0 = Date.now(), el = () => (live() ? $(`[data-aj="${op}"]`) : null), put = (h, ok) => { const x = el(); if (x) ajPut(x, h, ok); else AJ.set(op, [h, ok]); }, bye = (h, ok) => { AW.delete(op); put(h, ok); }; let q = 0;
     (async function tick() {
-      if (!el()) return; let st = ""; if (!document.hidden) try { const j = await api(`job?op=${op}&q=${q}`, null, 8000); st = j.st; q = j.q || q; } catch (e) {} const x = el(); if (!x) return;
-      if (st === "d") return ajPut(x, `<span>✓ ${lbl(n)} عم ${n === 1 ? "تطلع" : "يطلعو"} من الطابعة</span><button type="button" class="brx-lk" data-agn="${esc(op)}">كمان مرة</button>`, 1);
-      if (st === "x") return ajPut(x, "<span>انلغت الطباعة.</span>");
-      if (Date.now() - t0 > 40e3) ajPut(x, `<span>الكمبيوتر ما رد لسا. افتح «طباعة اللصاقات» من سطح المكتب، و${n === 1 ? "بتطلع لحالها" : "بيطلعو لحالهن"}.</span>`);
-      setTimeout(tick, Date.now() - t0 < 60e3 ? 2000 : 6000);
+      const old = Date.now() - t0; if (old > 45e3 && !el()) return void AW.delete(op); let st = "", ms = 0, hw = 0; if (!document.hidden) { const t = Date.now(); try { const j = await api(`job?op=${op}&w=12000&q=${q}`, null, 20000); st = j.st; q = j.q || q; ms = j.ms; hw = Date.now() - t > 3000; } catch (e) {} }
+      if (st === "d") return bye(`<span>✓ ${lbl(n)} عم ${n === 1 ? "تطلع" : "يطلعو"} من الطابعة${ms ? `<small>${secs(ms)}</small>` : ""}</span><button type="button" class="brx-lk" data-agn="${esc(op)}">كمان مرة</button>`, 1);
+      if (st === "x") return bye("<span>انلغت الطباعة.</span>");
+      if (Date.now() - t0 > 40e3) put(`<span>الكمبيوتر ما رد لسا. افتح «طباعة اللصاقات» من سطح المكتب، و${n === 1 ? "بتطلع لحالها" : "بيطلعو لحالهن"}.</span>`);
+      setTimeout(tick, hw ? 50 : old < 60e3 ? 1500 : 6000);
     })();
   }
+  // ---------- الخط السريع (v900، صاحب المتجر 31/12/2026: «بدي يوصل الباركود ويطلع عالطابعة بنص ثانية») ----------
+  // قبل: الهاتف كان ينطر السيرفر يحفظ المنتج كلو، وبعدها يطلع طلب الطباعة. هلق الهاتف بيعمل أسطر اللصاقات لحالو وبيبعتها دغري مع الكبسة، والحفظ ماشي سوا بنفس رقم الطلب (فما بتنطبع مرتين، والسيرفر بيتأكد من الأرقام: fx).
+  // رقم الباركود بينحسب من الصنف نفسو (brGen وbrShort بـ _worker.js)، فالهاتف بيعرفو من قبل. ممنوع يتغيّر الحساب بمكان بلا التاني.
+  const hex = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join(""), ckd = (d, a) => d + ((10 - ([...d].reduce((s, x, i) => s + +x * (i % 2 ? 4 - a : a), 0) % 10)) % 10);
+  async function codeFor(k, M) { // [الطويل، القصير]. M = كل الباركودات يلي بيعرفها هالجهاز
+    const own = (re) => { for (const [c, q] of M) if (q === k && re.test(c)) return c; return ""; }, mk = async (t, p, len) => { for (let n = 0; n < 40; n++) { const c = ckd(p + String(parseInt((await hex(t + k + "|" + n)).slice(0, 12), 16) % 10 ** len).padStart(len, "0"), len === 9 ? 1 : 3); if (c !== TEST8 && (!M.has(c) || M.get(c) === k)) return c; } return ""; };
+    return [own(/^200\d{10}$/) || (await mk("ko-br|", "200", 9)), own(/^2\d{7}$/) || (await mk("ko-b8|", "2", 6))];
+  }
+  const TEST8 = "20000004"; let JQ = Promise.resolve();
+  // L = [[الصنف، الاسم، النوع، السعر، كم]]. بيرجّع وعد: 1 = وصل. واحد ورا واحد، لحتى ما طلبين بنفس اللحظة يمحو بعض
+  function fast(op, L, M) { hot(1); const f = async () => { try { const rows = await Promise.all(L.map(async ([k, n, o, p, q]) => { const [c, e] = await codeFor(k, M); return { k, c, e, n: String(n).trim().slice(0, 90), o, p, q }; })); if (rows.some((r) => !r.c || !r.e)) return 0; await api("job", { op, ts: Date.now() + ((G || S || {}).off || 0), au: 1, rows, lb: LB }, 9000); return 1; } catch (e) { return 0; } }; return (JQ = JQ.then(f, f)); }
+  const hotT = {}; function hot(x) { const n = Date.now(); if (x || n - (hotT.a || 0) < 20e3) { if (x) hotT.a = n; return; } hotT.a = n; api("hot", { h: 1 }, 6000).catch(() => {}); } // الكمبيوتر بيصير يطلّع أسرع، والخط بيضل دافي قبل الكبسة
+  const fxT = (j) => { if (j && j.fx) H.toast(`${lbl(j.fx)} انطبعت برقم غلط، ارميها. عم تنطبع الصحيحة هلق.`); };
   async function again(x) { // «كمان مرة»: نفس اللصاقات من جديد
     const op = newOp(), t = x.textContent; x.disabled = true; x.textContent = "لحظة…";
     try { const j = await api("job", { op, again: x.dataset.agn }), p = x.closest("[data-aj]"); if (p) { if (G && G.msg) G.msg = G.msg.replace(/<div class="brx-aj"[\s\S]*?<\/div>/, ajH(op, j.q)); p.outerHTML = ajH(op, j.q); ajGo(op, j.q); } else { x.textContent = "انبعتت ✓"; H.toast(`عم تنطبع ${lbl(j.q)}`); setTimeout(() => { if (x.isConnected) { x.disabled = false; x.textContent = t; } }, 4000); } }
@@ -195,7 +210,7 @@
     if (S !== s || !live()) return; net(s, 0); load(s, j, 1);
   }
   const priceVal = (p) => (S.cur === "syp" ? Math.round(p * S.rate) : Math.round(p * 100) / 100);
-  function mode(m) { S.mode = m; S.act = Date.now(); $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = inC() ? HELPI : HELP[m]; const nb = $("[data-nob]"); if (nb) nb.innerHTML = lbM() ? `<a class="btn btn-ghost brx-wide" style="margin-bottom:10px" href="#/branch/${S.b}/tags">ما عليه باركود؟ اختارو وبتنطبع لصاقاتو</a>` : ""; cart(); }
+  function mode(m) { S.mode = m; S.act = Date.now(); $$("[data-mode]").forEach((x) => x.classList.toggle("on", x.dataset.mode === m)); $("[data-help]").textContent = inC() ? HELPI : HELP[m]; const nb = $("[data-nob]"); if (lbM()) hot(); if (nb) nb.innerHTML = lbM() ? `<a class="btn btn-ghost brx-wide" style="margin-bottom:10px" href="#/branch/${S.b}/tags">ما عليه باركود؟ اختارو وبتنطبع لصاقاتو</a>` : ""; cart(); }
   // نسيو عالوصل أو الجرد، والقائمة فاضية، وما حدا لمسو من 5 دقايق: بيرجع عالبيع لحالو، لحتى أول زبون بعدها ما تنسجّل بيعتو «وصل بضاعة»
   const idle = () => { if (onCashPage() && S.mode !== "s" && !S.cart.length && Date.now() - S.act > 300e3) { mode("s"); msg("<small>رجع الكاشير عالبيع لحالو.</small>"); } };
   function heldBox() { const b = $("[data-held]"); if (!b) return; b.innerHTML = S.ok ? S.held.map((h, i) => `<div class="brx-box"><b>${MODE[h.mode].t} ما تأكّد: ${pcs(h.cart.reduce((a, l) => a + l.q, 0))}</b><small>${h.cart.slice(0, 4).map((l) => esc(full(l.k)) + (l.q !== 1 ? " ×" + l.q : "")).join("، ")}${h.cart.length > 4 ? "…" : ""}</small><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-hk="${i}" style="flex:1">كمّلو</button><button type="button" class="brx-lk" data-hx="${i}">شيلو</button></div></div>`).join("") : ""; }
@@ -243,9 +258,15 @@
   // ---------- لصاقات من الكاشير (v892، لصاحب المتجر بس) ----------
   // «وصل بضاعة»: صنف باركودو من عنا (200…) ← لصاقة لكل قطعة وصلت، بتنطبع لحالها مع التأكيد. عليه باركود المصنع ← ما بدو (وبيقدر يعلّم المربع). «جرد»: زر «اطبع لصاقة»، كل كبسة لصاقة، والمخزون ما بيتغيّر
   const lbM = () => !!(!T && S && S.cart && S.own && (S.mode === "i" || S.mode === "c")), fac = (k) => { for (const [c, q] of S.code) if (q === k && !/^2(00\d{10}|\d{7})$/.test(c)) return 1; return 0; }, lbOn = (l) => l.lb ?? (LB.au && !fac(l.k) ? 1 : 0), lbN = () => (inC() ? S.cart.reduce((a, l) => a + (lbOn(l) ? l.q : 0), 0) : 0);
-  let LQ = new Map(), lqT = 0; const l1T = (k) => { const n = LQ.get(k); return n ? `بتنطبع ${lbl(n)}…` : "اطبع لصاقة"; }, l1Up = () => $$("[data-l1]").forEach((x) => (x.textContent = l1T(x.dataset.l1)));
-  function l1(k) { LQ.set(k, Math.min(500, (LQ.get(k) || 0) + 1)); l1Up(); clearTimeout(lqT); lqT = setTimeout(l1Go, 1100); }
-  async function l1Go() { const L = [...LQ], n = L.reduce((a, x) => a + x[1], 0); LQ = new Map(); if (live()) l1Up(); if (!n) return; H.toast(`عم تنطبع ${lbl(n)}`); try { await api("lab", { op: newOp(), L }); } catch (e) { H.toast("ما انبعتت اللصاقات: " + esc(e.message)); } }
+  let LQ = new Map(), LF = new Map(), lqB = 0; const l1T = (k) => { const n = (LQ.get(k) || 0) + (LF.get(k) || 0); return n ? `بتنطبع ${lbl(n)}…` : "اطبع لصاقة"; }, l1Up = () => $$("[data-l1]").forEach((x) => (x.textContent = l1T(x.dataset.l1)));
+  function l1(k) { LQ.set(k, Math.min(500, (LQ.get(k) || 0) + 1)); l1Up(); if (!lqB) l1Go(); }
+  const known = (k, M) => { let a = 0, b = 0; for (const [c, q] of M) if (q === k) { if (/^200\d{10}$/.test(c)) a = 1; else if (/^2\d{7}$/.test(c)) b = 1; } return a && b; };
+  async function l1Go() { // أول كبسة بتروح دغري، والكبسات يلي بتجي وهيي عالطريق بينبعتو سوا بعدها. صنف أول مرة بيطلعلو لصاقة: السيرفر بيحفظ رقمو بالخلفية (lab بنفس رقم الطلب)
+    lqB = 1; while (LQ.size) {
+      const L = [...LQ], n = L.reduce((a, x) => a + x[1], 0), op = newOp(), M = S.code, slow = () => api("lab", { op, L }).then(fxT); LF = LQ; LQ = new Map(); H.toast(`عم تنطبع ${lbl(n)}`);
+      try { const ok = !LB.pr && (await fast(op, L.map(([k, q]) => { const x = nameOf(k); return [k, x.name, x.opt, null, q]; }), M)); if (!ok) await slow(); else if (L.some(([k]) => !known(k, M))) slow().catch(() => {}); } catch (e) { H.toast("ما انبعتت اللصاقات: " + esc(e.message)); } LF = new Map(); if (live()) l1Up();
+    } lqB = 0;
+  }
   const AVB = `<div class="brx-av" data-av data-nt><label data-ob hidden><span>والقديمة، بكم كانت القطعة عليك؟</span><input data-oc inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" placeholder="$"></label><label data-hb hidden><span>كم قطعة كان عندك منو قبل هالوصلة؟</span><input data-ho inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0"></label><small data-at></small></div>`;
   function avgOf(l) {
     const id = idOf(l.k), a = S.av[id]; if (!a || !a.id) return null; const [cs, q0] = a.one ? [a.c, a.q] : a.v[optOf(l.k)] || [null, 0], L = S.cart.filter((x) => (a.one ? idOf(x.k) === id : x.k === l.k)), c0 = cs ?? (L.find((x) => x.c != null && x.oc != null) || {}).oc ?? null; let n = q0, q = 0, v = 0;
@@ -323,8 +344,9 @@
     if (old.length) { S.did.push({ op: job.op + "h", q: job.op, m: "c", i: old, ts: ts - 1, at: Date.now() }); shift(S.stock, "c", old, 1); }
     const did = { op: job.op, m, i: S.cart.map((l) => [l.k, l.q]), ts, at: Date.now() }; S.did.push(did); shift(S.stock, m, did.i, 1); snapPut(S); S.av = {};
     const tot = S.cart.reduce((a, l) => a + l.p * l.q, 0), cnt = S.cart.reduce((a, l) => a + l.q, 0);
-    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>${items.some((x) => x.lb) ? `<div data-pjm="${job.op}"></div>` : ""}${items.some((x) => x.c != null) ? `<div data-avm="${job.op}" style="margin-top:6px;line-height:1.7"></div>` : ""}`, 1);
-    const mm = $("[data-msg]"); if (mm) mm.scrollIntoView({ block: "nearest" }); today(); flush();
+    const LBL = S.cart.filter((l, i) => items[i].lb).map((l) => { const x = nameOf(l.k); return [l.k, x.name, x.opt, null, l.q]; }), lbj = job.op + "lb", ln = LBL.reduce((a, x) => a + x[4], 0); if (ln && !LB.pr) fast(lbj, LBL, S.code); // (v900) والسيرفر بيبعت نفس الطلب كمان مع الحفظ (لو ما وصل من هون)
+    S.cart = []; mode(m === "s" ? "s" : m); msg(`<b>${MODE[m].ok}: ${pcs(cnt)}</b>${sale(m) ? ` · ${S.rate > 0 ? syp(tot * S.rate) + " (" + usd(tot) + ")" : usd(tot)}` : ""}<small data-sent>عم ابعتها…</small>${ln ? `<div data-pjm="${job.op}">${LB.pr ? "" : ajH(lbj, ln)}</div>` : ""}${items.some((x) => x.c != null) ? `<div data-avm="${job.op}" style="margin-top:6px;line-height:1.7"></div>` : ""}`, 1);
+    const mm = $("[data-msg]"); if (mm) mm.scrollIntoView({ block: "nearest" }); if (ln && !LB.pr) ajGo(lbj, ln); today(); flush();
   }
   // الطابور: نفس العملية بنفس الرقم والوقت، فلو انبعتت مرتين بتنكتب فوق حالها (ما بتنحسب مرتين)
   let flushing = false;
@@ -332,7 +354,7 @@
     if (flushing) return; flushing = true; let net = false;
     try { for (const job of queue()) { if (job.err) continue; try {
       const j = await api("op", job), N = [j.rec, ...(j.rec0 ? [j.rec0] : [])]; for (const x of [...N].reverse()) remember(job.b, x); ls.set(QK, queue().filter((x) => x.op !== job.op)); if (S && S.b === job.b && S.today) { S.today = [...N, ...S.today.filter((x) => !N.some((y) => y.op === x.op))]; for (const d of S.did) if (d.op === job.op || d.q === job.op) d.at = Date.now(); snapPut(S); }
-      const ln = job.items.reduce((a, x) => a + (x.lb || 0), 0), lm = ln && live() && $(`[data-pjm="${job.op}"]`); if (j.job) { if (lm) { lm.innerHTML = ajH(j.job, ln); ajGo(j.job, ln); } else H.toast(`عم تنطبع ${lbl(ln)}`); } else if (j.lbe) { const t = "البضاعة انسجّلت، بس اللصاقات ما انبعتت. طالعهن من «باركودات ولصاقات»، واختار «ولا فرع»."; if (lm) lm.innerHTML = `<small class="brx-bad">${t}</small>`; else H.toast(t); }
+      const ln = job.items.reduce((a, x) => a + (x.lb || 0), 0), lm = ln && live() && $(`[data-pjm="${job.op}"]`); fxT(j); if (j.job) { if (lm) { lm.innerHTML = ajH(j.job, ln); ajFix(); ajGo(j.job, ln); } else H.toast(`عم تنطبع ${lbl(ln)}`); } else if (j.lbe && !(AJ.get(job.op + "lb") || [])[1]) { const t = "البضاعة انسجّلت، بس اللصاقات ما انبعتت. طالعهن من «باركودات ولصاقات»، واختار «ولا فرع»."; if (lm) lm.innerHTML = `<small class="brx-bad">${t}</small>`; else H.toast(t); }
       if (S && S.cart) S.av = {}; if (j.av && j.av.length && live()) { const x = $(`[data-avm="${job.op}"]`); if (x) x.innerHTML = avMsg(j.av); else { const a = j.av[0]; H.toast(`كلفة ${esc(a.n)} صارت ${usd(a.a[1])}`); } }
     } catch (e) { if (e.net) { net = true; break; } ls.set(QK, queue().map((x) => (x.op === job.op ? { ...x, err: e.message } : x))); if (S && S.did) S.did = S.did.filter((x) => x.op !== job.op && x.q !== job.op); } } } finally { flushing = false; }
     if (!live()) return; const s = $("[data-sent]"), L = queue(); if (s) s.textContent = L.some((x) => x.err) ? "" : net ? "النت مقطوع. محفوظة بالموبايل وبتنبعت لحالها، لا تسجّلها مرة تانية." : "وصلت ✓"; today();
@@ -605,7 +627,7 @@
   function merge(items, by, r) { const x = by.get(r.item[0]); if (x) x[4] = [...new Set([...x[4], ...r.item[4]])]; else { const n = [...r.item]; n[7] = norm(n[1]); items.unshift(n); by.set(n[0], n); } }
   const isNew = (r) => Date.now() - r.at < 120e3, hold = (r) => !r.au && isNew(r) && r.batch.rows.length && pqOf([r.batch]).length; // الدفعة والمخزون من الذاكرة أول دقيقتين بس: بعدها السيرفر هوي الصح (ممكن انطبعت من الكمبيوتر)
   const mark = (k, at) => { const i = idOf(k), o = G.cd.get(i) || { at: 0, o: new Set() }; o.at = Math.max(o.at, at || 0); o.o.add(k.slice(i.length + 1)); G.cd.set(i, o); G.has.add(i); }; // المنتج ← إيمت آخر باركود، وأي أنواع
-  function fold(r) { merge(G.items, S.by, r); G.has.add(r.item[0]); for (const [k] of r.k || []) mark(k, r.at); if (r.nw && !G.ex[r.item[0]] && !G.drafts.some((d) => d[0] === r.item[0])) G.drafts.unshift([r.item[0], r.at]); if (hold(r) && !G.pq.some((t) => t.id === r.batch.id)) G.pq.push(r.batch); }
+  function fold(r) { merge(G.items, S.by, r); G.has.add(r.item[0]); for (const [k, , c, e] of r.k || []) { mark(k, r.at); if (c) G.M.set(c, k); if (e) G.M.set(e, k); } if (r.nw && !G.ex[r.item[0]] && !G.drafts.some((d) => d[0] === r.item[0])) G.drafts.unshift([r.item[0], r.at]); if (hold(r) && !G.pq.some((t) => t.id === r.batch.id)) G.pq.push(r.batch); }
 
   // ---------- «لون بني قياس 14 و10 و12 عدد 5» ← [{c: "بني", z: "14", q: 5}, …]. بيفهم كذا لون، «41-45»، «5 قطع»، «14 عدد 5 و10 عدد 3»، «من كل واحد 5» ----------
   const WD = new Map(), COLS = "أسود:اسود سوداء سودا black|أبيض:ابيض بيضاء بيضا white|أحمر:احمر حمراء حمرا red|أزرق:ازرق زرقاء زرقا blue|كحلي:كحلي navy|أخضر:اخضر خضراء خضرا green|زيتي:زيتي|كاكي:كاكي|أصفر:اصفر صفراء صفرا yellow|برتقالي:برتقالي برتقاني اورنج اورانج orange|بني:بني بنيه brown|رمادي:رمادي grey gray|سكني:سكني|رصاصي:رصاصي|فضي:فضي silver|ذهبي:ذهبي دهبي gold|زهري:زهري زهر pink|وردي:وردي|فوشي:فوشي فوشيا|بنفسجي:بنفسجي purple|موف:موف|بيج:بيج beige|جملي:جملي|عسلي:عسلي|سماوي:سماوي|تركواز:تركواز تركوازي|خمري:خمري نبيتي|عنابي:عنابي|نيلي:نيلي|فسفوري:فسفوري فوسفوري|فستقي:فستقي|ليموني:ليموني|نعناعي:نعناعي|برونزي:برونزي|فيروزي:فيروزي|شفاف:شفاف|ملون:ملون|مشكل:مشكل";
@@ -665,7 +687,7 @@
 
   // ---------- الصفحة ----------
   // (v838) متل الكاشير: آخر نسخة محفوظة (ko_brs_t) بتطلع فوراً، والجديد بيتبدّل بمكانو. تبويب «الطباعة» بيستنّى الجديد دايماً (G.fr)، لحتى ما ينطبع شي انطبع من جهاز تاني
-  function tload(j, fr) { lbSet(j.lb); j.items.forEach((x) => (x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])))); S = { own: 1, om: j.om || {}, items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), wait: j.wait || [], done: j.done || [], pst: j.pst || null, has: new Set(), cd: new Map() }); j.codes.forEach((c) => mark(c[1], c[2])); rec().reverse().forEach(fold); }
+  function tload(j, fr) { lbSet(j.lb); j.items.forEach((x) => (x[7] = norm(x[1] + " " + omS((j.om || {})[x[0]])))); S = { own: 1, om: j.om || {}, items: j.items, by: new Map(j.items.map((x) => [x[0], x])) }; Object.assign(G, { fr, off: fr ? j.now - Date.now() : j.off || 0, items: j.items, cost: j.cost, ex: j.ex, cats: j.cats, drafts: j.drafts, pq: pqOf(j.pq), wait: j.wait || [], done: j.done || [], pst: j.pst || null, has: new Set(), cd: new Map(), M: new Map(j.codes.map((c) => [c[0], c[1]])) }); j.codes.forEach((c) => mark(c[1], c[2])); rec().reverse().forEach(fold); }
   const tagKey = (j) => JSON.stringify([j.items.map((x) => x.slice(0, 7)), j.codes, j.ex, j.drafts, j.cost]);
   async function tags(b, tab) {
     T = null; S = null; document.title = "باركودات ولصاقات"; ls.set("ko_brb", b); shell('<div class="loading">جاري التحميل…</div>'); const me = root, p = ph0(), sn = p && ls.get(SN + "_t", null);
@@ -680,7 +702,7 @@
     shell(`<div data-tm><div class="crumbs"><a href="#/branch/${b}">كاشير ${BR[b]}</a></div><h1 class="page-title" style="margin-bottom:10px">باركودات ولصاقات</h1><div class="brx-seg">${Object.keys(TT).map((t) => `<button type="button" data-tt="${t}"></button>`).join("")}</div><div data-tmsg></div><div data-tb></div></div><div data-tx hidden></div>`);
     root.addEventListener("click", onTag); root.addEventListener("input", onTagIn); root.addEventListener("change", (e) => { const t = e.target; if (t.matches("[data-pf]")) { const L = [...t.files]; t.value = ""; addPh(L); } else if (t.matches("[data-tc]")) { G.c = t.value; G.lim = 40; tagList(); } else if (t.matches("[data-psz],[data-ppr],[data-pau]")) lbPut({ sz: $("[data-psz]").value, pr: $("[data-ppr]").checked ? 1 : 0, au: $("[data-pau]").checked ? 1 : 0 }); });
     root.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.matches("[data-say]")) say1(); });
-    tagBody(); if (fr) jobTick(me2); else more(); const iv = setInterval(() => { if (G !== me2 || !live()) return clearInterval(iv); if (!document.hidden) pqPull(); }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
+    hot(); tagBody(); if (fr) jobTick(me2); else more(); const iv = setInterval(() => { if (G !== me2 || !live()) return clearInterval(iv); if (!document.hidden) pqPull(); }, 15000); // الكمبيوتر بيضل فاتح «الطباعة»، ويلي بينعمل من الموبايل بيطلع لحالو
   }
   async function pqPull() { // تبويب «الطباعة»: الجديد من السيرفر، بلا ما ينمسح شي عم يكتبو
     const me = G, no = () => G !== me || !live() || G.tab !== "pr" || !G.fr || G.ask || G.F || pqT || (document.activeElement || {}).tagName === "INPUT"; if (no()) return;
@@ -765,6 +787,13 @@
   async function phReady(F) { await Promise.all(F.im.map((p) => p.on)); if (F.im.some((p) => !p.url)) throw new Error("في صورة ما وصلت. اكبس عليها لتنبعت من جديد، أو شيلها."); return F.im.map((p) => p.url); }
 
   const costPut = (id, c, av) => { if (av && av.length) { for (const a of av) G.cost[a.key] = a.a[1]; } else { for (const k of Object.keys(G.cost)) if (k.startsWith(id + "|")) delete G.cost[k]; G.cost[id] = c; } };
+  // (v900) اللصاقات بتطلع من الهاتف دغري، قبل ما يخلص الحفظ. jop = رقم طلب الطباعة: نفسو إذا رجع كبس بعد خطأ، فما بتنطبع مرتين. نوع جديد (لسا مو بالمنتج) بيستنى السيرفر، لأنو هوي بيثبّت اسمو
+  function quick(F, L) {
+    if (!LB.au) return; const sg = JSON.stringify([F.nw ? F.n : F.x[0], L]); if (F.js !== sg) { F.js = sg; F.jop = newOp(); } else return void (F.sent.jop = F.jop); F.sent.jop = F.jop;
+    const id = F.nw ? "x:" + F.sent.op.slice(0, 12) : F.x[0], nm = (F.nw ? F.n : F.x[1]).trim().replace(/\s+/g, " "), O = F.nw ? null : F.x[4], tidy = (t) => t === t.replace(/\|/g, "/").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (nm.length < 2 || !L.every((r) => tidy(r.opt) && (O ? (r.opt ? O.includes(r.opt) : !O.length) : r.opt || L.length === 1))) return; const n = L.reduce((a, r) => a + r.q, 0);
+    H.toast(`عم تنطبع ${lbl(n)}`); fast(F.jop, L.map((r) => [id + (r.opt ? "|" + r.opt : ""), F.nw ? nm.slice(0, 80) : F.x[1], r.opt, F.nw ? null : F.x[5] && F.x[5][r.opt] != null ? F.x[5][r.opt] : F.x[2], r.q]), G.M); ajGo(F.jop, n);
+  }
   async function tagGo() {
     const F = G.F, er = $("[data-terr]"), bt = $("[data-tgo]"); if (F.busy) return; er.textContent = "";
     if (!F.sent && $("[data-sayt]").value.trim()) { say1(); if (!$("[data-sayt]").value) er.textContent = "راجع الأنواع والأعداد فوق، وإذا كلشي صح اكبس كمان مرة."; $("[data-say]").scrollIntoView({ block: "center" }); return; } // كتب وما كبس «زيد»: بيراجع أول، لأنو بينزل عالموقع
@@ -773,8 +802,8 @@
     F.busy = 1; bt.disabled = true; bt.textContent = "لحظة…";
     try {
       if (!F.sent) { let im = []; if (F.nw) { im = await phReady(F); if (!F.n.trim() && F.rd && !F.rdone) { bt.textContent = "عم اقرا اسم المنتج…"; await Promise.race([F.rd, nap(12000)]); } }
-        F.sent = { op: newOp(), ts: Date.now() + G.off, b: F.w || G.b, stock: F.w ? 1 : 0, lb: LB.au ? 1 : 0, rows: L, cost: cv, ...(F.nw ? { name: F.n.trim(), model: F.m, im } : { id: F.x[0], site: F.e && F.site ? 1 : 0 }) }; }
-      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, ...(j.job ? { au: 1 } : {}), st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) costPut(j.item[0], +cv, j.av); fold(r);
+        F.sent = { op: newOp(), ts: Date.now() + G.off, b: F.w || G.b, stock: F.w ? 1 : 0, lb: LB.au ? 1 : 0, rows: L, cost: cv, ...(F.nw ? { name: F.n.trim(), model: F.m, im } : { id: F.x[0], site: F.e && F.site ? 1 : 0 }) }; quick(F, L); }
+      pend(keyF(F), F.sent); const j = await api(F.nw ? "new" : "tag", F.sent, 45000); pend(keyF(F), null); fxT(j); const r = { at: Date.now(), item: j.item, batch: j.batch, nw: F.nw ? 1 : 0, ...(j.job ? { au: 1 } : {}), st: F.w, k: j.batch.rows.map((q) => [q.k, q.q, q.c, q.e]) }; ls.set("ko_brt", [r, ...rec()].slice(0, 15)); if (cv) costPut(j.item[0], +cv, j.av); fold(r);
       const back = !F.nw && F.site && F.e && F.e[3] ? await api("../wholesale/own", { act: "oos", id: F.e[2], on: false }, 90000).then(() => 1).catch(() => 0) : 1; if (F.e && F.site) { F.e[1] = back ? 1 : F.e[1]; F.e[3] = back ? 0 : F.e[3]; } // جملة «خلصان» ← رجع
       if (F.nw) ls.set(NF, null); const n = sumQ(j.batch.rows); G.last = j.batch.id;
       G.f = ""; G.msg = `<b>${lbl(n)}: ${nmH(j.item[1])}</b><small>${[j.batch.rows.map((q) => (q.o ? esc(q.o) + " ×" : "×") + q.q).join("، "), F.w ? "انضافو على مخزون " + BR[F.w] + "، ما في داعي تقراهن بـ«وصل بضاعة»" : "", !F.nw && j.av ? avMsg(j.av) : "", j.site ? "تعدّل المنتج عالموقع" : "", F.nw ? "المنتج محفوظ بـ«منتجات جديدة»، كمّلو وانشرو وقت ما بدك" : "", back ? "" : "ما قدرت رجّعو «متوفر» بالجملة، رجّعو من صفحة الجملة"].filter(Boolean).join("<br>")}</small>${j.job ? ajH(j.job, n) : `<div class="row" style="margin-top:10px"><button type="button" class="btn btn-red" data-pnow style="flex:1">اطبعهن هلق</button><button type="button" class="btn btn-ghost" data-topr style="flex:1">قائمة الطباعة</button></div>`}`;
@@ -814,7 +843,7 @@
 
   // ---------- الطباعة ----------
   const SZ = { "40x25": "40×25 مم (رولك)", "30x20": "30×20 مم", "40x30": "40×30 مم", "50x30": "50×30 مم", "58x40": "58×40 مم", "a24": "ورق A4 لاصق: 24 لصاقة (70×37)", "a40": "ورق A4 لاصق: 40 لصاقة (52.5×29.7)" };
-  const TESTC = ["2000000000008", "20000004"], cfg = () => LB, toL = (r) => ({ k: r.k, code: r.c, e: r.e, name: r.n, opt: r.o, p: r.p, n: r.q }), pqL = () => G.pq.flatMap((t) => t.rows.map((r) => ({ ...r, id: t.id })));
+  const TESTC = ["2000000000008", TEST8], cfg = () => LB, toL = (r) => ({ k: r.k, code: r.c, e: r.e, name: r.n, opt: r.o, p: r.p, n: r.q }), pqL = () => G.pq.flatMap((t) => t.rows.map((r) => ({ ...r, id: t.id })));
   let pqT = 0, pqD = {};
   async function lbPut(x) { const old = LB; LB = { ...LB, ...x }; prn(); try { lbSet((await api("lbl", x)).lb); } catch (e) { LB = old; H.toast("ما انحفظ: " + esc(e.message)); } if (G && G.tab === "pr" && !G.F) prn(); }
   function pqSet(id, k, q) { // تعديل العدد: بينبعت بعد ثانية (كذا تعديل = طلب واحد)
@@ -825,7 +854,7 @@
   function prn() {
     const box = $("[data-tb]"), c = cfg(), L = pqL(), n = sumQ(L); if (!box) return; const [w, h] = dim(c.sz), SL = stOk(c.sz) ? ORD : [0], cs = SL.includes(c.st) ? c.st : 0, z = Math.min(w < 34 ? 2.4 : 1.7, (SL.length > 1 ? Math.min(230, (Math.min(innerWidth, 720) - 104) / 2) : 300) / (w * 3.78));
     if (!G.fr) { box.innerHTML = G.er ? `<div class="empty"><b>${esc(G.er)}</b>عم نجرّب لحالنا كل شوي.</div>` : '<div class="loading">عم نجيب قائمة الطباعة…</div>'; return; }
-    const J = jobGet(), jb = J ? jobBox(J) : "", W = G.wait, one = ([op, at, q, t, k], b) => `<div class="brx-li"><div><b>${nmH(t)}</b><small>${lbl(q)}${k > 1 ? ` · ${k} أنواع` : ""} · ${dt(at)}</small></div>${b}</div>`;
+    const J = jobGet(), jb = J ? jobBox(J) : "", W = G.wait, one = ([op, at, q, t, k, ms], b) => `<div class="brx-li"><div><b>${nmH(t)}</b><small>${lbl(q)}${k > 1 ? ` · ${k} أنواع` : ""} · ${dt(at)}${ms ? " · " + secs(ms) : ""}</small></div>${b}</div>`;
     const S1 = L[0] ? toL(L[0]) : { k: "t", code: TESTC[0], e: TESTC[1], name: "لصاقة تجربة KO SPORT", opt: "أسود / 12oz", p: 10 }; // معاينة: أول وحدة ناطرة، أو مثال
     box.innerHTML = `<p class="brx-note" data-pst>${pstT()}</p>${jb}${W.length ? `<div class="brx-box"><h2>ناطرين الكمبيوتر</h2><p class="brx-note" style="margin:0 0 6px">افتح «طباعة اللصاقات» من سطح المكتب، وبيطلعو لحالهن.</p>${W.map((w) => one(w, `<button type="button" class="brx-lk" data-wx="${esc(w[0])}">الغيها</button>`)).join("")}</div>` : ""}${G.ask ? `<div class="brx-box brx-ok"><b>انطبعو كلهن مظبوط؟</b><div class="row" style="margin-top:10px"><button type="button" class="btn btn-dark" data-askok style="flex:1">إي، شيلهن من هون</button><button type="button" class="btn btn-ghost" data-askno style="flex:1">لأ، خلّيهن</button></div></div>` : ""}
       ${L.length ? `<div class="brx-box"><h2>ناطرين كبسة منك</h2>${L.map((r) => `<div class="brx-li" data-pi="${esc(r.id)}" data-k="${esc(r.k)}"><div><b>${nmH(r.n)}</b>${r.o ? `<small style="color:inherit;font-weight:600">${esc(r.o)}</small>` : ""}<small><bdi dir="ltr">${esc(r.c)}</bdi></small></div><input data-pn inputmode="numeric" value="${r.q}" style="width:72px;flex:none;text-align:center" aria-label="عدد اللصاقات"><button type="button" class="brx-x" data-px aria-label="شيل">✕</button></div>`).join("")}
@@ -838,14 +867,14 @@
   const dim = (sz) => ({ a24: [70, 37], a40: [52.5, 29.7] }[sz] || sz.split("x").map(Number));
 
   const onTagIn = (e) => { const t = e.target, F = G.F; if (t.matches("[data-tf]")) { G.f = t.value; G.lim = 40; return tagList(); } if (t.matches("[data-pn]")) { const li = t.closest("[data-pi]"), v = int(t.value); if (v) { pqSet(li.dataset.pi, li.dataset.k, v); const b = $("[data-pcnt]"); if (b) b.textContent = "اطبع " + lbl(sumQ(pqL())); } return; } if (!F) return;
-    if (t.matches("[data-rq]")) { F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); tav(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
+    if (t.matches("[data-rq]")) { hot(); F.rows[+t.dataset.rq].q = t.value; tot(); } else if (t.matches("[data-nn]")) { F.n = t.value; keepNf(); } else if (t.matches("[data-tcst]")) { F.c = t.value; keepNf(); tav(); } else if (t.matches("[data-tsite]")) F.site = t.checked; else if (F.p) pubSync(); };
   async function onTag(e) {
     const at = (q) => e.target.closest(q), F = G.F; let x;
     if (at("[data-topr]")) { G.tab = "pr"; G.msg = ""; tagBody(); return void pqPull(); }
     if ((x = at("[data-agn]"))) return void again(x); if (at("[data-dmore]")) { G.dn = 15; return prn(); }
     if ((x = at("[data-wx]"))) { x.disabled = true; try { const r = await api("job", { op: x.dataset.wx, cancel: 1 }); H.toast(r.st === "d" ? "الكمبيوتر أخدها قبل ما تنلغى" : "انلغت"); G.wait = G.wait.filter((w) => w[0] !== x.dataset.wx); tagCnt(); prn(); } catch (er) { x.disabled = false; H.toast(esc(er.message)); } return; }
     if ((x = at("[data-pstl]"))) { if (+x.dataset.pstl !== (LB.st || 0)) lbPut({ st: +x.dataset.pstl }); return; }
-    if ((x = at("[data-ptest]"))) { const op = newOp(); x.disabled = true; try { await api("job", { op, ts: Date.now() + (G.off || 0), rows: [{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], sz: LB.sz, pr: LB.pr }); if (x.isConnected) { const o = x.parentNode.querySelector("[data-aj]"); if (o) o.remove(); x.insertAdjacentHTML("afterend", ajH(op, 1)); ajGo(op, 1); } } catch (er) { H.toast(esc(er.message)); } x.disabled = false; return; }
+    if ((x = at("[data-ptest]"))) { const op = newOp(); x.disabled = true; try { await api("job", { op, ts: Date.now() + (G.off || 0), rows: [{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], lb: LB }); if (x.isConnected) { const o = x.parentNode.querySelector("[data-aj]"); if (o) o.remove(); x.insertAdjacentHTML("afterend", ajH(op, 1)); ajGo(op, 1); } } catch (er) { H.toast(esc(er.message)); } x.disabled = false; return; }
     if ((x = at("[data-tt]"))) { if (G.tab !== x.dataset.tt) { G.f = ""; G.lim = 40; } G.tab = x.dataset.tt; if (G.tab !== "no") G.msg = ""; tagBody(); return void pqPull(); }
     if (at("[data-tback]")) return formEnd(); if (at("[data-tnew]")) { G.msg = ""; return tform(null); } if ((x = at("[data-tp]"))) { const y = S.by.get(x.dataset.tp); if (!y) return; G.msg = ""; return tform(y); } if ((x = at("[data-td]"))) { G.msg = ""; return pub(x.dataset.td); }
     if (at("[data-tmore]")) { G.lim += 80; return tagList(); }
@@ -872,7 +901,7 @@
   // شكل اللصاقة (v894، صاحب المتجر 30/12/2026: «شكل الدراغون هوي نفسو الباركود»). الرسمات بـ lblart.js و lblart2.js (من tools/labels/art.py)، بتتحمّل لصاحب المتجر بس ولما تلزم، وإذا ما وصلت بتطلع اللصاقة العادية
   // 1 و2 و3 = الأشكال الأولى (v894، lblart.js)، و4 لـ 7 = الجداد (v899، lblart2.js): باركودهن أقصر، فبيقعد كلو جوّا الرسمة. (صاحب المتجر: «خلي اللصاقات السابقة لا تشيلها، وأنا بختار من الكل من الموقع»)
   const ST = ["عادي", "التنين هوي الباركود", "التنين، ووجهو أسود", "التنين جنب الباركود", "التنين، والباركود على قدّو", "على قدّو، ووجهو أسود", "لوغو KO الموصول", "كلمة KO SPORT"], ORD = [1, 4, 2, 5, 6, 7, 3, 0], stOk = (sz) => { const [w, h] = dim(sz); return w >= 40 && h >= 25; }; // لصاقة أصغر: العادي بس
-  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=899", "/assets/lblart2.js?v=899"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
+  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=900", "/assets/lblart2.js?v=900"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
   let CV = 0; const FNT = "Arial,Tahoma,sans-serif", tw = (t) => { CV = CV || document.createElement("canvas").getContext("2d"); CV.font = "700 100px " + FNT; return CV.measureText(t).width / 96; }; // (96 = 4% احتياط: الخط الصغير عالطابعة بيطلع أعرض شوي)
   function fit(t, W, H, max, min) { const L = t.split(/ +/).filter(Boolean).map(tw), sp = tw(" "); for (let f = max; f > min; f -= 0.5) { let n = 1, x = 0, big = 0; for (const q of L) { if (q * f > W) big = 1; if (x && x + (sp + q) * f > W) { n++; x = q * f; } else x += (x ? sp + q : q) * f; } if (!big && n * 1.17 * f <= H) return f; } return min; } // أكبر خط بيساع النص بمربعو
   // إنكليزي وأرقام جوّا العربي بترتيبهن الصح («12 oz» مو «oz 12»)، ومقاس متل «42-43» ما بينقسم على سطرين
@@ -918,24 +947,24 @@
 
   // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
   // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
-  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=899".slice(3); // (tools/release.sh بيزيد الرقم)
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=900".slice(3); // (tools/release.sh بيزيد الرقم)
   const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
-  function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), sz: c.sz, pr: c.pr, rows: P.map((l) => ({ k: l.k, c: l.code, n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
+  function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), lb: c, rows: P.map((l) => ({ k: l.k, c: l.code, ...(l.e ? { e: l.e } : {}), n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
   const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
   function jobShow() { if (G && !G.F && G.tab === "pr" && (document.activeElement || {}).tagName !== "INPUT") tagBody(); }
   async function jobStop(x) { const j = jobGet(); if (!j) return tagBody(); x.disabled = true; try { const r = await api("job", { op: j.op, cancel: 1 }); if (r.st === "d") return jobDone(j); jobSet(null); H.toast("انلغت الطباعة"); tagBody(); } catch (e) { x.disabled = false; H.toast(esc(e.message)); } }
   function jobDone(j) { jobSet(null); const ids = j.ids.filter((i) => G.pq.some((t) => t.id === i)); H.toast("وصلت للكمبيوتر، عم تنطبع ✓"); if (ids.length) G.ask = ids; if (!G.F && G.tab === "pr") { tagBody(); window.scrollTo(0, 0); } }
   let jT = 0;
   async function jobTick(me) {
-    clearTimeout(jT); const j = jobGet(); if (!j || G !== me || !live()) return; const late = Date.now() - j.at > 90e3; let next = 900, err = null;
+    clearTimeout(jT); const j = jobGet(); if (!j || G !== me || !live()) return; const late = Date.now() - j.at > 90e3; let next = 900, err = null; const t0 = Date.now();
     try {
-      if (j.st === "s") { await api("job", { op: j.op, ts: j.ts, rows: j.rows, sz: j.sz, pr: j.pr }); if (G !== me || (jobGet() || {}).op !== j.op) return; jobSet({ ...j, st: "w", rows: 0 }); jobShow(); }
-      else if (!document.hidden) { const r = await api(`job?op=${j.op}&q=${j.q || 0}`); if (r.q && (jobGet() || {}).op === j.op) jobSet({ ...jobGet(), q: r.q }); if (G !== me || !live() || (jobGet() || {}).op !== j.op) return; if (r.st === "d") return jobDone(j); if (r.st === "x") { jobSet(null); return jobShow(); } if (Date.now() - j.at > J_OLD) { jobSet(null); H.toast("ما انطبعو: الكمبيوتر ما رد. اللصاقات لسا بالقائمة."); return jobShow(); } }
+      if (j.st === "s") { await api("job", { op: j.op, ts: j.ts, rows: j.rows, lb: j.lb }); next = 50; if (G !== me || (jobGet() || {}).op !== j.op) return; jobSet({ ...j, st: "w", rows: 0 }); jobShow(); }
+      else if (!document.hidden) { const r = await api(`job?op=${j.op}&w=12000&q=${j.q || 0}`, null, 20000); if (Date.now() - t0 > 3000) next = 50; if (r.q && (jobGet() || {}).op === j.op) jobSet({ ...jobGet(), q: r.q }); if (G !== me || !live() || (jobGet() || {}).op !== j.op) return; if (r.st === "d") return jobDone(j); if (r.st === "x") { jobSet(null); return jobShow(); } if (Date.now() - j.at > J_OLD) { jobSet(null); H.toast("ما انطبعو: الكمبيوتر ما رد. اللصاقات لسا بالقائمة."); return jobShow(); } }
     } catch (e) { err = e; next = 5000; if (!e.net && G === me) { jobSet(null); H.toast("ما انبعتت الطباعة: " + esc(e.message)); return jobShow(); } }
     if (G !== me) return; if (late !== !!j.l) { const k = jobGet(); if (k) { jobSet({ ...k, l: late ? 1 : 0 }); jobShow(); } }
     jT = setTimeout(jobTick, next, me);
   }
-  // الكمبيوتر: صفحة بتضل مفتوحة، بتسأل كل 4 ثواني (كل ثانيتين وهوي عم يدخّل بضاعة، وكل 5 مرات من التخزين الأساسي) وبتطبع لحالها. كروم لازم ينفتح بـ --kiosk-printing لحتى ما يسأل كل مرة
+  // الكمبيوتر: صفحة بتضل مفتوحة وماسكة خط مع السيرفر (jobs?w=، v900): بيجاوب أول ما يجي طلب، وبتطبعو بلحظتها. كروم لازم ينفتح بـ --kiosk-printing لحتى ما يسأل كل مرة
   // (v892) التركيب: ملف واحد من حسابو (setup.js). بيفتح هالصفحة مع تذكرة (?st=)، وبتنبدل بمفتاح (ko_stk) بيسحب اللصاقات بس: الكمبيوتر ما بيكون فايت على حساب حدا. وكمبيوتر واحد بس بيطبع (pst بالسيرفر)
   const KIOSK = () => `cmd /c start "" ${/Edg\//.test(navigator.userAgent) ? "msedge" : "chrome"} --kiosk-printing --disable-background-timer-throttling --user-data-dir="%LOCALAPPDATA%\\KOPrint" --app=https://ko-sport.online/ar/branch/${T_B}/print`;
   let T_B = "m";
@@ -947,44 +976,67 @@
       if (!me.isConnected) return;
     }
     if (TOUCH() && !/Windows NT/.test(navigator.userAgent)) return shell(`<div class="empty"><b>هالصفحة للكمبيوتر الموصولة عليه الطابعة</b>من الموبايل ما بدها شي: احفظ أي منتج وبتنطبع لصاقاتو.<br><a class="btn btn-dark" href="#/branch/${b}/tags" style="margin-top:14px">باركودات ولصاقات</a></div>`);
-    const born = Date.now(); let ask = 0, end = 0, wl = null, hot = 0, off = 0, sq = 0, lf = 0; const log = [];
+    const born = Date.now(); let ask = 0, end = 0, wl = null, off = 0; const log = [];
     const OL = (L) => `<ol style="margin:0;padding-inline-start:20px;line-height:1.9">${L.map((t) => `<li>${t}</li>`).join("")}</ol>`;
     shell(`<div data-stn>${own ? `<div class="crumbs"><a href="#/branch/${b}/tags">باركودات ولصاقات</a></div>` : ""}<h1 class="page-title" style="margin-bottom:10px">صفحة الطباعة</h1><div class="brx-box" data-ss><b data-st>عم نوصل…</b><small data-sd style="display:block;margin-top:4px"></small><button type="button" class="btn btn-dark" data-son style="margin-top:12px" hidden>اطبع من هون</button></div><button type="button" class="btn btn-ghost brx-wide" data-stest style="margin-bottom:12px">اطبع لصاقة تجربة</button><div class="brx-box" data-sl hidden></div>
       ${own ? `<div class="brx-box"><h2>خلّي كلشي لحالو</h2><p class="brx-note">ملف واحد بيظبط قياس الطابعة، وبيخلّي هالصفحة تفتح لحالها كل ما يشتغل الكمبيوتر. على هالكمبيوتر أو على أي واحد تاني.</p><div data-setup></div></div>
       <div class="brx-box"><h2>أو بإيدك</h2>${OL([`خلّي طابعة اللصاقات هي الطابعة الأساسية بالويندوز، وقياس ورقها <span data-ssz>${dim(cfg().sz).join("×")}</span> مم.`, "اكبس «انسخ الأمر».", "عسطح المكتب: كبسة يمين، «جديد»، «اختصار». الصق الأمر، اكبس «التالي»، وسمّيه «طباعة اللصاقات».", "افتح الاختصار وسجّل دخول بحسابك مرة وحدة. بعدها سكّرو وافتحو من جديد."])}<button type="button" class="btn btn-ghost brx-wide" data-scp style="margin-top:12px">انسخ الأمر</button><code data-cmd dir="ltr" style="display:block;margin-top:10px;font-size:12px;overflow-wrap:anywhere;user-select:all;text-align:left"></code></div>` : ""}</div>`);
     const me = root, on = () => me.isConnected && root === me && !end, say2 = (t, d, bad, bt) => { $("[data-st]", me).textContent = t; $("[data-sd]", me).textContent = d; $("[data-ss]", me).classList.toggle("brx-ok", !bad); $("[data-son]", me).hidden = !bt; };
-    if (own) { $("[data-cmd]", me).textContent = KIOSK(); setupGo($("[data-setup]", me), b); } api("lbl").then((j) => { lbSet(j.lb); const z = $("[data-ssz]", me); if (z) z.textContent = dim(cfg().sz).join("×"); }, () => {});
+    if (own) { $("[data-cmd]", me).textContent = KIOSK(); setupGo($("[data-setup]", me), b); } api("lbl").then((j) => { lbSet(j.lb); frame(); if (cfg().st) art(); const z = $("[data-ssz]", me); if (z) z.textContent = dim(cfg().sz).join("×"); }, () => {});
     const ready = () => say2("جاهز للطباعة", ask ? "المتصفح عم يسأل قبل كل طباعة. لحتى يطبع لحالو، افتح الصفحة من أيقونة «طباعة اللصاقات» يلي عسطح المكتب." : "اترك هالصفحة مفتوحة والكمبيوتر صاحي. أي منتج بتحفظو من الهاتف، لصاقاتو بتطلع لحالها.");
-    async function put(rows, sz, pr, st) {
-      if (st) await Promise.race([art(), nap(6000)]);
-      const f = document.createElement("iframe"); f.title = "طباعة"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = sheet(rows.map(toL), 0, 0, { sz, pr, st }); document.body.appendChild(f); await Promise.race([ld, new Promise((r) => setTimeout(r, 5000))]); await new Promise((r) => setTimeout(r, 250));
-      const t = Date.now(); f.contentWindow.focus(); f.contentWindow.print(); ask = Date.now() - t > 2500 + rows.reduce((a, r) => a + r.q, 0) * 30 ? 1 : 0; setTimeout(() => f.remove(), 60e3);
+    // (v900) إطار واحد جاهز من قبل: الأسطر بتنحط فيه وبتنطبع بلحظتها (كان ينعمل إطار جديد لكل طباعة وينطر ربع ثانية). srcdoc لازم: about:blank بيرسم اللصاقة بمقاسات غلط
+    let W = null; const frame = () => { if (W && W.f.isConnected) return W; const f = document.createElement("iframe"); f.title = "طباعة"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = "<!doctype html><title>لصاقات KO SPORT</title>"; document.body.appendChild(f); return (W = { f, ld }); };
+    // الطابور: كروم بيضيّع الطباعة إذا يلي قبلها لسا ما خلصت، وما بيقول (انفحص على ويندوز حقيقي 31/12/2026). فبعد كل طباعة منستنى على قدّها (busy)، ويلي بيوصل بهالوقت بيطلع سوا بالطباعة يلي بعدها.
+    // ko_brpq = يلي وصل ولسا ما انطبع: إذا انسكّرت النافذة بهاللحظة، بينطبع أول ما تنفتح. كمية كبيرة: أول 40 بتبلّش تطلع دغري، والباقي بعدها
+    let busy = Math.min(+ls.get("ko_brbz", 0) || 0, Date.now() + 60e3), going = 0, cap = 40, now = []; const LINE = [], sum = (R) => R.reduce((a, r) => a + r.q, 0), same = (x, f) => x.sz === f.sz && x.pr === f.pr && x.st === f.st;
+    const keep = () => { if (!end) ls.set("ko_brpq", [...now, ...LINE].filter((x) => x.op).slice(0, 60)); }, idle = () => !LINE.length && !going && Date.now() > busy;
+    const left = () => { for (const x of ls.get("ko_brpq", []) || []) if (x && x.op && Array.isArray(x.rows) && x.rows.length && Date.now() - x.at < 7 * 864e5) put(x); };
+    function put(x) { LINE.push({ nm: x.rows[0].n, all: sum(x.rows), kn: x.rows.length, ...x }); if (x.op) keep(); return pump(); }
+    async function pump() {
+      if (going) return; going = 1; await null; try { while (LINE.length && !end) {
+        const z = busy - Date.now(); if (z > 0) { await nap(z); continue; }
+        const f = LINE[0], R = [], D = []; let all = 0; for (const x of LINE) { if (!same(x, f)) break; all += sum(x.rows); } let room = all > cap * 2 ? cap : 1e6;
+        while (room > 0 && LINE.length && same(LINE[0], f)) { const x = LINE[0], r = x.rows[0], q = Math.min(r.q, room); R.push({ ...r, q }); now.push({ ...x, rows: [{ ...r, q }] }); room -= q; if (q < r.q) x.rows = [{ ...r, q: r.q - q }, ...x.rows.slice(1)]; else if (x.rows.length > 1) x.rows = x.rows.slice(1); else D.push(LINE.shift()); }
+        try { await put1(R, f.sz, f.pr, f.st); } catch (e) {} now = []; cap = LINE.length ? 200 : 40; keep(); for (const x of D) if (x.op) log.unshift([Date.now(), x.all, x.nm, x.kn]); logs();
+      } } finally { going = 0; }
     }
-    const one = () => { const c = cfg(); return put([{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], c.sz, c.pr, c.st); };
-    async function tick() {
-      if (!on()) { if (wl) wl.release().catch(() => {}); return; } let wait = Date.now() - hot < 600e3 ? 700 : 1200; // (v896) صاحب المتجر: «تنطبع فوراً بدون أي تأخير» — منسأل كل أقل من ثانية (كان 2000/4000)
+    async function put1(rows, sz, pr, st) {
+      if (st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]);
+      const P = rows.map(toL), w = frame(); await Promise.race([w.ld, nap(5000)]); const d = w.f.contentDocument, v = w.f.contentWindow, t = Date.now(), k = sum(rows); d.replaceChild(d.adoptNode(new DOMParser().parseFromString(sheet(P, 0, 0, { sz, pr, st }), "text/html").documentElement), d.documentElement);
+      const fin = new Promise((r) => v.addEventListener("afterprint", r, { once: true })); v.focus(); v.print(); const ms = Date.now() - t; ask = ms > 2500 + k * 30 ? 1 : 0; if (ms < 60) await Promise.race([fin, nap(8000 + k * 30)]); // (رجع قبل ما يطبع: ممنوع نبدّل المحتوى قبل ما يخلص)
+      busy = Date.now() + Math.min(4, Math.max(1, ms / (350 + k * 20))) * (1200 + k * 250); ls.set("ko_brbz", busy); // قديش بيلزم كروم ليسلّم الطابعة: أكتر من ضعف يلي طلع بالفحص، وأكتر إذا الكمبيوتر بطيء
+    }
+    const one = () => { const c = cfg(); return put({ rows: [{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], sz: c.sz, pr: c.pr, st: c.st }); };
+    // خبر «انطبع» للسيرفر: بالخلفية، والطباعة ما بتنطرو. ما وصل؟ بينعاد لحالو. AK = يلي وصل خبرو أو عالطريق: السيرفر ما عاد يبعتو
+    const AK = new Set(); async function ack(j) { AK.add(j.op); for (let i = 0; i < 6; i++) { try { return (await api("jobs", { op: j.op, s: id, st: sid, ...(j.a0 ? { a0: j.a0 } : {}), ...(j.fa ? { fa: 1 } : {}) }, 9000)).ok; } catch (e) { if (!e.net) return 0; await nap(1000 * 2 ** i); } } AK.delete(j.op); return 0; }
+    const logs = () => { const l = $("[data-sl]", me); l.hidden = !log.length; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");}
+    let kick = null, nx = 0; const next = (ms) => { clearTimeout(nx); nx = setTimeout(tick, ms); }, wakeUp = () => { if (kick) kick(); }; addEventListener("online", wakeUp); if (navigator.connection) navigator.connection.addEventListener("change", wakeUp); // النت انقطع ورجع (أو تبدّل الـ VPN): الخط القديم مات، منفتح غيرو فوراً
+    let q = 0, u = 0, far = 0, bad = 0, nth = 0; async function tick() { // أول سؤال بلا ما يمسك الخط: لحتى تطلع «جاهز» فوراً
+      if (!on()) { if (wl) wl.release().catch(() => {}); return; } let wait = 0;
       try {
-        const fu = Date.now() - lf > 15e3; if (fu) lf = Date.now(); const q = [fu && "f=1", sid && "st=" + sid, "q=" + sq].filter(Boolean).join("&"), { jobs, off: o, v, q: q2 } = await api("jobs?" + q); if (!on()) return tick(); off = !!o; if (!o && q2) sq = q2; if (v > VER && !jobs.length && !test) { let u = [0, 0, 0]; try { u = JSON.parse(sessionStorage.ko_up) || u; } catch (e) {} if (u[0] !== v) u = [v, 0, 0]; if (u[1] < 5 && Date.now() - u[2] > 9000) { try { sessionStorage.ko_up = JSON.stringify([v, u[1] + 1, Date.now()]); return location.reload(); } catch (e) {} } } // نزل إصدار جديد (أول مرة بتفتح النسخة المحفوظة، والتانية الجديدة)
-        if (o) { say2("الطباعة هلق على كمبيوتر تاني", `اللصاقات عم تطلع من «${o}». الطابعة موصولة هون؟ اكبس الزر.`, 1, 1); return void setTimeout(tick, 8000); }
-        for (const j of jobs) {
-          const dn = ls.get("ko_brjd", []); if (dn.includes(j.op)) continue; const k = j.rows.reduce((a, r) => a + r.q, 0); if (!(await api("jobs", { op: j.op, s: id, st: sid })).ok) continue; if (!on()) return tick();
-          ls.set("ko_brjd", [j.op, ...dn].slice(0, 60)); say2(`عم نطبع ${lbl(k)}…`, ""); await put(j.rows, j.sz, j.pr, j.st); hot = Date.now(); wait = 700; log.unshift([hot, k, j.rows[0].n, j.rows.length]); const l = $("[data-sl]", me); l.hidden = false; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");
+        const t0 = Date.now(), r = await Promise.race([api(`jobs?w=${nth++ ? 20000 : 0}${sid ? "&st=" + sid : ""}&q=${q}&u=${u}${Date.now() - far < 600e3 ? "&h=1" : ""}&x=${[...AK].slice(-30).join(",")}`, null, 26000), new Promise((k) => (kick = k))]); kick = null; if (!on() || !r) return next(r ? 0 : 200); const { jobs, off: o, v } = r; bad = 0; off = !!o; if (!o) { q = r.q || q; u = r.u || u; if (r.h) far = Date.now(); } if (!r.hw || (nth > 1 && Date.now() - t0 < 200)) wait = jobs.length ? 0 : 1200;
+        if (v > VER && !jobs.length && !test && idle()) { let y = [0, 0, 0]; try { y = JSON.parse(sessionStorage.ko_up) || y; } catch (e) {} if (y[0] !== v) y = [v, 0, 0]; if (y[1] < 5 && Date.now() - y[2] > 9000) { try { sessionStorage.ko_up = JSON.stringify([v, y[1] + 1, Date.now()]); return location.reload(); } catch (e) {} } } // نزل إصدار جديد (أول مرة بتفتح النسخة المحفوظة، والتانية الجديدة)
+        if (o) { say2("الطباعة هلق على كمبيوتر تاني", `اللصاقات عم تطلع من «${o}». الطابعة موصولة هون؟ اكبس الزر.`, 1, 1); return next(8000); }
+        const dn = ls.get("ko_brjd", []), N = jobs.filter((j) => j.fr && !dn.includes(j.op)); for (const j of jobs) if (dn.includes(j.op)) ack(j); // جديد (من ثواني): بينطبع دغري والخبر بيروح سوا
+        if (!N.length) for (const j of jobs) if (!dn.includes(j.op) && (await ack(j))) N.push(j); if (!on()) return tick(); // قديم (كان الكمبيوتر مسكّر): بيتأكد من السيرفر أول، ممكن انلغى
+        if (N.length) {
+          ls.set("ko_brjd", [...N.map((j) => j.op), ...dn].slice(0, 60)); for (const j of N) { if (j.fr) ack(j); put({ op: j.op, at: Date.now(), rows: j.rows, sz: j.sz, pr: j.pr, st: j.st }); }
         }
         if (test) { test = 0; say2("عم تطلع لصاقة تجربة…", ""); await one(); }
-        ready(); if (!jobs.length && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
-      } catch (e) { wait = 8000; if (on()) e.st === 401 && !own ? say2("هالكمبيوتر بدو تركيب من جديد", "من حسابك بالموقع: «شغّل الطابعة على هالكمبيوتر».", 1) : e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
-      setTimeout(tick, wait);
+        ready(); if (!jobs.length && idle() && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
+      } catch (e) { wait = Math.min(8000, 1000 * 2 ** bad++); if (on()) e.st === 401 && !own ? say2("هالكمبيوتر بدو تركيب من جديد", "من حسابك بالموقع: «شغّل الطابعة على هالكمبيوتر».", 1) : e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : bad > 1 && say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
+      next(wait);
     }
     const wake = async () => { try { if (navigator.wakeLock && !document.hidden) wl = await navigator.wakeLock.request("screen"); } catch (e) {} }; document.addEventListener("visibilitychange", function v() { if (!on()) return document.removeEventListener("visibilitychange", v); wake(); });
     me.addEventListener("click", async (e) => {
-      let x; if ((x = e.target.closest("[data-son]"))) { x.disabled = true; try { await api("st-on", { id: sid }); say2("لحظة…", ""); } catch (er) { H.toast(esc(er.message)); } x.disabled = false; }
+      let x; if ((x = e.target.closest("[data-son]"))) { x.disabled = true; try { await api("st-on", { id: sid }); say2("لحظة…", ""); nth = 0; if (kick) kick(); else next(0); } catch (er) { H.toast(esc(er.message)); } x.disabled = false; }
       if (e.target.closest("[data-scp]")) { try { await navigator.clipboard.writeText(KIOSK()); H.toast("انتسخ ✓"); } catch (er) { const r = document.createRange(); r.selectNodeContents($("[data-cmd]", me)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); H.toast("حدّدتلك الأمر، اكبس Ctrl+C"); } }
       if (e.target.closest("[data-stest]")) { await one(); if (!off && !end) ready(); }
     });
-    wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else tick(); // آخر نافذة انفتحت هي يلي بتطبع
+    wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); left(); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else { left(); tick(); } // آخر نافذة انفتحت هي يلي بتطبع
   }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
-  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=899"; s.onload = go; document.head.appendChild(s); }
+  function setupGo(box, b) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=900"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;
