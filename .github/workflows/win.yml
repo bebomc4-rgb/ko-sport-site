@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-2022]
+        os: [windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm i --prefix C:\ko html-rewriter-wasm@0.4.1 --no-audit --no-fund
         shell: cmd
-      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\run.ps1
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File C:\ko\win\appdl.ps1
         env: { KO_DEF: "${{ matrix.os == 'windows-2025' && '1' || '' }}" }
         shell: cmd
         continue-on-error: true

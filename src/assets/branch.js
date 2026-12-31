@@ -901,7 +901,7 @@
   // شكل اللصاقة (v894، صاحب المتجر 30/12/2026: «شكل الدراغون هوي نفسو الباركود»). الرسمات بـ lblart.js و lblart2.js (من tools/labels/art.py)، بتتحمّل لصاحب المتجر بس ولما تلزم، وإذا ما وصلت بتطلع اللصاقة العادية
   // 1 و2 و3 = الأشكال الأولى (v894، lblart.js)، و4 لـ 7 = الجداد (v899، lblart2.js): باركودهن أقصر، فبيقعد كلو جوّا الرسمة. (صاحب المتجر: «خلي اللصاقات السابقة لا تشيلها، وأنا بختار من الكل من الموقع»)
   const ST = ["عادي", "التنين هوي الباركود", "التنين، ووجهو أسود", "التنين جنب الباركود", "التنين، والباركود على قدّو", "على قدّو، ووجهو أسود", "لوغو KO الموصول", "كلمة KO SPORT"], ORD = [1, 4, 2, 5, 6, 7, 3, 0], stOk = (sz) => { const [w, h] = dim(sz); return w >= 40 && h >= 25; }; // لصاقة أصغر: العادي بس
-  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=900", "/assets/lblart2.js?v=900"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
+  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=901", "/assets/lblart2.js?v=901"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
   let CV = 0; const FNT = "Arial,Tahoma,sans-serif", tw = (t) => { CV = CV || document.createElement("canvas").getContext("2d"); CV.font = "700 100px " + FNT; return CV.measureText(t).width / 96; }; // (96 = 4% احتياط: الخط الصغير عالطابعة بيطلع أعرض شوي)
   function fit(t, W, H, max, min) { const L = t.split(/ +/).filter(Boolean).map(tw), sp = tw(" "); for (let f = max; f > min; f -= 0.5) { let n = 1, x = 0, big = 0; for (const q of L) { if (q * f > W) big = 1; if (x && x + (sp + q) * f > W) { n++; x = q * f; } else x += (x ? sp + q : q) * f; } if (!big && n * 1.17 * f <= H) return f; } return min; } // أكبر خط بيساع النص بمربعو
   // إنكليزي وأرقام جوّا العربي بترتيبهن الصح («12 oz» مو «oz 12»)، ومقاس متل «42-43» ما بينقسم على سطرين
@@ -956,7 +956,7 @@
 
   // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
   // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
-  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=900".slice(3); // (tools/release.sh بيزيد الرقم)
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=901".slice(3); // (tools/release.sh بيزيد الرقم)
   const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
   function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), lb: c, rows: P.map((l) => ({ k: l.k, c: l.code, ...(l.e ? { e: l.e } : {}), n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
   const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
@@ -1019,10 +1019,10 @@
       clearTimeout(drT); if (!on()) return; if (!drOn()) return drUi(); const was = !!DR + drs; drs = await perm(); drUi();
       if (drs !== "denied") { try { const j = await knock("/i", null, drs === "prompt" ? 9e5 : 6000); DR = j.ok && j.w > 0 && j.x > 0 ? j : null; drs = "granted"; } catch (e) { DR = null; drs = await perm(); } } if (!on()) return; drUi(); if (was !== !!DR + drs) wakeUp(); if (DR && late) { late = 0; one(); } clearTimeout(drT); drT = setTimeout(drGo, DR ? 240e3 : drs === "prompt" ? 900e3 : 20e3);
     }
-    async function door(R, f) {
+    async function door(R, f) { // (طابعة 203: الصورة دايماً 8 نقاط بالمم بالزبط، متل ما هي مرسومة، ولو قال التعريف 199 بدل 200: وإلا خطوط الباركود بتطلع مو متساوية)
       if (f.st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]); const key = id + "." + ++seq, c = { sz: f.sz, pr: f.pr, st: f.st };
       for (let i = 0; i < 2; i++) {
-        const { w, h } = DR, L = []; for (const r of R) { const l = toL(r), k = JSON.stringify([l.name, l.opt, l.code, l.e, f.pr ? l.p : 0, f.st, f.sz, w, h]); let b = PIC.get(k); if (!b) { b = await pic(l, c, w, h); if (PIC.size > 400) PIC.clear(); PIC.set(k, b); } L.push([r.q, b]); }
+        const [a, b1] = dim(f.sz), [w, h] = DR.x > 190 && DR.x < 215 ? [Math.round(a * 8), Math.floor(b1 * 8 + 1e-6)] : [DR.w, DR.h], L = []; for (const r of R) { const l = toL(r), k = JSON.stringify([l.name, l.opt, l.code, l.e, f.pr ? l.p : 0, f.st, f.sz, w, h]); let b = PIC.get(k); if (!b) { b = await pic(l, c, w, h); if (PIC.size > 400) PIC.clear(); PIC.set(k, b); } L.push([r.q, b]); }
         let j; try { j = await knock("/p?" + key, pack(L, w, h), 15000); } catch (e) { continue; } // ما رد؟ نفس الرقم مرة تانية: إذا كان انطبع بيقول «تمام» وما بيعيد
         if (j.ok) return 1; if (i || !/^size/.test(j.er || "")) break; const n = await knock("/i", null, 6000).catch(() => 0); if (n && n.w > 0) DR = n; if (!n || !fits(f.sz)) return 0; // (تغيّر قياس الطابعة)
       }
@@ -1071,7 +1071,7 @@
     wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); left(); drGo(); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else { left(); drGo(); tick(); } // آخر نافذة انفتحت هي يلي بتطبع
   }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
-  function setupGo(box, b, st) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, st, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=900"; s.onload = go; document.head.appendChild(s); }
+  function setupGo(box, b, st) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, st, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=901"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;
