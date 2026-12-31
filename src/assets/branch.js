@@ -1032,7 +1032,7 @@
       const x = $("[data-dr]", me), bx = (t, d, b) => `<div class="brx-box" style="border:2px solid var(--green)"><b>${t}</b><small style="display:block;margin-top:4px;line-height:1.7">${d}</small>${b || ""}</div>`, k = [drOn(), !!DR, drs].join(); if (!x || k === drk) return; drk = k; // (نفس الحالة: ما منعيد الرسم، ممكن يكون عم ينزّل الملف)
       if (drOn()) { x.innerHTML = DR ? `<p class="brx-note" style="margin:0 0 12px">الطباعة السريعة شغّالة ✓</p>` : drs === "prompt" ? bx("بقي كبسة وحدة", "فوق بهالنافذة طلع سؤال (Access other apps and services on this device). اكبس <b>Allow</b> («السماح»)، وبتصير اللصاقة تطلع بأقل من نص ثانية.", '<button type="button" class="btn btn-ghost" data-drq style="margin-top:12px">ما طلع السؤال؟ اسأل من جديد</button>') : drs === "denied" ? bx("الطباعة السريعة موقّفة", "انكبس Block («حظر») عالسؤال، فاللصاقات عم تطلع أبطأ شوي. لترجّعها: افتح ملف الطابعة من جديد، واكبس <b>Allow</b> («السماح»).", '<div data-setup2 style="margin-top:12px"></div>') : drs ? bx("الطباعة السريعة ما عم ترد", "اللصاقات عم تطلع من المتصفح، أبطأ شوي. أعد تشغيل الكمبيوتر، وإذا ضلّت افتح ملف الطابعة من جديد.", '<div data-setup2 style="margin-top:12px"></div>') : ""; }
       else x.innerHTML = /Windows NT/.test(navigator.userAgent) && !own ? bx("خلّي اللصاقة تطلع بنص ثانية", "ملف واحد بتفتحو مرة وحدة على هالكمبيوتر. بلاه الطباعة ماشية، بس أبطأ شوي.", '<div data-setup2 style="margin-top:12px"></div>') : "";
-      const s = $("[data-setup2]", me); if (s) setupGo(s, b, own ? null : ls.get("ko_stk", ""));
+      const s = $("[data-setup2]", me); if (s) own ? setupGo(s, b) : (s.innerHTML = '<button type="button" class="btn btn-red" style="width:100%" data-file>نزّل الملف</button>');
     }
     async function put1(rows, sz, pr, st) {
       if (st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]);
@@ -1065,11 +1065,14 @@
     me.addEventListener("click", async (e) => {
       let x; if ((x = e.target.closest("[data-son]"))) { x.disabled = true; try { await api("st-on", { id: sid }); say2("لحظة…", ""); qk = 1; if (kick) kick(); else next(0); } catch (er) { H.toast(esc(er.message)); } x.disabled = false; }
       if (e.target.closest("[data-scp]")) { try { await navigator.clipboard.writeText(KIOSK()); H.toast("انتسخ ✓"); } catch (er) { const r = document.createRange(); r.selectNodeContents($("[data-cmd]", me)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); H.toast("حدّدتلك الأمر، اكبس Ctrl+C"); } }
+      if (e.target.closest("[data-file]") && !window.open(location.pathname + "?file=1", "_blank")) location.href = location.pathname + "?file=1"; // نافذة عادية: هالنافذة ما فيها زر تنزيلات، والملف بيختفي بعد كم ثانية (انشاف على ويندوز حقيقي)
       if (e.target.closest("[data-drq]")) drGo();
       if (e.target.closest("[data-stest]")) { await one(); if (!off && !end) ready(); }
     });
     wake(); if (navigator.locks) navigator.locks.request("ko-brprint", { steal: true }, () => new Promise((r) => { const t = setInterval(() => { if (!on()) { clearInterval(t); r(); } }, 1000); left(); drGo(); tick(); })).catch(() => { if (me.isConnected && root === me) { say2("صفحة الطباعة مفتوحة بنافذة تانية", "هديك هي يلي بتطبع. فيك تسكّر هي.", 1); } end = 1; }); else { left(); drGo(); tick(); } // آخر نافذة انفتحت هي يلي بتطبع
   }
+  // (v902) ملف الطابعة من نافذة الطباعة نفسها، بمفتاحها وبلا دخول على الحساب: صفحة لحالها بنافذة عادية (?file=1)
+  function fileP(b) { document.title = "ملف الطابعة"; shell(`<div data-stn><h1 class="page-title" style="margin-bottom:10px">خلّي اللصاقة تطلع بنص ثانية</h1><div class="brx-box"><p class="brx-note">ملف واحد بتفتحو مرة وحدة على هالكمبيوتر.</p><div data-setup></div></div></div>`); setupGo($("[data-setup]", root), b, ls.get("ko_stk", "")); }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
   function setupGo(box, b, st) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, st, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=901"; s.onload = go; document.head.appendChild(s); }
 
@@ -1087,5 +1090,5 @@
     if ((x = at("[data-savecost]"))) { const set = {}; for (const [k, v] of Object.entries(O.ch)) { const n = lat(v).trim(); if (n && !(parseFloat(n) >= 0)) return H.toast("في كلفة مو رقم، صلّحها"); set[k] = n === "" ? "" : parseFloat(n); } return run(async () => { const j = await api("cost", { set }); O.d.cost = j.cost; O.ch = {}; H.toast("انحفظت الكلفة ✓"); if (live()) { x.textContent = "احفظ"; list(); } }); }
   }
 
-  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.sub === "print" && (H.own || ls.get("ko_stk", "") || /[?&]st=/.test(location.search)) ? station(b) : H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
+  window.KOBranch = { open(host, el, b) { H = host; app = el; if (!document.getElementById("brx-css")) { const s = document.createElement("style"); s.id = "brx-css"; s.textContent = CSS; document.head.appendChild(s); } T = null; if (BR[b]) H.sub === "print" && (H.own || ls.get("ko_stk", "") || /[?&]st=/.test(location.search)) ? (ls.get("ko_stk", "") && /[?&]file=1/.test(location.search) ? fileP(b) : station(b)) : H.own && H.sub === "tags" ? tags(b) : cashier(b); else if (b === "test") tester(); else owner(); } };
 })();
