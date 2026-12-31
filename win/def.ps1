@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+﻿# هل مضاد الفيروسات بالويندوز بيعترض على ملف الطابعة وبرنامج «الباب»؟ (v901) بيشغّل Defender (أجهزة GitHub مطفي عليها)، وبيتأكد إنو شغّال بملف تجربة معروف (EICAR)، وبعدين بيفحص ملفاتنا وبيشغّل الباب.
+$ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Get-Service WinDefend, WdNisSvc, Sense, SecurityHealthService -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "SVC $($_.Name) $($_.Status) $($_.StartType)" }
 foreach ($k in 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection', 'HKLM:\SOFTWARE\Microsoft\Windows Defender', 'HKLM:\SOFTWARE\Microsoft\Windows Defender\Features') { Get-ItemProperty $k -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "REG $k $(($_.PSObject.Properties | Where-Object { $_.Name -match 'Disable|Tamper|Passive' } | ForEach-Object { $_.Name + '=' + $_.Value }) -join ' ')" } }
 $s = Get-MpComputerStatus -ErrorAction SilentlyContinue; Write-Host "STATUS service $($s.AMServiceEnabled) rt $($s.RealTimeProtectionEnabled) sig $($s.AntivirusSignatureVersion) mode $($s.AMRunningMode)"
