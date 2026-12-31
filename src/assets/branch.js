@@ -1012,12 +1012,12 @@
     }
     // (v901) «الباب» (DOOR بـ print-setup.txt): برنامج صغير على هالكمبيوتر، منعطيه صورة اللصاقة وبيسلّمها للطابعة بأقل من عشر ثانية. كروم لحالو بياخد من نص لثانية ونص.
     // المتصفح بيسأل عنو مرة وحدة (Allow). مو مركّب، ما رد، أو قياس الطابعة غير قياس اللصاقة: الطباعة من كروم متل قبل
-    let DR = null, drs = "", drk = "", drT = 0, seq = 0; const PIC = new Map(), drOn = () => !!ls.get("ko_dr", 0), fits = (sz) => { if (!DR || /^a/.test(sz)) return false; const [w, h] = dim(sz); return Math.abs((DR.w / DR.x) * 25.4 - w) < 1.3 && Math.abs((DR.h / DR.y) * 25.4 - h) < 1.3; };
+    let DR = null, drs = "", drk = "", drT = 0, seq = 0, late = 0; const PIC = new Map(), drOn = () => !!ls.get("ko_dr", 0), fits = (sz) => { if (!DR || /^a/.test(sz)) return false; const [w, h] = dim(sz); return Math.abs((DR.w / DR.x) * 25.4 - w) < 1.3 && Math.abs((DR.h / DR.y) * 25.4 - h) < 1.3; };
     async function knock(p, body, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch("http://127.0.0.1:47113" + p, { method: body ? "POST" : "GET", body, cache: "no-store", signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
-    const perm = async () => { try { return (await navigator.permissions.query({ name: "loopback-network" })).state; } catch (e) { return "granted"; } }; // (متصفح أقدم: ما بيسأل)
+    const perm = async () => { for (const name of ["loopback-network", "local-network-access"]) try { return (await navigator.permissions.query({ name })).state; } catch (e) {} return "granted"; }; // (متصفح أقدم: ما بيسأل)
     async function drGo() {
       clearTimeout(drT); if (!on()) return; if (!drOn()) return drUi(); const was = !!DR + drs; drs = await perm(); drUi();
-      if (drs !== "denied") { try { const j = await knock("/i", null, drs === "prompt" ? 9e5 : 6000); DR = j.ok && j.w > 0 && j.x > 0 ? j : null; drs = "granted"; } catch (e) { DR = null; drs = await perm(); } } if (!on()) return; drUi(); if (was !== !!DR + drs) wakeUp(); clearTimeout(drT); drT = setTimeout(drGo, DR ? 240e3 : drs === "prompt" ? 900e3 : 20e3);
+      if (drs !== "denied") { try { const j = await knock("/i", null, drs === "prompt" ? 9e5 : 6000); DR = j.ok && j.w > 0 && j.x > 0 ? j : null; drs = "granted"; } catch (e) { DR = null; drs = await perm(); } } if (!on()) return; drUi(); if (was !== !!DR + drs) wakeUp(); if (DR && late) { late = 0; one(); } clearTimeout(drT); drT = setTimeout(drGo, DR ? 240e3 : drs === "prompt" ? 900e3 : 20e3);
     }
     async function door(R, f) {
       if (f.st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]); const key = id + "." + ++seq, c = { sz: f.sz, pr: f.pr, st: f.st };
@@ -1056,7 +1056,7 @@
         if (N.length) {
           ls.set("ko_brjd", [...N.map((j) => j.op), ...dn].slice(0, 60)); for (const j of N) { const x = { op: j.op, at: Date.now(), rows: j.rows, sz: j.sz, pr: j.pr, st: j.st }; if (j.fr) { AK.add(j.op); if (fits(j.sz)) Promise.race([new Promise((r) => (x.end = r)), nap(1200)]).then(() => ack(j)); else ack(j); } put(x); }
         }
-        if (test) { test = 0; (async () => { for (let i = 0; i < 120 && drOn() && !DR && drs !== "denied" && on(); i++) await nap(500); if (on()) await one(); })(); }
+        if (test) { test = 0; (async () => { for (let i = 0; i < 120 && drOn() && !DR && drs !== "denied" && on(); i++) await nap(500); if (drOn() && !DR) late = 1; if (on()) await one(); })(); } // (Allow تأخر أكتر من دقيقة: التجربة من كروم، ولما ينكبس بتطلع وحدة تانية)
         ready(); if (!jobs.length && idle() && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
       } catch (e) { qk = 1; wait = Math.min(8000, 1000 * 2 ** bad++); if (on()) e.st === 401 && !own ? say2("هالكمبيوتر بدو تركيب من جديد", "من حسابك بالموقع: «شغّل الطابعة على هالكمبيوتر».", 1) : e.st === 401 || e.st === 403 ? say2("لازم تسجّل دخول", "ادخل على حسابي وسجّل دخول، وارجع افتح الصفحة.", 1) : bad > 1 && say2("ما في اتصال، عم نجرّب من جديد", e.message, 1); }
       next(wait);
