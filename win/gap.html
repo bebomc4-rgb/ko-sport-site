@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>GAP</title><body><script>
+const J = (x) => fetch("/log", { method: "POST", body: JSON.stringify(x) }), nap = (ms) => new Promise((r) => setTimeout(r, ms)), CSS = "<style>@page{size:40mm 25mm;margin:0}html,body{margin:0}.l{width:40mm;height:25mm;overflow:hidden;break-after:page;font:10pt Tahoma}.l:last-child{break-after:auto}</style>";
+const mk = async () => { const f = document.createElement("iframe"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = "<!doctype html><title>x</title>"; document.body.appendChild(f); await ld; return f; };
+const fill = (f, n) => { const d = f.contentDocument; d.documentElement.innerHTML = "<head>" + CSS + "</head><body>" + Array.from({ length: n }, (_, i) => `<div class="l">N${n} P${i}</div>`).join("") + "</body>"; };
+const pr = async (f, n) => { fill(f, n); const v = f.contentWindow, t = Date.now(), e = new Promise((r) => v.addEventListener("afterprint", r, { once: true })); v.print(); const ms = Date.now() - t; if (ms < 60) await Promise.race([e, nap(8000)]); return [n, t, Date.now()]; };
+(async () => { await nap(2500); await J({ v: "start" }); const F = await mk(); await pr(F, 1); await nap(4000); let n = 1; const G = [0, 100, 200, 300, 450, 650, 900];
+  for (const mode of ["same", "new"]) { for (const g of G) { const a = await pr(mode === "same" ? F : await mk(), ++n); await nap(g); const b = await pr(mode === "same" ? F : await mk(), ++n); await J({ mode, g, a, b }); await nap(4500); } }
+  { const R = []; for (let i = 0; i < 5; i++) { R.push(await pr(F, ++n)); await nap(350); } await J({ mode: "five350", R }); await nap(6000); }
+  await J({ v: "end" }); })();
+</script>
