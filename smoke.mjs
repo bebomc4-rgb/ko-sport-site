@@ -70,5 +70,8 @@ for (const [path, re, want = 200] of checks) {
   const w2 = (await import(pathToFileURL(new URL("./dist/_worker.js", import.meta.url).pathname).href + "?p=" + Date.now())).default;
   for (const u of ["/api/product-info?id=smoke-p", "/api/catalog/search?q=" + encodeURIComponent("قفاز"), "/api/catalog"]) { const t = await (await w2.fetch(new Request("https://ko-sport.online" + u), env, ctx)).text(), ok = /جلد/.test(t) && !/السعر"|سعر البيع|27 ?(\$|دولار)|قفاز قديم/.test(t); if (!ok) bad++; console.log(`${ok ? "✅" : "❌"} بلا سعر بالمواصفات: ${u.split("?")[0]}`); } }
 await Promise.race([Promise.all(waits), new Promise((r) => setTimeout(r, 3000))]);
+{ // (v909) متغيّر بلا تعريف بملفات المتصفح: node --check ما بيمسكو، والصفحة بتوقف
+  const { undef } = await import("./tools/undef.mjs"), L = ["src/sw.js", "src/go-sw.js", ...fs.readdirSync(new URL("./src/assets/", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => "src/assets/" + f)].flatMap((f) => undef(fs.readFileSync(new URL("./" + f, import.meta.url), "utf8")).map((x) => f + " ← " + x)); if (L.length) { bad++; console.log("❌ متغيّر بلا تعريف: " + L.join("، ")); } else console.log("✅ ما في متغيّر بلا تعريف");
+}
 console.log(bad ? `❌ ${bad} فحص فشل — لا ترفع` : `✅ كل الفحوص مرقت (ko-v${ver})`);
 process.exit(bad ? 1 : 0);
