@@ -3841,9 +3841,12 @@ async function brTag(env, request, ctx, o) {
   return { ok: true, item: brRow(p, p.price), batch, site, add, ...(job ? { job } : {}), ...(fx ? { fx } : {}), ...(av ? { av: brAvOut(av.res, new Map([[p.id, p]])) } : {}) };
 }
 // [[المنتج، النوع، كم لصاقة]] ← أسطر اللصاقات. الصنف يلي ما إلو باركود من عنا بينعملو واحد (نفس الصنف دايماً نفس الباركود)
+// (v903، صاحب المتجر 1/1/2027: «خليني أقدر احذف يلي عليها باركود») {المنتج: إيمت شالو}: بيرجع لـ«بلا باركود». الرقم نفسو بيضل شغّال، فاللصاقات المطبوعة ما بتخرب. أول ما ينطبعلو من جديد بيرجع لحالو
+const brHid = async (env, fn) => { const H = (await env.STORE.get("brcfg:hid", "json")) || {}; if (fn(H)) await env.STORE.put("brcfg:hid", JSON.stringify(H)); return H; };
 async function brRows(env, who, L) {
+  const hid = brHid(env, (H) => { let n = 0; for (const [p] of L) if (H[p.id]) { delete H[p.id]; n++; } return n; }).catch(() => 0);
   const rows = []; for (let i = 0; i < L.length; i += 8) rows.push(...(await Promise.all(L.slice(i, i + 8).map(async ([p, opt, q]) => { const k = p.id + (opt ? "|" + opt : ""), n = clip(p.name, 90), pr = brPrice(p, opt), long = async () => { const { c, cur } = await brGen(env, k); if (!cur || cur.nm !== n || cur.pr !== pr) await env.STORE.put("brb:" + c, "1", { metadata: { k, ...who, at: (cur && cur.at) || Date.now(), nm: n, pr, g: 1 } }); return c; }, [c, e] = await Promise.all([long(), brShort(env, k, n, pr, who).catch(() => "")]); return { k, c, ...(e ? { e } : {}), n, o: opt, p: pr == null ? null : pr, q }; }))));
-  return rows;
+  await hid; return rows;
 }
 const pjRows = (L) => (Array.isArray(L) ? L : []).slice(0, 200).map((r) => ({ k: clip(r && r.k, 200), c: clip(r && r.c, 13), ...(r && /^2\d{7}$/.test(r.e) ? { e: r.e } : {}), n: clip(r && r.n, 90), o: clip(r && r.o, 60), p: r && r.p != null && isFinite(+r.p) ? +r.p : null, q: Math.round(+(r && r.q)) })).filter((r) => r.k && /^\d{13}$/.test(r.c) && r.q >= 1 && r.q <= 5000);
 // (v837) الطباعة من الهاتف: الهاتف بيبعت طلب (brj:<وقت>:<op>)، وصفحة الطباعة المفتوحة عالكمبيوتر بتسحبو، بتحجزو (brk1:<op>) وبتطبعو. الحجز قبل الطباعة: ولا طلب بينطبع مرتين.
@@ -3863,9 +3866,9 @@ const pjState = async (env, op) => (await pjGet("s:" + op)) || (await env.STORE.
 const pjSet = async (env, op, v) => { await pjPut("s:" + op, v); await env.STORE.put("brk1:" + op, JSON.stringify(v), { expirationTtl: 9 * 86400 }); }; // (لازم يضل أطول من عمر الطلب، لحتى ما ينطبع مرتين)
 // (v892، صاحب المتجر 29/12/2026: «بدي لما دخّل بضاعة جديدة أو اجرد وبدي طالع لصاقات، تكون فورية!!! بدون تدخل مني») كل حفظ بيعمل طلب طباعة لحالو بالسيرفر نفسو (au: 1)،
 // فالهاتف ما بيستنّى ولا بيكبس شي. الكمبيوتر مسكّر؟ الطلب بينطرو أسبوع، وأول ما تنفتح صفحة الطباعة بينطبع. الطلب يلي بينبعت بالإيد (بلا au) نص ساعة متل ما كان.
-const BR_LBL = { sz: "40x25", pr: 0, au: 1, st: 0 }, PJ_SZ = /^(\d\dx\d\d|a24|a40)$/, pjLive = (j) => !!j && j.at > Date.now() - (j.au ? PJ_AUTO : PJ_OLD), pjQ = (rows) => rows.reduce((a, r) => a + r.q, 0);
-const brLbl = async (env) => { const [n, k] = await Promise.all([pjGet("lbl"), env.STORE.get("brcfg:lbl", "json").catch(() => null)]); return { ...BR_LBL, ...((n && (n.at || 0) >= ((k && k.at) || 0) ? n : k) || {}) }; }; // قياس اللصاقة والسعر والشكل: وحدة لكل أجهزتو (at = إيمت تغيّرت: الأحدث بيمشي)
-const lbNew = async (env, ...X) => { const c = [await pjGet("lbl"), ...X].filter((x) => x && x.at > 0).sort((x, y) => y.at - x.at)[0]; if (c) return { ...BR_LBL, ...c }; return lbFresh(env); }; // أحدث إعدادات، بلا ما ننطر KV إذا في قريب
+const BR_LBL = { sz: "40x25", pr: 0, au: 1, st: 1 }, brSt = (x) => (+x === 6 ? 6 : 1), /* (v903) شكلين بس: 1 التنين هوي الباركود، 6 لوغو KO الموصول. أي شكل قديم = 1 */ PJ_SZ = /^(\d\dx\d\d|a24|a40)$/, pjLive = (j) => !!j && j.at > Date.now() - (j.au ? PJ_AUTO : PJ_OLD), pjQ = (rows) => rows.reduce((a, r) => a + r.q, 0);
+const brLbl = async (env) => { const [n, k] = await Promise.all([pjGet("lbl"), env.STORE.get("brcfg:lbl", "json").catch(() => null)]); const c = { ...BR_LBL, ...((n && (n.at || 0) >= ((k && k.at) || 0) ? n : k) || {}) }; c.st = brSt(c.st); return c; }; // قياس اللصاقة والسعر والشكل: وحدة لكل أجهزتو (at = إيمت تغيّرت: الأحدث بيمشي)
+const lbNew = async (env, ...X) => { const c = [await pjGet("lbl"), ...X].filter((x) => x && x.at > 0).sort((x, y) => y.at - x.at)[0]; const r = c ? { ...BR_LBL, ...c } : await lbFresh(env); return { ...r, st: brSt(r.st) }; }; // أحدث إعدادات، بلا ما ننطر KV إذا في قريب
 const lbFresh = async (env) => { const k = await brLbl(env); if (k.at) await pjPut("lbl", k); return k; }; // (الخط المفتوح بينادي عليها كل 20 ثانية: تغيير من جهاز على نت تاني بيوصل خلال دقيقة)
 // طلب طباعة. (v900) الهاتف بيبعتو دغري مع الكبسة (job)، وبنفس الوقت حفظ المنتج (tag/op/lab) بيبعتو هوي كمان بنفس الرقم: أول واحد بيمشي، والتاني بيتأكد بس إن الأرقام صح.
 // الترتيب مهم: ذاكرة أقرب سيرفر أول (الكمبيوتر ماسك الخط وبيشوفها بلحظتها)، وبعدها KV والفترات بالخلفية. ممنوع حدا يشيل من القائمة (list) غير هون: كتابتين بنفس اللحظة بيمحو بعض. يلي انأخد إلو علامة s:<op>
@@ -4102,10 +4105,10 @@ async function branchApi(request, env, path, m, ctx) {
     return json({ ok: true, item: brRow({ id: "x:" + id, name: n, price: pr, img: "", opts: o, src: "x" }, pr) }, 200, no);
   }
   if (act === "tags" && m === "GET") { // قسم «باركودات»: كلشي بطلب واحد
-    const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat, P, lb, pst] = await Promise.all([codesP, brCostGet(env), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP), brPj(env, ctx), brLbl(env), pstView(env)]), n = {}, ex = {};
+    const codesP = brList(env, "brb:"), [codes, cost, mk, xs, pq, list, cat, P, lb, pst, hid] = await Promise.all([codesP, brCostGet(env), wsMarkup(env), brList(env, "brx:"), brPq(env), getProducts(env, request), brCatalog(env, request, codesP), brPj(env, ctx), brLbl(env), pstView(env), brHid(env, () => 0)]), n = {}, ex = {};
     for (const p of list) if (p.category) n[p.category] = (n[p.category] || 0) + 1;
     for (const x of cat.values()) if (x.p || x.w) ex[x.id] = [x.p ? x.p.category || "" : "جملة", (x.p ? x.p.inStock : !x.w.oos) ? 1 : 0, x.w ? x.w.id : "", x.w && x.w.oos ? 1 : 0];
-    return json({ now: Date.now(), om: brOm(cat), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k, k.metadata.at || 0]), cost: brCostOut(cost), mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq, ...P, lb, pst,
+    return json({ now: Date.now(), om: brOm(cat), items: [...cat.values()].map((x) => brRow(x, x.price)), codes: codes.filter((k) => k.metadata && k.metadata.k).map((k) => [k.name.slice(4), k.metadata.k, k.metadata.at || 0]), cost: brCostOut(cost), mk, ex, cats: Object.keys(n).sort((x, y) => n[y] - n[x]), pq, ...P, lb, pst, hid,
       drafts: xs.filter((k) => k.metadata && k.metadata.n && !ex["x:" + k.name.slice(4)]).map((k) => ["x:" + k.name.slice(4), k.metadata.at || 0]).sort((x, y) => y[1] - x[1]) }, 200, no);
   }
   if (act === "avg" && m === "GET") { // (v840) avg?b=&id=&id=…: كلفة كل منتج هلق وكم قطعة منو بالفرعين، لحتى يشوف المتوسط وهوي عم يكتب
@@ -4127,7 +4130,11 @@ async function branchApi(request, env, path, m, ctx) {
   }
   if (act === "st-get" && m === "GET") { const h = await stSha(String(U.searchParams.get("t") || "")), k = "brst:" + h, R = await Promise.all([env.STORE.get("brsl:" + h, "json"), env.STORE.get(k, "json"), pjGet("lg:" + h), pjGet("tk:" + k)]), x = Object.assign({}, ...R.filter(Boolean)); return json({ took: x.took || 0, n: x.n || "", ok: x.ok, lat: x.lat || 0, log: x.log || "" }, 200, no); } // شو صار بالملف
   if (act === "lbl") { // إعدادات اللصاقات: القياس، السعر، و«بتنطبع لحالها»
-    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = +body.st >= 1 && +body.st <= 7 ? Math.round(+body.st) : 0; c.at = Date.now(); await env.STORE.put("brcfg:lbl", JSON.stringify(c)); await pjPut("lbl", c); } return json({ lb: c }, 200, no);
+    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = brSt(body.st); c.at = Date.now(); await env.STORE.put("brcfg:lbl", JSON.stringify(c)); await pjPut("lbl", c); } return json({ lb: c }, 200, no);
+  }
+  if (act === "hid" && m === "POST") { // شيل منتجات من «عليه باركود» (on: 0 = رجّعهن)
+    const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((x) => clip(x, 200)).filter(Boolean))].slice(0, 3000), on = body.on !== 0, now = Date.now(); if (!ids.length) return bad("اختار منتج");
+    return json({ ok: true, hid: await brHid(env, (H) => { for (const i of ids) if (on) H[i] = now; else delete H[i]; return 1; }) }, 200, no);
   }
   if (act === "pq" && m === "POST") { // قائمة الطباعة: تعديل عدد (0 = شيلو)، شيل دفعات، أو إضافة (لصاقات كانت محفوظة بالمتصفح قبل v833)
     const okId = (i) => /^\d{13}:[a-z0-9]{10,30}$/.test(i);
@@ -4162,7 +4169,7 @@ async function branchApi(request, env, path, m, ctx) {
     if (!good) return bad("الطلب مو صحيح");
     if (act === "job" && m === "POST" && !body.cancel && !body.again) { // (v900) من الهاتف مع الكبسة: ما مننطر KV أبداً (pjAdd بيتأكد لحالو إنو ما انبعت قبل)
       const rows = pjRows(body.rows), n = rows.reduce((a, r) => a + r.q, 0), ts = Math.round(+body.ts), l = body.lb || {}; if (!rows.length) return bad("ما في لصاقات"); if (n > 2000) return bad("كتير لصاقات بمرة وحدة (أكتر من 2000)، قسّمهن");
-      const at = ts > now - PJ_OLD && ts <= now + 60e3 ? Math.min(ts, now) : now, lb = +l.at > 0 && PJ_SZ.test(l.sz) ? { sz: l.sz, pr: l.pr ? 1 : 0, st: +l.st >= 1 && +l.st <= 7 ? Math.round(+l.st) : 0, at: Math.min(+l.at, now) } : null; // المفتاح من وقت الطلب: الإعادة بتكتب فوق نفسها
+      const at = ts > now - PJ_OLD && ts <= now + 60e3 ? Math.min(ts, now) : now, lb = +l.at > 0 && PJ_SZ.test(l.sz) ? { sz: l.sz, pr: l.pr ? 1 : 0, st: brSt(l.st), at: Math.min(+l.at, now) } : null; // المفتاح من وقت الطلب: الإعادة بتكتب فوق نفسها
       await pjAdd(env, { op, at, rows, ...(body.au ? { au: 1 } : {}), ...(lb ? { lb } : {}) }, ctx); return json({ ok: true, a0: now }, 200, no);
     }
     if (act === "job" && m === "GET" && U.searchParams.has("w")) { const q = +U.searchParams.get("q") || 0, v = await pjGet("s:" + op); if (!v && q === 0) { const k = await env.STORE.get("brk1:" + op, "json"); if (k) return json({ st: k.x ? "x" : "d", q, ...(k.ms ? { ms: k.ms } : {}) }, 200, no); } return json(await pjWatch(env, op, q, Math.min(12e3, Math.max(0, +U.searchParams.get("w") || 0))), 200, no); }
