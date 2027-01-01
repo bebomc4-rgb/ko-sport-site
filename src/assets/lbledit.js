@@ -3,9 +3,9 @@
    الباركود والرسمة ما بيتحرّكو (أصغر من هيك ما بينقرو)، والشريط يلي بينقرا (no) ممنوع يتغطّى: الحفظ بيوقف لحد ما تنزاح القطعة عنو. */
 window.KOLblEd = function (X) {
   "use strict";
-  const { esc, H } = X, NM = { n: "الاسم", o: "القياس والنوع", p: "السعر", s: "الرمز SYR", c: "رقم الباركود" }, ST = { 1: "التنين", 6: "لوغو KO" }, KS = Object.keys(NM), ONE = (k) => k === "p" || k === "s";
+  const { esc, H } = X, NM = { n: "الاسم", o: "القياس والنوع", p: "السعر", s: "الرمز", c: "رقم الباركود" }, ST = { 1: "التنين", 6: "لوغو KO" }, KS = Object.keys(NM), ONE = (k) => k === "p" || k === "s";
   const EX = [{ name: "قفاز ملاكمة فايرتكس - FAIRTEX", opt: "أسود / 12oz", p: 25 }, { name: "طابة", opt: "قياس 5", p: 7 }, { name: "بروتين واي ايزوليت نكهة الشوكولا الداكنة عبوة كبيرة مع شيكر هدية", opt: "شوكولا بالبندق / قياس كبير", p: 1250.5 }], EN = ["اسم عادي", "اسم قصير", "اسم طويل"];
-  const c0 = X.cfg(), copy = (v) => JSON.parse(JSON.stringify(v)), E = { sz: X.stOk(c0.sz) ? c0.sz : "40x25", st: c0.st === 6 ? 6 : 1, pr: c0.pr ? 1 : 0, ly: copy(c0.ly || {}), sel: "n", ex: 0, hist: [], dirty: 0, note: "" };
+  const c0 = X.cfg(), copy = (v) => JSON.parse(JSON.stringify(v)), E = { sz: X.stOk(c0.sz) ? c0.sz : "40x25", st: c0.st === 6 ? 6 : 1, pr: c0.pr ? 1 : 0, ly: copy(c0.ly || {}), mk: c0.mk || "", sel: "n", ex: 0, hist: [], dirty: 0, note: "" };
   let D, Y, z = 1, busy = 0, host = null; const key = () => E.sz + "|" + E.st;
   const start = () => { D = X.lyDef(E.sz, E.st); Y = E.ly[key()] ? copy(E.ly[key()]) : copy(D.d); Y.p[5] = E.pr; E.hist = []; E.note = ""; E.dirty = 0; };
   // جوّا المتجر الهيدر ثابت فوق، فالصورة بتوقف تحتو. ولون خلفيتها متل الصفحة عن جد (المتجر إلو كذا خلفية، ومو كلها بمتغيّر واحد)
@@ -18,7 +18,7 @@ window.KOLblEd = function (X) {
 .ked-r{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.ked-r b{flex:1;min-width:0;font-weight:600;line-height:1.35}.ked-r output{min-width:64px;text-align:center;font-weight:700;font-size:15px}.ked-r button,.ked-p button{width:52px;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:22px;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:none}
 .ked-p{display:grid;grid-template-columns:repeat(3,52px);gap:6px;direction:ltr;justify-content:center;flex:none}.brx .btn:disabled{opacity:.45}`;
 
-  const $ = (q) => X.root().querySelector(q), mm = (d) => `${(Math.round((d / 8) * 10) / 10).toLocaleString("en-US")} مم`, line = () => ({ ...EX[E.ex], code: X.TESTC[0], e: X.TESTC[1], n: 1 }), conf = () => ({ sz: E.sz, st: E.st, pr: Y.p[5], ly: { [key()]: Y } });
+  const $ = (q) => X.root().querySelector(q), mm = (d) => `${(Math.round((d / 8) * 10) / 10).toLocaleString("en-US")} مم`, line = () => ({ ...EX[E.ex], code: X.TESTC[0], e: X.TESTC[1], n: 1 }), conf = () => ({ sz: E.sz, st: E.st, pr: Y.p[5], mk: E.mk, ly: { [key()]: Y } });
   const cross = (a, b, t) => Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) > t && Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) > t, hit = (k) => !!Y[k][5] && cross(Y[k], D.no, 0), now = (k) => X.lyH.f[k] || Y[k][4]; // now = الخط يلي طالع هلق (ممكن يكون أصغر من المطلوب إذا المكان ضيّق)
   const lh = (k) => (k === "n" || k === "o" ? [1.17, 0] : k === "c" && X.lyH.two ? [2.2, 0] : [0.8, 4]), need = (k, f) => Math.ceil(f * lh(k)[0]) + lh(k)[1], most = (k, h) => (h - lh(k)[1]) / lh(k)[0]; // need = قديش بيلزم طول لهالخط، most = أكبر خط بهالطول
   const clamp = (k) => { const a = Y[k]; a[4] = Math.max(9, Math.min(110, Math.round(a[4]))); a[2] = Math.max(16, Math.min(D.W - 4, Math.round(a[2]))); a[3] = Math.max(need(k, a[4]), Math.round(a[3])); if (a[3] > D.H - 4) { a[3] = D.H - 4; a[4] = Math.min(a[4], Math.floor(most(k, a[3]))); } a[0] = Math.max(2, Math.min(D.W - 2 - a[2], Math.round(a[0]))); a[1] = Math.max(2, Math.min(D.H - 2 - a[3], Math.round(a[1]))); };
@@ -35,10 +35,11 @@ window.KOLblEd = function (X) {
     const a = Y[E.sel], v = (q, t) => { const o = $(q); if (o) o.textContent = t; }; v("[data-vf]", mm(now(E.sel))); v("[data-vw]", mm(a[2])); v("[data-vh]", mm(a[3]));
   }
   let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (X.root().isConnected && host) paint(); }); };
+  const a5p = () => Y.p[5];
   function panel() {
     const k = E.sel, a = Y[k], row = (t, f, v) => `<div class="ked-r"><b>${t}</b><button type="button" data-kb="${f}|-1" aria-label="صغّر: ${t}">−</button><output ${v}></output><button type="button" data-kb="${f}|1" aria-label="كبّر: ${t}">+</button></div>`;
     $("[data-kc]").innerHTML = KS.map((q) => `<button type="button" data-ks="${q}" class="${q === k ? "on" : ""}${Y[q][5] ? "" : " off"}" aria-pressed="${q === k}">${NM[q]}</button>`).join("");
-    $("[data-kp]").innerHTML = `<h2>${NM[k]}</h2>${k === "c" ? "" : `<label class="brx-ck"><input type="checkbox" data-kon${a[5] ? " checked" : ""}><span>بيّنو عاللصاقة${k === "p" ? "<small>رقم بلا رمز</small>" : ""}</span></label>`}${a[5] ? row("الحجم", "f", "data-vf") + `<div class="ked-r"><b>حرّكو شوي شوي<small>أو اسحبو بإصبعك عاللصاقة فوق</small></b><div class="ked-p"><span></span><button type="button" data-kv="0|-1" aria-label="لفوق">↑</button><span></span><button type="button" data-kv="-1|0" aria-label="لليسار">←</button><button type="button" data-kmid aria-label="حطو بالنص" style="font-size:13px">بالنص</button><button type="button" data-kv="1|0" aria-label="لليمين">→</button><span></span><button type="button" data-kv="0|1" aria-label="لتحت">↓</button><span></span></div></div>` + (ONE(k) ? "" : row("عرض المكان", "w", "data-vw") + row("طول المكان", "h", "data-vh")) + (k === "n" || k === "o" ? "<small>النص الأطول من مكانو بيصغر لحالو ليساع. جرّب «اسم طويل» تحت.</small>" : k === "s" ? "<small>علامة إن البضاعة جوّا سوريا. خلّيها بعيدة عن السعر.</small>" : k === "p" ? "<small>نفس خيار «اطبع السعر» بصفحة الطباعة.</small>" : "") : ""}`; paint();
+    $("[data-kp]").innerHTML = `<h2>${NM[k]}</h2>${k === "c" ? "" : `<label class="brx-ck"><input type="checkbox" data-kon${a[5] ? " checked" : ""}><span>بيّنو عاللصاقة${k === "p" ? "<small>رقم بلا رمز</small>" : ""}</span></label>`}${k === "s" ? `<label style="display:block;margin:0 0 12px"><b>اكتب الرمز يلي بدك ياه</b><input data-kmk maxlength="12" autocomplete="off" dir="auto" value="${esc(E.mk)}" placeholder="${X.mark(a5p(), "")}" style="margin-top:6px"></label>` : ""}${a[5] ? row("الحجم", "f", "data-vf") + `<div class="ked-r"><b>حرّكو شوي شوي<small>أو اسحبو بإصبعك عاللصاقة فوق</small></b><div class="ked-p"><span></span><button type="button" data-kv="0|-1" aria-label="لفوق">↑</button><span></span><button type="button" data-kv="-1|0" aria-label="لليسار">←</button><button type="button" data-kmid aria-label="حطو بالنص" style="font-size:13px">بالنص</button><button type="button" data-kv="1|0" aria-label="لليمين">→</button><span></span><button type="button" data-kv="0|1" aria-label="لتحت">↓</button><span></span></div></div>` + (ONE(k) ? "" : row("عرض المكان", "w", "data-vw") + row("طول المكان", "h", "data-vh")) + (k === "n" || k === "o" ? "<small>النص الأطول من مكانو بيصغر لحالو ليساع. جرّب «اسم طويل» تحت.</small>" : k === "s" ? "<small>بيطلع متل ما بتكتبو. فاضي = SYP، أو SYR إذا السعر ظاهر.</small>" : k === "p" ? "<small>نفس خيار «اطبع السعر» بصفحة الطباعة.</small>" : "") : ""}`; paint();
   }
 
   // ---------- تكبير وتصغير ----------
@@ -61,7 +62,7 @@ window.KOLblEd = function (X) {
     const n = Math.round(now(k)), want = Math.max(9, Math.min(110, n + s * (n + Math.min(0, s) >= 18 ? 2 : 1)));
     if (s < 0) { a[4] = want; if (k !== "n" && k !== "o") { a[2] = Math.max(16, Math.round((a[2] * want) / n)); a[3] = need(k, want); } return mid(); }
     if (k === "n" || k === "o") { if (!X.lyH.t[k === "n" ? "name" : "opt"]) return; const by = grow(k, want); if (by) return full(by); Y[k][4] = Math.max(Y[k][4], want); return clamp(k); }
-    const L = k === "c" ? (X.lyH.two ? 7 : X.lyH.t.code.length) : 0, w = Math.max(a[2], L ? Math.ceil(L * (0.57 * want + 1.6)) + 1 : Math.ceil(X.tw(k === "s" ? "SYR" : String(EX[E.ex].p)) * want) + 2), h = need(k, want), b = [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h], q = near(k, b);
+    const L = k === "c" ? (X.lyH.two ? 7 : X.lyH.t.code.length) : 0, w = Math.max(a[2], L ? Math.ceil(L * (0.57 * want + 1.6)) + 1 : Math.ceil(X.tw(k === "s" ? X.mark(Y.p[5], E.mk) : String(EX[E.ex].p)) * want) + 2), h = need(k, want), b = [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h], q = near(k, b);
     if (typeof q === "string") return full(q); Y[k] = [...q, want, a[5]];
   }
 
@@ -79,7 +80,7 @@ window.KOLblEd = function (X) {
   const all = () => { start(); tabs(); draw(); }, ask = (fn) => { if (!E.dirty) return fn(); H.openSheet("في تعديل ما انحفظ", '<div style="display:grid;gap:10px"><button type="button" class="btn btn-dark" data-a>كمّل بلا حفظ</button><button type="button" class="btn btn-ghost" data-b>رجوع للتعديل</button></div>', (x) => { x.querySelector("[data-a]").onclick = () => { H.closeSheet(); fn(); }; x.querySelector("[data-b]").onclick = () => H.closeSheet(); }); };
   async function save(how) {
     if (busy || KS.some(hit)) return; busy = 1; paint(); const flat = (v) => JSON.stringify({ ...v, p: v.p.slice(0, 5) }), same = flat(Y) === flat(D.d); // نفس الأصلي = منشيل التصميم، وبيرجع الترتيب التلقائي
-    try { const j = await X.api("lbl", { sz: E.sz, st: E.st, pr: Y.p[5], ly: { k: key(), v: same ? null : { ...Y, p: [...Y.p.slice(0, 5), 1] } } }); X.lbSet(j.lb); E.ly = copy(j.lb.ly || {}); E.pr = j.lb.pr; E.dirty = 0; E.note = ""; H.toast("انحفظ ✓ اللصاقات الجاية بتطلع هيك");
+    try { const j = await X.api("lbl", { sz: E.sz, st: E.st, pr: Y.p[5], mk: E.mk, ly: { k: key(), v: same ? null : { ...Y, p: [...Y.p.slice(0, 5), 1] } } }); X.lbSet(j.lb); E.ly = copy(j.lb.ly || {}); E.pr = j.lb.pr; E.mk = j.lb.mk || ""; E.dirty = 0; E.note = ""; H.toast("انحفظ ✓ اللصاقات الجاية بتطلع هيك");
       if (how === 2) { const op = X.newOp(), l = line(); await X.api("job", { op, ts: Date.now(), rows: [{ k: "t", c: l.code, e: l.e, n: l.name, o: l.opt, p: l.p, q: 1 }], lb: j.lb }); if (R.isConnected) { $("[data-kj]").innerHTML = X.ajH(op, 1); X.ajGo(op, 1); } }
     } catch (e) { H.toast(esc(e.message)); } busy = 0; if (R.isConnected) paint();
   }
@@ -99,6 +100,7 @@ window.KOLblEd = function (X) {
     if ((x = at("[data-ksv]"))) return void save(+x.dataset.ksv);
   });
   R.addEventListener("change", (e) => { const t = e.target; if (t.matches("[data-kon]")) { snap(); Y[E.sel][5] = t.checked ? 1 : 0; clamp(E.sel); panel(); } else if (t.matches("[data-kz]")) { const v = t.value; t.value = E.sz; ask(() => { E.sz = t.value = v; all(); }); } });
+  R.addEventListener("input", (e) => { if (!e.target.matches("[data-kmk]")) return; E.mk = e.target.value.replace(/[<>]/g, "").trim(); E.dirty = 1; E.note = ""; const a = Y.s, w = Math.ceil(X.tw(X.mark(Y.p[5], E.mk)) * a[4]) + 2; if (w > a[2]) { a[2] = w; clamp("s"); } paint(); });
   R.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-kb],[data-kv],[data-ke]")) e.preventDefault(); });
   // السحب: القطعة نفسها = نقل، والنقطة الزرقا بالزاوية = تكبير
   let g = null; R.addEventListener("pointerdown", (e) => {

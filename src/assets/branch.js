@@ -912,16 +912,17 @@
   // شكل اللصاقة (v894، صاحب المتجر 30/12/2026: «شكل الدراغون هوي نفسو الباركود»). الرسمات بـ lblart.js و lblart2.js (من tools/labels/art.py)، بتتحمّل لصاحب المتجر بس ولما تلزم، وإذا ما وصلت بتطلع اللصاقة العادية
   // 1 و2 و3 = الأشكال الأولى (v894، lblart.js)، و4 لـ 7 = الجداد (v899، lblart2.js): باركودهن أقصر، فبيقعد كلو جوّا الرسمة. (صاحب المتجر: «خلي اللصاقات السابقة لا تشيلها، وأنا بختار من الكل من الموقع»)
   const ST = ["عادي", "التنين هوي الباركود", "التنين، ووجهو أسود", "التنين جنب الباركود", "التنين، والباركود على قدّو", "على قدّو، ووجهو أسود", "لوغو KO الموصول", "كلمة KO SPORT"], ORD = [1, 6], stOk = (sz) => { const [w, h] = dim(sz); return w >= 40 && h >= 25; }; // لصاقة أصغر: العادي بس
-  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=909", "/assets/lblart2.js?v=909"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
+  let artP = 0; const art = () => (window.KOArt && window.KOArt2 ? Promise.resolve() : (artP = artP || Promise.all(["/assets/lblart.js?v=910", "/assets/lblart2.js?v=910"].map((u) => new Promise((r) => { const e = document.createElement("script"); e.src = u; e.onload = r; e.onerror = () => { artP = 0; r(); }; document.head.appendChild(e); })))));
   let CV = 0; const FNT = "Arial,Tahoma,sans-serif", tw = (t) => { CV = CV || document.createElement("canvas").getContext("2d"); CV.font = "700 100px " + FNT; return CV.measureText(t).width / 96; }; // (96 = 4% احتياط: الخط الصغير عالطابعة بيطلع أعرض شوي)
   function fit(t, W, H, max, min) { const L = t.split(/ +/).filter(Boolean).map(tw), sp = tw(" "); for (let f = max; f > min; f -= 0.5) { let n = 1, x = 0, big = 0; for (const q of L) { if (q * f > W) big = 1; if (x && x + (sp + q) * f > W) { n++; x = q * f; } else x += (x ? sp + q : q) * f; } if (!big && n * 1.17 * f <= H) return f; } return min; } // أكبر خط بيساع النص بمربعو
   // إنكليزي وأرقام جوّا العربي بترتيبهن الصح («12 oz» مو «oz 12»)، ومقاس متل «42-43» ما بينقسم على سطرين
   const bd = (t) => esc(t).replace(/[A-Za-z0-9][^\u0600-\u06FF&]*/g, (m) => { const i = m.search(/[^A-Za-z0-9%)+.]*$/), q = m.slice(0, i); return `<bdi dir="ltr"${/ /.test(q) ? "" : ' class="n"'}>${q}</bdi>${m.slice(i)}`; });
   // (v906، صاحب المتجر 1/1/2027: «لوحة تحكم أتحكم وين يكون الكلام وحجمو…») ترتيب محفوظ بـ LB.ly["<القياس>|<الشكل>"]: لكل قطعة [x، y، العرض، الطول، أكبر خط، ظاهرة؟] بنقاط الطابعة. n الاسم، o النوع، p السعر (بيطلع إذا pr)، c رقم الباركود، s علامة SYR
+  const syMark = (pr, mk) => String(mk || "").trim() || (pr ? "SYR" : "SYP"); // mk = يلي كتبو هوي بإيدو من «تصميم اللصاقة»، وبلاه: (v910، صاحب المتجر 1/1/2027: «بدل رمز syr ب syp») العلامة SYP، وإذا السعر مطبوع بتصير SYR: رقم الدولار مع SYP بينقرا سعر بالليرة
   function lyH(Y, t, box) {
     const F = (lyH.f = {}), /* .t1 = سطر واحد أرقام أو SYR: المربع على قد الحبر نفسو */ g = (k) => (Y[k] && Y[k][5] ? Y[k] : 0), put = (k, a, f, x, cl) => box(a[0], a[1], a[2], a[3], (F[k] = f), x, (cl || "") + " k-" + k), one = (a, x) => Math.min(a[4], a[2] / tw(x)), n = g("n"), o = g("o"), p = g("p"), s = g("s"), c = Y.c; lyH.t = t; let h = ""; // lyH.f = الخط يلي طلع فعلاً، وlyH.t = النصوص (لشاشة التصميم)
     if (n && t.name) h += put("n", n, fit(t.name, n[2], n[3], n[4], 9), bd(t.name)); if (o && t.opt) h += put("o", o, fit(t.opt, o[2], o[3], o[4], 9), bd(t.opt));
-    if (p && t.pr) h += put("p", p, one(p, t.pr.replace(/<[^>]+>/g, "")), t.pr, "t1"); if (s) h += put("s", s, one(s, "SYR"), '<b dir="ltr">SYR</b>', "t1");
+    if (p && t.pr) h += put("p", p, one(p, t.pr.replace(/<[^>]+>/g, "")), t.pr, "t1"); if (s) h += put("s", s, one(s, syMark(t.pr, t.mk)), `<b dir="auto">${esc(syMark(t.pr, t.mk))}</b>`, "t1");
     const N = t.code.length, w = (k) => (c[2] - 1.6 * k) / (0.57 * k), two = (lyH.two = N > 8 && w(N) < c[4] * 0.9 && c[3] >= c[4] * 1.9); // الرقم الطويل بينقسم على سطرين إذا المكان ضيّق
     return h + put("c", c, Math.max(8, Math.min(c[4], w(two ? 7 : N), two ? c[3] / 2.2 : (c[3] - 4) / 0.8)), `<span dir="ltr">${two ? t.code.slice(0, 7) + "<br>" + t.code.slice(7) : t.code}</span>`, two ? "d" : "d t1");
   }
@@ -933,18 +934,18 @@
     return { W, H, no: R([Math.max(0, x0 + (D.x - 7 * D.m) * z), yk + D.b[0] * z, (67 + 14) * D.m * z, (D.b[1] - D.b[0]) * z]), art: R([x0, yk, D.w * z, D.h * z]), d: { n: R([6, 4, W - 12, yk - 6 - 26 * z, 27 * z, 1]), o: R([6, yk - 2 - 26 * z, W - 12, 26 * z, 22 * z, 1]), p: R([W / 2 - 104 * z, yd, 84 * z, 21 * z, 21 * z, 1]), c: R([W / 2 - 14 * z, yd, 116 * z, 20 * z, 19 * z, 1]), s: R([W - 6 - 42 * z, yd + 1, 42 * z, 19 * z, 18 * z, 1]) } };
   }
   function design(b) { // «تصميم اللصاقة»: الشاشة بـ lbledit.js (بتتحمّل بس هون)
-    T = null; S = null; G = null; document.title = "تصميم اللصاقة"; shell('<div class="loading">جاري التحميل…</div>'); const me = root, load = () => (window.KOLblEd ? Promise.resolve() : new Promise((ok, no) => { const e = document.createElement("script"); e.src = "/assets/lbledit.js?v=909"; e.onload = ok; e.onerror = () => no(new Error("النت ضعيف أو مقطوع، جرّب كمان مرة")); document.head.appendChild(e); }));
-    Promise.all([api("lbl"), load(), art()]).then(([j]) => { if (!me.isConnected) return; if (!window.KOArt || !window.KOArt2) throw new Error("النت ضعيف أو مقطوع، جرّب كمان مرة"); lbSet(j.lb); KOLblEd({ H, api, esc, shell, b, SZ, stOk, dim, sheet, tw, fit, lyH, lyDef, TESTC, FNT, newOp, ajH, ajGo, cfg, lbSet, root: () => root }); }).catch((e) => { if (me.isConnected || (live() && $("[data-kcv]"))) fail(e, () => design(b)); }); // (وكمان إذا الشاشة نفسها وقفت بنص الرسم: رسالة واضحة بدل صفحة ناقصة)
+    T = null; S = null; G = null; document.title = "تصميم اللصاقة"; shell('<div class="loading">جاري التحميل…</div>'); const me = root, load = () => (window.KOLblEd ? Promise.resolve() : new Promise((ok, no) => { const e = document.createElement("script"); e.src = "/assets/lbledit.js?v=910"; e.onload = ok; e.onerror = () => no(new Error("النت ضعيف أو مقطوع، جرّب كمان مرة")); document.head.appendChild(e); }));
+    Promise.all([api("lbl"), load(), art()]).then(([j]) => { if (!me.isConnected) return; if (!window.KOArt || !window.KOArt2) throw new Error("النت ضعيف أو مقطوع، جرّب كمان مرة"); lbSet(j.lb); KOLblEd({ H, api, esc, shell, b, SZ, stOk, dim, sheet, tw, mark: syMark, fit, lyH, lyDef, TESTC, FNT, newOp, ajH, ajGo, cfg, lbSet, root: () => root }); }).catch((e) => { if (me.isConnected || (live() && $("[data-kcv]"))) fail(e, () => design(b)); }); // (وكمان إذا الشاشة نفسها وقفت بنص الرسم: رسالة واضحة بدل صفحة ناقصة)
   }
   // لصاقة وحدة، بنقاط الطابعة (8 بالمليمتر). طول الباركود ثابت لكل المنتجات: الاسم الطويل بيصغر خطو، والباركود ما بينقص (صاحب المتجر: «باركود التجربة أكبر من الأساسي، شو السبب؟»)
   function lab(l, c, w, h) {
     const A = window.KOArt, A2 = window.KOArt2, s0 = stOk(c.sz) ? c.st || 0 : 0, D = s0 > 3 && A2 && /^\d{8}$/.test(l.e || "") ? { 4: A2.d, 5: A2.f, 6: A2.k, 7: A2.w }[s0] : 0, st = D ? s0 : s0 > 3 ? 0 : A ? s0 : 0, /* (بلا الرسمة أو بلا الرقم القصير: الشكل العادي) */ W = Math.round(w * 8), H = Math.floor(h * 8 + 1e-6), sm = H < 190, mm = (n) => (n / 8).toFixed(3) + "mm";
     const t0 = (t) => String(t || "").replace(/\s+/g, " ").trim().replace(/(\d) ([A-Za-z]{1,3})(?![A-Za-z])/g, "$1\u00a0$2"), name = t0(l.name).replace(/ [-–] (?=[A-Za-z][^\u0600-\u06FF]*$)/, " ").replace("#", ""), opt = t0(l.opt), pr = c.pr && l.p != null ? `<b dir="ltr">${Math.round(l.p * 100) / 100}</b>` : "";
     const box = (x, y, a, b, f, t, k) => (t && b > 0 ? `<div class="b${k ? " " + k : ""}" style="left:${mm(x)};top:${mm(y)};width:${mm(a)};height:${mm(b)};font-size:${mm(f)}"><span>${t}</span></div>` : ""), txt = (t, x, y, a, b, mx, mn) => box(x, y, a, b, t ? fit(t, a, b, mx, mn) : 0, bd(t));
-    // (v905، صاحب المتجر 1/1/2027) السعر رقم بلا رمز ولا تحويل، وSYR = البضاعة جوّا سوريا. ممنوع تنكتب SYP (هي الليرة) ولا تنحط جنب السعر: الزبون بيقراها سعر بالليرة
-    const syr = (x, y, a, f) => box(x, y, a, f * 1.2, Math.min(f, a / tw("SYR")), '<b dir="ltr">SYR</b>');
+    // (v905، صاحب المتجر 1/1/2027) السعر رقم بلا رمز ولا تحويل، والعلامة = البضاعة جوّا سوريا (mark): SYP بلا سعر، وSYR مع السعر
+    const syr = (x, y, a, f) => box(x, y, a, f * 1.2, Math.min(f, a / tw(syMark(pr, c.mk))), `<b dir="auto">${esc(syMark(pr, c.mk))}</b>`);
     const e = ean(l.code), svg = (r) => `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" shape-rendering="crispEdges" style="width:${mm(W)};height:${mm(H)}">${r}</svg>`;
-    const Y = (c.ly || {})[c.sz + "|" + st], own = () => lyH(Y, { name, opt, pr, code: D ? l.e : l.code }, box); // (v906) ترتيبو هوي من «تصميم اللصاقة» (lbledit.js): الرسمة والباركود ما بيتغيّرو أبداً
+    const Y = (c.ly || {})[c.sz + "|" + st], own = () => lyH(Y, { name, opt, pr, mk: c.mk, code: D ? l.e : l.code }, box); // (v906) ترتيبو هوي من «تصميم اللصاقة» (lbledit.js): الرسمة والباركود ما بيتغيّرو أبداً
     if (st === 1 || st === 2) { // التنين نفسو: خطوط الباركود جوّا رسمتو، وبالنص شريط كل خطوطو كاملة (هوي يلي بينقرا)
       const z = H >= 295 && W >= 420 ? 1.5 : 1, gw = A.w * z, gy = Math.floor((H - A.h * z) / 2), gx = 14 * z, tx = gx + gw + 17 * z, a = W - tx - 5, /* بياض 7 خطوط قبل الباركود و8 بعدو: بلاه القارئ ما بيعرف وين بيبلّش */ [y0, y1] = A.b; let d = "";
       for (let i = 0; i < 95; i++) if (e[i] === "1") for (let x = 2 * i; x < 2 * i + 2; x++) { const f = st === 2 && x >= A.x ? 1 : 0, R = f ? [] : A.c[x]; d += `M${x} ${y0 - f}h1V${y1 + f}h-1z`; for (let k = 0; k < R.length; k += 2) d += `M${x} ${R[k]}h1V${R[k + 1]}h-1z`; }
@@ -991,7 +992,7 @@
 
   // ---------- الطباعة من الهاتف عالكمبيوتر (v837، صاحب المتجر: «بدي كلشي من الهاتف») ----------
   // الهاتف: jobNew بيبعت، وjobTick بيستنى لحتى صفحة الطباعة (station) تاخد الطلب. نفس الطلب (op) بينعاد إذا النت ضعيف، فما بينطبع مرتين
-  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=909".slice(3); // (tools/release.sh بيزيد الرقم)
+  const TOUCH = () => matchMedia("(pointer:coarse)").matches, J_OLD = 29 * 60e3, VER = +"?v=910".slice(3); // (tools/release.sh بيزيد الرقم)
   const jobGet = () => { const j = ls.get("ko_brjob", null); return j && j.op ? j : null; }, jobSet = (j) => { ls.set("ko_brjob", j); };
   function jobNew(P, ids) { const c = cfg(); jobSet({ op: newOp(), ts: Date.now() + (G.off || 0), at: Date.now(), ids, n: P.reduce((a, l) => a + l.n, 0), lb: c, rows: P.map((l) => ({ k: l.k, c: l.code, ...(l.e ? { e: l.e } : {}), n: l.name, o: l.opt, p: l.p, q: l.n })), st: "s" }); jobTick(G); }
   const jobBox = (j) => { const late = Date.now() - j.at > 90e3; return `<div class="brx-box" data-job><b>${j.st === "s" ? "عم نبعت للكمبيوتر…" : late ? "الكمبيوتر ما رد لسا" : `انبعت للكمبيوتر: ${lbl(j.n)}`}</b><small style="display:block;margin-top:4px">${late ? "تأكد إنو شغّال وعليه نت، وصفحة الطباعة مفتوحة. أول ما تنفتح بينطبعو لحالهن (لحد نص ساعة من الإرسال)." : "ناطرين الطابعة…"}</small><button type="button" class="brx-lk" data-jx>الغي الطباعة</button></div>`; };
@@ -1032,7 +1033,7 @@
     let W = null; const frame = () => { if (W && W.f.isConnected) return W; const f = document.createElement("iframe"); f.title = "طباعة"; f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:300mm;height:300mm;border:0"; const ld = new Promise((r) => (f.onload = r)); f.srcdoc = "<!doctype html><title>لصاقات KO SPORT</title>"; document.body.appendChild(f); return (W = { f, ld }); };
     // الطابور: كروم بيضيّع الطباعة إذا يلي قبلها لسا ما خلصت، وما بيقول (انفحص على ويندوز حقيقي 31/12/2026). فبعد كل طباعة منستنى على قدّها (busy)، ويلي بيوصل بهالوقت بيطلع سوا بالطباعة يلي بعدها.
     // ko_brpq = يلي وصل ولسا ما انطبع: إذا انسكّرت النافذة بهاللحظة، بينطبع أول ما تنفتح. كمية كبيرة: أول 40 بتبلّش تطلع دغري، والباقي بعدها
-    let busy = Math.min(+ls.get("ko_brbz", 0) || 0, Date.now() + 60e3), going = 0, cap = 40, now = []; const LINE = [], sum = (R) => R.reduce((a, r) => a + r.q, 0), same = (x, f) => x.sz === f.sz && x.pr === f.pr && x.st === f.st && JSON.stringify(x.ly || 0) === JSON.stringify(f.ly || 0);
+    let busy = Math.min(+ls.get("ko_brbz", 0) || 0, Date.now() + 60e3), going = 0, cap = 40, now = []; const LINE = [], sum = (R) => R.reduce((a, r) => a + r.q, 0), same = (x, f) => x.sz === f.sz && x.pr === f.pr && x.st === f.st && JSON.stringify(x.ly || 0) === JSON.stringify(f.ly || 0) && (x.mk || "") === (f.mk || "");
     const keep = () => { if (!end) ls.set("ko_brpq", [...now, ...LINE].filter((x) => x.op).slice(0, 60)); }, idle = () => !LINE.length && !going && Date.now() > busy;
     const left = () => { for (const x of ls.get("ko_brpq", []) || []) if (x && x.op && Array.isArray(x.rows) && x.rows.length && Date.now() - x.at < 7 * 864e5) put(x); };
     function put(x) { LINE.push({ nm: x.rows[0].n, all: sum(x.rows), kn: x.rows.length, ...x }); if (x.op) keep(); return pump(); }
@@ -1042,7 +1043,7 @@
         if (DR && !dr && !/^a/.test(f.sz)) drGo(); // (قياس الطابعة كان غير شكل: منسألها من جديد، بالخلفية)
         const R = [], D = []; let all = 0; for (const x of LINE) { if (!same(x, f)) break; all += sum(x.rows); } let room = !dr && all > cap * 2 ? cap : 1e6;
         while (room > 0 && LINE.length && same(LINE[0], f)) { const x = LINE[0], r = x.rows[0], q = Math.min(r.q, room); R.push({ ...r, q }); now.push({ ...x, rows: [{ ...r, q }] }); room -= q; if (q < r.q) x.rows = [{ ...r, q: r.q - q }, ...x.rows.slice(1)]; else if (x.rows.length > 1) x.rows = x.rows.slice(1); else D.push(LINE.shift()); }
-        try { if (!dr || !(await door(R, f).catch(() => 0))) { const y = busy - Date.now(); if (y > 0) await nap(y); await put1(R, f.sz, f.pr, f.st, f.ly); } } catch (e) {} now = []; cap = LINE.length ? 200 : 40; keep(); for (const x of D) { if (x.op) log.unshift([Date.now(), x.all, x.nm, x.kn]); if (x.end) x.end(); } logs();
+        try { if (!dr || !(await door(R, f).catch(() => 0))) { const y = busy - Date.now(); if (y > 0) await nap(y); await put1(R, f.sz, f.pr, f.st, f.ly, f.mk); } } catch (e) {} now = []; cap = LINE.length ? 200 : 40; keep(); for (const x of D) { if (x.op) log.unshift([Date.now(), x.all, x.nm, x.kn]); if (x.end) x.end(); } logs();
       } } finally { going = 0; }
     }
     // (v901) «الباب» (DOOR بـ print-setup.txt): برنامج صغير على هالكمبيوتر، منعطيه صورة اللصاقة وبيسلّمها للطابعة بأقل من عشر ثانية. كروم لحالو بياخد من نص لثانية ونص.
@@ -1055,9 +1056,9 @@
       if (drs !== "denied") { try { const j = await knock("/i", null, drs === "prompt" ? 9e5 : 6000); DR = j.ok && j.w > 0 && j.x > 0 ? j : null; drs = "granted"; } catch (e) { DR = null; drs = await perm(); } } if (!on()) return; drUi(); if (was !== !!DR + drs) wakeUp(); if (DR && late) { late = 0; one(); } clearTimeout(drT); drT = setTimeout(drGo, DR ? 240e3 : drs === "prompt" ? 900e3 : 20e3);
     }
     async function door(R, f) { // (طابعة 203: الصورة دايماً 8 نقاط بالمم بالزبط، متل ما هي مرسومة، ولو قال التعريف 199 بدل 200: وإلا خطوط الباركود بتطلع مو متساوية)
-      if (f.st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]); const key = id + "." + ++seq, c = { sz: f.sz, pr: f.pr, st: f.st, ly: f.ly };
+      if (f.st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]); const key = id + "." + ++seq, c = { sz: f.sz, pr: f.pr, st: f.st, ly: f.ly, mk: f.mk };
       for (let i = 0; i < 2; i++) {
-        const [a, b1] = dim(f.sz), [w, h] = DR.x > 190 && DR.x < 215 ? [Math.round(a * 8), Math.floor(b1 * 8 + 1e-6)] : [DR.w, DR.h], L = []; for (const r of R) { const l = toL(r), k = JSON.stringify([l.name, l.opt, l.code, l.e, f.pr ? l.p : 0, f.st, f.sz, w, h, f.ly || 0]); let b = PIC.get(k); if (!b) { b = await pic(l, c, w, h); if (PIC.size > 400) PIC.clear(); PIC.set(k, b); } L.push([r.q, b]); }
+        const [a, b1] = dim(f.sz), [w, h] = DR.x > 190 && DR.x < 215 ? [Math.round(a * 8), Math.floor(b1 * 8 + 1e-6)] : [DR.w, DR.h], L = []; for (const r of R) { const l = toL(r), k = JSON.stringify([l.name, l.opt, l.code, l.e, f.pr ? l.p : 0, f.st, f.sz, w, h, f.ly || 0, f.mk || ""]); let b = PIC.get(k); if (!b) { b = await pic(l, c, w, h); if (PIC.size > 400) PIC.clear(); PIC.set(k, b); } L.push([r.q, b]); }
         let j; try { j = await knock("/p?" + key, pack(L, w, h), 15000); } catch (e) { continue; } // ما رد؟ نفس الرقم مرة تانية: إذا كان انطبع بيقول «تمام» وما بيعيد
         if (j.ok) return 1; if (i || !/^size/.test(j.er || "")) break; const n = await knock("/i", null, 6000).catch(() => 0); if (n && n.w > 0) DR = n; if (!n || !fits(f.sz)) return 0; // (تغيّر قياس الطابعة)
       }
@@ -1069,13 +1070,13 @@
       else x.innerHTML = /Windows NT/.test(navigator.userAgent) && !own ? bx("خلّي اللصاقة تطلع بنص ثانية", "ملف واحد بتفتحو مرة وحدة على هالكمبيوتر. بلاه الطباعة ماشية، بس أبطأ شوي.", '<div data-setup2 style="margin-top:12px"></div>') : "";
       const s = $("[data-setup2]", me); if (s) own ? setupGo(s, b) : (s.innerHTML = '<button type="button" class="btn btn-red" style="width:100%" data-file>جهّزها هلق</button>');
     }
-    async function put1(rows, sz, pr, st, ly) {
+    async function put1(rows, sz, pr, st, ly, mk) {
       if (st && !(window.KOArt && window.KOArt2)) await Promise.race([art(), nap(6000)]);
-      const P = rows.map(toL), w = frame(); await Promise.race([w.ld, nap(5000)]); const d = w.f.contentDocument, v = w.f.contentWindow, t = Date.now(), k = sum(rows); d.replaceChild(d.adoptNode(new DOMParser().parseFromString(sheet(P, 0, 0, { sz, pr, st, ly }), "text/html").documentElement), d.documentElement);
+      const P = rows.map(toL), w = frame(); await Promise.race([w.ld, nap(5000)]); const d = w.f.contentDocument, v = w.f.contentWindow, t = Date.now(), k = sum(rows); d.replaceChild(d.adoptNode(new DOMParser().parseFromString(sheet(P, 0, 0, { sz, pr, st, ly, mk }), "text/html").documentElement), d.documentElement);
       const fin = new Promise((r) => v.addEventListener("afterprint", r, { once: true })); v.focus(); v.print(); const ms = Date.now() - t; ask = ms > 2500 + k * 30 ? 1 : 0; if (ms < 60) await Promise.race([fin, nap(8000 + k * 30)]); // (رجع قبل ما يطبع: ممنوع نبدّل المحتوى قبل ما يخلص)
       busy = Date.now() + Math.min(4, Math.max(1, ms / (350 + k * 20))) * (1200 + k * 250); ls.set("ko_brbz", busy); // قديش بيلزم كروم ليسلّم الطابعة: أكتر من ضعف يلي طلع بالفحص، وأكتر إذا الكمبيوتر بطيء
     }
-    const one = () => { const c = cfg(); return put({ rows: [{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], sz: c.sz, pr: c.pr, st: c.st, ly: c.ly }); };
+    const one = () => { const c = cfg(); return put({ rows: [{ k: "t", c: TESTC[0], e: TESTC[1], n: "لصاقة تجربة KO SPORT", o: "أسود / 12oz", p: 10, q: 1 }], sz: c.sz, pr: c.pr, st: c.st, ly: c.ly, mk: c.mk }); };
     // خبر «انطبع» للسيرفر: بالخلفية، والطباعة ما بتنطرو. ما وصل؟ بينعاد لحالو. AK = يلي وصل خبرو أو عالطريق: السيرفر ما عاد يبعتو
     const AK = new Set(); async function ack(j) { AK.add(j.op); for (let i = 0; i < 6; i++) { try { return (await api("jobs", { op: j.op, s: id, st: sid, ...(j.a0 ? { a0: j.a0 } : {}), ...(j.fa ? { fa: 1 } : {}) }, 9000)).ok; } catch (e) { if (!e.net) return 0; await nap(1000 * 2 ** i); } } AK.delete(j.op); return 0; }
     const logs = () => { const l = $("[data-sl]", me); l.hidden = !log.length; l.innerHTML = "<h2>آخر الطباعات</h2>" + log.slice(0, 8).map((x) => `<div class="brx-li"><div><b>${nmH(x[2])}</b><small>${lbl(x[1])}${x[3] > 1 ? ` · ${x[3]} أنواع` : ""} · ${tm(x[0])}</small></div></div>`).join("");}
@@ -1089,7 +1090,7 @@
         const dn = ls.get("ko_brjd", []), N = jobs.filter((j) => j.fr && !dn.includes(j.op)); for (const j of jobs) if (dn.includes(j.op)) ack(j); // جديد (من ثواني): بينطبع دغري والخبر بيروح سوا
         if (!N.length) for (const j of jobs) if (!dn.includes(j.op) && (await ack(j))) N.push(j); if (!on()) return tick(); // قديم (كان الكمبيوتر مسكّر): بيتأكد من السيرفر أول، ممكن انلغى
         if (N.length) {
-          ls.set("ko_brjd", [...N.map((j) => j.op), ...dn].slice(0, 60)); for (const j of N) { const x = { op: j.op, at: Date.now(), rows: j.rows, sz: j.sz, pr: j.pr, st: j.st, ly: j.ly }; if (j.fr) { AK.add(j.op); if (fits(j.sz)) Promise.race([new Promise((r) => (x.end = r)), nap(1200)]).then(() => ack(j)); else ack(j); } put(x); }
+          ls.set("ko_brjd", [...N.map((j) => j.op), ...dn].slice(0, 60)); for (const j of N) { const x = { op: j.op, at: Date.now(), rows: j.rows, sz: j.sz, pr: j.pr, st: j.st, ly: j.ly, mk: j.mk }; if (j.fr) { AK.add(j.op); if (fits(j.sz)) Promise.race([new Promise((r) => (x.end = r)), nap(1200)]).then(() => ack(j)); else ack(j); } put(x); }
         }
         if (test) { test = 0; (async () => { for (let i = 0; i < 120 && drOn() && !DR && drs !== "denied" && on(); i++) await nap(500); if (drOn() && !DR) late = 1; if (on()) await one(); })(); } // (Allow تأخر أكتر من دقيقة: التجربة من كروم، ولما ينكبس بتطلع وحدة تانية)
         ready(); if (!jobs.length && idle() && Date.now() - born > 6 * 3600e3) return location.reload(); // نسخة جديدة من الصفحة كل كم ساعة
@@ -1109,7 +1110,7 @@
   // (v902) ملف الطابعة من نافذة الطباعة نفسها، بمفتاحها وبلا دخول على الحساب: صفحة لحالها بنافذة عادية (?file=1)
   function fileP(b) { document.title = "ملف الطابعة"; shell(`<div data-stn><h1 class="page-title" style="margin-bottom:10px">خلّي اللصاقة تطلع بنص ثانية</h1><div class="brx-box"><p class="brx-note">ملف واحد بتفتحو مرة وحدة على هالكمبيوتر.</p><div data-setup></div></div></div>`); setupGo($("[data-setup]", root), b, ls.get("ko_stk", "")); }
   // «شغّل الطابعة على هالكمبيوتر»: setup.js بيتحمّل بس لما ينعرض
-  function setupGo(box, b, st) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, st, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=909"; s.onload = go; document.head.appendChild(s); }
+  function setupGo(box, b, st) { const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, st, tok: () => (H.acct() || {}).token || "" }, box, b); }; if (window.KOSetup) return go(); const s = document.createElement("script"); s.src = "/assets/setup.js?v=910"; s.onload = go; document.head.appendChild(s); }
 
   async function onOwn(e) {
     const at = (q) => e.target.closest(q); let x;
