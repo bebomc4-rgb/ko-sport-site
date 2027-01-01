@@ -19,7 +19,6 @@ def ink():
 def bit(im, w): return np.asarray(im.resize((w, round(im.height * w / im.width)), Image.BOX)) / 255. >= .5
 def edge(a):  # حدود الرسمة من جوّا، سماكة نقطتين
     s = lambda p: np.pad(p, 1); p = s(a); e = a & ~(p[1:-1, 1:-1] & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]); p = s(e); return (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & a
-def edge3(a): s = lambda p: np.pad(p, 1); e = edge(a); p = s(e); return (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & a  # 3 نقاط: أوضح وبيعيش أكتر عاللصاقة الحرارية (v903)
 def runs(row):
     d = np.diff(np.concatenate([[0], row.astype(int), [0]])); return [(int(i), int(j)) for i, j in zip(np.where(d == 1)[0], np.where(d == -1)[0])]
 def path(a):  # مستطيلات: أسطر ورا بعض بنفس البداية والنهاية = مستطيل واحد
@@ -39,7 +38,7 @@ def word():
 def first(I):  # v894: باركود طويل (EAN-13، 95 خط)، والشريط بعرض التنين كلو. بتضل متل ما هي: صاحب المتجر بيختار من الكل
     BAND, SPLIT = (94, 132), 87  # الشريط يلي كل خطوطو كاملة، ومن هالعمود وجه التنين
     D = bit(I, 190); assert D.shape == (191, 190), D.shape
-    y0, y1 = BAND; o = D.copy(); o[y0:y1] = False; E = edge3(D); E[y0:y1] = False
+    y0, y1 = BAND; o = D.copy(); o[y0:y1] = False; E = edge(D); E[y0:y1] = False
     F = E.copy(); F[:y0, SPLIT:] = D[:y0, SPLIT:]; F[y1:, SPLIT:] = D[y1:, SPLIT:]; F[y0 - 1, SPLIT:] = False; F[y1, SPLIT:] = False
     A = {"w": 190, "h": 191, "b": list(BAND), "x": SPLIT, "a": path(E), "f": path(F), "c": [[v for r in runs(o[:, x]) for v in r] for x in range(190)], "s": path(bit(I, 80)), "k": path(bit(word(), 88))}
     return "/* رسمات لصاقات KO SPORT (v894). الملف بيطلع من tools/labels/art.py، لا تعدّلو بالإيد. a = حدود التنين، f = نفسو والوجه أسود، c = وين التنين بكل عمود (لخطوط الباركود)، b = الشريط الكامل، s = تنين صغير، k = كلمة KO SPORT */\nwindow.KOArt=" + json.dumps(A, separators=(",", ":")) + ";\n"
@@ -55,7 +54,7 @@ def dragon(I, face):
 def mono():  # لوغو KO الموصول (ko-mono-new.webp، من صاحب المتجر): الخط يلي بيوصل الـ K بالـ O = خطوط الباركود، والقطع الصفرا = أسود، والفضي (ظل) = بياض
     im = Image.open(os.path.join(R, "src", "assets", "brand", "ko-mono-new.webp")).convert("RGBA"); im = im.resize((im.width * 8, im.height * 8), Image.BICUBIC); a = np.asarray(im).astype(float); al = a[..., 3] > 127; mx, mn = a[..., :3].max(2), a[..., :3].min(2)
     yel = al & (mx - mn > 70); blk = al & ~yel & (mx < 62); y, x = np.where(al); box = (x.min(), y.min(), x.max() + 1, y.max() + 1); h = round((box[3] - box[1]) * KW / (box[2] - box[0])); z = lambda m: np.asarray(Image.fromarray((m * 255).astype("uint8")).crop(box).resize((KW, h), Image.BOX)) / 255. >= .5
-    Y, K = z(yel), z(blk); (y0, y1), n = KB, 67 * KM; ink, bars = Y | edge3(K), K.copy()
+    Y, K = z(yel), z(blk); (y0, y1), n = KB, 67 * KM; ink, bars = Y | edge(K), K.copy()
     for z in (ink, bars): z[y0:y1, :KX + n + KG] = False
     return out(ink, bars, KB, KX, KM, [0, 0])
 
