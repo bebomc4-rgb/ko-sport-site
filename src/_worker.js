@@ -4017,8 +4017,8 @@ async function branchApi(request, env, path, m, ctx) {
     if (needB()) return bad(needB(), 403);
     return json(await brState(env, request, ctx, b, own, who.w, U.searchParams.get("h")), 200, no);
   }
-  if (act === "perf" && m === "POST") { // (v838) قياس سرعة فتح الكاشير من الموبايل (ms). بلا اسم ولا رقم. بينقرا بـ /brdiag.txt
-    const n = (x) => (Number.isFinite(+x) && x != null ? Math.max(0, Math.min(120000, Math.round(+x))) : null); await env.STORE.put(`brperf:${Date.now()}`, "1", { expirationTtl: 7 * 86400, metadata: { ui: n(body.ui), prod: n(body.prod), cam: n(body.cam), fresh: n(body.fresh), html: n(body.html), sw: body.sw ? 1 : 0, app: body.app ? 1 : 0, mem: n(body.mem), g: clip(body.g, 5), v: clip(body.v, 6), who: own ? "o" : "s" } }); return json({ ok: true }, 200, no);
+  if (act === "perf" && m === "POST") { // (v838) قياس سرعة فتح الكاشير من الموبايل (ms). بلا اسم ولا رقم. بينقرا بـ /brdiag.txt. pg: t = اللصاقات، d = التصميم (bad = النسخة المحفوظة كانت مخرّبة، tr = كم مرة انقطع)، pr = h3 أو h2
+    const n = (x) => (Number.isFinite(+x) && x != null ? Math.max(0, Math.min(120000, Math.round(+x))) : null); await env.STORE.put(`brperf:${Date.now()}`, "1", { expirationTtl: 7 * 86400, metadata: { ui: n(body.ui), prod: n(body.prod), cam: n(body.cam), fresh: n(body.fresh), html: n(body.html), sw: body.sw ? 1 : 0, app: body.app ? 1 : 0, mem: n(body.mem), g: clip(body.g, 5), v: clip(body.v, 6), who: own ? "o" : "s", ...(body.pg ? { pg: clip(body.pg, 2), c: n(body.c), bad: body.bad ? 1 : 0, sn: body.sn ? 1 : 0, tr: n(body.tr) || 0 } : {}), ...(body.pr ? { pr: clip(body.pr, 6) } : {}), ...(body.et ? { et: clip(body.et, 8), rt: n(body.rt) } : {}) } }); return json({ ok: true }, 200, no);
   }
   if (act === "code" && m === "GET") { // باركود مو معروف بهالجهاز (انربط أو انعمل من جهاز تاني بعد ما انفتح الكاشير): مين هوي؟
     const c = brCode(U.searchParams.get("c")), md = c && (await env.STORE.getWithMetadata("brb:" + c)).metadata; if (!md || !md.k) return json({ ok: true, k: "" }, 200, no);

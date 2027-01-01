@@ -26,10 +26,10 @@
 .gsw-bar .h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;line-height:1.5}.gsw-bar .btn{min-height:52px;font-size:17px;width:100%}.gsw-2{display:grid;grid-template-columns:2fr 1fr;gap:8px}.gsw-er{color:var(--red);font-weight:600;font-size:14.5px;margin:0;overflow-wrap:anywhere}html[data-theme=dark] .gsw-er{color:#ff7b82}.gsw-em{padding:26px 14px;text-align:center;color:var(--muted);line-height:1.7}.gsw button:disabled{opacity:.5}`;
 
   async function api(path, body, bye) {
-    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 60000), txt = body ? JSON.stringify(body) : ""; let r;
-    try { r = await fetch("/api/goods/show" + path, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: txt, signal: ab.signal, keepalive: !!bye && txt.length < 28000 } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); }
+    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 60000), txt = body ? JSON.stringify(body) : ""; let r, j; // (الجواب لازم يوصل كامل: إذا انقطع بنصو = نت مقطوع، مو «جواب فاضي»)
+    try { r = await fetch("/api/goods/show" + path, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: txt, signal: ab.signal, keepalive: !!bye && txt.length < 28000 } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); j = await r.json().catch((e) => { if (r.ok) throw e; return {}; }); }
     catch (e) { throw new Error("النت ضعيف أو مقطوع"); } finally { clearTimeout(t); }
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "صار خطأ (" + r.status + ")"); return j;
+    if (!r.ok) throw new Error(j.error || "صار خطأ (" + r.status + ")"); return j;
   }
 
   // ---------- الحساب ----------

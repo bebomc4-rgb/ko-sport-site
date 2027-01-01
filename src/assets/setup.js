@@ -8,7 +8,7 @@
   const WIN = () => /Windows NT/.test(navigator.userAgent); // (كمبيوتر المحل ممكن شاشتو لمس)
   window.KOSetup = function (H, box, b) {
     if (!document.getElementById("kst-css")) { const s = document.createElement("style"); s.id = "kst-css"; s.textContent = CSS; document.head.appendChild(s); }
-    const api = async (a, body) => { const r = await fetch("/api/branch/" + a, { method: body ? "POST" : "GET", cache: "no-store", headers: { "content-type": "application/json", ...(H.st ? { "x-ko-st": H.st } : { authorization: "Bearer " + H.tok() }) }, body: body && JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "النت ضعيف، جرّب كمان مرة"); return j; };
+    const api = async (a, body) => { const r = await fetch("/api/branch/" + a, { method: body ? "POST" : "GET", cache: "no-store", headers: { "content-type": "application/json", ...(H.st ? { "x-ko-st": H.st } : { authorization: "Bearer " + H.tok() }) }, body: body && JSON.stringify(body) }), j = await r.json().catch(() => ({ no: 1 })); if (!r.ok || j.no) throw new Error(j.error || "النت ضعيف، جرّب كمان مرة"); return j; };
     let url = "", t = "";
     const save = () => { const a = document.createElement("a"); a.href = url; a.download = "KO-SPORT-Print.bat"; document.body.appendChild(a); a.click(); a.remove(); };
     box.className = "kst"; if (!WIN()) { box.innerHTML = "<p>افتح هالصفحة من الكمبيوتر يلي عليه الطابعة (ويندوز)، وبتلاقي هون زر واحد بيعمل كلشي.</p>"; return; }

@@ -46,10 +46,10 @@ html[data-theme=dark] .gds-to button:not(.no){box-shadow:inset 0 0 0 1.5px var(-
 .gds-dl{display:grid;gap:5px;margin:12px 0}.gds-dl div{display:flex;gap:10px;font-size:15px;line-height:1.5}.gds-dl dt{flex:0 0 62px;color:var(--muted)}.gds-dl dd{margin:0;min-width:0;font-weight:600;overflow-wrap:anywhere}.gds-in{display:grid;gap:8px}.gds-in a{width:100%;min-height:52px;font-size:16px}.gds-big h3{margin:16px 0 9px;font-size:15px}`;
 
   async function api(act, body, bye) {
-    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 25000), txt = body ? JSON.stringify(body) : ""; let r;
-    try { r = await fetch("/api/goods/" + act, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: txt, signal: ab.signal, keepalive: !!bye && txt.length < 28000 } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); }
+    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 25000), txt = body ? JSON.stringify(body) : ""; let r, j; // (الجواب لازم يوصل كامل: إذا انقطع بنصو = نت مقطوع، مو «جواب فاضي»)
+    try { r = await fetch("/api/goods/" + act, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: txt, signal: ab.signal, keepalive: !!bye && txt.length < 28000 } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); j = await r.json().catch((e) => { if (r.ok) throw e; return {}; }); }
     catch (e) { throw new Error("النت ضعيف أو مقطوع"); } finally { clearTimeout(t); }
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "صار خطأ (" + r.status + ")"), { st: r.status }); return j;
+    if (!r.ok) throw Object.assign(new Error(j.error || "صار خطأ (" + r.status + ")"), { st: r.status }); return j;
   }
 
   // ---------- مين بأي قسم ----------

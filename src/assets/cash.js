@@ -50,13 +50,14 @@
   if (T0 != null) { history.replaceState(history.state, "", dg === "d" ? location.pathname.replace(/\/tags\/?$/, "/design") : location.pathname); /* (v906) .d = «تصميم اللصاقة» (brUrl بـ store.js) */ try { localStorage.setItem("ko_pwa_x", String(Date.now())); localStorage.setItem("ko_push_x", String(Date.now())); } catch (e) {} } // ما منطلّعلو «ثبّت التطبيق» ولا «فعّل الإشعارات» إذا فتح المتجر من هون
   function swap(n) {
     const b = (/^\/branch\/([qm])$/.exec(cur()) || [])[1] || "", stop = (e) => { if (acct()) return; throw e; }; // التذكرة ما زبطت بس في دخول محفوظ بهالمتصفح: منكمّل فيه
-    return fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: tk, b }) }).then((r) => r.json().catch(() => ({})).then((j) => {
+    return fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: tk, b }), ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(12000) } : {}) }).then((r) => r.json().catch(() => ({})).then((j) => {
       if (r.ok && j.token) { save(j); if (j.state) host.first = j.state; return; } if (r.status >= 500 && n < 3) return nap(900).then(() => swap(n + 1));
       stop(Object.assign(new Error(j.error || "ما قدرنا نفتح الكاشير"), { st: r.status }));
     }), () => (n < 3 ? nap(900).then(() => swap(n + 1)) : stop(Object.assign(new Error("النت ضعيف أو مقطوع، جرّب كمان مرة"), { net: 1 }))));
   }
   const host = {
-    esc, imgW, toast, openSheet, closeSheet, ovOpen, ovShut, IN_APP: false, lite: true, web() {}, sub: "", first: null, own: done ? isOwn() : (sg || "")[0] === "o",
+    esc, imgW, toast, openSheet, closeSheet, ovOpen, ovShut, IN_APP: false, lite: true, web() {}, sub: "", first: null, inf: {}, // inf: شو صار بفتحة اللصاقات (branch.js)، بيروح مع قياس السرعة
+    own: done ? isOwn() : (sg || "")[0] === "o",
     acct: () => (done ? acct() : null),
     ready: () => (done ? null : (P = P || swap(0).then(() => { done = true; P = null; host.own = isOwn(); }, (e) => { P = null; throw e; }))),
     renew: tk && done ? () => swap(0).then(() => { host.own = isOwn(); }) : null,
@@ -75,7 +76,7 @@
   }
   // قياس السرعة الحقيقي على موبايلات الفروع: كم أخد لحتى بيّن الكاشير، والمنتجات، والكاميرا (أرقام بس، بلا اسم ولا رقم). بينشاف بـ /brdiag.txt
   const PF = {}; host.mark = (k) => { if (PF[k] == null) PF[k] = Math.round(performance.now()); };
-  function perf() { const n = performance.getEntriesByType("navigation")[0] || {}; if (PF.sent || PF.prod == null) return; PF.sent = 1; const g = (navigator.userAgent.match(/(?:Chrome|Version)\/(\d+)/) || [])[1] || ""; try { fetch("/api/branch/perf", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ ui: PF.ui, prod: PF.prod, cam: PF.cam, fresh: PF.fresh, html: Math.round(n.responseEnd || 0), sw: n.workerStart > 0 ? 1 : 0, app: T0 != null ? 1 : 0, mem: navigator.deviceMemory || 0, g, v: "__KOV__" }) }).catch(() => {}); } catch (e) {} }
+  function perf() { const n = performance.getEntriesByType("navigation")[0] || {}, nc = navigator.connection || {}, a = performance.getEntriesByType("resource").filter((x) => /\/api\/branch\/(tags|state|lbl)/.test(x.name)).pop() || {}; if (PF.sent || (PF.prod == null && !host.inf.pg)) return; PF.sent = 1; const g = (navigator.userAgent.match(/(?:Chrome|Version)\/(\d+)/) || [])[1] || ""; try { fetch("/api/branch/perf", { method: "POST", keepalive: true, headers: { "content-type": "application/json", authorization: "Bearer " + ((acct() || {}).token || "") }, body: JSON.stringify({ ui: PF.ui, prod: PF.prod, cam: PF.cam, fresh: PF.fresh, html: Math.round(n.responseEnd || 0), sw: n.workerStart > 0 ? 1 : 0, app: T0 != null ? 1 : 0, mem: navigator.deviceMemory || 0, g, v: "__KOV__", c: window.__koC % 1e5, ...host.inf, pr: a.nextHopProtocol || "", rt: nc.rtt, et: nc.effectiveType || "" }) }).catch(() => {}); } catch (e) {} }
   setTimeout(perf, 9000); addEventListener("pagehide", perf);
   let asked = 0; // حساب محفوظ من قبل ما ينضاف كموظف: منسأل السيرفر مرة
   function fresh() {

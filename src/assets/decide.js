@@ -35,10 +35,10 @@
 .dcd [disabled]{opacity:.55;cursor:default}`;
 
   async function api(act, body) {
-    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 30000); let r;
-    try { r = await fetch("/api/decide/" + act, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: JSON.stringify(body), signal: ab.signal } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); }
+    const tok = (H.acct() || {}).token || "", ab = new AbortController(), t = setTimeout(() => ab.abort(), 30000); let r, j; // (الجواب لازم يوصل كامل: إذا انقطع بنصو = نت مقطوع، مو «جواب فاضي»)
+    try { r = await fetch("/api/decide/" + act, body ? { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: JSON.stringify(body), signal: ab.signal } : { headers: { authorization: "Bearer " + tok }, cache: "no-store", signal: ab.signal }); j = await r.json().catch((e) => { if (r.ok) throw e; return {}; }); }
     catch (e) { throw new Error("النت ضعيف أو مقطوع، جرّب كمان مرة"); } finally { clearTimeout(t); }
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "صار خطأ (" + r.status + ")"), { st: r.status }); return j;
+    if (!r.ok) throw Object.assign(new Error(j.error || "صار خطأ (" + r.status + ")"), { st: r.status }); return j;
   }
 
   // ---------- الرسم ----------
