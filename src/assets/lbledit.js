@@ -4,7 +4,7 @@
 window.KOLblEd = function (X) {
   "use strict";
   const { esc, H } = X, NM = { n: "الاسم", o: "القياس والنوع", p: "السعر", s: "الرمز", c: "رقم الباركود" }, ST = { 1: "التنين", 6: "لوغو KO" }, KS = Object.keys(NM), ONE = (k) => k === "p" || k === "s";
-  const EX = [{ name: "قفاز ملاكمة فايرتكس - FAIRTEX", opt: "أسود / 12oz", p: 25 }, { name: "طابة", opt: "قياس 5", p: 7 }, { name: "بروتين واي ايزوليت نكهة الشوكولا الداكنة عبوة كبيرة مع شيكر هدية", opt: "شوكولا بالبندق / قياس كبير", p: 1250.5 }], EN = ["اسم عادي", "اسم قصير", "اسم طويل"];
+  const EX = [{ name: "قفاز ملاكمة فايرتكس - FAIRTEX", opt: "أسود / 12oz", p: 25 }, { name: "طابة", opt: "قياس 5", p: 350 }, { name: "بروتين واي ايزوليت نكهة الشوكولا الداكنة عبوة كبيرة مع شيكر هدية", opt: "شوكولا بالبندق / قياس كبير", p: 1250.5 }], EN = ["اسم عادي", "اسم قصير", "اسم طويل"];
   const c0 = X.cfg(), copy = (v) => JSON.parse(JSON.stringify(v)), E = { sz: X.stOk(c0.sz) ? c0.sz : "40x25", st: c0.st === 6 ? 6 : 1, pr: c0.pr ? 1 : 0, ly: copy(c0.ly || {}), mk: c0.mk || "", sel: "n", ex: 0, hist: [], dirty: 0, note: "" };
   let D, Y, z = 1, busy = 0, host = null; const key = () => E.sz + "|" + E.st;
   const start = () => { D = X.lyDef(E.sz, E.st); Y = E.ly[key()] ? copy(E.ly[key()]) : copy(D.d); Y.p[5] = E.pr; E.hist = []; E.note = ""; E.dirty = 0; };
@@ -62,7 +62,7 @@ window.KOLblEd = function (X) {
     const n = Math.round(now(k)), want = Math.max(9, Math.min(110, n + s * (n + Math.min(0, s) >= 18 ? 2 : 1)));
     if (s < 0) { a[4] = want; if (k !== "n" && k !== "o") { a[2] = Math.max(16, Math.round((a[2] * want) / n)); a[3] = need(k, want); } return mid(); }
     if (k === "n" || k === "o") { if (!X.lyH.t[k === "n" ? "name" : "opt"]) return; const by = grow(k, want); if (by) return full(by); Y[k][4] = Math.max(Y[k][4], want); return clamp(k); }
-    const L = k === "c" ? (X.lyH.two ? 7 : X.lyH.t.code.length) : 0, w = Math.max(a[2], L ? Math.ceil(L * (0.57 * want + 1.6)) + 1 : Math.ceil(X.tw(k === "s" ? X.mark(Y.p[5], E.mk) : String(EX[E.ex].p)) * want) + 2), h = need(k, want), b = [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h], q = near(k, b);
+    const L = k === "c" ? (X.lyH.two ? 7 : X.lyH.t.code.length) : 0, w = Math.max(a[2], L ? Math.ceil(L * (0.57 * want + 1.6)) + 1 : Math.ceil(X.tw(k === "s" ? X.mark(Y.p[5], E.mk) : EX[E.ex].p.toFixed(2)) * want) + 2), h = need(k, want), b = [Math.round(cx - w / 2), Math.round(cy - h / 2), w, h], q = near(k, b);
     if (typeof q === "string") return full(q); Y[k] = [...q, want, a[5]];
   }
 
