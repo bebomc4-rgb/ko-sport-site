@@ -35,12 +35,14 @@ def word():
     open(t + "/a.html", "w").write('<body style="margin:20px;background:#fff">' + svg.replace("<svg ", '<svg width="2000" ', 1)); js = 'const {createRequire}=require("module");const {chromium}=createRequire(process.env.PW||"/opt/npm-tools/node_modules/")("playwright");(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:2060,height:420}});await p.goto("file://"+process.argv[1]+"/a.html");await p.screenshot({path:process.argv[1]+"/a.png"});await b.close()})()'
     subprocess.run(["node", "-e", js, t], check=True); a = 255 - np.asarray(Image.open(t + "/a.png").convert("L")); y, x = np.where(a > 127); return Image.fromarray(a[y.min():y.max() + 1, x.min():x.max() + 1])
 
-def first(I):  # v894: باركود طويل (EAN-13، 95 خط)، والشريط بعرض التنين كلو. بتضل متل ما هي: صاحب المتجر بيختار من الكل
-    BAND, SPLIT = (94, 132), 87  # الشريط يلي كل خطوطو كاملة، ومن هالعمود وجه التنين
-    D = bit(I, 190); assert D.shape == (191, 190), D.shape
+def first(I):  # v894: باركود طويل (EAN-13، 95 خط = 190 نقطة)، والشريط بعرضو كلو
+    # (1/1/2027، صاحب المتجر: «لوغو التنين في أجزاء بسيطة عم تكون خارج اللصاقة من الأعلى») التنين كان 191 نقطة بلصاقة 200: نص ميلي عن الطرف، فأي زيحة بالطابعة بتقصّو. صار 175 (نفس الشكل، أصغر 8%): 1.5 مم من فوق ومن تحت
+    BAND, SPLIT, W1, PAD = (86, 123), 80, 174, 8  # الشريط يلي كل خطوطو كاملة، ومن هالعمود وجه التنين، عرض التنين، وبياض عاليسار لحتى يقعد بنص الباركود
+    d = bit(I, W1); assert d.shape == (175, W1), d.shape
+    D = np.zeros((175, 190), bool); D[:, PAD:PAD + W1] = d
     y0, y1 = BAND; o = D.copy(); o[y0:y1] = False; E = edge(D); E[y0:y1] = False
     F = E.copy(); F[:y0, SPLIT:] = D[:y0, SPLIT:]; F[y1:, SPLIT:] = D[y1:, SPLIT:]; F[y0 - 1, SPLIT:] = False; F[y1, SPLIT:] = False
-    A = {"w": 190, "h": 191, "b": list(BAND), "x": SPLIT, "a": path(E), "f": path(F), "c": [[v for r in runs(o[:, x]) for v in r] for x in range(190)], "s": path(bit(I, 80)), "k": path(bit(word(), 88))}
+    A = {"w": 190, "h": 175, "b": list(BAND), "x": SPLIT, "a": path(E), "f": path(F), "c": [[v for r in runs(o[:, x]) for v in r] for x in range(190)], "s": path(bit(I, 80)), "k": path(bit(word(), 88))}
     return "/* رسمات لصاقات KO SPORT (v894). الملف بيطلع من tools/labels/art.py، لا تعدّلو بالإيد. a = حدود التنين، f = نفسو والوجه أسود، c = وين التنين بكل عمود (لخطوط الباركود)، b = الشريط الكامل، s = تنين صغير، k = كلمة KO SPORT */\nwindow.KOArt=" + json.dumps(A, separators=(",", ":")) + ";\n"
 
 def out(ink, bars, band, x0, m, q):  # a = حبر ثابت (مسار)، c = وين الخطوط بكل عمود
