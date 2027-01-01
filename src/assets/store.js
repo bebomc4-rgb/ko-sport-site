@@ -1367,7 +1367,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=911"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = ownU("kohome.js"); sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -3154,6 +3154,27 @@
   function ipv() { return /^ko-[ia]pv$/.test(window.name) || /[?&][ia]pv=1(&|$)/.test(location.search); } // جوّا إطار الآيفون أو الأندرويد
   function asCust() { try { return localStorage.getItem("ko_ascust") === "1"; } catch { return false; } }
   function koOwn() { return koOwnRaw() && !asCust() && !ipv(); }
+  // ---------- (v912) الرفعات الخاصة بصاحب المتجر (1/1/2027: «ما بدي الزباين تتأثر بأي رفع خاص فيني») ----------
+  // الرفعة الخاصة ما بتغيّر ولا ملف عند الزباين والتجار (build.mjs وpub/). جهازو هوي بس (وكاشير الفروع) بيسأل /own.json شو الجديد، بينزّل يلي تغيّر بس، وبيشغّلو.
+  // ko_own = آخر own.json، وبيمشي بس مع نفس رفعة الزباين (p). index.html بيقرا منو رقم store.full
+  const PUBV = +"?v=912".slice(3);
+  function ownMap() { try { const o = JSON.parse(localStorage.getItem("ko_own") || "null"); return o && o.p === PUBV ? o : {}; } catch { return {}; } }
+  function ownU(f) { return `/assets/${f}?v=${((koOwnRaw() || brMine()) && (ownMap().m || {})[f]) || PUBV}`; }
+  let ownAt = 0;
+  async function ownUp() {
+    if (!(koOwnRaw() || brMine()) || !window.__koFull || PREVIEW || !window.caches || Date.now() - ownAt < 6e5) return; ownAt = Date.now();
+    const r0 = await fetch("/own.json", { cache: "no-store" }); if (!r0.ok) return; const j = await r0.json(), o = ownMap(), m = j.m || {}, om = o.m || {}, of = o.f || [0, 0], f = koOwnRaw() ? j.f || [0, 0] : [0, 0], now = { p: j.p, n: j.n, c: j.c, f, m };
+    if (j.p !== PUBV || JSON.stringify(now) === localStorage.getItem("ko_own")) return; // p تغيّر = رفعة للكل: sw.js بيتكفّل فيها
+    const C = await caches.open("ko-assets"), had = (await C.keys()).map((r) => new URL(r.url)), F = { "store.full.css": f[1], "store.full.js": f[0], ...m }, O = { "store.full.css": of[1], "store.full.js": of[0], ...om };
+    // بينزل الجديد كامل أول (يلي تغيّر بس، ومن يلي بيستعملو هالجهاز)، وبعدها بيتبدّل. no-store = جواب من سيرفر لسا ما وصلو الجديد: منرجع نجرّب بعدين
+    for (const k in F) if (F[k] && F[k] !== O[k] && (/^store/.test(k) || had.some((u) => u.pathname === "/assets/" + k))) { const r = await fetch(`/assets/${k}?v=${F[k]}`); await r.arrayBuffer(); if (!r.ok || /no-store/.test(r.headers.get("cache-control") || "")) { ownAt = 0; return; } }
+    if (!IN_APP && j.c !== o.c && (await caches.has("ko-cash"))) { // صفحة الكاشير واللصاقات المحفوظة: رقمها مكتوب جوّاها
+      const K = await caches.open("ko-cash"), h = await K.match("/cash.html"); if (!h || !(await h.text()).includes(j.c)) { const r = await fetch("/ar/branch", { cache: "no-cache" }); if (r.ok && r.headers.get("x-ko-cash")) await K.put("/cash.html", r); else now.c = o.c || 0; }
+    }
+    localStorage.setItem("ko_own", JSON.stringify(now));
+    for (const u of had) { const k = u.pathname.slice(8), v = +u.searchParams.get("v"); if (v >= 1e10 && (k in F || k in O) && v !== F[k]) C.delete(u.href); } // نسخو الخاصة القديمة
+    if ((f[0] !== of[0] || f[1] !== of[1]) && !IN_APP && !touched && scrollY < 30 && !/^\/(checkout|done)/.test(curRoute())) location.reload();
+  }
   function nui() { return NUI_ALL || (koOwnRaw() && !asCust()); }
   // (v877) صاحب المتجر 28/12/2026: «بدي لما فوت على قسم التجار من الصفحة الرئيسية يظهرلي كأنو زبون، ومن كلشي بالصفحة الرئيسية، لكن لما فوت على أيا قسم من حسابي يظهر متل ما هو لأنو أنا صاحب الموقع».
   // VM = "c": فات من الرئيسية ← متل الزبون (بلا أدواتو ولا أسعارو). "o": فات من «حسابي» أو من صفحة إلو بس أو من رابط مباشر ← كلشي متل ما هو.
@@ -3265,12 +3286,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=911"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = ownU("exlib.js"); sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=911"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = ownU("gym.js"); sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4088,7 +4109,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=911";
+    const url = "/exlib-print.html?v=912";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -6898,32 +6919,32 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=911"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = ownU("branch.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=911"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = ownU("goods.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=911"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = ownU("gshow.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=911"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = ownU("decide.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // (v892) «شغّل الطابعة على هالكمبيوتر»: من كمبيوتر ويندوز بس، ولصاحب المتجر بس. الشغل كلو بـ setup.js (بيتحمّل بس هون)
   function prnSetH() { return koOwn() && /Windows NT/.test(navigator.userAgent) ? `<section class="acc-card" data-prnsec><h2>🖨️ طابعة اللصاقات</h2><small style="display:block;margin-bottom:12px">الطابعة موصولة على هالكمبيوتر؟ كبسة وحدة بتظبط القياس وكلشي لحالو.</small><div data-prnset></div></section>` : ""; }
-  function prnSet() { const box = app.querySelector("[data-prnset]"); if (!box) return; const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, acc: 1, tok: () => (acct() || {}).token || "" }, box, store.get("ko_brb", "") === "q" ? "q" : "m"); }; if (window.KOSetup) return go(); const sc = document.createElement("script"); sc.src = "/assets/setup.js?v=911"; sc.onload = go; document.head.appendChild(sc); }
+  function prnSet() { const box = app.querySelector("[data-prnset]"); if (!box) return; const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, acc: 1, tok: () => (acct() || {}).token || "" }, box, store.get("ko_brb", "") === "q" ? "q" : "m"); }; if (window.KOSetup) return go(); const sc = document.createElement("script"); sc.src = ownU("setup.js"); sc.onload = go; document.head.appendChild(sc); }
   // (v906) صفحة الكاشير المحفوظة بالجهاز (ko-cash، sw.js) ممكن تكون لسا من إصدار قديم ما بيعرف /design، فكانت تضل تعيد الفتح: منمحيها، والجديدة بتنزل مع الكبسة
   let cashOk = 0; function cashNew() { if (cashOk || IN_APP || !window.caches) return; cashOk = 1; (async () => { if (!(await caches.has("ko-cash"))) return; const c = await caches.open("ko-cash"), r = await c.match("/cash.html"); if (r && !(await r.text()).includes("|design")) await c.delete("/cash.html"); })().catch(() => {}); }
   function lblTile() { if (koOwn()) cashNew(); return koOwn() ? `<a class="acc-card acc-pred" href="#/branch/${store.get("ko_brb", "") === "q" ? "q" : "m"}/tags"><span class="apr-l"><b>🏷️ لصاقات الباركود</b><small>اختار المنتج واكتب كم قطعة، ولصاقاتو بتنطبع لحالها</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/branch/${store.get("ko_brb", "") === "q" ? "q" : "m"}/design"><span class="apr-l"><b>🎨 تصميم اللصاقة</b><small>وين الاسم والقياس والسعر والرمز، وقديش حجمهن. حرّكهن بإيدك</small></span><span class="apr-go">افتح ›</span></a>` : ""; } // (v892) لصاحب المتجر بس
@@ -7505,6 +7526,8 @@ ${trustH()}
     requestAnimationFrame(() => { try { scrollTo(0, y); document.querySelectorAll(".all-cats, .cat-tiles").forEach((r, i) => { if (rows[i] != null) r.scrollLeft = rows[i]; }); } catch {} });
   }
   ["touchstart", "pointerdown", "keydown", "wheel"].forEach((t) => addEventListener(t, () => { touched = true; }, { passive: true, once: true }));
+  setTimeout(() => ownUp().catch(() => {}), 2500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ownUp().catch(() => {}); });
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
     // a new version of the shop was published: reload only if the visitor hasn't started using the page yet
     if (e.data && e.data.koBan) { location.reload(); return; } // (v850) الجهاز انحظر: النسخة المحفوظة انمسحت

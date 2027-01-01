@@ -23,7 +23,7 @@ export const STUB = {
 export const DROP = [
   /data-bnc|data-stdr|data-stlg|^try \{ (stdrApply|bncApply|stlgApply)\(|^addEventListener\("resize", \(\) => \{ try \{ (stLogoOffsets\(\)|app\.querySelectorAll\("\[data-st-crow\]"\))/, // لوغو وشريط الستوديو
   /^if \(PREVIEW\) window\.addEventListener\("message"/, // معاينة اللوحة (دايماً كاملة)
-  /\[data-ownst\]|^set(Interval|Timeout)\((ownFab|ownTools)\b|\[data-stpk\]|classList\.contains\("kpk"\)/,
+  /\bownUp\(\)|\[data-ownst\]|^set(Interval|Timeout)\((ownFab|ownTools)\b|\[data-stpk\]|classList\.contains\("kpk"\)/,
   /wsHideUpd|wsShot\(|\bWSG\.|wsGuardIn/, // حماية الجملة
   /^Object\.assign\(EXL_M|curRoute\(\)\.indexOf\("\/exlib"\)/, // التمارين
   /ko_wsback"\); \} catch \{\} if \(!wb|\bWS_KEEP = null|\bWS_TRY &&|ko_wsdup|\[data-wsx-|\[data-wsown\]/, // الجملة

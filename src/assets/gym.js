@@ -2,7 +2,7 @@
 // بينحمّل لما تنفتح مكتبة التمارين أو التغذية بس (window.KOGym). كل الألوان من متغيّرات الثيم.
 (function () {
   "use strict";
-  var GV = ((document.currentScript || {}).src || "").split("?")[1] || ""; // رقم الإصدار (v=…) لملفات القسم
+  // (v912) ?v=1 لملفات القسم (foods.js وfoods-src.json): build.mjs بيحط محلو رقم من محتوى الملف
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
   // تنبيه صحي ثابت (25/12/2026): سطر واحد تحت عنوان الدراسات والتغذية، وبيتوسّع بكبسة. نفسو بـ exlib.js لصفحات التمارين. الشكل بـ store.css (.kg-note)
@@ -318,7 +318,7 @@
     return (X0 = { by: by, list: list, cats: K ? K.cats : [], meals: meals, ai: ai });
   }
   var X = function () { return X0 || xBuild(); };
-  function xLoad() { return XP || (XP = new Promise(function (ok) { if (window.KOFood) return ok(); var c = document.createElement("script"); c.src = "/assets/foods.js" + (GV ? "?" + GV : ""); c.onload = ok; c.onerror = function () { XP = null; ok(); }; document.head.appendChild(c); }).then(xBuild)); }
+  function xLoad() { return XP || (XP = new Promise(function (ok) { if (window.KOFood) return ok(); var c = document.createElement("script"); c.src = "/assets/foods.js?v=1"; c.onload = ok; c.onerror = function () { XP = null; ok(); }; document.head.appendChild(c); }).then(xBuild)); }
   function allFoods() { return X().list.concat(N.custom || []); }
   function foodBy(k) { return X().by[k] || (N.custom || []).find(function (f) { return f.k === k; }) || null; }
   // الصورة: ملف جاهز (/assets/food)، وإذا ما إلها ملف (أكلة ضافها هوي) ← مرسومة ومحفوظة بالسيرفر (/img/fd-…)، وإذا لسا ما انرسمت منطلبها
@@ -542,7 +542,7 @@
     // مصادر الصور (رخصها بتطلب ذكر المصدر): كل صورة ورابط صفحتها بويكيميديا كومنز
     function srcSheet() {
       H.sheet("مصادر صور الأكل", '<div class="kn-ss" data-ss><p class="kn-h">لحظة…</p></div>', async function (root) {
-        var b = root.querySelector("[data-ss]"), j = null; try { j = await (await fetch("/assets/foods-src.json" + (GV ? "?" + GV : ""))).json(); } catch (e) {}
+        var b = root.querySelector("[data-ss]"), j = null; try { j = await (await fetch("/assets/foods-src.json?v=1")).json(); } catch (e) {}
         if (!b || !j) { if (b) b.innerHTML = '<p class="kn-h">ما زبط، جرّب كمان مرة.</p>'; return; }
         b.innerHTML = '<p class="kn-h">الصور من ويكيميديا كومنز، ورخصة كل صورة واسم صاحبها بصفحتها. انقصّت وتصغّرت لتناسب القائمة.</p><ul>' + X().list.filter(function (f) { return j[f.k]; }).map(function (f) { return '<li><a href="https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(j[f.k]) + '" target="_blank" rel="noopener">' + esc(f.n) + "</a></li>"; }).join("") + "</ul>";
       });

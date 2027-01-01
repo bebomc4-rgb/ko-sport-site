@@ -27,9 +27,11 @@ function __embAssets(real) {
       const m = r.method || "GET", url = new URL(r.url);
       if (url.pathname.startsWith("/assets/x/")) return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
       if (m === "GET" || m === "HEAD") {
-        let f = __embGet(url.pathname);
+        // (v912) النسخة الكاملة الخاصة بصاحب المتجر: رقمها من محتواها (1e10 وطالع). التجار برقم الرفعة العادي، وبياخدو يلي عندهن
+        let pn = url.pathname; if (+url.searchParams.get("v") >= 1e10 && /^\/assets\/store\.full\.(js|css)$/.test(pn)) { const o = pn.replace("store.full", "store.full.own"); if (__EXT[o]) pn = o; }
+        let f = __embGet(pn);
         if (!f && real && real.fetch) {
-          const p = __embPath(__EXT, url.pathname), x = p && __EXT[p];
+          const p = __embPath(__EXT, pn), x = p && __EXT[p];
           if (x) {
             if (r.headers.get("if-none-match") === x[2]) return new Response(null, { status: 304, headers: { "content-type": x[1], etag: x[2] } });
             const bytes = __EMB_CACHE.get(p) || (await __extGet(real, url, x[0]));

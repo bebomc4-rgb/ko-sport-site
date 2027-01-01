@@ -4,6 +4,7 @@
    جوّا تطبيق الأندرويد (WebView) السيرفر بيعطي المتجر العادي متل ما كان (الكاميرا ما بتشتغل هونيك، فبيفتح تبويب المتصفح على هالصفحة، شوف go.html). */
 (function () {
   "use strict";
+  window.__koC = +"__CASHV__" || 0; // (v912) رقم هالصفحة من محتواها (build.mjs)، ونفسو بـ /own.json إذا ما في أجدد
   const $ = (q) => document.querySelector(q), app = $("#app"), BASE = "/ar", nap = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const NOIMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Crect width='10' height='10' fill='%23ebe7df'/%3E%3C/svg%3E";
@@ -84,6 +85,15 @@
 
   if (!done) host.ready().catch(() => {}); // أول شي: التبديل بيمشي والصفحة عم تنرسم
   route();
+
+  // (v912) الرفعة الخاصة بصاحب المتجر ما بتغيّر sw.js (لحتى الزباين ما يتأثّرو)، فهالصفحة بتسأل لحالها عن الجديد. صفحات اللصاقات بترجع تفتح دغري إذا لسا ما لمس شي، والكاشير بالفتحة الجاي
+  setTimeout(async () => {
+    try {
+      const A = (acct() || {}).account || {}; if (!window.caches || !(host.own || A.br)) return; const r0 = await fetch("/own.json", { cache: "no-store" }), j = r0.ok ? await r0.json() : null; if (!j || !j.c || j.p !== +"__KOV__" || j.c === window.__koC) return; // رفعة للكل (p زاد): sw.js بيتكفّل
+      const r = await fetch(BASE + "/branch", { cache: "no-cache" }); if (!r.ok || !r.headers.get("x-ko-cash")) return; await (await caches.open("ko-cash")).put("/cash.html", r);
+      if (host.own && !hand && /\/(tags|design)$/.test(cur()) && sessionStorage.getItem("ko_cup") !== String(j.c)) { sessionStorage.setItem("ko_cup", j.c); location.reload(); }
+    } catch (e) {}
+  }, 1500);
 
   // ---------- المرة الجاي: من الجهاز فوراً (sw.js) ----------
   addEventListener("load", () => setTimeout(async () => {

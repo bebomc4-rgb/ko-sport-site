@@ -6,7 +6,7 @@
 //   Optional      TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (instant order alerts)
 
 // Replaced by build.mjs with the moment this copy was built — so we can tell which deploy is live.
-const BUILD_AT = "__BUILD_AT__";
+const BUILD_AT = "__BUILD_AT__", PUB_KEY = "__PUB_KEY__", SRC_KEY = "__SRC_KEY__"; // (v912) PUB_KEY وSRC_KEY: من محتوى آخر رفعة للزباين (build.mjs)، فالرفعة الخاصة بصاحب المتجر ما بتفضّي صفحاتهن المحفوظة
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -126,7 +126,7 @@ async function purgeEdge(name) {
   if (name === "products") await caches.default.delete(edgeKey("products-g"));
   // the shop pages carry the settings/products inside them, so they go too
   if (name === "settings" || name === "products") {
-    for (const v of HTML_VARIANTS) await caches.default.delete(edgeKey(v + "@" + BUILD_AT));
+    for (const v of HTML_VARIANTS) await caches.default.delete(edgeKey(v + "@" + PUB_KEY));
   }
 }
 
@@ -137,7 +137,7 @@ async function purgeEdge(name) {
 const HTML_VARIANTS = ["html:home:ko-sport.online", "html:deep:ko-sport.online", "html:home:ko-sport.pages.dev", "html:deep:ko-sport.pages.dev"];
 async function htmlCached(name, request, ctx, produce) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  name += "@" + BUILD_AT; // a new upload never serves the page saved by the previous one
+  name += "@" + PUB_KEY; // a new upload never serves the page saved by the previous one (v912: unless nothing about the page changed)
   let hit = cache ? await cache.match(edgeKey(name)) : null;
   let body, etag, stt = 200;
   if (hit) {
@@ -2621,7 +2621,7 @@ async function predTick(env) {
   if (!last) return;
   // نسخة جديدة من الموقع انرفعت: منحدّث فوراً (الصور والمنظمات الجديدة بتطلع بلا انتظار 20 دقيقة)
   const bv = await env.STORE.get("pred:build", { cacheTtl: 60 }).catch(() => "");
-  if (bv !== BUILD_AT) { await env.STORE.put("pred:build", BUILD_AT).catch(() => {}); await predSync(env, true).catch(() => {}); return; }
+  if (bv !== SRC_KEY) { await env.STORE.put("pred:build", SRC_KEY).catch(() => {}); await predSync(env, true).catch(() => {}); return; }
   if (Date.now() - last > 20 * 60e3) await predSync(env).catch(() => {});
 }
 // صور الملاكمين من Box.live بتمرق من عنّا (بعض الأجهزة/الشبكات ما بتفتحها مباشرة)، ومنخزّنها أسبوع
@@ -4163,12 +4163,12 @@ async function branchApi(request, env, path, m, ctx) {
     if (act === "jobs" && m === "GET" && U.searchParams.has("w")) { // (v900) الخط المفتوح: w = لحد كم ملي ثانية بيضل ماسك
       const g = (k) => +U.searchParams.get(k) || 0, V = siteV(env, request), r = await pjHold(env, ctx, sid, { ms: Math.min(PJ_HOLD, Math.max(0, g("w"))), q: g("q"), u: g("u"), h: g("h") ? 1 : 0, x: String(U.searchParams.get("x") || "").split(",").slice(0, 60) }); if (r.off) return json({ jobs: [], off: r.off, hw: 1 }, 200, no);
       let L = r.L; if (L.length) { const c = await lbNew(env, ...L.map((j) => j.lb)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st > 3 ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0, ...lyOf(c) }))); }
-      return json({ jobs: L, v: await V, hw: 1, q: r.q, u: r.u || 0, h: r.h }, 200, no);
+      return json({ jobs: L, v: await V, c: await ownC(env, request), hw: 1, q: r.q, u: r.u || 0, h: r.h }, 200, no);
     }
     if (act === "jobs" && m === "GET") { // صفحة طباعة من نسخة قديمة: سؤال وجواب. f=1: من KV كمان
       const [q, X] = U.searchParams.has("q") ? await slGet(env, "q", +U.searchParams.get("q")) : [0, []]; let L = await pjWait(env, ctx, !!U.searchParams.get("f"), X);
       if (L.length) { const c = [await brLbl(env), ...L.map((j) => j.lb)].filter(Boolean).reduce((x, y) => ((y.at || 0) > (x.at || 0) ? y : x)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0, ...lyOf(c) }))); } // القياس والشكل متل ما هنن مختارين هلق، لكل الطلبات (v894: هاتف لسا على نسخة قديمة كان يبعت 30×20، فتطلع اللصاقة أصغر من الرول)
-      return json({ jobs: L, v: await siteV(env, request), ...(q ? { q } : {}) }, 200, no);
+      return json({ jobs: L, v: await siteV(env, request), c: await ownC(env, request), ...(q ? { q } : {}) }, 200, no);
     }
     if (!good) return bad("الطلب مو صحيح");
     if (act === "job" && m === "POST" && !body.cancel && !body.again) { // (v900) من الهاتف مع الكبسة: ما مننطر KV أبداً (pjAdd بيتأكد لحالو إنو ما انبعت قبل)
@@ -6493,13 +6493,17 @@ async function notFoundPage(request, env, ctx) {
 // قبل كان بينحفظ سنة (على شبكة Cloudflare وبجهاز الزبون)، فبيضل الملف القديم طالع تحت الرقم الجديد (صارت بـ v875)
 let SITE_V = 0;
 async function siteV(env, request) { if (!SITE_V) try { SITE_V = +(/ko-v(\d+)/.exec(await (await env.ASSETS.fetch(new Request(new URL("/sw.js", request.url)))).text()) || [])[1] || 0; } catch {} return SITE_V; }
+let OWN_C = 0; async function ownC(env, request) { if (!OWN_C) try { OWN_C = (await (await env.ASSETS.fetch(new Request(new URL("/own.json", request.url)))).json()).c || 0; } catch {} return OWN_C; } // (v912) رقم صفحة الكاشير واللصاقات: نافذة الطباعة بتعرف منو إذا في أجدد
 async function staticAsset(request, env) {
   const res = await env.ASSETS.fetch(request);
   const url = new URL(request.url);
   if (res.status === 206 && url.searchParams.has("v")) { const o = new Response(res.body, res); o.headers.set("cache-control", "public, max-age=31536000, immutable"); return o; } // فيديوهات التمارين (Range)
   if (res.status !== 200) return res;
   const out = new Response(res.body, res);
-  if (url.pathname.startsWith("/assets/") && url.searchParams.has("v")) { const q = +url.searchParams.get("v"), sv = await siteV(env, request); out.headers.set("cache-control", sv && q > sv && q < sv + 1000 ? "no-store" : "public, max-age=31536000, immutable"); }
+  if (url.pathname.startsWith("/assets/") && url.searchParams.has("v")) { const q = +url.searchParams.get("v"), sv = await siteV(env, request), tg = (/"([0-9a-f]{8})/.exec(res.headers.get("etag") || "") || [])[1];
+    // (v912) رقم من المحتوى (ملفات صاحب المتجر): بينحفظ بس إذا هاد الملف نفسو، مو جواب من سيرفر لسا قديم
+    out.headers.set("cache-control", (q >= 1e10 ? 1e10 + parseInt(tg, 16) !== q : sv && q > sv && q < sv + 1000) ? "no-store" : "public, max-age=31536000, immutable"); }
+  else if (url.pathname === "/own.json") out.headers.set("cache-control", "no-store");
   else if (url.pathname.endsWith(".json")) out.headers.set("cache-control", "public, max-age=60");
   else out.headers.set("cache-control", "public, max-age=0, must-revalidate");
   if (url.pathname === "/manifest.webmanifest") out.headers.set("content-type", "application/manifest+json; charset=utf-8");

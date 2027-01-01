@@ -38,6 +38,7 @@ const checks = [
   ["/assets/decide.js?v=" + ver, /KODecide/], ["/api/decide/list", /^(?![\s\S]*"items")[\s\S]*سجّل دخول/, 401], ["/api/decide/n", /سجّل دخول/, 401], // «بدها نظرتك» (v864): لصاحب المتجر بس
   // (v853) النسختين: الخفيفة للزبون بلا كود الجملة والتمارين، والكاملة فيها كلشي. وملفات /assets/x ما بتنفتح مباشرة
   [`/assets/store.js?v=${ver}`, /^(?![\s\S]*data-wsown)[\s\S]*__koS[\s\S]*ko_full/], [`/assets/store.full.js?v=${ver}`, /^window\.__koS=1[\s\S]*data-wsown/], [`/assets/store.full.css?v=${ver}`, /\.exl-|\.wsx-/], ["/assets/x/index.bin", /./, 404],
+  ["/own.json", new RegExp(`^\\{"p":${ver},"n":\\d+,"c":1\\d{10},"f":\\[\\d+,\\d+\\],"m":\\{`)], // (v912) الرفعات الخاصة بصاحب المتجر (tools/pub.mjs، tools/own/test.mjs)
   ["/assets/leaflet/leaflet.js", /Leaflet/], ["/manifest.webmanifest", /KO/], ["/assets/brand/icon-512.png", /./],
   // (v853) أقسام صاحب المتجر: الزائر بيشوف «ما لقينا هالصفحة»، والدراسات مقفولة، ودقّة البوت مفتوحة
   ["/predict", /<html/i, 404], ["/program-builder.html", /<html/i, 404], ["/program-print.html", /<html/i, 404], ["/exlib-print.html", /<html/i, 404], ["/exlib-up.html", /<html/i, 404], ["/api/studies", /قريباً/, 403], ["/api/exlib/pb", /قريباً/, 403], ["/api/studies/tick", /./],

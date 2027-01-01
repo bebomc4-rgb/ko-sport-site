@@ -190,7 +190,7 @@
 - إذا مخفية أو تجريبية: `<meta name="robots" content="noindex">`.
 
 ### بعد أي صفحة (إجباري)
-1. زيد رقم النسخة: `ko-vNN` بـ `src/sw.js`، و`?v=NN` بـ `src/index.html` و`src/admin.html`.
+1. الرفع بـ `tools/release.sh` (`own` لصاحب المتجر بس، `all` للزباين): بيزيد الأرقام وبيبني وبيفحص لحالو.
 2. `node build.mjs` و`node --check dist/_worker.js`. **على ويندوز** الملفات بتنسحب بنهايات أسطر CRLF و`build.mjs` بدو LF، فابني بنسخة محوّلة. لا ترفع `dist/`.
 3. افحص عالموبايل وبالوضع الليلي.
 4. زيد سطر بسجل التعديلات بآخر `HANDOFF.md`.
