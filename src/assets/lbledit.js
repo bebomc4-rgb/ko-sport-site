@@ -66,7 +66,7 @@ window.KOLblEd = function (X) {
   }
 
   function draw() {
-    const w = Math.min(540, X.root().clientWidth || innerWidth - 32), k = 96 / 25.4 / 8; hd = document.querySelector(".top"); z = Math.min(w / D.W, ((innerHeight - (hd ? hd.offsetHeight : 0)) * 0.4) / D.H);
+    const w = Math.min(540, X.root().clientWidth || innerWidth - 32), k = 96 / 25.4 / 8, hd = document.querySelector(".top"); z = Math.min(w / D.W, ((innerHeight - (hd ? hd.offsetHeight : 0)) * 0.4) / D.H);
     $("[data-kcv]").innerHTML = `<div class="ked-cv" style="width:${D.W * z}px;height:${D.H * z}px"><div class="ked-in" style="width:${D.W * k}px;height:${D.H * k}px;transform:scale(${z / k})"></div>${KS.map((q) => `<div class="ked-e" data-ke="${q}" role="button" tabindex="0" aria-label="${NM[q]}"><span class="ked-h" data-kh></span></div>`).join("")}</div>`; const sh = $(".ked-in").attachShadow({ mode: "open" }); host = document.createElement("div"); sh.appendChild(host); paint(); panel();
   }
   X.shell(`<style>${css}</style><div class="crumbs"><a href="#/account">حسابي</a> / <a href="#/branch/${X.b}/tags">باركودات ولصاقات</a></div><h1 class="page-title" style="margin-bottom:10px">تصميم اللصاقة</h1>
