@@ -459,7 +459,7 @@
 | `src/assets/kohome.js` | 149 | KO SPORT — أقسام صاحب المتجر بالرئيسية (28/12/2026: «كلشي بحسابي تبع توقعات وتمرين وهالقصص كلا حطا بالواجهة الرئيسية بشكل احترافي… |
 | `src/assets/lblart.js` | 3 | رسمات لصاقات KO SPORT (v894). الملف بيطلع من tools/labels/art.py، لا تعدّلو بالإيد. a = حدود التنين، f = نفسو والوجه أسود، c = وي… |
 | `src/assets/lblart2.js` | 3 | رسمات لصاقات KO SPORT (v899). الملف بيطلع من tools/labels/art.py، لا تعدّلو بالإيد. d = التنين والباركود على قدّو، f = نفسو والوج… |
-| `src/assets/lbledit.js` | 121 | KO SPORT — «تصميم اللصاقة» (v906، صاحب المتجر 1/1/2027: «بدي لوحة تحكم أتحكم وين يكون الكلام وحجمو، ووين السعر وحجمو، ووين الرموز… |
+| `src/assets/lbledit.js` | 138 | KO SPORT — «تصميم اللصاقة» (v906، صاحب المتجر 1/1/2027: «بدي لوحة تحكم أتحكم وين يكون الكلام وحجمو، ووين السعر وحجمو، ووين الرموز… |
 | `src/assets/media.js` | 434 | KO SPORT media engine |
 | `src/assets/packs.js` | 82 | Complete store templates ("packs"): look + behaviour + home page + conversion features, from the first visit to the order. |
 | `src/assets/print-setup.txt` | 265 | KO# |
