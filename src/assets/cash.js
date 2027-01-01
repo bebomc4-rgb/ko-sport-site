@@ -33,20 +33,20 @@
   }
 
   // ---------- الروابط ----------
-  const PAGE = /^\/branch(?:\/(?:[qm](?:\/(?:tags|print))?|test))?$/, cur = () => location.pathname.replace(/^\/ar(?=\/|$)/, "").replace(/\/$/, "") || "/";
+  const PAGE = /^\/branch(?:\/(?:[qm](?:\/(?:tags|print|design))?|test))?$/, cur = () => location.pathname.replace(/^\/ar(?=\/|$)/, "").replace(/\/$/, "") || "/";
   if (location.hash.indexOf("#/") === 0) try { history.replaceState(null, "", BASE + decodeURIComponent(location.hash.slice(1))); } catch (e) {}
   function go(p, rep) { if (!PAGE.test(p)) { location.href = BASE + p; return; } if (OV.st.length) { rep = depth() > 0; OV.st.length = 0; } history[rep ? "replaceState" : "pushState"]({}, "", BASE + p); route(); }
   document.addEventListener("click", (e) => { if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (!a) return; e.preventDefault(); go(a.getAttribute("href").slice(1)); });
   addEventListener("popstate", () => { if (!ovPop()) route(); });
   // (v894) نزل إصدار جديد وهوي فاتح «باركودات ولصاقات» ولسا ما لمس شي: منفتح الجديد دغري (كانت أول فتحة بعد كل إصدار بتضل عالقديم). الكاشير لأ: ممكن يكون عم يبيع بالكاميرا بلا ما يلمس
   let hand = 0; for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { hand = 1; }, { capture: true, passive: true });
-  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.koUpgrade && !hand && /\/tags$/.test(cur())) location.reload(); });
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.koUpgrade && !hand && /\/(tags|design)$/.test(cur())) location.reload(); });
 
   // ---------- جاي من التطبيق: ?t=<تذكرة>.<o صاحب المتجر أو s موظف><بصمة الرقم> ----------
   // الحساب محفوظ بهالمتصفح من قبل (نفس البصمة)؟ منفتح فوراً بلا ولا طلب، والتذكرة بتضل احتياط إذا الدخول القديم بطل صالح (renew)
   const mark = (p) => { let h = 2166136261; for (const c of String(p)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) & 0xffff).toString(16).padStart(4, "0"); }; // 16 بت بس: ما بتدل على الرقم. نفسها goMark بـ _worker.js
-  const T0 = new URLSearchParams(location.search).get("t"), [tk, sg] = (T0 || "").split("."); let done = !tk || (!!acct() && sg && sg.slice(1) === mark(phone())), P = null;
-  if (T0 != null) { history.replaceState(history.state, "", location.pathname); try { localStorage.setItem("ko_pwa_x", String(Date.now())); localStorage.setItem("ko_push_x", String(Date.now())); } catch (e) {} } // ما منطلّعلو «ثبّت التطبيق» ولا «فعّل الإشعارات» إذا فتح المتجر من هون
+  const T0 = new URLSearchParams(location.search).get("t"), [tk, sg, dg] = (T0 || "").split("."); let done = !tk || (!!acct() && sg && sg.slice(1) === mark(phone())), P = null;
+  if (T0 != null) { history.replaceState(history.state, "", dg === "d" ? location.pathname.replace(/\/tags\/?$/, "/design") : location.pathname); /* (v906) .d = «تصميم اللصاقة» (brUrl بـ store.js) */ try { localStorage.setItem("ko_pwa_x", String(Date.now())); localStorage.setItem("ko_push_x", String(Date.now())); } catch (e) {} } // ما منطلّعلو «ثبّت التطبيق» ولا «فعّل الإشعارات» إذا فتح المتجر من هون
   function swap(n) {
     const b = (/^\/branch\/([qm])$/.exec(cur()) || [])[1] || "", stop = (e) => { if (acct()) return; throw e; }; // التذكرة ما زبطت بس في دخول محفوظ بهالمتصفح: منكمّل فيه
     return fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ t: tk, b }) }).then((r) => r.json().catch(() => ({})).then((j) => {

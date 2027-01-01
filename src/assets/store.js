@@ -1367,7 +1367,7 @@
     if (!app.querySelector("[data-koh]")) return;
     const go = () => { if (window.KOHome && koOwn() && app.querySelector("[data-koh]")) KOHome.fill({ esc, imgW, toast, acct, openSheet, closeSheet, num: socNum, cnt: cntAr, EXL_M, exN: () => (exl.L ? exl.L.length : 0), gymLoad }, app); };
     if (window.KOHome) return go(); if (kohGo.on) return; kohGo.on = 1;
-    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=905"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/kohome.js?v=906"; sc.onload = go; sc.onerror = () => { sc.remove(); kohGo.on = 0; app.querySelectorAll("[data-koh]").forEach((x) => (x.hidden = true)); }; document.head.appendChild(sc);
   }
   addEventListener("message", (e) => {
     const d = e.data; if (!d || typeof d.koCode !== "string" || typeof d.h !== "number") return;
@@ -3265,12 +3265,12 @@
   // الأيقونات (exlib.js) بتنحمّل مرة وحدة لما تنفتح المكتبة
   function exlLoad() {
     if (window.KOExl) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=905"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/exlib.js?v=906"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   // قسم التمرين الجديد (gym.js): المجسّم، التنين الأسود، آخر الدراسات، التغذية
   function gymLoad() {
     if (window.KOGym) return Promise.resolve();
-    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=905"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
+    return new Promise((res) => { const sc = document.createElement("script"); sc.src = "/assets/gym.js?v=906"; sc.onload = res; sc.onerror = res; document.head.appendChild(sc); });
   }
   const gymH = () => ({ toast, auth: socAuth, sheet: openSheet, closeSheet });
   const exlI = (t, k) => (window.KOExl ? `<i class="exl-ic">${window.KOExl[t](k)}</i>` : "");
@@ -4088,7 +4088,7 @@
     const d = exlMyGet();
     if (!d.days.length) { toast("أضف تمرين قبل تصدير PDF"); return; }
     toast("عم يجهّز صفحة PDF…");
-    const url = "/exlib-print.html?v=905";
+    const url = "/exlib-print.html?v=906";
     let w = null;
     try { w = window.open(url, "_blank"); } catch (e) {}
     if (!w) {
@@ -6870,7 +6870,7 @@ ${trustH()}
   const BRW = { t: "", at: 0, p: null, ph: "" }, brPh = () => String(((acct() || {}).account || {}).phone || ""), brHas = (ms) => !!BRW.t && BRW.ph === brPh() && Date.now() - BRW.at < ms, brOut = () => { try { return IN_APP && !sessionStorage.getItem("ko_brin"); } catch { return IN_APP; } };
   const brTicket = () => { const A = acct(); if (!A) return Promise.resolve(""); if (brHas(5 * 60e3)) return Promise.resolve(BRW.t); const ph = brPh();
     return (BRW.p = BRW.p || fetch("/api/acct/go", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + A.token }, body: "{}" }).then((r) => r.json()).then((j) => { BRW.t = (j && j.t) || ""; BRW.at = Date.now(); BRW.ph = ph; return BRW.t; }).catch(() => "").then((t) => { BRW.p = null; return t; })); };
-  const brUrl = (path, t) => (location.hostname === "ko-sport.online" ? `ko-sport.pages.dev/go.html?to=${encodeURIComponent(path)}&t=${t}` : `ko-sport.online/ar${path}?t=${t}`);
+  const brUrl = (path, t) => (/\/design$/.test(path) && ((path = path.replace(/design$/, "tags")), (t = (t || ".") + ".d")), /* (v906) «تصميم اللصاقة» بتنفتح برابط اللصاقات ومعها «.d» (cash.js): المتصفح يلي لسا على نسخة قديمة بيفتح اللصاقات بدل ما يضيع */ location.hostname === "ko-sport.online" ? `ko-sport.pages.dev/go.html?to=${encodeURIComponent(path)}&t=${t}` : `ko-sport.online/ar${path}?t=${t}`);
   const brKeep = () => { if (IN_APP && !document.hidden && acct() && (koOwn() || brMine())) brTicket(); };
   if (IN_APP) { setTimeout(brKeep, 1500); setInterval(brKeep, 60e3); document.addEventListener("visibilitychange", brKeep); }
   function brWeb(path) {
@@ -6887,7 +6887,7 @@ ${trustH()}
       x.querySelector("[data-bw]").onclick = () => { closeSheet(); brWeb(path); }; x.querySelector("[data-bin]").onclick = () => { try { sessionStorage.setItem("ko_brin", "1"); } catch {} closeSheet(); setTimeout(() => (curRoute() === path ? route(null, false) : navTo(path)), 60); }; });
   }
   if (IN_APP) document.addEventListener("click", (e) => { // كبسة على أي رابط كاشير: المتصفح بينفتح، والصفحة يلي بالتطبيق بتضل مكانها
-    const a = e.target.closest && e.target.closest("a[href]"), m = a && /\/branch\/(?:[qm](?:\/tags)?|test)$/.exec(a.getAttribute("href") || ""); if (!m || !brOut()) return; e.preventDefault(); e.stopImmediatePropagation(); brWeb(m[0]);
+    const a = e.target.closest && e.target.closest("a[href]"), m = a && /\/branch\/(?:[qm](?:\/(?:tags|design))?|test)$/.exec(a.getAttribute("href") || ""); if (!m || !brOut()) return; e.preventDefault(); e.stopImmediatePropagation(); brWeb(m[0]);
   }, true);
   function branchPage(b) {
     if (b && brOut()) { // فتح الصفحة مباشرة (مو من كبسة رابط)
@@ -6898,33 +6898,35 @@ ${trustH()}
     app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "branch" && (curRoute().split("/")[2] || "") === b && window.KOBranch) KOBranch.open({ esc, imgW, toast, acct, openSheet, closeSheet, IN_APP, ovOpen, ovShut, web: brWeb, own: koOwn(), sub: curRoute().split("/")[3] || "" }, app, b); };
     if (window.KOBranch) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=905"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/branch.js?v=906"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الكاشير</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // فرز البضاعة (24/12/2026، v839): لصاحب المتجر بس. goods.js بيتحمّل بس لما تنفتح الصفحة، وأسماء الأقسام بتجي من السيرفر (ممنوع تنكتب هون: هالملف بيوصل لكل الزباين)
   function goodsPage() {
     document.title = "فرز البضاعة | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "goods" && koOwn() && window.KOGoods) KOGoods.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, ovOpen, ovShut, catLabel, wsCat, wsSecOf, wsSubName }, app); };
     if (window.KOGoods) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=905"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/goods.js?v=906"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الفرز</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // عرض قسم من الجملة للزباين (v868): #/goods/show/<قسم>/<جوّاني>، من زر بصفحة الفرز. gshow.js لصاحب المتجر بس
   function showPage() {
     document.title = "اعرض للزباين | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (/^\/goods\/show/.test(curRoute()) && koOwn() && window.KOShow) KOShow.open({ esc, imgW, toast, acct, openSheet, closeSheet, openViewer, catLabel }, app); };
     if (window.KOShow) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=905"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/gshow.js?v=906"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/goods">رجوع لفرز البضاعة</a></div>'; }; document.head.appendChild(sc);
   }
   // «بدها نظرتك» (v864): كل خربطة أو شي مو واضح بالمنتجات، والقرار لصاحب المتجر. decide.js بيتحمّل بس لما تنفتح الصفحة، والبيانات من السيرفر لحسابو بس
   function decidePage() {
     document.title = "بدها نظرتك | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = null; app.onchange = null;
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
-    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=905"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+    const sc = document.createElement("script"); sc.src = "/assets/decide.js?v=906"; sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // (v892) «شغّل الطابعة على هالكمبيوتر»: من كمبيوتر ويندوز بس، ولصاحب المتجر بس. الشغل كلو بـ setup.js (بيتحمّل بس هون)
   function prnSetH() { return koOwn() && /Windows NT/.test(navigator.userAgent) ? `<section class="acc-card" data-prnsec><h2>🖨️ طابعة اللصاقات</h2><small style="display:block;margin-bottom:12px">الطابعة موصولة على هالكمبيوتر؟ كبسة وحدة بتظبط القياس وكلشي لحالو.</small><div data-prnset></div></section>` : ""; }
-  function prnSet() { const box = app.querySelector("[data-prnset]"); if (!box) return; const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, acc: 1, tok: () => (acct() || {}).token || "" }, box, store.get("ko_brb", "") === "q" ? "q" : "m"); }; if (window.KOSetup) return go(); const sc = document.createElement("script"); sc.src = "/assets/setup.js?v=905"; sc.onload = go; document.head.appendChild(sc); }
-  function lblTile() { return koOwn() ? `<a class="acc-card acc-pred" href="#/branch/${store.get("ko_brb", "") === "q" ? "q" : "m"}/tags"><span class="apr-l"><b>🏷️ لصاقات الباركود</b><small>اختار المنتج واكتب كم قطعة، ولصاقاتو بتنطبع لحالها</small></span><span class="apr-go">افتح ›</span></a>` : ""; } // (v892) لصاحب المتجر بس
+  function prnSet() { const box = app.querySelector("[data-prnset]"); if (!box) return; const go = () => { if (box.isConnected && window.KOSetup) KOSetup({ esc, acc: 1, tok: () => (acct() || {}).token || "" }, box, store.get("ko_brb", "") === "q" ? "q" : "m"); }; if (window.KOSetup) return go(); const sc = document.createElement("script"); sc.src = "/assets/setup.js?v=906"; sc.onload = go; document.head.appendChild(sc); }
+  // (v906) صفحة الكاشير المحفوظة بالجهاز (ko-cash، sw.js) ممكن تكون لسا من إصدار قديم ما بيعرف /design، فكانت تضل تعيد الفتح: منمحيها، والجديدة بتنزل مع الكبسة
+  let cashOk = 0; function cashNew() { if (cashOk || IN_APP || !window.caches) return; cashOk = 1; (async () => { if (!(await caches.has("ko-cash"))) return; const c = await caches.open("ko-cash"), r = await c.match("/cash.html"); if (r && !(await r.text()).includes("|design")) await c.delete("/cash.html"); })().catch(() => {}); }
+  function lblTile() { if (koOwn()) cashNew(); return koOwn() ? `<a class="acc-card acc-pred" href="#/branch/${store.get("ko_brb", "") === "q" ? "q" : "m"}/tags"><span class="apr-l"><b>🏷️ لصاقات الباركود</b><small>اختار المنتج واكتب كم قطعة، ولصاقاتو بتنطبع لحالها</small></span><span class="apr-go">افتح ›</span></a><a class="acc-card acc-pred" href="#/branch/${store.get("ko_brb", "") === "q" ? "q" : "m"}/design"><span class="apr-l"><b>🎨 تصميم اللصاقة</b><small>وين الاسم والقياس والسعر والرمز، وقديش حجمهن. حرّكهن بإيدك</small></span><span class="apr-go">افتح ›</span></a>` : ""; } // (v892) لصاحب المتجر بس
   async function decideTile() { // العدد على بطاقة «حسابي»
     const el = app.querySelector("[data-dcdn]"); if (!el) return;
     try { const r = await fetch("/api/decide/n", { headers: { authorization: "Bearer " + ((acct() || {}).token || "") }, cache: "no-store" }), j = await r.json(); if (r.ok && j.n > 0 && el.isConnected) el.innerHTML = `${j.n === 1 ? "شغلة وحدة ناطرة" : j.n === 2 ? "شغلتين ناطرين" : `<bdi>${j.n}</bdi> ${j.n <= 10 ? "شغلات ناطرين" : "شغلة ناطرة"}`} قرارك. إلك بس`; } catch {}

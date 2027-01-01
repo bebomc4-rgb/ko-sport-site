@@ -30,7 +30,7 @@ const checks = [
   ["/", /^$/, 301], ["/ar/", /<html/i], ["/ar/all", /<html/i], ["/ar/cart", /<html/i],
   ["/sw.js", /ko-v\d+/], [`/assets/store.js?v=${ver}`, /renderBnav|function/], [`/assets/store.css?v=${ver}`, /\{/], [`/assets/admin.js?v=${ver}`, /function/], [`/assets/fx.js?v=${ver}`, /./],
   ["/ar/branch/m", /x-ko|KOBranch[\s\S]*serviceWorker/], ["/ar/branch/q/tags", /KOBranch/], ["/go.html", /go-sw\.js/], ["/go-sw.js", /Response\.redirect/],
-  ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/lblart.js?v=" + ver, /KOArt=/], ["/assets/lblart2.js?v=" + ver, /KOArt2=/], ["/assets/scan-worker.js?v=3", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
+  ["/assets/branch.js?v=" + ver, /KOBranch/], ["/assets/lblart.js?v=" + ver, /KOArt=/], ["/assets/lblart2.js?v=" + ver, /KOArt2=/], ["/assets/lbledit.js?v=" + ver, /KOLblEd/], ["/assets/scan-worker.js?v=3", /postMessage/], ["/assets/zxing_reader.wasm?v=319", /^\0asm/],
   ["/assets/goods.js?v=" + ver, /KOGoods/], ["/api/goods/state", /سجّل دخول/, 401], // فرز البضاعة: لصاحب المتجر بس
   ["/assets/gshow.js?v=" + ver, /KOShow/], ["/api/goods/show?to=a", /^(?![\s\S]*"items")[\s\S]*سجّل دخول/, 401], // «اعرض القسم للزباين» (v868): لصاحب المتجر بس
   ["/assets/foods.js?v=" + ver, /KOFood/], ["/assets/foods-src.json?v=" + ver, /"f14":/], ["/assets/foods-ai.json?v=" + ver, /"ck\d+":/], ["/assets/food/f14.webp?v=1", /^RIFF/], ["/api/nutri/pic", /سجّل دخول/, 401], // أكل صفحة التغذية وصورو (v886)

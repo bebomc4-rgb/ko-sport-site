@@ -3868,6 +3868,9 @@ const pjSet = async (env, op, v) => { await pjPut("s:" + op, v); await env.STORE
 // فالهاتف ما بيستنّى ولا بيكبس شي. الكمبيوتر مسكّر؟ الطلب بينطرو أسبوع، وأول ما تنفتح صفحة الطباعة بينطبع. الطلب يلي بينبعت بالإيد (بلا au) نص ساعة متل ما كان.
 const BR_LBL = { sz: "40x25", pr: 0, au: 1, st: 1 }, brSt = (x) => (+x === 6 ? 6 : 1), /* (v903) شكلين بس: 1 التنين هوي الباركود، 6 لوغو KO الموصول. أي شكل قديم = 1 */ PJ_SZ = /^(\d\dx\d\d|a24|a40)$/, pjLive = (j) => !!j && j.at > Date.now() - (j.au ? PJ_AUTO : PJ_OLD), pjQ = (rows) => rows.reduce((a, r) => a + r.q, 0);
 const brLbl = async (env) => { const [n, k] = await Promise.all([pjGet("lbl"), env.STORE.get("brcfg:lbl", "json").catch(() => null)]); const c = { ...BR_LBL, ...((n && (n.at || 0) >= ((k && k.at) || 0) ? n : k) || {}) }; c.st = brSt(c.st); return c; }; // قياس اللصاقة والسعر والشكل: وحدة لكل أجهزتو (at = إيمت تغيّرت: الأحدث بيمشي)
+// (v906) ly = ترتيبو هوي للصاقة (شاشة «تصميم اللصاقة»): {"<القياس>|<الشكل>": {n,o,p,c,s: [x، y، العرض، الطول، الخط، ظاهرة]}} بنقاط الطابعة. lyOk بترجّعها نضيفة أو null، وlyOf = يلي بيلزم لهالقياس والشكل بس (بتمشي مع طلب الطباعة)
+const lyOk = (v) => { if (!v || typeof v !== "object") return null; const o = {}; for (const k of ["n", "o", "p", "c", "s"]) { const a = v[k]; if (!Array.isArray(a) || a.length !== 6 || !a.every((x) => Number.isFinite(x) && x >= 0 && x <= 800) || a[2] < 10 || a[3] < 8 || a[4] < 8 || a[4] > 160) return null; o[k] = a.map((x, i) => (i === 5 ? (x || k === "c" ? 1 : 0) : Math.round(x))); } return o; };
+const LY_K = /^(\d\dx\d\d|a24|a40)\|[16]$/, lyOf = (c) => { const k = c.sz + "|" + brSt(c.st), v = lyOk(c.ly && c.ly[k]); return v ? { ly: { [k]: v } } : {}; };
 const lbNew = async (env, ...X) => { const c = [await pjGet("lbl"), ...X].filter((x) => x && x.at > 0).sort((x, y) => y.at - x.at)[0]; const r = c ? { ...BR_LBL, ...c } : await lbFresh(env); return { ...r, st: brSt(r.st) }; }; // أحدث إعدادات، بلا ما ننطر KV إذا في قريب
 const lbFresh = async (env) => { const k = await brLbl(env); if (k.at) await pjPut("lbl", k); return k; }; // (الخط المفتوح بينادي عليها كل 20 ثانية: تغيير من جهاز على نت تاني بيوصل خلال دقيقة)
 // طلب طباعة. (v900) الهاتف بيبعتو دغري مع الكبسة (job)، وبنفس الوقت حفظ المنتج (tag/op/lab) بيبعتو هوي كمان بنفس الرقم: أول واحد بيمشي، والتاني بيتأكد بس إن الأرقام صح.
@@ -3875,7 +3878,7 @@ const lbFresh = async (env) => { const k = await brLbl(env); if (k.at) await pjP
 async function pjAdd(env, j, ctx) {
   if (!j.rows.length) return 0; const now = Date.now(), [st, L0] = await Promise.all([pjGet("s:" + j.op), pjGet("list")]), L = L0 || [], old = L.find((x) => x.op === j.op);
   if (old && j.chk) { const bad = j.rows.filter((r) => { const o = old.rows.find((y) => y.k === r.k); return !o || o.c !== r.c || (o.e && r.e && o.e !== r.e); }); if (bad.length) { await pjAdd(env, { op: j.op.slice(0, 28) + "fx", at: now, rows: bad, au: 1 }, ctx); return bad.length; } }
-  if (st || old) return 0; const { sz, pr, st: sh, at } = await lbNew(env, j.lb), { chk, lb, ...o } = j; j = { ...o, a0: now, lb: { sz, pr, st: sh, at } };
+  if (st || old) return 0; const nl = await lbNew(env, j.lb), { sz, pr, st: sh, at } = nl, { chk, lb, ...o } = j; j = { ...o, a0: now, lb: { sz, pr, st: sh, at, ...lyOf(nl) } };
   await pjPut("list", [...L.filter((x) => (x.a0 || x.at) > now - 3600e3), j].slice(-20));
   const p = (async () => { const was = await env.STORE.get("brk1:" + j.op, "json"); if (was) return pjPut("s:" + j.op, was); const put = () => env.STORE.put(`brj:${j.at}:${j.op}`, JSON.stringify(j), { expirationTtl: j.au ? 8 * 86400 : 7200 }); await Promise.all([put().catch(() => nap(1100).then(put)), fnPut(env, "f", j), slPut(env, "q", j.at + ":" + j.op)]); })();
   if (j.au && chk) { try { await p; } catch (e) { await pjPut("list", ((await pjGet("list")) || []).filter((x) => x.op !== j.op)); throw e; } } else await later(ctx, p); return 0; // من حفظ المنتج: التخزين ما زبط = بيطلع خبر عالهاتف. من الهاتف دغري: ما مننطر
@@ -4130,7 +4133,7 @@ async function branchApi(request, env, path, m, ctx) {
   }
   if (act === "st-get" && m === "GET") { const h = await stSha(String(U.searchParams.get("t") || "")), k = "brst:" + h, R = await Promise.all([env.STORE.get("brsl:" + h, "json"), env.STORE.get(k, "json"), pjGet("lg:" + h), pjGet("tk:" + k)]), x = Object.assign({}, ...R.filter(Boolean)); return json({ took: x.took || 0, n: x.n || "", ok: x.ok, lat: x.lat || 0, log: x.log || "" }, 200, no); } // شو صار بالملف
   if (act === "lbl") { // إعدادات اللصاقات: القياس، السعر، و«بتنطبع لحالها»
-    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = brSt(body.st); c.at = Date.now(); await env.STORE.put("brcfg:lbl", JSON.stringify(c)); await pjPut("lbl", c); } return json({ lb: c }, 200, no);
+    const c = await brLbl(env); if (m === "POST") { if (body.sz !== undefined) { if (!PJ_SZ.test(body.sz)) return bad("القياس مو صحيح"); c.sz = body.sz; } if (body.pr !== undefined) c.pr = body.pr ? 1 : 0; if (body.au !== undefined) c.au = body.au ? 1 : 0; if (body.st !== undefined) c.st = brSt(body.st); if (body.ly !== undefined) { const { k, v } = body.ly || {}, n = v === null ? null : lyOk(v); if (!LY_K.test(k) || (v !== null && !n)) return bad("التصميم مو صحيح"); c.ly = { ...(c.ly || {}) }; delete c.ly[k]; if (n) c.ly[k] = n; } c.at = Date.now(); await env.STORE.put("brcfg:lbl", JSON.stringify(c)); await pjPut("lbl", c); } return json({ lb: c }, 200, no);
   }
   if (act === "hid" && m === "POST") { // شيل منتجات من «عليه باركود» (on: 0 = رجّعهن)
     const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((x) => clip(x, 200)).filter(Boolean))].slice(0, 3000), on = body.on !== 0, now = Date.now(); if (!ids.length) return bad("اختار منتج");
@@ -4158,18 +4161,18 @@ async function branchApi(request, env, path, m, ctx) {
     }
     if (act === "jobs" && m === "GET" && U.searchParams.has("w")) { // (v900) الخط المفتوح: w = لحد كم ملي ثانية بيضل ماسك
       const g = (k) => +U.searchParams.get(k) || 0, V = siteV(env, request), r = await pjHold(env, ctx, sid, { ms: Math.min(PJ_HOLD, Math.max(0, g("w"))), q: g("q"), u: g("u"), h: g("h") ? 1 : 0, x: String(U.searchParams.get("x") || "").split(",").slice(0, 60) }); if (r.off) return json({ jobs: [], off: r.off, hw: 1 }, 200, no);
-      let L = r.L; if (L.length) { const c = await lbNew(env, ...L.map((j) => j.lb)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st > 3 ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0 }))); }
+      let L = r.L; if (L.length) { const c = await lbNew(env, ...L.map((j) => j.lb)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st > 3 ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0, ...lyOf(c) }))); }
       return json({ jobs: L, v: await V, hw: 1, q: r.q, u: r.u || 0, h: r.h }, 200, no);
     }
     if (act === "jobs" && m === "GET") { // صفحة طباعة من نسخة قديمة: سؤال وجواب. f=1: من KV كمان
       const [q, X] = U.searchParams.has("q") ? await slGet(env, "q", +U.searchParams.get("q")) : [0, []]; let L = await pjWait(env, ctx, !!U.searchParams.get("f"), X);
-      if (L.length) { const c = [await brLbl(env), ...L.map((j) => j.lb)].filter(Boolean).reduce((x, y) => ((y.at || 0) > (x.at || 0) ? y : x)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0 }))); } // القياس والشكل متل ما هنن مختارين هلق، لكل الطلبات (v894: هاتف لسا على نسخة قديمة كان يبعت 30×20، فتطلع اللصاقة أصغر من الرول)
+      if (L.length) { const c = [await brLbl(env), ...L.map((j) => j.lb)].filter(Boolean).reduce((x, y) => ((y.at || 0) > (x.at || 0) ? y : x)); L = await Promise.all(L.map(async ({ lb, ...j }) => ({ ...j, ...(c.st ? { rows: await pjShort(env, j.rows) } : {}), sz: c.sz, pr: c.pr, st: c.st || 0, ...lyOf(c) }))); } // القياس والشكل متل ما هنن مختارين هلق، لكل الطلبات (v894: هاتف لسا على نسخة قديمة كان يبعت 30×20، فتطلع اللصاقة أصغر من الرول)
       return json({ jobs: L, v: await siteV(env, request), ...(q ? { q } : {}) }, 200, no);
     }
     if (!good) return bad("الطلب مو صحيح");
     if (act === "job" && m === "POST" && !body.cancel && !body.again) { // (v900) من الهاتف مع الكبسة: ما مننطر KV أبداً (pjAdd بيتأكد لحالو إنو ما انبعت قبل)
       const rows = pjRows(body.rows), n = rows.reduce((a, r) => a + r.q, 0), ts = Math.round(+body.ts), l = body.lb || {}; if (!rows.length) return bad("ما في لصاقات"); if (n > 2000) return bad("كتير لصاقات بمرة وحدة (أكتر من 2000)، قسّمهن");
-      const at = ts > now - PJ_OLD && ts <= now + 60e3 ? Math.min(ts, now) : now, lb = +l.at > 0 && PJ_SZ.test(l.sz) ? { sz: l.sz, pr: l.pr ? 1 : 0, st: brSt(l.st), at: Math.min(+l.at, now) } : null; // المفتاح من وقت الطلب: الإعادة بتكتب فوق نفسها
+      const at = ts > now - PJ_OLD && ts <= now + 60e3 ? Math.min(ts, now) : now, lb = +l.at > 0 && PJ_SZ.test(l.sz) ? { sz: l.sz, pr: l.pr ? 1 : 0, st: brSt(l.st), at: Math.min(+l.at, now), ...lyOf(l) } : null; // المفتاح من وقت الطلب: الإعادة بتكتب فوق نفسها
       await pjAdd(env, { op, at, rows, ...(body.au ? { au: 1 } : {}), ...(lb ? { lb } : {}) }, ctx); return json({ ok: true, a0: now }, 200, no);
     }
     if (act === "job" && m === "GET" && U.searchParams.has("w")) { const q = +U.searchParams.get("q") || 0, v = await pjGet("s:" + op); if (!v && q === 0) { const k = await env.STORE.get("brk1:" + op, "json"); if (k) return json({ st: k.x ? "x" : "d", q, ...(k.ms ? { ms: k.ms } : {}) }, 200, no); } return json(await pjWatch(env, op, q, Math.min(12e3, Math.max(0, +U.searchParams.get("w") || 0))), 200, no); }
@@ -9952,7 +9955,7 @@ const koMain = {
         return Response.redirect(path === "/review" ? reviewUrl(S) : mapUrl(S), 302);
       }
       // (v838) كاشير الفروع: صفحة خفيفة لحالها (cash.html، ~40 كيلو) بدل المتجر كامل. تطبيق الأندرويد (WebView) بياخد المتجر العادي، وهوي بيفتح المتصفح (brWeb بـ store.js)
-      if (m === "GET" && /^\/ar\/branch(\/([qm](\/(tags|print))?|test))?\/?$/.test(path) && !inAppReq(request)) {
+      if (m === "GET" && /^\/ar\/branch(\/([qm](\/(tags|print|design))?|test))?\/?$/.test(path) && !inAppReq(request)) {
         const r = await env.ASSETS.fetch(new URL("/cash.html", request.url)), h = new Headers(r.headers), et = h.get("etag") || "";
         for (const [k, v] of [["content-type", "text/html; charset=utf-8"], ["cache-control", "public, max-age=0, must-revalidate"], ["vary", "user-agent"], ["x-robots-tag", "noindex"], ["x-ko-cash", "1"]]) h.set(k, v);
         if (r.status === 200) return et && (request.headers.get("if-none-match") || "").replace(/^W\//, "") === et ? new Response(null, { status: 304, headers: h }) : new Response(r.body, { status: 200, headers: h });

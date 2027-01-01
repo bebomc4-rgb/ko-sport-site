@@ -24,7 +24,7 @@ a{display:block;margin-top:18px;padding:15px;border-radius:14px;background:#100f
 <script>
 (function () {
   var q = new URLSearchParams(location.search), to = q.get("to") || "", far = location.hostname === "ko-sport.pages.dev";
-  to = /^\/branch(\/([qm](\/(tags|print))?|test))?$/.test(to) ? to + "?t=" + encodeURIComponent(q.get("t") || "") : "/account"; // صفحات الفروع بس. (نفسها بـ go-sw.js)
+  to = /^\/branch(\/([qm](\/(tags|print|design))?|test))?$/.test(to) ? to + "?t=" + encodeURIComponent(q.get("t") || "") : "/account"; // صفحات الفروع بس. (نفسها بـ go-sw.js)
   var u = (far ? "https://ko-sport.online" : location.origin) + "/ar" + to, a = document.getElementById("go"), gone = 0; a.href = u;
   var out = function () { if (!gone) { gone = 1; location.replace(u); } };
   setTimeout(function () { a.hidden = false; }, 6000);
