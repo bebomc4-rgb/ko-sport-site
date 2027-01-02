@@ -11,7 +11,7 @@ const sha = (b) => crypto.createHash("sha1").update(b).digest("hex").slice(0, 16
 const PUB = path.join(root, "pub"), PJF = path.join(root, "tools", "pub.json"), PJ0 = fs.existsSync(PJF) ? JSON.parse(fs.readFileSync(PJF, "utf8")) : null, PJ = PJ0 && String(PJ0.v) === KOV ? PJ0 : null;
 const SAVE = process.env.KO_SAVE === "1", FROZEN = !SAVE && !!PJ && !!(process.env.CF_PAGES || process.env.CI || process.env.KO_PUB === "1");
 const CUST = ["index.html", "sw.js", "404.html", "loc.html", "manifest.webmanifest", "settings.default.json", "favicon.svg", ...["store.js", "store.css", "store.critical.css", "fx.js", "media.js", "promo.js", "promo.css", "pwa.js", "games.js", "games.css"].map((f) => "assets/" + f)], TRADE = ["assets/store.full.js", "assets/store.full.css"];
-const OWNF = ["kohome.js", "exlib.js", "gym.js", "branch.js", "goods.js", "gshow.js", "decide.js", "setup.js"]; // ملفات بيحمّلها store.js لصاحب المتجر بـ ownU
+const OWNF = ["kohome.js", "exlib.js", "gym.js", "branch.js", "goods.js", "gshow.js", "decide.js", "money.js", "setup.js"]; // ملفات بيحمّلها store.js لصاحب المتجر بـ ownU
 { const s = fs.readFileSync(path.join(src, "assets", "store.js"), "utf8"), u = [...s.matchAll(/ownU\("([\w.]+)"\)/g)].map((m) => m[1]), z = [...u.filter((f) => !OWNF.includes(f)), ...OWNF.filter((f) => !u.includes(f))]; if (z.length) throw new Error("OWNF (build.mjs) لازم تكون نفس ملفات ownU بـ store.js: " + z.join("، ")); }
 const num = (b) => 1e10 + parseInt(sha(b).slice(0, 8), 16); // رقم من المحتوى (?v=)، ونفسو من etag بالسيرفر (staticAsset)
 fs.rmSync(tmp, { recursive: true, force: true }); fs.cpSync(src, tmp, { recursive: true });

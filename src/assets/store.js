@@ -5259,6 +5259,7 @@ ${koOwn() ? "" : myOrdSec()}${prnSetH()}
 ${wsVis() ? `<a class="acc-card acc-pred" href="#/wholesale"><span class="apr-l"><b>📦 الجملة</b><small>منتجات الجملة بالأسعار والموديلات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/branch"><span class="apr-l"><b>🏪 مبيعات الفرعين</b><small>فرع قدسيا وفرع المرجة: شو انباع، المصاري، الربح والمخزون</small></span><span class="apr-go">افتح ›</span></a>` : brMine() && !koOwnRaw() ? `<a class="acc-card acc-pred" href="#/branch/${brMine()}"><span class="apr-l"><b>🧾 كاشير ${BR_N[brMine()]}</b><small>اقرا الباركود وسجّل المبيعات</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${lblTile()}
+${koOwn() ? `<a class="acc-card acc-pred" href="#/decide/money"><span class="apr-l"><b>📒 دفتر المصاريف</b><small>كل يوم بيومو، ومجموع الشهر بالدولار. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/goods"><span class="apr-l"><b>🗂 فرز البضاعة</b><small>الجملة والمفرق سوا، مقسومين متل ما بدك. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 ${koOwn() ? `<a class="acc-card acc-pred" href="#/decide"><span class="apr-l"><b>👀 بدها نظرتك</b><small data-dcdn>كل خربطة أو شي مو واضح بينزل هون. إلك بس</small></span><span class="apr-go">افتح ›</span></a>` : ""}
 <!-- v789: بطاقة تزبيط العملة والليلي انشالت بطلب صاحب المتجر -->
@@ -6621,7 +6622,7 @@ ${trustH()}
     else if (a === "build") buildPage();
     else if (a === "branch") { if (!brOk(b)) { location.replace("#/account"); return; } if (keepScroll === true && route.n > 1 && app.querySelector("[data-brx]")) return finishRoute(hs, keepScroll, keepY, revisit); branchPage(b || ""); }
     else if (a === "goods") { if (keepScroll === true && route.n > 1 && app.querySelector(b === "show" ? "[data-gsw]" : "[data-gds]")) return finishRoute(hs, keepScroll, keepY, revisit); b === "show" ? showPage() : goodsPage(); }
-    else if (a === "decide") { if (keepScroll === true && route.n > 1 && app.querySelector("[data-dcd]")) return finishRoute(hs, keepScroll, keepY, revisit); decidePage(); }
+    else if (a === "decide") { if (keepScroll === true && route.n > 1 && app.querySelector(b === "money" ? "[data-mny]" : "[data-dcd]")) return finishRoute(hs, keepScroll, keepY, revisit); b === "money" ? moneyPage() : decidePage(); }
     else if (a === "exlib") exlibPage();
     else if (a === "o" && b) orderPage(b);
     else if (a === "idcard" && koOwn()) { home(); b === "2" ? idWait({}, true) : idCard({ name: "مالك اسم عندي" }, true); } // معاينة بطاقة «تأكيد الاسم» لصاحب المتجر (#/idcard/2 = بعد ما يبعت)
@@ -6941,6 +6942,13 @@ ${trustH()}
     const go = () => { if (curRoute().split("/")[1] === "decide" && koOwn() && window.KODecide) KODecide.open({ esc, imgW, toast, acct, openViewer, catLabel }, app); };
     if (window.KODecide) return go();
     const sc = document.createElement("script"); sc.src = ownU("decide.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
+  }
+  // دفتر المصاريف (2/1/2027): بيبعتو من واتسابو للبوت، وبيشوفو هون. money.js بيتحمّل بس لما تنفتح الصفحة
+  function moneyPage() {
+    document.title = "دفتر المصاريف | " + (C.name || ""); app.innerHTML = '<div class="loading">جاري التحميل…</div>'; app.onclick = app.onchange = app.onsubmit = null;
+    const go = () => { if (/^\/decide\/money/.test(curRoute()) && koOwn() && window.KOMoney) KOMoney.open({ esc, toast, acct }, app); };
+    if (window.KOMoney) return go();
+    const sc = document.createElement("script"); sc.src = ownU("money.js"); sc.onload = go; sc.onerror = () => { sc.remove(); app.innerHTML = '<div class="empty"><b>ما قدرنا نفتح الصفحة</b>النت ضعيف، جرّب كمان مرة<a href="#/account">رجوع لحسابي</a></div>'; }; document.head.appendChild(sc);
   }
   // (v892) «شغّل الطابعة على هالكمبيوتر»: من كمبيوتر ويندوز بس، ولصاحب المتجر بس. الشغل كلو بـ setup.js (بيتحمّل بس هون)
   function prnSetH() { return koOwn() && /Windows NT/.test(navigator.userAgent) ? `<section class="acc-card" data-prnsec><h2>🖨️ طابعة اللصاقات</h2><small style="display:block;margin-bottom:12px">الطابعة موصولة على هالكمبيوتر؟ كبسة وحدة بتظبط القياس وكلشي لحالو.</small><div data-prnset></div></section>` : ""; }

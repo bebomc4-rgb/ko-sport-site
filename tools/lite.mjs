@@ -11,7 +11,7 @@ import { parse } from "./acorn.mjs";
 const GO = "return koFull()";
 export const STUB = {
   // صفحات كاملة ← النسخة الكاملة
-  wholesalePage: GO, exlibPage: GO, goodsPage: GO, decidePage: GO, showPage: GO, branchPage: GO, buildPage: GO, predictPage: GO, rankPage: GO, userPage: GO, mePage: GO,
+  wholesalePage: GO, exlibPage: GO, goodsPage: GO, decidePage: GO, moneyPage: GO, showPage: GO, branchPage: GO, buildPage: GO, predictPage: GO, rankPage: GO, userPage: GO, mePage: GO,
   // تصميمات صاحب المتجر (النسخة النهائية، ستوديو، «اختار بإيدك»): بلا أي أثر عند الزبون
   kthId: 'return ""', kthParts: "return []", kthDesign: "return arguments[0]", kthStudio: "return arguments[0]", kthSnap: "", kthSync: "", kpkBar: "", kfinHide: "", studioHome: 'return ""', startStRows: "", stLogoOffsets: "",
   // أدوات صاحب المتجر

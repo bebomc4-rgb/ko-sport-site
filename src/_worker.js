@@ -6514,6 +6514,136 @@ async function staticAsset(request, env) {
 }
 
 
+// ---------- دفتر المصاريف (2/1/2027، صاحب المتجر: «كل يوم ابعت بعنا كذا، أمبير للمحل، أمبير للبيت، غراض… حطهم كل يوم بيومه، وآخر الشهر المجموع كامل») ----------
+// بيبعت واتساب من رقمو الشخصي لرقم البوت ← raddad/src/ko-money.js ← POST /api/bot/money (موقّع بمفتاح البوت) ← mnSay. والصفحة لحسابو بس: #/decide/money ← /api/money/* (money.js).
+//   led:<سنة-شهر>:<رقم> = {i, d: اليوم، t: out | in | no («ما بعنا»)، c: الخانة، n: شو كتب، s: كم ليرة قديمة (إذا بالليرة)، r: سعر الصرف، u: بالدولار، at}. كلو بالـ metadata كمان.
+// السوري: على سعر المبيع من نشرة اليوم (sp-today) بالزبط، بلا زيادة 200 (هي لأسعار المتجر بس). «ألف» و«مليون» = ليرة قديمة. ما منو أكيد (رقم بلا عملة، أمبير بلا محل أو بيت): البوت بيسأل وبينتظر (led:pend).
+const MN_C = ["أمبير المحل", "أمبير البيت", "أغراض المحل", "أغراض البيت", "إنترنت", "اشتراكات", "استخدام شخصي", "أجار", "رواتب", "مواصلات", "بضاعة", "أشياء تانية"];
+const MN_W = { واحد: 1, تنين: 2, اتنين: 2, اثنين: 2, تلاته: 3, ثلاثه: 3, تلات: 3, اربعه: 4, اربع: 4, خمسه: 5, خمس: 5, سته: 6, ست: 6, سبعه: 7, سبع: 7, تمانيه: 8, ثمانيه: 8, تمن: 8, تسعه: 9, تسع: 9, عشره: 10, عشر: 10, اطنعش: 12, خمسطعش: 15, خمستعش: 15, عشرين: 20, تلاتين: 30, ثلاثين: 30, اربعين: 40, خمسين: 50, ستين: 60, سبعين: 70, تمانين: 80, ثمانين: 80, تسعين: 90, ميه: 100, مايه: 100, ميت: 100, ميتين: 200, مييتين: 200, تلتميه: 300, تلاتميه: 300, ثلاثميه: 300, اربعميه: 400, خمسميه: 500, ستميه: 600, سبعميه: 700, سبعمايه: 700, تمنميه: 800, تمانميه: 800, تسعميه: 900 };
+const mnNorm = (t) => String(t || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\u064B-\u0652\u0640\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/٫/g, ".").replace(/(\d)[,٬](?=\d{3}(?!\d))/g, "$1").toLowerCase();
+const MN_CUR = "\\$|دولار(?:ات)?|usd|ليره|ليرات|ل\\.?\\s?س\\.?|سوري(?:ه)?|syp", MN_MUL = "الاف|الف|مليون|ملايين|مليار";
+function mnDigits(t) { // «خمسين ألف» ← «50 الف»، «مليونين» ← «2 مليون»، «مليون ونص» ← «1.5 مليون»
+  const ks = Object.keys(MN_W).sort((a, b) => b.length - a.length).join("|");
+  t = t.replace(new RegExp(`(^|\\s)[بل](?=(?:${ks}|الف|الفين|مليون|مليونين)(?:\\s|$))`, "g"), "$1"); // «بمليون»
+  t = t.replace(/(^|\s)(الفين|مليونين)(?=\s|$)/g, (_, s, w) => s + "2 " + (w === "الفين" ? "الف" : "مليون"));
+  t = t.replace(new RegExp(`(^|\\s)((?:${ks})(?:\\s+و?\\s?(?:${ks}))*)(?=\\s*(?:${MN_MUL}|${MN_CUR})(?:\\s|$|[،,.]))`, "g"), (_, s, w) => s + w.split(/\s+/).reduce((a, x) => a + (MN_W[x] || MN_W[x.replace(/^و/, "")] || 0), 0));
+  t = t.replace(/(^|\s)نص\s+(الف|مليون)/g, "$10.5 $2").replace(/(^|\s)(?<!\d\s?)(الف|مليون)(?=\s|$)/g, (m, s, w, i, all) => (/\d\s*$/.test(all.slice(0, i)) ? m : s + "1 " + w));
+  return t.replace(/(\d+(?:\.\d+)?)\s*(الف|الاف|مليون|ملايين)\s+و\s?(نص|ربع)(?=\s|$)/g, (_, n, u, h) => +n + (h === "نص" ? 0.5 : 0.25) + " " + u);
+}
+const MN_AMT = `(?:\\$\\s*)?\\d+(?:\\.\\d+)?(?:\\s*(?:${MN_MUL}))?(?:\\s+و\\s?\\d+(?:\\.\\d+)?\\s*(?:الاف|الف))?(?:\\s*(?:${MN_CUR})(?![\\u0621-\\u064a])(?:\\s*(?:سوري(?:ه)?|امريكي))?)?(?:\\s*(?:جديده?|قديمه?)(?![\\u0621-\\u064a]))?`;
+function mnAmt(s) { // {v, k: usd | syp (ليرة قديمة) | ? (مو أكيد)}
+  const M = { الف: 1e3, الاف: 1e3, مليون: 1e6, ملايين: 1e6, مليار: 1e9 }; let v = 0, mul = 0;
+  for (const x of s.matchAll(/(\d+(?:\.\d+)?)\s*(الاف|الف|مليون|ملايين|مليار)?/g)) { let n = +x[1]; if (!x[2] && /^\d{1,3}(\.\d{3})+$/.test(x[1]) && !/\$|دولار|usd/.test(s)) n = +x[1].replace(/\./g, ""); v += n * (M[x[2]] || 1); if (x[2]) mul = 1; }
+  if (/\$|دولار|usd/.test(s)) return { v, k: "usd" }; if (/جديد/.test(s)) return { v: v * 100, k: "syp" };
+  return { v, k: mul || v >= 1000 || /قديم/.test(s) ? "syp" : "?" };
+}
+const mnHas = (t, w) => new RegExp(`(^|[\\s،,.\\-:])(?:و|ب|ل|لل|ال|بال|وال)?(?:${w})(?=$|[\\s،,.\\-:])`).test(t);
+const MN_IN = "بعنا|بعت|انباع|مبيع|مبيعات|المبيعات|بيع", MN_OUT = "صرفت|صرفنا|دفعت|دفعنا|اشتريت|اشترينا|شريت|جبت|جبنا|مصروف|مصاريف|مصروفات|حطيت|كلفني|كلفنا";
+function mnCat(t) { // {c} الخانة، أو {ask: "أمبير" | "أغراض"} إذا ما قال محل ولا بيت، أو null
+  const shop = mnHas(t, "محل|متجر|دكان|فرع|قدسيا|مرجه|شغل"), home = mnHas(t, "بيت|منزل|دار"), w = shop ? " المحل" : home ? " البيت" : "";
+  if (mnHas(t, "امبير|امبيرات|مولده|كهربا|كهرباء")) return w ? { c: "أمبير" + w } : { ask: "أمبير" };
+  if (mnHas(t, "انترنت|نت|الانترنت|راوتر|باقه|باقات")) return { c: "إنترنت" };
+  if (mnHas(t, "اشتراك|اشتراكات|كلود|claude|فيزا|visa|نتفلكس|شات جي بي تي|chatgpt|gemini|جيميني|cloudflare|hetzner|استضافه|دومين")) return { c: "اشتراكات" };
+  if (mnHas(t, "شخصي|شخصيه|استخدام شخصي|دخان|سجاير|حلاق|حلاقه|قهوه|كافيه|مطعم|تياب|دوا|دكتور")) return { c: "استخدام شخصي" };
+  if (mnHas(t, "اجار|ايجار|اجره المحل|اجره البيت")) return { c: "أجار" }; if (mnHas(t, "راتب|رواتب|موظف|موظفين|معاش")) return { c: "رواتب" };
+  if (mnHas(t, "مواصلات|بنزين|تكسي|تاكسي|سرفيس|مازوت|سياره")) return { c: "مواصلات" }; if (mnHas(t, "بضاعه|موديلات جديده")) return { c: "بضاعة" };
+  if (mnHas(t, "غراض|اغراض|خضره|خضار|اكل|خبز|لحمه|تنظيف|منظفات")) return w ? { c: "أغراض" + w } : mnHas(t, "خضره|خضار|خبز|لحمه") ? { c: "أغراض البيت" } : { ask: "أغراض" };
+  return w ? { c: "أغراض" + w } : null;
+}
+function mnParse(raw) { // نص الرسالة ← {items: [{t, c, n, v, k, ask}], day: 0 | -1 | -2، dayS: يوم محدد} أو {cmd} أو null (مو إلنا)
+  let t = mnDigits(mnNorm(raw).replace(/\s+\n/g, "\n")).trim(); if (!t || t.length > 900) return null;
+  const any = new RegExp(MN_AMT).test(t);
+  if (/^(امسح|احذف|الغي|شيل)(ها|ه)?(\s+(اخر|هي|هاي|الاخير)\S*(\s+(شي|واحد|وحده|شغله|رساله|مصروف))?)?$/.test(t)) return { cmd: "del" };
+  if (!any && /(مجموع|قديش|كم|حساب|ملخص|كشف|طلعلي|عطيني)/.test(t) && /(مصر|مصار|صرف|شهر|اليوم|مبارح|مبيع|بعنا|مجموع)/.test(t) && !/سعر|شحن|توصيل/.test(t)) return { cmd: "sum", of: /شهر (الماضي|يلي فات|اللي فات)|شهر ماضي/.test(t) ? "last" : /مبارح/.test(t) ? "yday" : /اليوم/.test(t) ? "day" : "month" };
+  if (/(^|\s)(ما|مو|لا)\s*(بعنا|انباع|في\s+مبيع\S*|في\s+بيع)/.test(t) && !any) return { items: [{ t: "no", c: "", n: "ما بعنا", v: 0, k: "usd" }], day: /اول مبارح/.test(t) ? -2 : /(مبارح|البارحه)/.test(t) ? -1 : 0 };
+  if (!any || /[?؟]|بكم|بدي|بدنا|عندك|في عندكم/.test(t)) return null;
+  const day = /اول\s+(ا?مبارح)/.test(t) ? -2 : /(ا?مبارح|البارحه)/.test(t) ? -1 : 0; t = t.replace(/(اول\s+)?ا?مبارح|البارحه|(^|\s)اليوم(?=\s|$)/g, " ");
+  const items = [], re = new RegExp(MN_AMT, "g"), io = (s, was) => (mnHas(s, MN_IN) ? "in" : mnHas(s, MN_OUT) ? "out" : was); let sense = "", known = 0;
+  const bare = (s) => s.replace(new RegExp(`(^|\\s)(?:و)?(?:${MN_OUT}|${MN_IN})(?=\\s|$)`, "g"), " ").replace(/(^|\s)(ب|و|على|عال?|حق|سعر|من|تمن|كان|كانو)(?=\s|$)/g, " ").replace(/^[\s،,.:\-=+]+|[\s،,.:\-=+]+$/g, "").replace(/\s+/g, " ").trim();
+  const word = new Map(String(raw).split(/[\s،,.:\-=+]+/).filter(Boolean).map((w) => [mnNorm(w), w])), back = (x, i) => { const L = x.split(" ").filter(Boolean); if (i && /^و.{3}/.test(L[0] || "")) { L[0] = word.get(L[0]) || L[0]; L[0] = L[0].slice(1); } return L.map((w) => word.get(w) || w).join(" "); }; // الملاحظة متل ما كتبها، مو بعد التوحيد
+  t = t.replace(new RegExp(`(\\d[^\\n\\d]*?)\\s+(?=و?(?:${MN_OUT}|${MN_IN})(?:\\s|$))`, "g"), "$1\n"); // «بعنا 50 وصرفت 20»
+  for (const line of t.split(/[\n؛;]+/)) {
+    const A = [...line.matchAll(re)]; if (!A.length) { const s = io(line, ""); if (s) sense = s; continue; } // «مصاريف اليوم:» عنوان فوق
+    const at = (i) => A[i].index, end = (i) => A[i].index + A[i][0].length, first = !!bare(line.slice(0, at(0)));
+    A.forEach((m, i) => {
+      const d = first ? (i ? line.slice(end(i - 1), at(i)) : line.slice(0, at(0))) + (i === A.length - 1 ? " " + line.slice(end(i)) : "") : (i ? "" : line.slice(0, at(0)) + " ") + line.slice(end(i), i < A.length - 1 ? at(i + 1) : undefined);
+      const s = io(d, sense); if (s) sense = s; const c = s === "in" ? null : mnCat(d), a = mnAmt(m[0]); if (!(a.v > 0)) return; if (s || c || (a.k !== "?" && bare(d).length > 2 && line.length < 70 && !/سعر|طلب|زبون|شحن|وصل|توصيل|خصم|حسم|رقم|قياس|موديل|قفاز|حزام|منتج|بعتلك|بعتلو/.test(line))) known++;
+      items.push({ t: s === "in" ? "in" : "out", c: s === "in" ? "" : c ? c.c || "" : "أشياء تانية", n: clip(back(bare(d), i), 80), v: a.v, k: a.k, ...(c && c.ask ? { ask: c.ask } : {}) });
+    });
+  }
+  return items.length && known ? { items: items.slice(0, 30), day } : null;
+}
+const mnDay = (ms) => new Date(ms + 3 * 3600e3).toISOString().slice(0, 10); // دمشق UTC+3 طول السنة
+async function mnRate(env) { // سعر المبيع من نشرة اليوم بالليرة القديمة لكل دولار، بلا أي زيادة
+  let c = await env.STORE.get("fx:usd", "json").catch(() => null);
+  if (!(c && c.sell > 0) || Date.now() - (c.at || 0) > 45 * 60e3) { const n = await fxGet(env, { waitUntil() {} }, true).catch(() => null); if (n && n.sell > 0) c = n; }
+  return c && c.sell > 0 ? Math.round(c.sell * 100) : 0;
+}
+// القائمة بـ KV بتتأخر لحد دقيقة، فآخر شي انكتب (أو انمسح) بيضل كمان بذاكرة أقرب سيرفر
+const mnNear = async (x) => { const L = ((await pjGet("led")) || []).filter((y) => y.i !== x.i); L.push(x); await pjPut("led", L.slice(-60)); };
+async function mnList(env, mo) {
+  const M = new Map(); for (const k of await brList(env, "led:" + mo + ":")) if (k.metadata && k.metadata.i) M.set(k.metadata.i, k.metadata);
+  for (const x of (await pjGet("led")) || []) if (x.d.slice(0, 7) === mo) { if (x.x) M.delete(x.i); else M.set(x.i, x); } else if (M.has(x.i)) M.delete(x.i);
+  return [...M.values()].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.at - b.at));
+}
+const mnPut = async (env, x) => { await env.STORE.put(`led:${x.d.slice(0, 7)}:${x.i}`, JSON.stringify(x), { metadata: x }); await mnNear(x); return x; };
+const mnDel = async (env, x) => { await env.STORE.delete(`led:${x.d.slice(0, 7)}:${x.i}`); await mnNear({ i: x.i, d: x.d, x: 1 }); };
+const mnR = (v) => Math.round(v * 100) / 100, mnU = (v) => "$" + mnR(v).toLocaleString("en-US"), mnS = (v) => Math.round(v).toLocaleString("en-US") + " ل.س";
+const mnSum = (L) => ({ out: mnR(L.filter((x) => x.t === "out").reduce((a, x) => a + x.u, 0)), in: mnR(L.filter((x) => x.t === "in").reduce((a, x) => a + x.u, 0)) });
+const mnAskT = (q) => (q.k === "?" ? `«${q.n || q.c || "هي"}» ${q.v}: شو العملة؟\nاكتب: *دولار* أو *ألف* (${q.v} ألف ليرة) أو *جديدة* (${q.v} ليرة جديدة)` : `«${q.n || q.ask}»: للمحل ولا للبيت؟\nاكتب: *محل* أو *بيت*`);
+const mnPend = async (env) => { const p = (await pjGet("ledp")) || (await env.STORE.get("led:pend", "json").catch(() => null)); return p && p.L && Date.now() - p.at < 12 * 3600e3 ? p.L : []; };
+const mnPendPut = async (env, L) => { const v = { L, at: Date.now() }; await pjPut("ledp", v); await env.STORE.put("led:pend", JSON.stringify(v), { expirationTtl: 86400 }); };
+async function mnSave(env, L, rate) { const now = Date.now(), R = []; for (const q of L) R.push(await mnPut(env, { i: q.i, d: q.d, t: q.t, c: q.c, n: q.n, ...(q.k === "syp" ? { s: q.v, r: rate } : {}), u: q.k === "syp" ? mnR(q.v / rate) : mnR(q.v), at: now + R.length })); return R; }
+function mnReport(L, t) { // الملخّص: كل خانة ومجموعها
+  const s = mnSum(L), C = {}; for (const x of L) if (x.t === "out") C[x.c] = (C[x.c] || 0) + x.u;
+  return !L.length ? `📒 ${t}: ما في شي مسجّل.` : `📒 *${t}*\n${Object.entries(C).sort((a, b) => b[1] - a[1]).map(([c, v]) => `• ${c}: ${mnU(v)}`).join("\n")}${s.out ? `\n\n💸 مجموع المصروف: *${mnU(s.out)}*` : ""}${s.in ? `\n🧾 بعنا: *${mnU(s.in)}*` : ""}`.replace(/\n{3,}/g, "\n\n").replace(/\*\n\n+/, "*\n");
+}
+// رسالة من صاحب المتجر ← {mine: 0} (مو إلنا) أو {mine: 1, say}. id = رقم رسالة الواتساب: نفس الرسالة مرتين ما بتتسجّل مرتين
+async function mnSay(env, text, id, at, old) {
+  const t = mnDigits(mnNorm(text)).trim(), now = Date.now(), d0 = at > 0 && at < now + 60e3 && now - at < 7 * 864e5 ? at : now, P = mnParse(text), ids = clip(String(id || now.toString(36)).replace(/[^\w-]/g, ""), 60);
+  if (old && !(P && P.items)) return { mine: 0 }; // وصلت متأخرة: منسجّل المصاريف بس، بلا أوامر وأجوبة
+  let pend = await mnPend(env);
+  if (pend.length && !(P && P.items) && !(P && P.cmd === "sum")) { // جواب على سؤالنا
+    const q = pend[0], cur = /دولار|\$|^1$/.test(t) ? "usd" : /جديد|^3$/.test(t) ? "new" : /الف|قديم|سوري|ليره|^2$/.test(t) ? "k" : "", w = /محل|متجر/.test(t) ? " المحل" : /بيت|منزل/.test(t) ? " البيت" : "", drop = P && P.cmd === "del";
+    if (drop || (t.length < 30 && (q.k === "?" ? cur : w))) {
+      let R = [], rate = 0; if (drop) pend = pend.slice(1);
+      else { if (q.k === "?") { if (cur === "usd") q.k = "usd"; else { q.k = "syp"; q.v *= cur === "new" ? 100 : 1000; } if (w && q.ask) { q.c = q.ask + w; delete q.ask; } } else { q.c = q.ask + w; delete q.ask; }
+        if (!q.ask && q.k !== "?") { rate = q.k === "syp" ? await mnRate(env) : 0; if (q.k === "syp" && !rate) return { err: "rate" }; R = await mnSave(env, [q], rate); pend = pend.slice(1); } }
+      await mnPendPut(env, pend); return { mine: 1, say: (drop ? "🗑️ تمام، ما سجّلتها." : R.length ? await mnDone(env, R, rate) : "") + (pend.length ? (drop || R.length ? "\n\n" : "") + "❓ " + mnAskT(pend[0]) : "") };
+    }
+  }
+  if (!P) return { mine: 0 };
+  if (P.cmd === "sum") { const day = mnDay(now), y = mnDay(now - 864e5), lm = mnDay(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, 0)).slice(0, 7), one = P.of === "day" ? day : P.of === "yday" ? y : "", mo = one ? one.slice(0, 7) : P.of === "last" ? lm : day.slice(0, 7), L = (await mnList(env, mo)).filter((x) => !one || x.d === one); return { mine: 1, say: mnReport(L, P.of === "day" ? "اليوم" : P.of === "yday" ? "مبارح" : `شهر ${+mo.slice(5)}/${mo.slice(0, 4)}`) }; }
+  if (P.cmd === "del") { const mo = mnDay(now).slice(0, 7), L = (await mnList(env, mo)).sort((a, b) => b.at - a.at), x = L[0]; if (!x || now - x.at > 2 * 864e5) return { mine: 0 }; await mnDel(env, x); const s = mnSum(L.slice(1)); return { mine: 1, say: `🗑️ انمسح: ${x.t === "in" ? "بعنا" : x.t === "no" ? "ما بعنا" : x.c} ${x.t === "no" ? "" : mnU(x.u)}\nمصروف الشهر: ${mnU(s.out)}` }; }
+  const d = mnDay(d0 + P.day * 864e5), Q = P.items.map((x, n) => ({ ...x, d, i: ids + "-" + n })), ok = Q.filter((x) => x.k !== "?" && !x.ask), wait = Q.filter((x) => x.k === "?" || x.ask), rate = ok.some((x) => x.k === "syp") ? await mnRate(env) : 0;
+  if (ok.some((x) => x.k === "syp") && !rate) return { err: "rate" };
+  const R = ok.length ? await mnSave(env, ok, rate) : []; if (wait.length) { pend = [...pend.filter((x) => !wait.some((y) => y.i === x.i)), ...wait].slice(-20); await mnPendPut(env, pend); }
+  return { mine: 1, say: (R.length ? await mnDone(env, R, rate) : "") + (pend.length ? (R.length ? "\n\n" : "") + "❓ " + mnAskT(pend[0]) : "") };
+}
+async function mnDone(env, R, rate) {
+  const d = R[0].d, L = await mnList(env, d.slice(0, 7)), D = L.filter((x) => x.d === d), a = mnSum(D), m = mnSum(L), td = d === mnDay(Date.now());
+  return `✅ انحفظ${td ? "" : ` (${+d.slice(8)}/${+d.slice(5, 7)})`}\n${R.map((x) => (x.t === "no" ? "• ما بعنا" : `• ${x.t === "in" ? "🧾 بعنا" : x.c}${x.n && x.t === "out" && !mnNorm(x.c).includes(x.n) ? ` (${x.n})` : ""}: ${x.s ? `${mnS(x.s)} = ` : ""}${mnU(x.u)}`)).join("\n")}\n\n💸 مصروف ${td ? "اليوم" : "هداك اليوم"}: ${mnU(a.out)}، والشهر: ${mnU(m.out)}${m.in ? `\n🧾 مبيع ${td ? "اليوم" : "هداك اليوم"}: ${mnU(a.in)}، والشهر: ${mnU(m.in)}` : ""}${rate ? `\nالدولار ${rate.toLocaleString("en-US")} (نشرة اليوم، مبيع)` : ""}`;
+}
+async function mnBot(request, env) {
+  const w = await request.json().catch(() => null), ts = +((w || {}).ts || 0), txt = String((w || {}).body || "");
+  if (!w || txt.length > 6000 || !(await botVerify(env, `money|${ts}|${txt}`, w.sig, ts))) return denied();
+  let b = null; try { b = JSON.parse(txt); } catch {} if (!b || !PRED_TESTERS.includes(syPhone(b.phone))) return denied();
+  const r = await mnSay(env, clip(b.text, 1500), b.id, +b.at || 0, b.old); return r.err ? json({ error: "ما قدرنا نجيب سعر النشرة" }, 503) : json(r, 200, { "cache-control": "no-store" });
+}
+async function moneyApi(request, env, path, m) {
+  const no = { "cache-control": "private, no-store" }, bad = (error, st) => json({ error }, st || 400, no), a = await acctFromReq(request, env).catch(() => null);
+  if (!(await ownReq(request, env))) return bad(a ? "هالصفحة مو متاحة لحسابك" : "سجّل دخول من جديد", a ? 403 : 401);
+  const act = path.slice("/api/money/".length), u = new URL(request.url), okM = (x) => (/^20\d\d-(0[1-9]|1[0-2])$/.test(x || "") ? x : mnDay(Date.now()).slice(0, 7));
+  const out = async (mo, x) => json({ m: mo, today: mnDay(Date.now()), L: await mnList(env, mo), cats: MN_C, pend: (await mnPend(env)).map(mnAskT), rate: await mnRate(env), ...x }, 200, no);
+  if (act === "list" && m === "GET") return out(okM(u.searchParams.get("m")));
+  if (m !== "POST") return bad("Method not allowed", 405);
+  const b = (await request.json().catch(() => null)) || {}, mo = okM(b.m);
+  if (act === "add") { const r = await mnSay(env, clip(b.text, 1500), "s" + clip(b.op, 40), 0); if (r.err) return bad("ما قدرنا نجيب سعر النشرة هلق، جرّب بعد شوي", 503); return r.mine ? out(mo, { say: r.say }) : bad("ما فهمتها. اكتب الشغلة والمبلغ، متل: أمبير محل 50 ألف"); }
+  const x = (await mnList(env, mo)).find((y) => y.i === b.i); if (!x) return bad("ما لقيتها، يمكن انمسحت", 404);
+  if (act === "del") await mnDel(env, x); else if (act === "cat" && MN_C.includes(b.c) && x.t === "out") await mnPut(env, { ...x, c: b.c }); else return bad("طلب غلط");
+  return out(mo);
+}
+
 // ---------- dollar → Syrian pound (new) rate, read from sp-today.com and kept in KV ----------
 const FX_URL = "https://sp-today.com/currency/us-dollar";
 // (v702) صاحب المتجر: «السعر بالليرة خليه 155 ل.س جديدة، وإذا طلع فوق هالرقم من موقع الليرة اليوم ساعتها ارجع للقاعدة القديمة»
@@ -7293,10 +7423,10 @@ const BK_G = {
   wholesale: { t: "الجملة", u: "منتج", k: ["wholesale:tomb", "wholesale:items", "wholesale:trash", "wholesale:offers", "wholesale:bundles", "wholesale:phones", "wholesale:markup", "wholesale:cfg", "wholesale:sold", "wholesale:delph", "wholesale:adds", "wholesale:pub", "wholesale:kom", "wholesale:komAt"], p: ["wsl:"], n: "wholesale:items" },
   orders: { t: "الطلبات", u: "طلب", k: ["sales"], p: ["order:", "orderid:", "acctord2:"], n: "order:" },
   accounts: { t: "الزباين", u: "حساب", k: ["customers", "likes", "reviews", "pred:board", "soc:pts", "disc_used", "staff", "subs", "ban:ips", "ban:who", "ban:log", "push:subs"], p: ["acct:09", "acct:+", "rv:", "lk:", "pred:me:", "pred:u:", "stkw:"], n: "acct:" },
-  branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "brcfg:lbl", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:"], n: "bre:" },
+  branches: { t: "الفرعين", u: "عملية", k: ["brcfg:staff", "brcfg:cost", "brcfg:lbl", "gds:cfg", "gds:map", "dcd:ask", "dcd:done"], p: ["bre:", "brb:", "brx:", "brp:", "led:2"], n: "bre:" },
   site: { t: "المنتجات والإعدادات", u: "منتج", k: ["products", "settings"], p: [], n: "products" },
 };
-const BK_META = new Set(["bre:", "brb:", "lk:"]); // كل معلوماتها بالـ metadata، والقائمة بتجيبها بلا ما نقرا كل مفتاح لحالو
+const BK_META = new Set(["bre:", "brb:", "lk:", "led:2"]); // كل معلوماتها بالـ metadata، والقائمة بتجيبها بلا ما نقرا كل مفتاح لحالو
 const BK_STEPS = Object.entries(BK_G).flatMap(([g, d]) => [[g, ""], ...d.p.map((p) => [g, p])]);
 const bkZip = async (o) => new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
 const bkUnzip = async (b) => JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -10017,6 +10147,8 @@ const koMain = {
         return json({ error: "Method not allowed" }, 405);
       }
       if (path === "/api/bot/job" && m === "POST") return botJob(request, env);
+      if (path === "/api/bot/money" && m === "POST") return mnBot(request, env); // دفتر المصاريف من واتساب صاحب المتجر
+      if (path.startsWith("/api/money/")) return moneyApi(request, env, path, m);
       if (path === "/api/pred" || path.startsWith("/api/pred/")) return predApi(request, env, path, m, ctx);
       if (path === "/api/names" && m === "POST") return namesApi(request, env); // (v856)
       if (path === "/api/pred-pics" && m === "GET") { if (!(await ownReq(request, env))) return denied(); const last = +((await env.STORE.get("pred:pics:at")) || 0); if (Date.now() - last < 60e3) return json({ busy: 1 }); await env.STORE.put("pred:pics:at", String(Date.now())); return json(await predPics(env, 20000).catch((e) => ({ err: String(e).slice(0, 200) })), 200, { "cache-control": "no-store" }); } // فحص يدوي (مرة بالدقيقة)
